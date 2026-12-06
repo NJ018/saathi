@@ -1,1 +1,113 @@
-# POST /chat (text) and POST /chat/voice (audio upload): checks persona + age, runs the graph
+import base64
+import time
+
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from langchain_core.messages import HumanMessage
+from pydantic import BaseModel
+
+from app.config import settings
+from app.db.models import UsuageEvent
+from app.db.session import SessionLocal
+from app.personas.registry import get_persona
+from app.voice.stt import transcribe
+from app.voice.tts import synthesize
+
+router= APIRouter(prefix="/chat",tags=["chats"])
+
+AI_NOTICE="Just a reminder: you're chatting with an AI, not a real person."
+
+# TODO: move to the db so it survives restarts
+_last_notice: dict[str, float] = {}
+
+class ChatRequest(BaseModel):
+  user_id: str
+  persona: str
+  message: str
+  user_name: str=""
+  persona_name: str=""
+  is_adult: bool= False # TODO: take this from the users table once signup has an age check
+  
+class ChatResponse(BaseModel):
+  reply: str
+  crisis: bool= False
+  audio_b64: str | None=None
+  transcript: str | None=None
+  ai_notice: str | None=None
+  
+
+def notice_due(thread_id: str)->bool:
+  now= time.time()
+  last= _last_notice.get(thread_id)
+  if last is None or now - last > settings.ai_notice_every_hours*3600:
+    _last_notice[thread_id]= now
+    return True
+  return False
+
+async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
+  try:
+    persona= get_persona(req.persona)
+  except KeyError:
+    raise HTTPException(404, "unknown persona")
+  
+  if persona.adults_only and not req.is_adult:
+    raise HTTPException(403, "this persona is only for users 18 and older")
+  
+  thread_id= f"{req.user_id}:{persona.key}"
+  state = await request.app.state.graph.ainvoke(
+    {
+      "messages": [HumanMessage(req.message)],
+      "persona": persona.key,
+      "persona_name": req.persona_name or persona.label,
+      "user_name": req.user_name,
+      # reset per-turn fields, the checkpointer keeps old values otherwise
+      "draft": "",
+      "check_feedback": "",
+      "retries": 0,
+      "send_as_voice": False,
+    },
+    {"configurable": {"thread_id": thread_id}},
+  )
+  
+  reply= state["messages"][-1].content
+  crisis= state.get("crisis",False)
+  
+  audio= None
+  if state.get("send_as_voice"):
+    audio= base64.b64dencode(await synthesize(reply,persona.voice_id)).decode()
+    
+  async with SessionLocal() as db:
+    db.add(UsageEvent(user_id=req.user_id, persona=persona.key,
+                      message_chars=len(req.message), crisis=crisis))
+    await db.commit()
+    
+  return ChatResponse(
+    reply=reply,
+    crisis=crisis,
+    audio_b64=audio,
+    ai_notice=AI_NOTICE if notice_due(thread_id) else None,
+  )
+  
+
+@router.post("", response_model=ChatResponse)
+async def chat(body: ChatRequest, request: Request):
+  return await run_turn(request, body)
+
+@router.post("/voice",response_model=ChatResponse)
+async def chat_voice(
+  request: Request,
+  audio: UploadFile = File(...),
+  user_id: str = Form(...),
+  persona: str = Form(...),
+  user_name: str = Form(""),
+  persona_name: str = Form(""),
+  is_adult: bool = Form(False),
+):
+  text = await transcribe(audio.filename or "note.webm", await audio.read())
+  if not text:
+    raise HTTPException(400, "couldn't hear anything in that voice note")
+
+  req = ChatRequest(user_id=user_id, persona=persona, message=text,
+                  user_name=user_name, persona_name=persona_name, is_adult=is_adult)
+  response = await run_turn(request, req)
+  response.transcript = text
+  return response
