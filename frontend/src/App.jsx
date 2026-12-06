@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import { use, useState } from "react";
+import PersonaPicker from "./components/PersonaPicker";
+import ChatWindow from "./components/ChatWindow";
 
 
 function getUserId(){
@@ -8,4 +10,23 @@ function getUserId(){
     localStorage.setItem("saathi_user_id",id);
   }
   return id;
+}
+
+export default function App(){
+  const [userId]= useState(getUserId);
+  const [chosen, setChosen]= useState(null);
+
+  if(!chosen){
+    return <PersonaPicker onPick={setChosen} />;
+  }
+
+  return (
+    <ChatWindow
+      userId={userId}
+      persona={chosen.persona}
+      isAdult={chosen.isAdult}
+      onBack={() => setChosen(null)}
+    />
+
+  );
 }
