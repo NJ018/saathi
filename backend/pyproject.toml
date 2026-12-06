@@ -1,0 +1,32 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "NJ018", email = "nitinchillar015@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "aiosqlite>=0.22",
+    "elevenlabs>=2.81",
+    "fastapi>=0.165",
+    "groq>=1.7",
+    "langchain>=1.5",
+    "langchain-google-genai>=4.5",
+    "langchain-groq>=1.2",
+    "langgraph>=1.2",
+    "langgraph-checkpoint-sqlite>=3.1",
+    "pydantic-settings>=2.16",
+    "python-dotenv>=1.2",
+    "python-multipart>=0.0.34",
+    "sqlalchemy[asyncio]>=2.1",
+    "uvicorn[standard]>=0.55",
+]
+
+[project.scripts]
+backend = "backend:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
