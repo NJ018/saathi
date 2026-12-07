@@ -4,7 +4,7 @@ class Settings(BaseSettings):
   model_config= SettingsConfigDict(env_file=".env", extra="ignore")
   
   groq_api_key:str =""
-  elevenlab_api_key: str=""
+  elevenlabs_api_key: str=""
   
   chat_model: str = "llama-3.3-70b-versatile"
   judge_model: str = "llama-3.1-8b-instant"
@@ -13,7 +13,8 @@ class Settings(BaseSettings):
   tts_model: str= "eleven_multilingual_v2"
   default_voice_id: str =""
   
-  database_url: str="postgresql+psycopg://saathi:saathi@localhost:5432/saathi"
+  database_url: str="sqlite+aiosqlite:///./saathi.db"
+  checkpoint_path: str="./checkpoints.db"
   cors_origins: list[str]=  ["http://localhost:5173"]
   
   late_hour: str= "4 AM"

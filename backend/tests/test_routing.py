@@ -40,3 +40,11 @@ def test_chat_rejects_partner_for_non_adult():
     assert response.json() == {
         "detail": "this persona is only for users 18 and older"
     }
+
+
+def test_unknown_persona_returns_404():
+    response = TestClient(app).post("/chat", json={
+        "user_id": "test-user", "persona": "unknown", "message": "Hello"
+    })
+    assert response.status_code == 404
+    assert response.json() == {"detail": "unknown persona"}

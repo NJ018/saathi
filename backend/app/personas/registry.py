@@ -4,7 +4,7 @@ from pathlib import Path
 
 PROMPT_DIR= Path(__file__).parent/"prompts"
 
-@dataclass
+@dataclass(frozen=True)
 class Persona:
   key: str
   label: str
@@ -22,7 +22,7 @@ PERSONAS={
 def get_persona(key: str)-> Persona:
   if key not in PERSONAS:
     raise KeyError(f"Unknown persona: {key}")
-  return Persona[key]
+  return PERSONAS[key]
 
 @lru_cache
 def load_prompt(name: str)->str:

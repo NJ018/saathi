@@ -17,7 +17,7 @@ def build_system_prompt(state: ChatState)-> str:
       late_hour= settings.late_hour,
       session_limit= settings.session_limit,
     ),
-    f"The seem to be feeling: {state.get('emotion','unclear')}."
+    f"They seem to be feeling: {state.get('emotion','unclear')}. "
     f"Topic: {state.get('topic','unclear')}. "
     f"For this reply lean on this support strategy: {state.get('strategy','question')}.",
   ]

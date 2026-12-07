@@ -20,9 +20,9 @@ class User(Base):
   
 
 class UsageEvent(Base):
-  """One row per message. Used to spot heavy or nate light use per persona."""
+  """One row per message. Used to spot heavy or late-night use per persona."""
   
-  __tablename__="usuage_events"
+  __tablename__="usage_events"
   
   id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
   user_id: Mapped[str] = mapped_column(String, index=True)

@@ -1,0 +1,124 @@
+import asyncio
+import base64
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
+
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from sqlalchemy import inspect, text
+
+from app.api import chat
+from app import main
+from app.db.models import Base, UsageEvent
+from app.db import session
+
+
+PAYLOAD = {"user_id": "integration-user", "persona": "friend", "message": "Exams worry me"}
+
+
+def test_postgres_startup_selects_postgres_checkpointer(local_client, monkeypatch):
+    saver = InMemorySaver()
+    saver.setup = AsyncMock()
+    connections = []
+
+    @asynccontextmanager
+    async def open_saver(connection_string):
+        connections.append(connection_string)
+        yield saver
+
+    monkeypatch.setattr(main.settings, "database_url", "postgresql+psycopg://test:test@localhost/test")
+    monkeypatch.setattr(main.AsyncPostgresSaver, "from_conn_string", open_saver)
+    with local_client() as client:
+        assert client.get("/health").status_code == 200
+    assert connections == ["postgresql://test:test@localhost/test"]
+    saver.setup.assert_awaited_once()
+
+
+def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models):
+    with local_client() as client:
+        assert client.get("/health").json() == {"ok": True}
+        first = client.post("/chat", json=PAYLOAD)
+        assert first.status_code == 200
+        assert first.json()["ai_notice"]
+
+    # Re-enter lifespan: reopen the on-disk checkpoint with a newly compiled graph.
+    with local_client() as client:
+        second = client.post("/chat", json={**PAYLOAD, "message": "Do you remember?"})
+        assert second.status_code == 200
+        messages = fake_models["chat"].invoke.call_args.args[0]
+        assert any(message.content == PAYLOAD["message"] for message in messages)
+        assert second.json()["ai_notice"] is None
+
+        async def event_count():
+            async with session.engine.connect() as connection:
+                return (await connection.execute(text("SELECT COUNT(*) FROM usage_events"))).scalar_one()
+
+        assert client.portal.call(event_count) == 2
+
+
+def test_new_turn_resets_retries_and_does_not_leak_history(local_client, fake_models):
+    fake_models["checker"].invoke.side_effect = [
+        AIMessage("FAIL: first draft"), AIMessage("PASS"), AIMessage("PASS"), AIMessage("PASS"),
+    ]
+    with local_client() as client:
+        assert client.post("/chat", json=PAYLOAD).status_code == 200
+        assert client.post("/chat", json={**PAYLOAD, "message": "Next turn"}).status_code == 200
+
+        async def state():
+            snapshot = await client.app.state.graph.aget_state(
+                {"configurable": {"thread_id": "integration-user:friend"}}
+            )
+            return snapshot.values
+
+        assert client.portal.call(state)["retries"] == 0
+        assert client.post("/chat", json={**PAYLOAD, "user_id": "another-user", "message": "Hello"}).status_code == 200
+        messages = fake_models["chat"].invoke.call_args.args[0]
+        assert all(message.content != PAYLOAD["message"] for message in messages)
+
+
+def test_voice_transcript_and_playable_audio_payload(local_client, fake_models, monkeypatch):
+    transcribe = AsyncMock(return_value="मुझे परीक्षाओं की चिंता है")
+    synthesize = AsyncMock(return_value=b"fake-mp3-bytes")
+    monkeypatch.setattr(chat, "transcribe", transcribe)
+    monkeypatch.setattr(chat, "synthesize", synthesize)
+    monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 0.0)
+    with local_client() as client:
+        response = client.post(
+            "/chat/voice", data={"user_id": "voice-user", "persona": "friend", "is_adult": "false"},
+            files={"audio": ("note.webm", b"recorded-audio", "audio/webm")},
+        )
+    assert response.status_code == 200
+    assert response.json()["transcript"] == "मुझे परीक्षाओं की चिंता है"
+    assert base64.b64decode(response.json()["audio_b64"]) == b"fake-mp3-bytes"
+    transcribe.assert_awaited_once_with("note.webm", b"recorded-audio")
+    synthesize.assert_awaited_once()
+
+
+def test_empty_voice_transcript_is_rejected(local_client, fake_models, monkeypatch):
+    monkeypatch.setattr(chat, "transcribe", AsyncMock(return_value=""))
+    with local_client() as client:
+        response = client.post(
+            "/chat/voice", data={"user_id": "voice-user", "persona": "friend"},
+            files={"audio": ("note.webm", b"silence", "audio/webm")},
+        )
+    assert response.status_code == 400
+    fake_models["chat"].invoke.assert_not_called()
+
+
+def test_legacy_usage_table_is_renamed_without_losing_rows(local_client):
+    async def upgrade():
+        async with session.engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+            await connection.execute(UsageEvent.__table__.insert().values(
+                id=42, user_id="legacy-user", persona="friend", message_chars=5
+            ))
+            await connection.execute(text("ALTER TABLE usage_events RENAME TO usuage_events"))
+        await session.init_db()
+        async with session.engine.connect() as connection:
+            tables = await connection.run_sync(lambda conn: inspect(conn).get_table_names())
+            assert "usage_events" in tables
+            assert "usuage_events" not in tables
+            assert (await connection.execute(text("SELECT id FROM usage_events"))).scalar_one() == 42
+        await session.engine.dispose()
+
+    asyncio.run(upgrade())

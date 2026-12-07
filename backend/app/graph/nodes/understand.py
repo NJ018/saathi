@@ -29,4 +29,4 @@ def understand(state: ChatState)->dict:
   result= judge_model().with_structured_output(Understanding).invoke(
     [SystemMessage(load_prompt("understand")),*recent]
   )
-  return result.dump()
+  return result.model_dump()

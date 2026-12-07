@@ -13,14 +13,14 @@ def route_after_safety(state: ChatState) -> str:
 def build_graph(checkpointer= None):
   g= StateGraph(ChatState)
   
-  g.add_node["safety",safety_check]
-  g.add_node["crisis",crisis_reply]
-  g.add_node["understand",understand]
-  g.add_node["respond",respond]
-  g.add_node["check",check_reply]
-  g.add_node["finalize",finalize]
-  g.add_node["fallback",fallback]
-  g.add_node["voice",decide_voice]
+  g.add_node("safety",safety_check)
+  g.add_node("crisis",crisis_reply)
+  g.add_node("understand",understand)
+  g.add_node("respond",respond)
+  g.add_node("check",check_reply)
+  g.add_node("finalize",finalize)
+  g.add_node("fallback",fallback)
+  g.add_node("voice",decide_voice)
   
   g.add_edge(START,"safety")
   g.add_conditional_edges("safety",route_after_safety,["crisis","understand"])
