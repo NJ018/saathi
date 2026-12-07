@@ -1,40 +1,66 @@
 const API = import.meta.env?.VITE_API_URL ?? "http://localhost:8000";
+export const SESSION_CHANGED = "saathi-session-changed";
 
-async function handle(res){
-  if(!res.ok){
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail ?? `request failed (${res.status})`);
+async function request(path, { accountId, ...options } = {}) {
+  const headers = new Headers(options.headers);
+  if (accountId) headers.set("X-Saathi-Account", accountId);
+  const response = await fetch(`${API}${path}`, { ...options, headers, credentials: "include" });
+  if (!response.ok) {
+    if (response.status === 401 && accountId) window.dispatchEvent(new Event(SESSION_CHANGED));
+    const body = await response.json().catch(() => ({}));
+    const message = typeof body.detail === "string" ? body.detail : `request failed (${response.status})`;
+    throw Object.assign(new Error(message), { status: response.status });
   }
-  return res.json();
+  return response.json();
 }
 
-export async function  getPersonas() {
-  return handle(await fetch(`${API}/personas`));
+function jsonRequest(method, data, accountId) {
+  return { method, accountId, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
 }
 
-export async function sendText(payload) {
-  const res= await fetch(`${API}/chat`,{
-    method: "POST",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify(payload),
-  });
-  return handle(res);
+export function getPersonas() {
+  return request("/personas");
 }
 
-export async function sendVoice(blob, fields){
-  const form= new FormData();
-  form.append("audio",blob,"note.webm");
-  for (const [key,value] of Object.entries(fields)){
+export async function getAccount() {
+  try {
+    return await request("/auth/me", { signal: AbortSignal.timeout(8000) });
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
+  }
+}
+
+export function requestCode(email) {
+  return request("/auth/request-code", jsonRequest("POST", { email }));
+}
+
+export function verifyCode(email, code) {
+  return request("/auth/verify-code", jsonRequest("POST", { email, code }));
+}
+
+export function signOut(accountId) {
+  return request("/auth/logout", { method: "POST", accountId });
+}
+
+export function sendText(payload, accountId) {
+  return request("/chat", jsonRequest("POST", payload, accountId));
+}
+
+export function sendVoice(blob, fields, accountId) {
+  const form = new FormData();
+  form.append("audio", blob, "note.webm");
+  for (const [key, value] of Object.entries(fields)) {
     form.append(key, String(value));
   }
-  return handle(await fetch(`${API}/chat/voice`,{method: "POST",body: form}));
+  return request("/chat/voice", { method: "POST", body: form, accountId });
 }
 
-export async function getMemories(userId, persona) {
-  return handle(await fetch(`${API}/memories?user_id=${encodeURIComponent(userId)}&persona=${encodeURIComponent(persona)}`));
+export function getMemories(accountId, persona) {
+  return request(`/memories?persona=${encodeURIComponent(persona)}`, { accountId });
 }
 
-export async function forgetMemory(userId, persona, memoryId) {
+export function forgetMemory(accountId, persona, memoryId) {
   const path = memoryId ? `/memories/${encodeURIComponent(memoryId)}` : "/memories";
-  return handle(await fetch(`${API}${path}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_id: userId, persona }) }));
+  return request(path, jsonRequest("DELETE", { persona }, accountId));
 }

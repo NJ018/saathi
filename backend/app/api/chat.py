@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
+from app.api.auth import SignedInAccount
 from app.config import settings
 from app.db.models import UsageEvent
 from app.db.memory import retrieve, save_candidates
@@ -27,7 +28,6 @@ AI_NOTICE="Just a reminder: you're chatting with an AI, not a real person."
 _last_notice: dict[str, float] = {}
 
 class ChatRequest(BaseModel):
-  user_id: str
   persona: str
   message: str
   user_name: str=""
@@ -54,7 +54,7 @@ def notice_due(thread_id: str)->bool:
     return True
   return False
 
-async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
+async def run_turn(request: Request, req: ChatRequest, user_id: str) -> ChatResponse:
   try:
     persona= get_persona(req.persona)
   except KeyError:
@@ -63,14 +63,14 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   if persona.adults_only and not req.is_adult:
     raise HTTPException(403, "this persona is only for users 18 and older")
   
-  thread_id= f"{req.user_id}:{persona.key}"
+  thread_id= f"{user_id}:{persona.key}"
   if req.conversation_id:
     thread_id += f":{req.conversation_id}"
   consent = req.remember and req.save_details
   memories = []
   if consent:
     async with SessionLocal() as db:
-      memories = await retrieve(db, req.user_id, persona.key, req.message)
+      memories = await retrieve(db, user_id, persona.key, req.message)
       await db.commit()
   graph = request.app.state.graph if req.remember else request.app.state.ephemeral_graph
   state = await graph.ainvoke(
@@ -116,8 +116,8 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
     
   async with SessionLocal() as db:
     if consent and not crisis:
-      await save_candidates(db, req.user_id, persona.key, req.message, state.get("memory_candidates", []))
-    db.add(UsageEvent(user_id=req.user_id, persona=persona.key,
+      await save_candidates(db, user_id, persona.key, req.message, state.get("memory_candidates", []))
+    db.add(UsageEvent(user_id=user_id, persona=persona.key,
                           message_chars=len(req.message), crisis=crisis))
     await db.commit()
     
@@ -130,14 +130,14 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   
 
 @router.post("", response_model=ChatResponse)
-async def chat(body: ChatRequest, request: Request):
-  return await run_turn(request, body)
+async def chat(body: ChatRequest, request: Request, account: SignedInAccount):
+  return await run_turn(request, body, account.id)
 
 @router.post("/voice",response_model=ChatResponse)
 async def chat_voice(
   request: Request,
+  account: SignedInAccount,
   audio: UploadFile = File(...),
-  user_id: str = Form(...),
   persona: str = Form(...),
   user_name: str = Form(""),
   persona_name: str = Form(""),
@@ -151,10 +151,10 @@ async def chat_voice(
   if not text:
     raise HTTPException(400, "couldn't hear anything in that voice note")
 
-  req = ChatRequest(user_id=user_id, persona=persona, message=text,
+  req = ChatRequest(persona=persona, message=text,
                   user_name=user_name, persona_name=persona_name, is_adult=is_adult,
                   conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
                   save_details=save_details)
-  response = await run_turn(request, req)
+  response = await run_turn(request, req, account.id)
   response.transcript = text
   return response

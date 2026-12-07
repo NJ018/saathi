@@ -9,10 +9,12 @@ consistently. See the [root README](../README.md) for frontend setup.
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-cp .env.example .env
+cp -n .env.example .env
 ```
 
-Fill in the API keys and stock voice ID in `.env`, then run:
+Fill in the API keys and stock voice ID in `.env`. Set up
+[email sign-in](../README.md#email-sign-in) before testing chat and memories.
+Then run:
 
 ```sh
 python -m uvicorn app.main:app --reload
@@ -20,7 +22,9 @@ python -m uvicorn app.main:app --reload
 
 The API exposes `GET /health`, `GET /personas`, `POST /chat`, and
 `POST /chat/voice`. Interactive documentation is at `http://localhost:8000/docs`.
-API clients send `user_id`, `persona`, and `is_adult` on each turn; text requests
+API clients use the session cookie issued by `POST /auth/verify-code` and
+send `persona` and `is_adult` on each turn. Browser write requests include an
+`Origin` from `CORS_ORIGINS`. Text requests
 also send `message`, while voice requests upload an `audio` file as multipart
 form data. `user_name` and `persona_name` are optional.
 Both routes also accept optional `conversation_id`, `remember` (default true),
@@ -59,8 +63,10 @@ API keys does not remove it. Check your account's available built-in voices.
 | `MAX_CHECKER_RETRIES` | Bounded local-review retries, default 1 |
 | `AI_NOTICE_EVERY_HOURS` | Reminder interval, default 3 |
 
-Conversation checkpoints are scoped by user, persona, and optional conversation
-ID and persist across restarts. The browser keeps its user ID in localStorage.
+Conversation checkpoints are scoped by the verified account, persona, and optional
+conversation ID and persist across restarts. FastAPI hashes session tokens before
+storing them in the database. `GET /auth/me` restores the current account and
+`POST /auth/logout` revokes the current session.
 When conversation memory is enabled, the redesigned frontend also saves visible
 messages on this device, so saved chats can be reopened from Conversations.
 Manage Memory clears those local chats and starts new conversation threads; it
@@ -130,12 +136,11 @@ history/checkpoints are separate from these records.
 
 Manage Memory lists and deletes one or all saved details for a companion.
 Disabling consent prevents use and saving without deleting existing details.
-The existing prototype user-ID scope remains; this is not authenticated account
-ownership. Add authentication before exposing these routes to other users.
+The API scopes all saved-detail operations to the signed-in account.
 
-- `GET /memories?user_id=...&persona=...` lists unexpired details.
-- `DELETE /memories/{id}` removes one detail, with JSON `{ "user_id": "...", "persona": "friend" }`.
-- `DELETE /memories` removes all for that scope, with the same JSON body.
+- `GET /memories?persona=...` lists unexpired details.
+- `DELETE /memories/{id}` removes one detail, with JSON `{ "persona": "friend" }`.
+- `DELETE /memories` removes all for that persona, with the same JSON body.
 
 Additional optional environment controls:
 

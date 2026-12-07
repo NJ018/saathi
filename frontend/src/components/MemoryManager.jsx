@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { forgetMemory, getMemories } from "../api/client";
 import { PERSONA_DETAILS } from "../lib/state";
 
-export default function MemoryManager({ userId, personas, defaultPersona }) {
+export default function MemoryManager({ accountId, personas, defaultPersona }) {
   const [persona, setPersona] = useState(defaultPersona || "friend");
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -12,12 +12,12 @@ export default function MemoryManager({ userId, personas, defaultPersona }) {
   useEffect(() => {
     let active = true;
     setLoading(true); setError(""); setMemories([]);
-    getMemories(userId, persona).then(value => { if (active) setMemories(value); }).catch(issue => { if (active) setError(issue.message); }).finally(() => { if (active) setLoading(false); });
+    getMemories(accountId, persona).then(value => { if (active) setMemories(value); }).catch(issue => { if (active) setError(issue.message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId, persona, revision]);
+  }, [accountId, persona, revision]);
   async function remove(id) {
     setBusy(true); setError("");
-    try { await forgetMemory(userId, persona, id); setMemories(previous => id ? previous.filter(item => item.id !== id) : []); }
+    try { await forgetMemory(accountId, persona, id); setMemories(previous => id ? previous.filter(item => item.id !== id) : []); }
     catch (issue) { setError(issue.message); }
     finally { setBusy(false); }
   }

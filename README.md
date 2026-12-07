@@ -20,12 +20,13 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-cp .env.example .env
+cp -n .env.example .env
 ```
 
-Edit `backend/.env`: set `GROQ_API_KEY` for chat, judging, and transcription;
-set `ELEVENLABS_API_KEY` and `DEFAULT_VOICE_ID` to a stock ElevenLabs voice for
-spoken replies. Then start the API from `backend/`:
+In `backend/.env`, set `GROQ_API_KEY` for chat and transcription. Set
+`ELEVENLABS_API_KEY` and `DEFAULT_VOICE_ID` for spoken replies. To sign in locally,
+configure [email sign-in](#email-sign-in) and set `AUTH_COOKIE_SECURE=false`.
+Then start the API from `backend/`.
 
 ```sh
 python -m uvicorn app.main:app --reload
@@ -36,7 +37,7 @@ Start the frontend in another terminal:
 ```sh
 cd frontend
 npm install
-cp .env.example .env
+cp -n .env.example .env
 npm run dev
 ```
 
@@ -46,6 +47,42 @@ If Vite uses another port, add that origin to `CORS_ORIGINS` in the backend env.
 
 The app frontend lives in `frontend/`. The separate `saathi/` directory contains
 an unused Vite starter.
+
+## Email sign-in
+
+1. Create a Supabase project with the Email provider, email confirmations, and
+   new user sign-ups enabled. Set the project Site URL to the frontend URL.
+   Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `backend/.env` using
+   your project URL and publishable key.
+2. In Supabase, go to **Authentication → Emails → SMTP Settings** and configure
+   custom SMTP. New Free projects need custom SMTP to edit email templates.
+   [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
+   [Free-tier template policy](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier)
+3. Put `{{ .Token }}` in both the **Confirm sign up** and **Magic link or OTP**
+   email templates and remove the confirmation link from those templates.
+   [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+4. Open Saathi and choose **Sign in** or start a chat. Enter an email address and
+   the code delivered to it. The browser keeps its session for 30 days by
+   default. Use the profile menu to sign out.
+
+Chats and preferences saved by the anonymous prototype stay under their original
+browser keys. Signed-in accounts start with their own history.
+
+### Public deployment
+
+- Serve the frontend and API on one HTTPS origin. Build the frontend with
+  `VITE_API_URL=/api`. Route `/api/*` to FastAPI with `/api` stripped from the
+  forwarded path, and preserve the original `Origin` header and cookies.
+- On the backend, set `AUTH_COOKIE_SECURE=true` and set `CORS_ORIGINS` to the
+  exact public frontend origin, for example `["https://saathi.example.com"]`.
+  Set `DATABASE_URL` to a persistent, private PostgreSQL database to share sessions,
+  checkpoints, and saved details across restarts. If you use Supabase Postgres
+  for app data as well as Auth, keep Saathi’s tables outside the public Data API.
+- Configure OTP expiry, send limits, and custom SMTP in Supabase. Apply a
+  per-client rate limit to the public OTP routes at the reverse proxy or hosting
+  edge. Use a verified sender domain and keep provider credentials on the backend.
+- Check `/api/health`, send a real code to Gmail, and verify that the browser
+  stays signed in after reopening the site and after restarting FastAPI.
 
 ## Storage
 

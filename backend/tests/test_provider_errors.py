@@ -27,7 +27,7 @@ def test_groq_failures_are_readable_and_include_cors(
     with local_client() as client:
         response = client.post(
             "/chat", headers={"Origin": "http://localhost:5173"},
-            json={"user_id": "error-test", "persona": "friend", "message": "Hello"},
+            json={"persona": "friend", "message": "Hello"},
         )
     assert response.status_code == expected_status
     assert expected_message in response.json()["detail"]
@@ -41,7 +41,7 @@ def test_groq_connection_failure_is_readable(local_client, fake_models):
     )
     with local_client() as client:
         response = client.post("/chat", json={
-            "user_id": "error-test", "persona": "friend", "message": "Hello"
+            "persona": "friend", "message": "Hello"
         })
     assert response.status_code == 502
     assert "Groq could not complete" in response.json()["detail"]
@@ -57,7 +57,7 @@ def test_voice_failure_returns_text_and_logs_usage(local_client, fake_models, mo
     with local_client() as client:
         response = client.post(
             "/chat", headers={"Origin": "http://localhost:5173"},
-            json={"user_id": "error-test", "persona": "friend", "message": "Hello"},
+            json={"persona": "friend", "message": "Hello"},
         )
 
         async def event_count():
@@ -78,7 +78,7 @@ def test_empty_audio_returns_text(local_client, fake_models, monkeypatch):
     monkeypatch.setattr(chat, "synthesize", AsyncMock(return_value=b""))
     with local_client() as client:
         response = client.post("/chat", json={
-            "user_id": "empty-audio-test", "persona": "friend", "message": "Hello"
+            "persona": "friend", "message": "Hello"
         })
     assert response.status_code == 200
     assert response.json()["reply"]

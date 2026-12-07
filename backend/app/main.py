@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import chat, memories, personas
+from app.api import auth, chat, memories, personas
 from app.config import settings
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
@@ -71,10 +71,20 @@ async def elevenlabs_error_handler(request, error):
 app.add_middleware(
   CORSMiddleware,
   allow_origins= settings.cors_origins,
+  allow_credentials=True,
   allow_methods=["*"],
   allow_headers=["*"]
 )
 
+@app.middleware("http")
+async def prevent_private_response_caching(request, call_next):
+  response = await call_next(request)
+  if request.url.path.split("/")[1] in {"auth", "chat", "memories"}:
+    response.headers["Cache-Control"] = "no-store"
+  return response
+
+
+app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(personas.router)
 app.include_router(memories.router)

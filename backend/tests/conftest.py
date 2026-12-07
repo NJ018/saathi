@@ -1,5 +1,9 @@
 import sys
+from contextlib import contextmanager
+from datetime import timedelta
+from hashlib import sha256
 from pathlib import Path
+from secrets import token_urlsafe
 from unittest.mock import Mock
 
 import pytest
@@ -29,7 +33,29 @@ def fake_models(monkeypatch):
 
 
 @pytest.fixture
-def local_client(tmp_path, monkeypatch):
+def sign_in_test_account():
+    from app.api.auth import cookie_name
+    from app.db import session
+    from app.db.models import AuthSession, utcnow
+
+    def sign_in(client, user_id):
+        token = token_urlsafe(32)
+
+        async def save():
+            async with session.SessionLocal() as db:
+                db.add(AuthSession(token_hash=sha256(token.encode()).hexdigest(),
+                                   user_id=user_id, email=f"{user_id}@example.com",
+                                   expires_at=utcnow() + timedelta(days=1)))
+                await db.commit()
+
+        client.portal.call(save)
+        client.cookies.set(cookie_name(), token)
+
+    return sign_in
+
+
+@pytest.fixture
+def local_client(tmp_path, monkeypatch, sign_in_test_account):
     from fastapi.testclient import TestClient
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -42,11 +68,23 @@ def local_client(tmp_path, monkeypatch):
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(main.settings, "database_url", database_url)
     monkeypatch.setattr(main.settings, "checkpoint_path", str(tmp_path / "checkpoints.db"))
+    monkeypatch.setattr(main.settings, "auth_cookie_secure", True)
+    monkeypatch.setattr(main.settings, "auth_session_days", 30)
+    monkeypatch.setattr(main.settings, "cors_origins", ["http://localhost:5173"])
     monkeypatch.setattr(main, "engine", engine)
     monkeypatch.setattr(session, "engine", engine)
+    monkeypatch.setattr(session, "SessionLocal", sessions)
     monkeypatch.setattr(chat, "SessionLocal", sessions)
     monkeypatch.setattr(memories, "SessionLocal", sessions)
     monkeypatch.setattr(chat, "_last_notice", {})
 
     # Each context runs the real lifespan with fresh graph/checkpointer resources.
-    return lambda: TestClient(main.app)
+    @contextmanager
+    def client(user_id="integration-user"):
+        with TestClient(main.app, base_url="https://testserver",
+                        headers={"Origin": "http://localhost:5173"}) as browser:
+            if user_id:
+                sign_in_test_account(browser, user_id)
+            yield browser
+
+    return client

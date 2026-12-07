@@ -8,7 +8,7 @@ from app.config import settings
 from app.db.memory import valid_quote
 from app.db import session
 
-SCOPE = {"user_id": "memory-user", "persona": "friend"}
+SCOPE = {"persona": "friend"}
 QUOTE = "I have a job interview on Friday"
 
 
@@ -30,15 +30,18 @@ def test_saved_details_require_separate_consent_and_recall_across_chats(local_cl
         assert QUOTE not in fake_models["chat"].invoke.call_args.args[0][0].content
 
 
-def test_individual_and_bulk_forgetting_are_user_and_persona_scoped(local_client, fake_models):
+def test_individual_and_bulk_forgetting_are_user_and_persona_scoped(local_client, fake_models, sign_in_test_account):
     fake_models["chat"].invoke.return_value = turn_message("Friday sounds meaningful.", memories=[{"kind": "event", "quote": QUOTE}])
     with local_client() as client:
         client.post("/chat", json={**SCOPE, "message": QUOTE, "save_details": True})
         saved = client.get("/memories", params=SCOPE).json()
         memory_id = saved[0]["id"]
-        assert client.get("/memories", params={**SCOPE, "user_id": "someone-else"}).json() == []
         assert client.get("/memories", params={**SCOPE, "persona": "parent"}).json() == []
-        assert client.request("DELETE", f"/memories/{memory_id}", json={**SCOPE, "user_id": "someone-else"}).status_code == 404
+        sign_in_test_account(client, "someone-else")
+        spoofed_scope = {**SCOPE, "user_id": "integration-user"}
+        assert client.get("/memories", params=spoofed_scope).json() == []
+        assert client.request("DELETE", f"/memories/{memory_id}", json=spoofed_scope).status_code == 404
+        sign_in_test_account(client, "integration-user")
         assert client.request("DELETE", f"/memories/{memory_id}", json=SCOPE).status_code == 200
         assert client.get("/memories", params=SCOPE).json() == []
         fake_models["chat"].invoke.return_value = turn_message("We can keep the interview in mind.", memories=[{"kind": "event", "quote": QUOTE}])

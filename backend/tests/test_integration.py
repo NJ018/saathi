@@ -15,7 +15,7 @@ from app.db.models import Base, UsageEvent
 from app.db import session
 
 
-PAYLOAD = {"user_id": "integration-user", "persona": "friend", "message": "Exams worry me"}
+PAYLOAD = {"persona": "friend", "message": "Exams worry me"}
 
 
 def test_postgres_startup_selects_postgres_checkpointer(local_client, monkeypatch):
@@ -59,7 +59,7 @@ def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models
         assert client.portal.call(event_count) == 2
 
 
-def test_new_turn_resets_retries_and_does_not_leak_history(local_client, fake_models):
+def test_new_turn_resets_retries_and_does_not_leak_history(local_client, fake_models, sign_in_test_account):
     fake_models["chat"].invoke.side_effect = [
         turn_message("You only need me."), turn_message("That was a difficult day. Take your time."),
         turn_message("A fresh turn can go at your pace."), turn_message("Hey, good to see you."),
@@ -75,7 +75,8 @@ def test_new_turn_resets_retries_and_does_not_leak_history(local_client, fake_mo
             return snapshot.values
 
         assert client.portal.call(state)["retries"] == 0
-        assert client.post("/chat", json={**PAYLOAD, "user_id": "another-user", "message": "Hello"}).status_code == 200
+        sign_in_test_account(client, "another-user")
+        assert client.post("/chat", json={**PAYLOAD, "user_id": "integration-user", "message": "Hello"}).status_code == 200
         messages = fake_models["chat"].invoke.call_args.args[0]
         assert all(message.content != PAYLOAD["message"] for message in messages)
 
@@ -88,7 +89,7 @@ def test_voice_transcript_and_playable_audio_payload(local_client, fake_models, 
     monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 0.0)
     with local_client() as client:
         response = client.post(
-            "/chat/voice", data={"user_id": "voice-user", "persona": "friend", "is_adult": "false"},
+            "/chat/voice", data={"persona": "friend", "is_adult": "false"},
             files={"audio": ("note.webm", b"recorded-audio", "audio/webm")},
         )
     assert response.status_code == 200
@@ -102,7 +103,7 @@ def test_empty_voice_transcript_is_rejected(local_client, fake_models, monkeypat
     monkeypatch.setattr(chat, "transcribe", AsyncMock(return_value=""))
     with local_client() as client:
         response = client.post(
-            "/chat/voice", data={"user_id": "voice-user", "persona": "friend"},
+            "/chat/voice", data={"persona": "friend"},
             files={"audio": ("note.webm", b"silence", "audio/webm")},
         )
     assert response.status_code == 400

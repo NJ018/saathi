@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { getPersonas, sendText, sendVoice } from '../src/api/client.js';
 
 test('text requests retain age, memory, conversation, and voice preferences', async t => {
-  const payload = { user_id: 'test', persona: 'partner', is_adult: true, message: 'Hello', remember: false, voice_replies: false, conversation_id: 'new-chat' };
+  const payload = { persona: 'partner', is_adult: true, message: 'Hello', remember: false, voice_replies: false, conversation_id: 'new-chat' };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'http://localhost:8000/chat');
     assert.deepEqual(JSON.parse(options.body), payload);
+    assert.equal(options.credentials, 'include');
+    assert.equal(options.headers.get('X-Saathi-Account'), 'account');
     return new Response(JSON.stringify({ reply: 'Hello back' }), { headers: { 'Content-Type': 'application/json' } });
   });
-  assert.equal((await sendText(payload)).reply, 'Hello back');
+  assert.equal((await sendText(payload, 'account')).reply, 'Hello back');
 });
 test('voice uploads serialize boolean preferences as form fields', async t => {
   t.mock.method(globalThis, 'fetch', async (_url, options) => {

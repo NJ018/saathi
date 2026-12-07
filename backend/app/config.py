@@ -17,6 +17,10 @@ class Settings(BaseSettings):
   database_url: str="sqlite+aiosqlite:///./saathi.db"
   checkpoint_path: str="./checkpoints.db"
   cors_origins: list[str]=  ["http://localhost:5173"]
+  supabase_url: str = ""
+  supabase_publishable_key: str = ""
+  auth_cookie_secure: bool = True
+  auth_session_days: int = Field(default=30, ge=1, le=90)
   
   late_hour: str= "4 AM"
   session_limit: str= "120 minutes"

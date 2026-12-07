@@ -12,12 +12,12 @@ export function readStored(key, fallback, storage = globalThis.localStorage) {
 export function writeStored(key, value, storage = globalThis.localStorage) {
   try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
-export function loadPreferences(storage = globalThis.localStorage) {
-  const value = readStored("saathi_preferences", {}, storage);
+export function loadPreferences(storage = globalThis.localStorage, key = "saathi_preferences") {
+  const value = readStored(key, {}, storage);
   return { voiceReplies: typeof value?.voiceReplies === "boolean" ? value.voiceReplies : true, remember: typeof value?.remember === "boolean" ? value.remember : true, saveDetails: value?.saveDetails === true, speed: ["0.85", "1", "1.15"].includes(value?.speed) ? value.speed : "1" };
 }
-export function loadChats(storage = globalThis.localStorage) {
-  const value = readStored("saathi_chats", [], storage);
+export function loadChats(storage = globalThis.localStorage, key = "saathi_chats") {
+  const value = readStored(key, [], storage);
   return Array.isArray(value) ? value.filter(chat => chat && typeof chat.id === "string" && PERSONA_DETAILS[chat.personaKey] && Array.isArray(chat.messages)).map(chat => ({ ...chat, messages: chat.messages.filter(m => m && ["me", "bot", "system"].includes(m.from) && typeof m.text === "string") })) : [];
 }
 export function conversationTitle(messages) { const first = messages.find(message => message.from === "me" && message.text.trim()); return first ? first.text.slice(0, 52) : "A little company"; }

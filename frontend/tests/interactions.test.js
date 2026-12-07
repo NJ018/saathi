@@ -24,6 +24,9 @@ let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
 let savedDetails = [];
+const testAccount = { id: "supabase:test-account", email: "saathi-test@gmail.com" };
+let currentAccount = testAccount;
+let codesRequested = [];
 const personas = ['friend', 'sibling', 'parent', 'counsellor', 'partner'].map(key => ({ key, label: key, adults_only: key === 'partner' }));
 
 class FakeRecorder {
@@ -44,6 +47,23 @@ before(async () => {
   VoiceRecorder = (await server.ssrLoadModule('/src/components/VoiceRecorder.jsx')).default;
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
+    if (url.endsWith('/auth/me')) return currentAccount
+      ? new Response(JSON.stringify(currentAccount))
+      : new Response('{"detail":"Sign in to continue."}', { status: 401 });
+    if (url.endsWith('/auth/request-code')) {
+      codesRequested.push(JSON.parse(options.body).email);
+      return new Response('{"ok":true}');
+    }
+    if (url.endsWith('/auth/verify-code')) {
+      assert.deepEqual(JSON.parse(options.body), { email: testAccount.email, code: '012345' });
+      currentAccount = testAccount;
+      return new Response(JSON.stringify(currentAccount));
+    }
+    if (url.endsWith('/auth/logout')) {
+      assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      currentAccount = null;
+      return new Response('{"ok":true}');
+    }
     if (url.includes('/memories')) {
       if (options?.method === 'DELETE') {
         const id = url.split('/memories/')[1];
@@ -57,20 +77,49 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; });
+afterEach(() => { cleanup(); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; currentAccount = testAccount; codesRequested = []; });
 after(async () => { await server?.close(); dom.window.close(); });
 
 async function enterChat() {
-  fireEvent.click(screen.getByRole('button', { name: 'Find your Saathi' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Find your Saathi' }));
   await waitFor(() => assert.equal(screen.getAllByRole('button', { name: /Chat Now/ }).length, 4));
   const friend = screen.getByRole('heading', { name: 'Friend', exact: true }).closest('article');
   fireEvent.click(within(friend).getByRole('button', { name: /Chat Now/ }));
   await screen.findByRole('textbox', { name: 'Your message' });
 }
 
+test('email code sign-in restores a session after reopening and isolates local history', async () => {
+  currentAccount = null;
+  const first = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: testAccount.email } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+  const codeInput = await screen.findByRole('textbox', { name: 'Email code' });
+  assert.deepEqual(codesRequested, [testAccount.email]);
+  fireEvent.change(codeInput, { target: { value: '012345' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
+  await screen.findByRole('button', { name: 'Your space' });
+  await enterChat();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), { target: { value: 'A private conversation' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await screen.findByText('I hear you. Tell me more.');
+  first.unmount();
+  const reopened = render(React.createElement(App));
+  await enterChat();
+  assert.ok(screen.getByText('A private conversation'));
+  fireEvent.click(screen.getByRole('button', { name: 'Your profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await screen.findByRole('button', { name: 'Sign in' });
+  reopened.unmount();
+  currentAccount = { id: 'supabase:another-account', email: 'another@example.com' };
+  render(React.createElement(App));
+  await enterChat();
+  assert.equal(screen.queryByText('A private conversation'), null);
+});
+
 test('companion gating, chat, history, preferences, profile, and persistence work together', async () => {
   const first = render(React.createElement(React.StrictMode, null, React.createElement(App)));
-  fireEvent.click(screen.getByRole('button', { name: 'Find your Saathi' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Find your Saathi' }));
   const locked = await screen.findByRole('button', { name: 'Locked' });
   assert.equal(locked.disabled, true);
   fireEvent.click(screen.getByRole('checkbox', { name: /18 years or older/ }));
@@ -96,7 +145,7 @@ test('companion gating, chat, history, preferences, profile, and persistence wor
   fireEvent.click(screen.getByRole('button', { name: 'Your profile' }));
   fireEvent.change(screen.getByRole('textbox', { name: /What should we call you/ }), { target: { value: 'Test friend' } });
   fireEvent.click(screen.getByRole('button', { name: /Save my space/ }));
-  assert.equal(JSON.parse(localStorage.getItem('saathi_name')), 'Test friend');
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_name:${testAccount.id}`)), 'Test friend');
   fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
   fireEvent.click(screen.getByRole('switch', { name: /Voice Replies/ }));
   fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
@@ -155,7 +204,7 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   const consent = screen.getByRole('switch', { name: /Save a few details/ });
   assert.equal(consent.checked, false);
   fireEvent.click(consent);
-  assert.equal(JSON.parse(localStorage.getItem('saathi_preferences')).saveDetails, true);
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, true);
   fireEvent.click(screen.getByRole('button', { name: 'Manage Memory' }));
   await screen.findByText('My interview is on Friday');
   fireEvent.click(screen.getByRole('button', { name: 'Forget My interview is on Friday' }));
@@ -163,5 +212,5 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   assert.equal(savedDetails.length, 0);
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
-  assert.equal(JSON.parse(localStorage.getItem('saathi_preferences')).saveDetails, false);
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, false);
 });
