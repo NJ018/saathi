@@ -2,6 +2,7 @@ from langchain_core.messages import AIMessage, SystemMessage
 
 from app.config import settings
 from app.graph.state import ChatState
+from app.graph.nodes.voice_decision import VOICE_PERSONAS
 from app.llm import chat_model
 from app.personas.registry import load_prompt, render_prompt
 
@@ -21,6 +22,23 @@ def build_system_prompt(state: ChatState)-> str:
     f"Topic: {state.get('topic','unclear')}. "
     f"For this reply lean on this support strategy: {state.get('strategy','question')}.",
   ]
+
+  if state["persona"] in VOICE_PERSONAS:
+    parts.append(
+      "This app supports sending your reply as a voice note. "
+      "Never say you can only reply with text or cannot send voice notes."
+    )
+    if state.get("voice_requested"):
+      parts.append(
+        "The user requested a voice note for this turn. Write the spoken reply itself "
+        "in a few short, natural sentences, without headings or stage directions. "
+        "The app will turn it into audio; do not make delivery promises. "
+        "Do not redirect them to recording or sending their own voice note. "
+        "If they only asked for audio, give a warm greeting and ask how they are; "
+        "a format request alone is not evidence that they are upset."
+      )
+  else:
+    parts.append("The counsellor persona replies in text only.")
   
   if state.get("check_feedback"):
     parts.append(

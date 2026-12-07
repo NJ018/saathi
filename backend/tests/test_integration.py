@@ -105,6 +105,25 @@ def test_empty_voice_transcript_is_rejected(local_client, fake_models, monkeypat
     fake_models["chat"].invoke.assert_not_called()
 
 
+def test_requested_voice_is_returned_without_random_selection_and_resets_next_turn(
+    local_client, fake_models, monkeypatch
+):
+    synthesize = AsyncMock(return_value=b"requested-voice-audio")
+    monkeypatch.setattr(chat, "synthesize", synthesize)
+    fake_models["chat"].invoke.return_value = AIMessage("I'm here.")
+    with local_client() as client:
+        requested = client.post("/chat", json={**PAYLOAD, "message": "I want voice note"})
+        assert requested.status_code == 200
+        assert base64.b64decode(requested.json()["audio_b64"]) == b"requested-voice-audio"
+        system_prompt = fake_models["chat"].invoke.call_args.args[0][0].content
+        assert "The user requested a voice note for this turn" in system_prompt
+
+        normal = client.post("/chat", json={**PAYLOAD, "message": "How are you?"})
+        assert normal.status_code == 200
+        assert normal.json()["audio_b64"] is None
+    synthesize.assert_awaited_once()
+
+
 def test_legacy_usage_table_is_renamed_without_losing_rows(local_client):
     async def upgrade():
         async with session.engine.begin() as connection:

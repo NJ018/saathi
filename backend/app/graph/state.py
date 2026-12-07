@@ -20,3 +20,4 @@ class ChatState(TypedDict,total=False):
   retries: int
   
   send_as_voice: bool
+  voice_requested: bool

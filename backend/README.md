@@ -30,6 +30,10 @@ persona. The response includes `reply`, `crisis`, `audio_b64`, `transcript`, and
 If speech synthesis fails or returns no audio, the endpoint still returns the
 generated text, records usage, and leaves `audio_b64` null. The server logs a
 sanitized error type and status for diagnosis.
+For friend, sibling, parent, and partner, an explicit request such as "send me a
+voice note" or "voice note bhejo" selects audio for that turn without the usual
+random selection or comforting-strategy requirement. Counsellor and crisis
+responses remain text only. The preference is reset on the next message.
 
 Use a stock voice that your ElevenLabs plan permits through the API. Community
 Voice Library voices require a paid plan for API use, even if you can preview

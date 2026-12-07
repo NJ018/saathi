@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.config import settings
 from app.db.models import UsageEvent
 from app.db.session import SessionLocal
+from app.graph.nodes.voice_decision import wants_voice_note
 from app.personas.registry import get_persona
 from app.voice.stt import transcribe
 from app.voice.tts import synthesize
@@ -68,6 +69,7 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
       "check_feedback": "",
       "retries": 0,
       "send_as_voice": False,
+      "voice_requested": wants_voice_note(req.message),
     },
     {"configurable": {"thread_id": thread_id}},
   )
