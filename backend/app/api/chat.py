@@ -1,6 +1,9 @@
 import base64
+import logging
 import time
 
+import httpx
+from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
@@ -13,6 +16,7 @@ from app.voice.stt import transcribe
 from app.voice.tts import synthesize
 
 router= APIRouter(prefix="/chat",tags=["chats"])
+logger = logging.getLogger(__name__)
 
 AI_NOTICE="Just a reminder: you're chatting with an AI, not a real person."
 
@@ -73,7 +77,17 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   
   audio= None
   if state.get("send_as_voice"):
-    audio= base64.b64encode(await synthesize(reply,persona.voice_id)).decode()
+    try:
+      audio_bytes = await synthesize(reply, persona.voice_id)
+      if audio_bytes:
+        audio = base64.b64encode(audio_bytes).decode("ascii")
+    except (ElevenLabsAPIError, httpx.RequestError, TimeoutError) as error:
+      # Audio is optional. Keep the generated reply and usage event on failures.
+      # Provider bodies may contain private data, so log only type and status.
+      logger.warning(
+        "Voice synthesis failed; returning text (error=%s, status=%s)",
+        type(error).__name__, getattr(error, "status_code", None),
+      )
     
   async with SessionLocal() as db:
     db.add(UsageEvent(user_id=req.user_id, persona=persona.key,

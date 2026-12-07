@@ -27,6 +27,14 @@ form data. `user_name` and `persona_name` are optional.
 `/chat` returns 403 for a non-adult requesting partner and 404 for an unknown
 persona. The response includes `reply`, `crisis`, `audio_b64`, `transcript`, and
 `ai_notice`; audio is an MP3 encoded as Base64 when voice is selected.
+If speech synthesis fails or returns no audio, the endpoint still returns the
+generated text, records usage, and leaves `audio_b64` null. The server logs a
+sanitized error type and status for diagnosis.
+
+Use a stock voice that your ElevenLabs plan permits through the API. Community
+Voice Library voices require a paid plan for API use, even if you can preview
+them on the website. A `402` response indicates a plan restriction; changing
+API keys does not remove it. Check your account's available built-in voices.
 
 ## Configuration
 
