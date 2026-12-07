@@ -41,10 +41,10 @@ test('voice screen starts idle and never asks for microphone access during rende
   assert.match(html, /00:00/);
   assert.match(html, /Back to Chat/);
 });
-test('preferences render real conversation history and both setting switches', async () => {
+test('preferences render real conversation history and consent controls', async () => {
   const html = await render('components/Conversations.jsx', { chats: [{ id: '1', personaKey: 'friend', updatedAt: Date.now(), messages: [{ from: 'me', text: 'A hard day' }] }], preferences: { voiceReplies: false, remember: true, speed: '1.15' }, onPreferences: noop, onOpen: noop, onNew: noop, onManage: noop });
   assert.match(html, /A hard day/);
   assert.match(html, /Manage Memory/);
-  assert.equal((html.match(/role="switch"/g) || []).length, 2);
+  assert.equal((html.match(/role="switch"/g) || []).length, 3);
   assert.match(html, /value="1.15" selected/);
 });

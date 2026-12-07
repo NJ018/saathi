@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import chat, personas
+from app.api import chat, memories, personas
 from app.config import settings
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI):
         raise ValueError("DATABASE_URL must use SQLite or PostgreSQL")
       await saver.setup()
       app.state.graph= build_graph(checkpointer=saver)
+      app.state.ephemeral_graph = build_graph()
       yield
   finally:
     await engine.dispose()
@@ -76,6 +77,7 @@ app.add_middleware(
 
 app.include_router(chat.router)
 app.include_router(personas.router)
+app.include_router(memories.router)
 
 @app.get("/health")
 def health():

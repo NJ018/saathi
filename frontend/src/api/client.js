@@ -29,3 +29,12 @@ export async function sendVoice(blob, fields){
   }
   return handle(await fetch(`${API}/chat/voice`,{method: "POST",body: form}));
 }
+
+export async function getMemories(userId, persona) {
+  return handle(await fetch(`${API}/memories?user_id=${encodeURIComponent(userId)}&persona=${encodeURIComponent(persona)}`));
+}
+
+export async function forgetMemory(userId, persona, memoryId) {
+  const path = memoryId ? `/memories/${encodeURIComponent(memoryId)}` : "/memories";
+  return handle(await fetch(`${API}${path}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_id: userId, persona }) }));
+}

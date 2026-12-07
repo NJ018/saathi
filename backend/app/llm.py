@@ -6,7 +6,11 @@ from app.config import settings
 
 @lru_cache
 def chat_model()-> ChatGroq:
-  return ChatGroq(model=settings.chat_model, api_key=settings.groq_api_key, temperature=0.8)
+  options = {}
+  if settings.chat_model.startswith("openai/gpt-oss-"):
+    options = {"reasoning_effort": "low", "model_kwargs": {"include_reasoning": False}}
+  return ChatGroq(model=settings.chat_model, api_key=settings.groq_api_key,
+                  temperature=0.8, max_tokens=settings.max_turn_output_tokens, **options)
 
 @lru_cache
 def judge_model()-> ChatGroq:

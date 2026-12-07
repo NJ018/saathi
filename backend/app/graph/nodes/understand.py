@@ -1,51 +1,31 @@
-import logging
+"""Validated internal assessment returned with the reply in the SAME model call."""
 from typing import Literal
 
-from groq import BadRequestError
-from langchain_core.exceptions import OutputParserException
-from langchain_core.messages import SystemMessage
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.graph.state import ChatState
-from app.llm import judge_model
-from app.personas.registry import load_prompt
+Strategy = Literal["question", "restatement", "reflection", "self_disclosure", "affirmation", "suggestion", "information", "other"]
+Emotion = Literal["sadness", "happiness", "anger", "frustration", "loneliness", "anxiety", "excitement", "disappointment", "confusion", "neutral", "mixed"]
+Intent = Literal["venting", "advice", "comfort", "motivation", "casual", "reassurance", "celebration", "information"]
 
-logger = logging.getLogger(__name__)
 
-# strategy labels from the ESConv dataset (Liu et al., 2021)
-Strategy = Literal[
-  "question",
-  "restatement",
-  "reflection",
-  "self_disclosure",
-  "affirmation",
-  "suggestion",
-  "information",
-  "other",
-]
+class MemoryCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["preference", "goal", "event"]
+    quote: str = Field(min_length=4, max_length=200, description="Exact, short quote from the latest user message only. No inference.")
+
 
 class Understanding(BaseModel):
-  emotion: str= Field(description="main emotion, one or two words")
-  topic: str= Field(description="what it is about, e.g. exams, family, breakup")
-  strategy: Strategy
-  
-def understand(state: ChatState)->dict:
-  recent= state["messages"][-8:]
-  try:
-    result= judge_model().with_structured_output(
-      Understanding, method="json_schema", strict=True
-    ).invoke(
-      [SystemMessage(load_prompt("understand")),*recent]
-    )
-  except BadRequestError as error:
-    body = error.body if isinstance(error.body, dict) else {}
-    detail = body.get("error", body)
-    code = detail.get("code") if isinstance(detail, dict) else None
-    if code not in {"tool_use_failed", "json_validate_failed"}:
-      raise
-    logger.warning("Understanding output rejected; using neutral context (code=%s)", code)
-    return {"emotion": "unclear", "topic": "unclear", "strategy": "question"}
-  except (OutputParserException, ValidationError):
-    logger.warning("Understanding output could not be parsed; using neutral context")
-    return {"emotion": "unclear", "topic": "unclear", "strategy": "question"}
-  return result.model_dump()
+    model_config = ConfigDict(extra="forbid")
+    emotion: Emotion = "neutral"
+    intensity: float = Field(default=0.3, ge=0, le=1)
+    confidence: float = Field(default=0.5, ge=0, le=1)
+    intent: Intent = "casual"
+    language: Literal["english", "hindi", "hinglish", "other"] = "english"
+    topic: str = Field(default="unclear", max_length=100)
+    strategy: Strategy = "other"
+
+
+class CompanionTurn(Understanding):
+    crisis: bool
+    reply: str = Field(min_length=1, max_length=2400)
+    memories: list[MemoryCandidate] = Field(default_factory=list, max_length=2)

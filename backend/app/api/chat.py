@@ -1,7 +1,6 @@
 import base64
 import logging
 import time
-from uuid import uuid4
 
 import httpx
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
@@ -11,11 +10,13 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.db.models import UsageEvent
+from app.db.memory import retrieve, save_candidates
 from app.db.session import SessionLocal
 from app.graph.nodes.voice_decision import wants_voice_note
 from app.personas.registry import get_persona
 from app.voice.stt import transcribe
 from app.voice.tts import synthesize
+from app.voice.delivery import voice_profile
 
 router= APIRouter(prefix="/chat",tags=["chats"])
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ class ChatRequest(BaseModel):
   conversation_id: str = ""
   remember: bool = True
   voice_replies: bool = True
+  save_details: bool = False
   
 class ChatResponse(BaseModel):
   reply: str
@@ -64,9 +66,14 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   thread_id= f"{req.user_id}:{persona.key}"
   if req.conversation_id:
     thread_id += f":{req.conversation_id}"
-  if not req.remember:
-    thread_id += f":{uuid4()}"
-  state = await request.app.state.graph.ainvoke(
+  consent = req.remember and req.save_details
+  memories = []
+  if consent:
+    async with SessionLocal() as db:
+      memories = await retrieve(db, req.user_id, persona.key, req.message)
+      await db.commit()
+  graph = request.app.state.graph if req.remember else request.app.state.ephemeral_graph
+  state = await graph.ainvoke(
     {
       "messages": [HumanMessage(req.message)],
       "persona": persona.key,
@@ -78,6 +85,12 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
       "retries": 0,
       "send_as_voice": False,
       "voice_requested": wants_voice_note(req.message),
+      "memory_consent": consent,
+      "relevant_memories": memories,
+      "memory_candidates": [],
+      "generation_failed": False,
+      "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
+      "intent": "casual", "language": "english", "topic": "unclear", "crisis": False,
     },
     {"configurable": {"thread_id": thread_id}},
   )
@@ -86,9 +99,11 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   crisis= state.get("crisis",False)
   
   audio= None
-  if state.get("send_as_voice") and (req.voice_replies or state.get("voice_requested")):
+  if not crisis and state.get("send_as_voice") and (req.voice_replies or state.get("voice_requested")):
     try:
-      audio_bytes = await synthesize(reply, persona.voice_id)
+      delivery = voice_profile(persona.key, state.get("emotion", "neutral"),
+                               state.get("intensity", .3), state.get("confidence", .5))
+      audio_bytes = await synthesize(reply, persona.voice_id, delivery=delivery)
       if audio_bytes:
         audio = base64.b64encode(audio_bytes).decode("ascii")
     except (ElevenLabsAPIError, httpx.RequestError, TimeoutError) as error:
@@ -100,6 +115,8 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
       )
     
   async with SessionLocal() as db:
+    if consent and not crisis:
+      await save_candidates(db, req.user_id, persona.key, req.message, state.get("memory_candidates", []))
     db.add(UsageEvent(user_id=req.user_id, persona=persona.key,
                           message_chars=len(req.message), crisis=crisis))
     await db.commit()
@@ -128,6 +145,7 @@ async def chat_voice(
   conversation_id: str = Form(""),
   remember: bool = Form(True),
   voice_replies: bool = Form(True),
+  save_details: bool = Form(False),
 ):
   text = await transcribe(audio.filename or "note.webm", await audio.read())
   if not text:
@@ -135,7 +153,8 @@ async def chat_voice(
 
   req = ChatRequest(user_id=user_id, persona=persona, message=text,
                   user_name=user_name, persona_name=persona_name, is_adult=is_adult,
-                  conversation_id=conversation_id, remember=remember, voice_replies=voice_replies)
+                  conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
+                  save_details=save_details)
   response = await run_turn(request, req)
   response.transcript = text
   return response

@@ -23,6 +23,7 @@ let VoiceRecorder;
 let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
+let savedDetails = [];
 const personas = ['friend', 'sibling', 'parent', 'counsellor', 'partner'].map(key => ({ key, label: key, adults_only: key === 'partner' }));
 
 class FakeRecorder {
@@ -43,12 +44,20 @@ before(async () => {
   VoiceRecorder = (await server.ssrLoadModule('/src/components/VoiceRecorder.jsx')).default;
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
+    if (url.includes('/memories')) {
+      if (options?.method === 'DELETE') {
+        const id = url.split('/memories/')[1];
+        savedDetails = id ? savedDetails.filter(item => item.id !== id) : [];
+        return new Response(JSON.stringify({ ok: true }));
+      }
+      return new Response(JSON.stringify(savedDetails));
+    }
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); localStorage.clear(); requests = []; trackStops = 0; permissionDenied = false; });
+afterEach(() => { cleanup(); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; });
 after(async () => { await server?.close(); dom.window.close(); });
 
 async function enterChat() {
@@ -110,7 +119,7 @@ test('voice recording previews and sends a real Blob through the shared chat req
   await screen.findByText('Recording…');
   fireEvent.click(screen.getByRole('button', { name: 'Stop & preview' }));
   await screen.findByText('Ready to send');
-  assert.ok(screen.getByRole('button', { name: 'Play voice note' }));
+  assert.ok(await screen.findByRole('button', { name: 'Play voice note' }));
   assert.equal(trackStops, 1);
   fireEvent.click(screen.getByRole('button', { name: 'Send Recording' }));
   await screen.findByText('My recorded thought');
@@ -136,4 +145,23 @@ test('microphone denial is an actionable error and allows retrying', async () =>
   await screen.findByRole('alert');
   assert.match(screen.getByRole('alert').textContent, /Microphone access was denied/);
   assert.equal(screen.getByRole('button', { name: 'Start Recording' }).disabled, false);
+});
+
+test('saved details are opt-in and can be reviewed and forgotten', async () => {
+  savedDetails = [{ id: 'detail-1', kind: 'event', quote: 'My interview is on Friday' }];
+  render(React.createElement(App));
+  await enterChat();
+  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  const consent = screen.getByRole('switch', { name: /Save a few details/ });
+  assert.equal(consent.checked, false);
+  fireEvent.click(consent);
+  assert.equal(JSON.parse(localStorage.getItem('saathi_preferences')).saveDetails, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Manage Memory' }));
+  await screen.findByText('My interview is on Friday');
+  fireEvent.click(screen.getByRole('button', { name: 'Forget My interview is on Friday' }));
+  await screen.findByText('No saved details for this companion.');
+  assert.equal(savedDetails.length, 0);
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
+  assert.equal(JSON.parse(localStorage.getItem('saathi_preferences')).saveDetails, false);
 });

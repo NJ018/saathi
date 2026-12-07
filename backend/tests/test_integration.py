@@ -7,6 +7,8 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import inspect, text
 
+from tests.conftest import turn_message
+
 from app.api import chat
 from app import main
 from app.db.models import Base, UsageEvent
@@ -40,6 +42,7 @@ def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models
         first = client.post("/chat", json=PAYLOAD)
         assert first.status_code == 200
         assert first.json()["ai_notice"]
+        assert set(first.json()) == {"reply", "crisis", "audio_b64", "transcript", "ai_notice"}
 
     # Re-enter lifespan: reopen the on-disk checkpoint with a newly compiled graph.
     with local_client() as client:
@@ -57,8 +60,9 @@ def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models
 
 
 def test_new_turn_resets_retries_and_does_not_leak_history(local_client, fake_models):
-    fake_models["checker"].invoke.side_effect = [
-        AIMessage("FAIL: first draft"), AIMessage("PASS"), AIMessage("PASS"), AIMessage("PASS"),
+    fake_models["chat"].invoke.side_effect = [
+        turn_message("You only need me."), turn_message("That was a difficult day. Take your time."),
+        turn_message("A fresh turn can go at your pace."), turn_message("Hey, good to see you."),
     ]
     with local_client() as client:
         assert client.post("/chat", json=PAYLOAD).status_code == 200
@@ -114,6 +118,7 @@ def test_disabling_occasional_voice_keeps_explicit_requests(local_client, fake_m
         assert normal.status_code == 200
         assert normal.json()["audio_b64"] is None
         synthesize.assert_not_awaited()
+        fake_models["chat"].invoke.return_value = turn_message("Hey, a little company for your day.", intent="casual", strategy="other")
         requested = client.post("/chat", json={**PAYLOAD, "voice_replies": False, "message": "Send me a voice note"})
         assert requested.status_code == 200
         assert base64.b64decode(requested.json()["audio_b64"]) == b"voice-audio"
@@ -136,7 +141,7 @@ def test_requested_voice_is_returned_without_random_selection_and_resets_next_tu
 ):
     synthesize = AsyncMock(return_value=b"requested-voice-audio")
     monkeypatch.setattr(chat, "synthesize", synthesize)
-    fake_models["chat"].invoke.return_value = AIMessage("I'm here.")
+    fake_models["chat"].invoke.return_value = turn_message("I'm here.")
     with local_client() as client:
         requested = client.post("/chat", json={**PAYLOAD, "message": "I want voice note"})
         assert requested.status_code == 200

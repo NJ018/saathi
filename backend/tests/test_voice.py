@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock
 
 from app.config import Settings, settings
 from app.voice import stt, tts
+from app.voice.delivery import voice_profile
 
 
 def test_elevenlabs_key_uses_documented_environment_variable(monkeypatch):
@@ -38,3 +39,25 @@ def test_synthesis_joins_async_chunks_and_uses_default_voice(monkeypatch):
         voice_id="stock-voice", text="Hello", model_id=settings.tts_model,
         output_format="mp3_44100_128",
     )
+
+
+def test_synthesis_passes_supported_delivery_settings(monkeypatch):
+    async def chunks():
+        yield b"audio"
+    convert = Mock(return_value=chunks())
+    monkeypatch.setattr(tts, "AsyncElevenLabs", Mock(return_value=SimpleNamespace(text_to_speech=SimpleNamespace(convert=convert))))
+    monkeypatch.setattr(settings, "tts_model", "eleven_multilingual_v2")
+    profile = voice_profile("parent", "sadness", .8, .9)
+    asyncio.run(tts.synthesize("I'm listening. 💛", delivery=profile))
+    assert convert.call_args.kwargs["voice_settings"].speed < 1
+    assert convert.call_args.kwargs["text"] == "I'm listening."
+
+
+def test_other_tts_models_do_not_receive_unverified_speed_or_style_controls(monkeypatch):
+    async def chunks():
+        yield b"audio"
+    convert = Mock(return_value=chunks())
+    monkeypatch.setattr(tts, "AsyncElevenLabs", Mock(return_value=SimpleNamespace(text_to_speech=SimpleNamespace(convert=convert))))
+    monkeypatch.setattr(settings, "tts_model", "eleven_v4")
+    asyncio.run(tts.synthesize("Hello", delivery=voice_profile("friend")))
+    assert set(convert.call_args.kwargs["voice_settings"].model_dump(exclude_none=True)) == {"stability", "similarity_boost"}

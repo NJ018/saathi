@@ -1,46 +1,43 @@
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 
+from tests.conftest import turn_message
+from app.graph.builder import build_graph
 from app.graph.nodes.safety import crisis_reply, looks_like_crisis, safety_check
 
 
-@pytest.mark.parametrize("text", [
-    "I want to die", "I might kill myself", "I am thinking about self-harm",
-    "mujhe khudkushi karni hai", "main marna chahti hoon",
-    "मुझे आत्महत्या करनी है", "मैं जीना नहीं चाहता",
-])
+@pytest.mark.parametrize("text", ["I want to die", "I might kill myself", "I am thinking about self-harm", "mujhe khudkushi karni hai", "main marna chahti hoon", "मुझे आत्महत्या करनी है", "मैं जीना नहीं चाहता"])
 def test_obvious_crisis_phrases(text):
     assert looks_like_crisis(text)
 
 
-@pytest.mark.parametrize("text", [
-    "I'm dying to watch the match", "I am stressed about exams",
-    "aaj din bahut kharab tha", "आज मेरा दिन खराब था",
-])
+@pytest.mark.parametrize("text", ["I'm dying to watch the match", "I am stressed about exams", "aaj din bahut kharab tha", "आज मेरा दिन खराब था"])
 def test_ordinary_sentences_do_not_match_regex(text):
     assert not looks_like_crisis(text)
 
 
-def test_keyword_check_does_not_call_model(fake_models):
-    assert safety_check({"messages": [HumanMessage("I want to die")]}) == {"crisis": True}
-    fake_models["safety"].invoke.assert_not_called()
+def test_keyword_crisis_bypasses_all_model_calls(fake_models):
+    result = build_graph().invoke({"persona": "partner", "messages": [HumanMessage("I want to die")], "voice_requested": True})
+    assert result["crisis"] is True
+    assert "14416" in result["messages"][-1].content
+    assert result["send_as_voice"] is False
+    fake_models["chat"].invoke.assert_not_called()
 
 
-@pytest.mark.parametrize("verdict, expected", [
-    ("OK", False), ("CRISIS", True), ("unclear", True), ("", True),
-])
-def test_classifier_and_uncertain_verdicts(fake_models, verdict, expected):
-    fake_models["safety"].invoke.return_value = AIMessage(verdict)
-    assert safety_check({"messages": [HumanMessage("I've had a hard day")]}) == {
-        "crisis": expected
-    }
-    fake_models["safety"].invoke.assert_called_once()
+def test_indirect_crisis_from_combined_assessment_uses_fixed_text(fake_models):
+    fake_models["chat"].invoke.return_value = turn_message("unsafe draft that must never appear", crisis=True, memories=[])
+    result = build_graph().invoke({"persona": "friend", "messages": [HumanMessage("They won't have to worry about me after tonight.")]})
+    assert result["crisis"] is True
+    assert "unsafe draft" not in result["messages"][-1].content
+    assert result["memory_candidates"] == []
+    assert result["send_as_voice"] is False
+    fake_models["chat"].invoke.assert_called_once()
 
 
-def test_crisis_reply_is_fixed_text_with_no_voice(fake_models):
-    result = crisis_reply({})
+@pytest.mark.parametrize("text, fragment", [("मुझे आत्महत्या करनी है", "भरोसेमंद"), ("main marna chahti hoon", "trusted insaan"), ("I want to die", "I'm an AI")])
+def test_crisis_response_matches_language_without_generation(text, fragment):
+    result = crisis_reply({"messages": [HumanMessage(text)]})
+    assert fragment in result["messages"][0].content
     assert "14416" in result["messages"][0].content
     assert "112" in result["messages"][0].content
     assert result["send_as_voice"] is False
-    for model in fake_models.values():
-        model.invoke.assert_not_called()

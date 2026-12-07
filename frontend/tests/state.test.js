@@ -11,8 +11,8 @@ test('corrupted or unavailable storage does not prevent startup', () => {
   assert.equal(writeStored('name', 'value', denied), false);
 });
 test('preferences validate stored values and preserve explicit opt-outs', () => {
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, speed: '1.15' }) })), { voiceReplies: false, remember: false, speed: '1.15' });
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9' }) })), { voiceReplies: true, remember: true, speed: '1' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: false, speed: '1.15' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9' }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1' });
 });
 test('invalid conversation records are discarded', () => {
   const records = [{ id: 'valid', personaKey: 'friend', messages: [{ from: 'me', text: 'Hello' }, null, { from: 'other', text: 'invalid' }] }, { id: 'bad', personaKey: 'unknown', messages: [] }];

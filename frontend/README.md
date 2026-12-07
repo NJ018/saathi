@@ -34,3 +34,10 @@ history search and reopening, local persistence, profiles, preferences, voice
 upload, recording preview and cancellation, microphone denial, and API errors.
 Microphone and API responses are simulated; tests never use your microphone or
 call paid providers.
+
+Saved details are a separate, default-off opt-in under Preferences. This lets the
+same companion recall approved non-sensitive preferences, goals and events in a
+new chat. Manage Memory lists and forgets those server-side records individually
+or all at once. Turning conversation memory off also disables their use. Local
+chat history and historical server checkpoints are separate and are not deleted
+by forgetting a saved detail.

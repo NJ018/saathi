@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -19,7 +20,14 @@ class Settings(BaseSettings):
   
   late_hour: str= "4 AM"
   session_limit: str= "120 minutes"
-  max_checker_retries: int= 2
+  max_checker_retries: int = Field(default=1, ge=0, le=3)
+  history_message_limit: int = Field(default=12, ge=2, le=40)
+  history_char_budget: int = Field(default=12000, ge=1000, le=32000)
+  max_turn_output_tokens: int = Field(default=1600, ge=512, le=4096)
+  conversation_timezone: str = "Asia/Kolkata"
+  memory_max_items: int = Field(default=20, ge=1, le=100)
+  memory_context_items: int = Field(default=4, ge=1, le=8)
+  memory_ttl_days: int = Field(default=90, ge=1, le=365)
   ai_notice_every_hours: int= 3
   helpline: str= "Tele-MANAS at 14416 (free, 24/7, Hindi and other languages)"
   

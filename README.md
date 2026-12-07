@@ -84,3 +84,18 @@ microphone permission and localhost or HTTPS.
 The [build guide](guide.md) describes the implementation stages. The
 [evaluation plan](backend/eval/README.md) covers later model-quality evaluation;
 those evaluation datasets and runners have not been built yet.
+
+## Conversation quality and memory
+
+The companion now combines emotional context and reply generation into one
+normal model request, with distinct persona prompts and English/Hindi/Hinglish
+examples. Emotions are tentative estimates; venting and advice requests receive
+different strategies. Local review checks repetition, generic reassurance and
+explicit boundary violations. Voice delivery varies conservatively with persona
+and context. No new API provider or paid infrastructure was added.
+
+Cross-chat saved details are optional and off by default. Enable **Save a few
+details across chats** under Preferences, and use Manage Memory to review or
+forget them. Memory-off turns use a graph without checkpoints. See the
+[architecture review](backend/docs/conversation-design.md) and
+[backend configuration](backend/README.md) for retention, consent and limits.

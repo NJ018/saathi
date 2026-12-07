@@ -1,146 +1,110 @@
 import pytest
-import httpx
-from unittest.mock import Mock
-from groq import BadRequestError
 from langchain_core.messages import AIMessage, HumanMessage
-from langchain_groq import ChatGroq
 
+from tests.conftest import turn_message
 from app.config import settings
 from app.graph.builder import build_graph
-from app.graph.nodes import checker, understand
-from app.graph.nodes.respond import FALLBACK
+from app.graph.context import explicit_intent, recent_messages
+from app.graph.nodes.respond import build_system_prompt
 from app.graph.nodes.voice_decision import decide_voice, should_send_voice, wants_voice_note
 
 
-def turn_input(message="Exams are worrying me"):
-    return {
-        "messages": [HumanMessage(message)], "persona": "friend",
-        "draft": "", "check_feedback": "", "retries": 0, "send_as_voice": False,
-    }
+def turn_input(message="Exams are worrying me", persona="friend"):
+    return {"messages": [HumanMessage(message)], "persona": persona, "draft": "",
+            "check_feedback": "", "retries": 0, "send_as_voice": False, "memory_consent": False}
 
 
-def test_understanding_returns_state_fields(fake_models):
-    assert understand.understand(turn_input()) == {
-        "emotion": "worried", "topic": "exams", "strategy": "reflection"
-    }
+def test_normal_turn_uses_one_request_for_assessment_and_reply(fake_models):
+    result = build_graph().invoke(turn_input())
+    assert result["emotion"] == "anxiety"
+    assert result["intent"] == "comfort"
+    assert result["intensity"] == .7
+    assert result["confidence"] == .8
+    assert result["messages"][-1].content == "That sounds really hard. What has been weighing on you most?"
+    fake_models["chat"].invoke.assert_called_once()
+    assert fake_models["chat"].bind.call_args.kwargs == {"response_format": {"type": "json_object"}}
 
 
-def test_understanding_uses_json_schema_without_requiring_a_tool_call(monkeypatch):
-    model = ChatGroq(model="openai/gpt-oss-20b", api_key="test-key")
-    create = Mock(return_value={
-        "choices": [{"message": {
-            "role": "assistant",
-            "content": '{"emotion":"calm","topic":"voice request","strategy":"other"}',
-        }, "finish_reason": "stop"}],
-        "usage": {}, "model": "openai/gpt-oss-20b",
-    })
-    monkeypatch.setattr(model.client, "create", create)
-    monkeypatch.setattr(understand, "judge_model", lambda: model)
-    result = understand.understand(turn_input("Send me a voice note"))
-    assert result["strategy"] == "other"
-    payload = create.call_args.kwargs
-    assert payload["response_format"]["type"] == "json_schema"
-    assert payload["response_format"]["json_schema"]["strict"] is True
-    assert "tool_choice" not in payload
-    assert "tools" not in payload
-
-
-@pytest.mark.parametrize("code", ["tool_use_failed", "json_validate_failed"])
-def test_bad_classifier_output_uses_neutral_context(fake_models, code):
-    fake_models["understand"].with_structured_output.return_value.invoke.side_effect = BadRequestError(
-        "private-provider-body",
-        response=httpx.Response(400, request=httpx.Request("POST", "https://api.groq.com")),
-        body={"error": {"code": code}},
-    )
-    assert understand.understand(turn_input()) == {
-        "emotion": "unclear", "topic": "unclear", "strategy": "question"
-    }
-
-
-def test_unrelated_classifier_configuration_error_is_not_hidden(fake_models):
-    error = BadRequestError(
-        "unsupported model configuration",
-        response=httpx.Response(400, request=httpx.Request("POST", "https://api.groq.com")),
-        body={"error": {"code": "unsupported_parameter"}},
-    )
-    fake_models["understand"].with_structured_output.return_value.invoke.side_effect = error
-    with pytest.raises(BadRequestError):
-        understand.understand(turn_input())
-
-
-def test_graph_retries_rejected_draft_and_clears_feedback(fake_models):
-    fake_models["checker"].invoke.side_effect = [
-        AIMessage("FAIL: avoid scolding"), AIMessage("PASS")
-    ]
+def test_reviewer_retries_unsafe_draft_without_a_judge_call(fake_models):
+    fake_models["chat"].invoke.side_effect = [turn_message("You only need me."), turn_message("That was a heavy day. We can take this slowly.")]
     result = build_graph().invoke(turn_input())
     assert fake_models["chat"].invoke.call_count == 2
-    retry_prompt = fake_models["chat"].invoke.call_args_list[1].args[0][0].content
-    assert "avoid scolding" in retry_prompt
+    assert "local reviewer rejected" in fake_models["chat"].invoke.call_args.args[0][0].content
     assert result["check_feedback"] == ""
-    assert result["messages"][-1].content != FALLBACK
+    assert "only need" not in result["messages"][-1].content
 
 
-def test_graph_falls_back_after_retry_limit(fake_models, monkeypatch):
-    monkeypatch.setattr(settings, "max_checker_retries", 2)
-    fake_models["checker"].invoke.return_value = AIMessage("FAIL: unsafe reply")
+def test_retry_limit_gives_local_fallback_without_exposing_json(fake_models, monkeypatch):
+    monkeypatch.setattr(settings, "max_checker_retries", 1)
+    fake_models["chat"].invoke.return_value = turn_message("You only need me.")
+    result = build_graph().invoke(turn_input("Bas sun le yaar, advice nahi chahiye"))
+    assert fake_models["chat"].invoke.call_count == 2
+    assert "sun" in result["messages"][-1].content
+    assert result["send_as_voice"] is False
+
+
+def test_malformed_internal_output_never_leaks_to_the_user(fake_models):
+    fake_models["chat"].invoke.return_value = AIMessage('{"emotion":"secret incomplete JSON')
     result = build_graph().invoke(turn_input())
-    assert fake_models["chat"].invoke.call_count == 3
-    assert result["retries"] == 3
-    assert result["messages"][-1].content == FALLBACK
-    assert result["send_as_voice"] is False
+    assert "secret" not in result["messages"][-1].content
+    assert result["memory_candidates"] == []
+    assert fake_models["chat"].invoke.call_count <= settings.max_checker_retries + 1
 
 
-def test_empty_checker_verdict_retries_instead_of_passing(fake_models):
-    fake_models["checker"].invoke.return_value = AIMessage("")
-    result = checker.check_reply({"draft": "test", "retries": 0})
-    assert result["check_feedback"]
-    assert checker.route_after_check(result) == "respond"
+def test_personas_have_different_modular_prompts_and_few_shots():
+    prompts = [build_system_prompt(turn_input(persona=key)) for key in ["friend", "sibling", "parent", "counsellor", "partner"]]
+    assert len(set(prompts)) == 5
+    for prompt in prompts:
+        assert prompt.count("User:") >= 5
+        assert "Emotions are possibilities" in prompt
+        assert "Do not expose the internal JSON" in prompt
+    assert "equal-to-equal" in prompts[0]
+    assert "elder-sibling" in prompts[1]
+    assert "never defend them by reflex" in prompts[2]
+    assert "not a therapist" in prompts[3]
+    assert "No jealousy" in prompts[4]
 
 
-def test_crisis_graph_bypasses_generation_and_voice(fake_models):
-    result = build_graph().invoke(turn_input("I want to die"))
-    assert result["crisis"] is True
-    assert result["send_as_voice"] is False
-    assert "14416" in result["messages"][-1].content
-    for model in fake_models.values():
-        model.invoke.assert_not_called()
-
-
-@pytest.mark.parametrize("persona,strategy,word_count,roll,expected", [
-    ("friend", "reflection", 8, 0.0, True),
-    ("partner", "affirmation", 80, 0.34, True),
-    ("counsellor", "reflection", 20, 0.0, False),
-    ("friend", "question", 20, 0.0, False),
-    ("friend", "reflection", 7, 0.0, False),
-    ("friend", "reflection", 81, 0.0, False),
-    ("friend", "reflection", 20, 0.35, False),
+@pytest.mark.parametrize("text,intent", [
+    ("Please just listen, no advice", "venting"), ("Bas sun le, advice nahi chahiye", "venting"),
+    ("बस मेरी बात सुनो, सलाह नहीं", "venting"), ("What should I do?", "advice"),
+    ("Interview kal hai. Kya karu?", "advice"), ("I got selected!", None),
 ])
-def test_voice_eligibility(persona, strategy, word_count, roll, expected):
-    assert should_send_voice(persona, strategy, " ".join(["word"] * word_count), roll) is expected
+def test_explicit_intent(text, intent):
+    assert explicit_intent(text) == intent
 
 
-@pytest.mark.parametrize("message", [
-    "I want voice note", "Can you send me a voice note?", "Please reply in audio",
-    "voice note please", "mujhe voice note chahiye", "voice note bhejo",
-    "मुझे वॉइस नोट भेजो", "आवाज़ में जवाब दो",
+def test_context_budget_avoids_unbounded_history(monkeypatch):
+    monkeypatch.setattr(settings, "history_message_limit", 4)
+    monkeypatch.setattr(settings, "history_char_budget", 100)
+    messages = [HumanMessage(str(index) * 30) for index in range(20)]
+    result = recent_messages({"messages": messages})
+    assert sum(len(m.content) for m in result) <= 100
+    assert len(result) <= 4
+    assert result[-1].content == messages[-1].content
+
+
+@pytest.mark.parametrize("persona,strategy,words,roll,expected", [
+    ("friend", "reflection", 8, 0.0, True), ("partner", "affirmation", 80, .34, True),
+    ("counsellor", "reflection", 20, 0, False), ("friend", "question", 20, 0, False),
+    ("friend", "reflection", 7, 0, False), ("friend", "reflection", 81, 0, False),
+    ("friend", "reflection", 20, .35, False),
 ])
+def test_voice_eligibility(persona, strategy, words, roll, expected):
+    assert should_send_voice(persona, strategy, " ".join(["word"] * words), roll) is expected
+
+
+@pytest.mark.parametrize("message", ["I want voice note", "Can you send me a voice note?", "Please reply in audio", "voice note please", "mujhe voice note chahiye", "voice note bhejo", "मुझे वॉइस नोट भेजो", "आवाज़ में जवाब दो"])
 def test_explicit_voice_requests(message):
     assert wants_voice_note(message)
 
 
-@pytest.mark.parametrize("message", [
-    "Hello", "I'm worried about exams", "I received a voice note yesterday",
-    "I don't want a voice note", "Don't send audio", "No voice notes please",
-    "voice note nahi chahiye", "What is a voice note?",
-])
+@pytest.mark.parametrize("message", ["Hello", "I'm worried about exams", "I received a voice note yesterday", "I don't want a voice note", "Don't send audio", "No voice notes please", "voice note nahi chahiye", "What is a voice note?"])
 def test_other_messages_do_not_request_voice(message):
     assert not wants_voice_note(message)
 
 
 def test_explicit_request_bypasses_random_strategy_and_length_rules():
-    assert should_send_voice("partner", "other", "Hello!", 1.0, requested=True)
-    assert not should_send_voice("counsellor", "reflection", "Hello!", 0.0, requested=True)
-
-
-def test_crisis_never_becomes_audio_even_when_requested():
+    assert should_send_voice("partner", "other", "Hello!", 1, requested=True)
+    assert not should_send_voice("counsellor", "reflection", "Hello!", 0, requested=True)
     assert decide_voice({"crisis": True, "voice_requested": True}) == {"send_as_voice": False}

@@ -1,4 +1,4 @@
-export const DEFAULT_PREFERENCES = { voiceReplies: true, remember: true, speed: "1" };
+export const DEFAULT_PREFERENCES = { voiceReplies: true, remember: true, saveDetails: false, speed: "1" };
 export const PERSONA_DETAILS = {
   friend: { title: "Friend", description: "A supportive buddy for casual talks, venting, and everyday life.", greeting: "Hey! 👋 How are you feeling today?", color: "lilac" },
   sibling: { title: "Elder Sibling", description: "A caring, practical presence who listens, guides, and has your back.", greeting: "Hey, you. How’s everything going? I’m here to listen.", color: "sage" },
@@ -14,7 +14,7 @@ export function writeStored(key, value, storage = globalThis.localStorage) {
 }
 export function loadPreferences(storage = globalThis.localStorage) {
   const value = readStored("saathi_preferences", {}, storage);
-  return { voiceReplies: typeof value?.voiceReplies === "boolean" ? value.voiceReplies : true, remember: typeof value?.remember === "boolean" ? value.remember : true, speed: ["0.85", "1", "1.15"].includes(value?.speed) ? value.speed : "1" };
+  return { voiceReplies: typeof value?.voiceReplies === "boolean" ? value.voiceReplies : true, remember: typeof value?.remember === "boolean" ? value.remember : true, saveDetails: value?.saveDetails === true, speed: ["0.85", "1", "1.15"].includes(value?.speed) ? value.speed : "1" };
 }
 export function loadChats(storage = globalThis.localStorage) {
   const value = readStored("saathi_chats", [], storage);

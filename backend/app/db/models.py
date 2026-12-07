@@ -31,3 +31,15 @@ class UsageEvent(Base):
   crisis: Mapped[bool] = mapped_column(Boolean, default=False)
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+class SavedMemory(Base):
+  __tablename__ = "saved_memories"
+
+  id: Mapped[str] = mapped_column(String, primary_key=True)
+  user_id: Mapped[str] = mapped_column(String, index=True)
+  persona: Mapped[str] = mapped_column(String, index=True)
+  kind: Mapped[str] = mapped_column(String)
+  content: Mapped[str] = mapped_column(String(200))
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+

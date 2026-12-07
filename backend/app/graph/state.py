@@ -21,3 +21,11 @@ class ChatState(TypedDict,total=False):
   
   send_as_voice: bool
   voice_requested: bool
+  intensity: float
+  confidence: float
+  intent: str
+  language: str
+  memory_consent: bool
+  relevant_memories: list[dict]
+  memory_candidates: list[dict]
+  generation_failed: bool

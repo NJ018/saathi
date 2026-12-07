@@ -20,7 +20,7 @@ def test_groq_failures_are_readable_and_include_cors(
     local_client, fake_models, upstream_status, expected_status, expected_message
 ):
     request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
-    fake_models["safety"].invoke.side_effect = APIStatusError(
+    fake_models["chat"].invoke.side_effect = APIStatusError(
         "private-provider-body", response=httpx.Response(upstream_status, request=request),
         body={"secret": "private-provider-body"},
     )
@@ -36,7 +36,7 @@ def test_groq_failures_are_readable_and_include_cors(
 
 
 def test_groq_connection_failure_is_readable(local_client, fake_models):
-    fake_models["safety"].invoke.side_effect = APIConnectionError(
+    fake_models["chat"].invoke.side_effect = APIConnectionError(
         request=httpx.Request("POST", "https://api.groq.com")
     )
     with local_client() as client:
@@ -66,7 +66,7 @@ def test_voice_failure_returns_text_and_logs_usage(local_client, fake_models, mo
 
         assert client.portal.call(event_count) == 1
     assert response.status_code == 200
-    assert response.json()["reply"] == fake_models["chat"].invoke.return_value.content
+    assert response.json()["reply"] == "That sounds really hard. What has been weighing on you most?"
     assert response.json()["audio_b64"] is None
     assert response.json()["ai_notice"]
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
