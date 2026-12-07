@@ -28,10 +28,17 @@ export function Icon({ name, size = 20, ...props }) {
 export function Brand({ onClick }) {
   return <button className="brand" onClick={onClick} aria-label="Saathi home"><svg width="37" height="35" viewBox="0 0 40 36" aria-hidden="true"><path fill="#8b9662" d="M19 29C3 31 0 20 2 18c11-2 18 3 17 11Z"/><path fill="#adb17e" d="M21 29C12 16 19 3 29 1c4 12-1 23-8 28Z"/><path fill="#697748" d="M21 29C21 17 29 8 38 7c-1 12-8 19-17 22Z"/><path stroke="#78814e" fill="none" d="M15 32 29 12"/></svg><span>Saathi</span></button>;
 }
-const crops = { friend: [878, 171, 139, 109], sibling: [1034, 171, 139, 109], parent: [1188, 171, 139, 109], counsellor: [1343, 171, 139, 109], partner: [1517, 190, 105, 83] };
+const portraitImages = {
+  friend: "friend.jpg",
+  sibling: "elder-sibling.jpg",
+  parent: "parent.jpg",
+  counsellor: "counsellor.jpg",
+  partner: "partner.jpg",
+};
+
 export function Portrait({ persona, className = "" }) {
-  const [x, y, width, height] = crops[persona] || crops.friend;
-  return <svg className={`portrait ${className}`} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><image href="/images/saathi-reference.png" x={-x} y={-y} width="1672" height="941" /></svg>;
+  const image = portraitImages[persona] || portraitImages.friend;
+  return <img className={`portrait ${className}`} src={`${import.meta.env.BASE_URL}images/personas/${image}`} alt="" decoding="async" />;
 }
 export function Waveform({ animated = false, large = false }) {
   if (large) return <svg className={`large-wave ${animated ? "is-active" : ""}`} viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70C60 72 72 20 132 53S202 125 262 62 320 6 380 57 438 113 498 78 560 65 600 70C550 77 524 109 476 103S399 34 347 77 280 126 225 85 167 28 110 68 49 76 0 70"/><path d="M0 70C90 75 100 102 160 68S230 14 287 63 360 127 424 77 520 48 600 70C520 78 508 100 453 77S383 21 327 65 268 113 213 77 135 35 81 67 30 74 0 70"/><path d="M0 70C76 55 93 41 150 71S231 108 293 69 365 34 422 71 527 84 600 70C512 62 478 50 424 69S347 107 287 73 215 37 149 70 75 83 0 70"/></svg>;
