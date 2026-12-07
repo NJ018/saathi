@@ -1,6 +1,7 @@
 import base64
 import logging
 import time
+from uuid import uuid4
 
 import httpx
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
@@ -31,6 +32,9 @@ class ChatRequest(BaseModel):
   user_name: str=""
   persona_name: str=""
   is_adult: bool= False # TODO: take this from the users table once signup has an age check
+  conversation_id: str = ""
+  remember: bool = True
+  voice_replies: bool = True
   
 class ChatResponse(BaseModel):
   reply: str
@@ -58,6 +62,10 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
     raise HTTPException(403, "this persona is only for users 18 and older")
   
   thread_id= f"{req.user_id}:{persona.key}"
+  if req.conversation_id:
+    thread_id += f":{req.conversation_id}"
+  if not req.remember:
+    thread_id += f":{uuid4()}"
   state = await request.app.state.graph.ainvoke(
     {
       "messages": [HumanMessage(req.message)],
@@ -78,7 +86,7 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   crisis= state.get("crisis",False)
   
   audio= None
-  if state.get("send_as_voice"):
+  if state.get("send_as_voice") and (req.voice_replies or state.get("voice_requested")):
     try:
       audio_bytes = await synthesize(reply, persona.voice_id)
       if audio_bytes:
@@ -117,13 +125,17 @@ async def chat_voice(
   user_name: str = Form(""),
   persona_name: str = Form(""),
   is_adult: bool = Form(False),
+  conversation_id: str = Form(""),
+  remember: bool = Form(True),
+  voice_replies: bool = Form(True),
 ):
   text = await transcribe(audio.filename or "note.webm", await audio.read())
   if not text:
     raise HTTPException(400, "couldn't hear anything in that voice note")
 
   req = ChatRequest(user_id=user_id, persona=persona, message=text,
-                  user_name=user_name, persona_name=persona_name, is_adult=is_adult)
+                  user_name=user_name, persona_name=persona_name, is_adult=is_adult,
+                  conversation_id=conversation_id, remember=remember, voice_replies=voice_replies)
   response = await run_turn(request, req)
   response.transcript = text
   return response

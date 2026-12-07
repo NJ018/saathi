@@ -105,6 +105,32 @@ def test_empty_voice_transcript_is_rejected(local_client, fake_models, monkeypat
     fake_models["chat"].invoke.assert_not_called()
 
 
+def test_disabling_occasional_voice_keeps_explicit_requests(local_client, fake_models, monkeypatch):
+    synthesize = AsyncMock(return_value=b"voice-audio")
+    monkeypatch.setattr(chat, "synthesize", synthesize)
+    monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 0.0)
+    with local_client() as client:
+        normal = client.post("/chat", json={**PAYLOAD, "voice_replies": False})
+        assert normal.status_code == 200
+        assert normal.json()["audio_b64"] is None
+        synthesize.assert_not_awaited()
+        requested = client.post("/chat", json={**PAYLOAD, "voice_replies": False, "message": "Send me a voice note"})
+        assert requested.status_code == 200
+        assert base64.b64decode(requested.json()["audio_b64"]) == b"voice-audio"
+
+
+def test_memory_opt_out_and_new_conversations_do_not_reuse_context(local_client, fake_models):
+    with local_client() as client:
+        assert client.post("/chat", json={**PAYLOAD, "remember": False}).status_code == 200
+        assert client.post("/chat", json={**PAYLOAD, "remember": False, "message": "Second message"}).status_code == 200
+        messages = fake_models["chat"].invoke.call_args.args[0]
+        assert all(message.content != PAYLOAD["message"] for message in messages)
+        assert client.post("/chat", json={**PAYLOAD, "conversation_id": "one"}).status_code == 200
+        assert client.post("/chat", json={**PAYLOAD, "conversation_id": "two", "message": "Fresh conversation"}).status_code == 200
+        messages = fake_models["chat"].invoke.call_args.args[0]
+        assert all(message.content != PAYLOAD["message"] for message in messages)
+
+
 def test_requested_voice_is_returned_without_random_selection_and_resets_next_turn(
     local_client, fake_models, monkeypatch
 ):

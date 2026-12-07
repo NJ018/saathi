@@ -1,45 +1,8 @@
-import { useEffect, useState } from "react";
-import { getPersonas } from "../api/client.js";
-
-export default function PersonaPicker({onPick}){
-  const [personas, setPersonas]= useState([]);
-  const [isAdult, setIsAdult]= useState(false);
-  const [error, setError]= useState("");
-
-  useEffect(()=> {
-    getPersonas().then(setPersonas).catch((e)=> setError(e.message));
-  },[]);
-
-  return (
-    <div className="picker">
-      <h1>Who do you want to talk to?</h1>
-      <p className="muted">Everyone here is an AI. If you're not safe right now, call Tele-MANAS at 14416.</p>
-
-      {error && <p className="error">{error}</p>}
-
-      <div className="persona-grid">
-        {personas.map((p) => {
-          const locked = p.adults_only && !isAdult;
-          return(
-            <button
-            key={p.key}
-            disabled={locked}
-            onClick={() => onPick({persona: p, isAdult})}
-            >
-              {p.label}
-              {p.adults_only && <span className="tag">18+</span>}
-
-            </button>
-          );
-        })}
-      </div>
-      
-      
-      <label className="muted">
-        <input type="checkbox" checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} />
-        I am 18 or older
-      </label>
-
-    </div>
-  )
+import { SiteHeader } from "./Landing";
+import { Icon, Portrait } from "./Ui";
+import { PERSONA_DETAILS } from "../lib/state";
+export default function PersonaPicker({ personas, isAdult, onAdultChange, onPick, onNavigate, onProfile, loading, error, onRetry }) {
+  return <div className="marketing-page"><SiteHeader page="companions" onNavigate={onNavigate} onProfile={onProfile}/><main className="companions-main"><div className="page-intro"><span className="eyebrow">A DIFFERENT KIND OF COMPANY</span><h1>Who would you like to talk to?</h1><p>Choose a companion that feels right for you today. Each one offers a different<br className="desktop-break"/> kind of support, from a friendly chat to a more thoughtful perspective.</p></div>{loading && <p className="loading-state" role="status">Finding your companions…</p>}{error && <div className="error-banner" role="alert">{error} <button onClick={onRetry}>Try again</button></div>}<div className="persona-grid">{personas.map(persona => { const details = PERSONA_DETAILS[persona.key]; if (!details) return null; const locked = persona.adults_only && !isAdult;
+    return <article className={`persona-card ${details.color}`} key={persona.key}><div className="persona-art"><Portrait persona={persona.key}/>{persona.adults_only && <span className="age-badge">18+</span>}</div><div className="persona-card-content">{locked && <span className="card-lock"><Icon name="lock" size={17}/></span>}<h2>{details.title}</h2><p>{details.description}</p><button className="persona-chat-button" disabled={locked} onClick={() => onPick(persona)}>{locked ? "Locked" : "Chat Now"}{!locked && <Icon name="arrow" size={15}/>}</button></div></article>;
+  })}</div><label className="age-confirmation"><input type="checkbox" checked={isAdult} onChange={e => onAdultChange(e.target.checked)}/><span>I am 18 years or older, and I want to unlock the Partner companion.</span></label><div className="support-strip"><article><Icon name="bot" size={29}/><div><h2>AI Companion — Not a Human</h2><p>Saathi uses AI to generate supportive, thoughtful responses. It’s designed for companionship<br className="desktop-break"/> and general emotional support, not for professional advice or care.</p></div></article><article><Icon name="support" size={29}/><div><h2>Need Additional Support?</h2><p>If you’re going through a difficult time, you can also reach out to a<br className="desktop-break"/> trusted friend, family member, or a support resource in your area.</p></div></article></div></main><footer className="companion-footer">A conversation can be a good place to start. <Icon name="heart" size={15}/></footer></div>;
 }

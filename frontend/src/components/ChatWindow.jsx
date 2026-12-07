@@ -1,69 +1,11 @@
-import { useState } from "react";
-import { sendText, sendVoice } from "../api/client.js";
-import MessageBubble from "./MessageBubble.jsx";
-import VoiceRecorder from "./VoiceRecorder.jsx";
-
-export default function ChatWindow({ userId, persona, isAdult, onBack }) {
-  const [messages, setMessages] = useState([]);
+import { useEffect, useRef, useState } from "react";
+import MessageBubble from "./MessageBubble";
+import { Icon, Portrait } from "./Ui";
+import { PERSONA_DETAILS } from "../lib/state";
+export default function ChatWindow({ persona, messages, busy, typing, onSend, onVoice, onInfo, speed }) {
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const base = { user_id: userId, persona: persona.key, is_adult: isAdult };
-
-  function addBotReply(res) {
-    setMessages((prev) => [
-      ...prev,
-      ...(res.ai_notice ? [{ from: "system", text: res.ai_notice }] : []),
-      { from: "bot", text: res.reply, audio: res.audio_b64, crisis: res.crisis },
-    ]);
-  }
-
-  async function run(request, userBubble) {
-    setBusy(true);
-    if (userBubble) setMessages((prev) => [...prev, userBubble]);
-    try {
-      const res = await request();
-      if (res.transcript) {
-        setMessages((prev) => [...prev, { from: "me", text: res.transcript, voice: true }]);
-      }
-      addBotReply(res);
-    } catch (e) {
-      setMessages((prev) => [...prev, { from: "system", text: e.message }]);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function submit(e) {
-    e.preventDefault();
-    const text = input.trim();
-    if (!text || busy) return;
-    setInput("");
-    run(() => sendText({ ...base, message: text }), { from: "me", text });
-  }
-
-  return (
-    <div className="chat">
-      <header>
-        <button className="link" onClick={onBack}>←</button>
-        <strong>{persona.label}</strong>
-        <span className="muted">AI</span>
-      </header>
-
-      <div className="messages">
-        {messages.map((m, i) => <MessageBubble key={i} message={m} />)}
-        {busy && <p className="muted typing">typing…</p>}
-      </div>
-
-      <form onSubmit={submit}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message"
-        />
-        <VoiceRecorder disabled={busy} onRecorded={(blob) => run(() => sendVoice(blob, base))} />
-        <button disabled={busy || !input.trim()}>Send</button>
-      </form>
-    </div>
-  );
+  const bottom = useRef(null);
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, typing]);
+  function submit(event) { event.preventDefault(); if (!input.trim() || busy) return; onSend(input.trim()); setInput(""); }
+  return <main className="chat-screen"><header className="chat-header"><Portrait persona={persona.key}/><div><h1>{PERSONA_DETAILS[persona.key].title}</h1><p><i/>Here to listen <span>· AI companion</span></p></div><div className="chat-header-actions"><span className="private-label"><Icon name="leaf" size={14}/>Your little space</span><button className="icon-button" aria-label="About this companion" onClick={onInfo}><Icon name="info" size={20}/></button></div></header><div className="messages" role="log" aria-label="Conversation" aria-live="polite"><div className="conversation-date">Today</div>{messages.map(message => <MessageBubble key={message.id} message={message} persona={persona} speed={speed}/>)}{typing && <div className="message-row bot"><Portrait persona={persona.key} className="message-avatar"/><div className="typing-bubble" role="status" aria-label="Your companion is typing"><i/><i/><i/></div></div>}<div ref={bottom}/></div><div className="composer-area"><form className="composer" onSubmit={submit}><button type="button" className="icon-button add-voice" aria-label="Record a voice message" disabled={busy} onClick={onVoice}><Icon name="plus" size={22}/></button><label className="sr-only" htmlFor="chat-message">Your message</label><input id="chat-message" value={input} onChange={e => setInput(e.target.value)} placeholder="Type a message…" autoComplete="off" maxLength={12000}/><button type="button" className="icon-button mic-button" aria-label="Open voice recorder" disabled={busy} onClick={onVoice}><Icon name="mic" size={21}/></button><button className="send-button" aria-label="Send message" disabled={busy || !input.trim()}><Icon name="send" size={20}/></button></form><p className="composer-disclaimer">A thoughtful AI companion. Not a substitute for professional care.</p></div></main>;
 }

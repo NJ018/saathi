@@ -23,6 +23,10 @@ The API exposes `GET /health`, `GET /personas`, `POST /chat`, and
 API clients send `user_id`, `persona`, and `is_adult` on each turn; text requests
 also send `message`, while voice requests upload an `audio` file as multipart
 form data. `user_name` and `persona_name` are optional.
+Both routes also accept optional `conversation_id`, `remember` (default true),
+and `voice_replies` (default true). A conversation ID isolates each saved chat.
+Disabling memory uses a fresh checkpoint thread for each turn. Disabling
+occasional voice replies still allows an explicit request for a voice note.
 
 `/chat` returns 403 for a non-adult requesting partner and 404 for an unknown
 persona. The response includes `reply`, `crisis`, `audio_b64`, `transcript`, and
@@ -55,9 +59,13 @@ API keys does not remove it. Check your account's available built-in voices.
 | `MAX_CHECKER_RETRIES` | Number of retries after the initial draft, default 2 |
 | `AI_NOTICE_EVERY_HOURS` | Reminder interval, default 3 |
 
-Conversation checkpoints are scoped by `user_id:persona` and persist across
-restarts. The browser keeps its user ID in localStorage. Visible message bubbles
-are held in React state; they are not reloaded from the checkpoint on refresh.
+Conversation checkpoints are scoped by user, persona, and optional conversation
+ID and persist across restarts. The browser keeps its user ID in localStorage.
+When conversation memory is enabled, the redesigned frontend also saves visible
+messages on this device, so saved chats can be reopened from Conversations.
+Manage Memory clears those local chats and starts new conversation threads; it
+does not erase historical server records. Turning memory off stops local history
+storage and prevents earlier checkpoint context from being reused on later turns.
 AI notice timestamps are in process memory and reset on server restart.
 The adult checkbox is self-reported; this prototype does not implement signup
 or verified age checks.
