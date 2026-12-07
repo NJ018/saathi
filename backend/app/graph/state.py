@@ -16,7 +16,7 @@ class ChatState(TypedDict,total=False):
   strategy: str
   
   draft: str
-  feedback: str
+  check_feedback: str
   retries: int
   
   send_as_voice: bool
