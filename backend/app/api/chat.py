@@ -6,7 +6,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
 from app.config import settings
-from app.db.models import UsuageEvent
+from app.db.models import UsageEvent
 from app.db.session import SessionLocal
 from app.personas.registry import get_persona
 from app.voice.stt import transcribe
@@ -73,11 +73,11 @@ async def run_turn(request: Request, req: ChatRequest) -> ChatResponse:
   
   audio= None
   if state.get("send_as_voice"):
-    audio= base64.b64dencode(await synthesize(reply,persona.voice_id)).decode()
+    audio= base64.b64encode(await synthesize(reply,persona.voice_id)).decode()
     
   async with SessionLocal() as db:
     db.add(UsageEvent(user_id=req.user_id, persona=persona.key,
-                      message_chars=len(req.message), crisis=crisis))
+                          message_chars=len(req.message), crisis=crisis))
     await db.commit()
     
   return ChatResponse(

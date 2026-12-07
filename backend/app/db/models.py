@@ -19,7 +19,7 @@ class User(Base):
   created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
   
 
-class UsuageEvent(Base):
+class UsageEvent(Base):
   """One row per message. Used to spot heavy or nate light use per persona."""
   
   __tablename__="usuage_events"
