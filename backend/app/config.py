@@ -6,8 +6,8 @@ class Settings(BaseSettings):
   groq_api_key:str =""
   elevenlabs_api_key: str=""
   
-  chat_model: str = "llama-3.3-70b-versatile"
-  judge_model: str = "llama-3.1-8b-instant"
+  chat_model: str = "openai/gpt-oss-120b"
+  judge_model: str = "openai/gpt-oss-20b"
   stt_model: str = "whisper-large-v3"
   
   tts_model: str= "eleven_multilingual_v2"
