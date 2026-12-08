@@ -1,19 +1,8 @@
 import ScreenLink from "./ScreenLink";
 import ScreenPage from "./ScreenPage";
-import { Icon, Portrait } from "./Ui";
+import { Icon } from "./Ui";
 
 const previews = {
-  "play-together": {
-    tone: "peach",
-    description: "A preview of short games to play with a companion.",
-    note: "These are examples of game formats. Playing games is unavailable in this preview.",
-    examples: [
-      ["Ludo with companions", "A classic race around the board with bright tokens and a bit of luck. Imagine taking turns rolling the die with a companion."],
-      ["Word association", "Start with a word like “monsoon” and take turns saying the first word that comes to mind."],
-      ["Would you rather?", "A rainy afternoon with a book or an early-morning walk? Pick one and tell the story behind it."],
-      ["Story starters", "Someone left a handwritten note on the train seat. Take turns adding a line to the story."],
-    ],
-  },
   "voice-lounge": {
     tone: "lilac",
     description: "A preview of a space for live voice conversations with companions.",
@@ -72,14 +61,9 @@ const previews = {
   },
 };
 
-export default function FeaturePreview({ screen, navigate, companion, onReturnToChat }) {
+export default function FeaturePreview({ screen, navigate }) {
   const { tone, description, note, examples, link } = previews[screen.id];
   return <ScreenPage title={screen.label} description={description} icon={screen.icon} tone={tone} preview>
-    {companion && <div className="game-companion">
-      <Portrait image={companion.image}/>
-      <p>Game ideas with <strong>{companion.name}</strong></p>
-      <button className="button soft small" onClick={onReturnToChat}>Back to chat</button>
-    </div>}
     <p className="preview-notice"><Icon name="info" size={19}/><span>{note}</span></p>
     <section className="preview-examples" aria-labelledby="examples-title">
       <h2 id="examples-title">What it could look like</h2>

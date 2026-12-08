@@ -5,6 +5,7 @@ import "./styles.css";
 import "./app-layout.css";
 import "./home.css";
 import "./chat.css";
+import "./games.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

@@ -258,9 +258,6 @@
 .companion-info-details p { margin: 2px 0 0; color: #715975; line-height: 1.5; }
 .companion-info .companion-info-play { width: 100%; justify-content: flex-start; margin: 14px 0 0; text-align: left; }
 .companion-info-play svg:last-child { margin-left: auto; }
-.game-companion { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding: 10px 12px; border: 1px solid #eadbe5; border-radius: 13px; background: #fffaf6; color: #664d69; }
-.game-companion .portrait { width: 37px; height: 37px; border-radius: 50%; }
-.game-companion p { flex: 1; font-size: 14px; }
 
 @media (max-width: 760px) {
   .workspace { --chat-gutter: 12px; grid-template-columns: minmax(0, 1fr); }

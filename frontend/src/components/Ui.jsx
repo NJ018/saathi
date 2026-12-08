@@ -4,6 +4,8 @@ const paths = {
   people: <><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 4a3 3 0 0 1 0 6m5 11v-3a4 4 0 0 0-4-4"/></>,
   book: <><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Zm-1 14a2 2 0 0 1 2-2h13"/><path d="M8 8h7m-7 4h4"/></>,
   chart: <><path d="M4 4v15a1 1 0 0 0 1 1h15M8 16v-3m4 3v-6m4 6V7m4 9v-5"/></>,
+  clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  bookmark: <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z"/>,
   sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></>,
   moon: <path d="M20.8 14.5A8.8 8.8 0 0 1 9.5 3.2 9 9 0 1 0 20.8 14.5Z"/>,
   more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,

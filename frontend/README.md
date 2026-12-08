@@ -3,8 +3,9 @@
 Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
-**Home**, **Chats**, and **Settings** use existing app data. The other screens
-show labelled previews.
+**Home**, **Chats**, and **Settings** use existing app data. **Play Together**
+uses the companion catalog for game setup. The other screens show labelled
+previews.
 
 Home greets the signed-in user using the device's local time. Its recent chat
 rows and companion cards open the same conversations as Chats. The optional
@@ -103,6 +104,37 @@ subject listed below.
 - **Aditya** is a fictional South Asian man in his late 20s with medium-length
   brushed-back dark hair, a warm direct gaze and relaxed smile, a dusty rose knit
   shirt over an ivory tee, and a rose-beige home interior with blurred foliage.
+
+## Play Together
+
+**Play Now** opens the featured Ludo setup. Each game card follows the same flow.
+Choose a supported total player count and fill the remaining seats with eligible
+companions. Opening Play from a chat preselects that companion. **Preview match**
+shows the lineup for the current visit, and **Change setup** lets you edit it.
+Recently played, recommended games, and saved matches show sample entries that
+open setup previews. The screen uses the existing companion catalog.
+
+### Game artwork
+
+The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
+The built-in ImageGen tool created the [other eight card illustrations](public/images/games/).
+
+The following prompt template used the subject and palette for each row.
+
+```text
+Use case: illustration-story. Asset: standalone landscape 3:2 illustration for a small game card in a cozy pastel companion app. Draw {subject}. Soft gouache, coloured pencil and fine matte paper grain, like a grown-up illustrated board game catalog. Top-down oblique tabletop still life with gentle afternoon shadows. Palette of {palette} with warm ivory paper. Place the object in the middle with a generous quiet margin; keep the complete silhouette visible. Feature just this vignette, no other scenery. No branding, panel borders, UI, people, typography beyond the specified game symbols or tile letters, captions or watermark.
+```
+
+| Game | Subject | Palette |
+| --- | --- | --- |
+| Chess | a carved plum-stained wooden knight in focus, a cream pawn and a few alternating wood squares of a chessboard below | muted lilac and pale rose |
+| Tic-Tac-Toe | a small three-by-three rounded wooden noughts-and-crosses board with a few chunky X and O tokens, overhead oblique view | dusty coral and buttery cream |
+| Carrom | a small square wooden carrom board from overhead oblique view, dark round corner pockets, several ivory and dark coins, a coral queen and a larger striker | muted moss green and cream |
+| Quiz Battle | a pair of chunky round tabletop quiz buzzers with ceramic textures, one plum and one muted gold, a small blank ivory question card with a single question mark symbol nearby | soft plum and peach |
+| Truth or Dare | two oversized blank game cards at a jaunty angle, one with a single small heart pictogram and the other with a tiny lightning bolt pictogram, a few little wooden stars | faded raspberry and pale blush |
+| Would You Rather | two miniature freestanding arched doors side by side, one warm apricot and one sage green, small pottery knobs and a little soft shadow | soft apricot and sage |
+| 20 Questions | a curved brass magnifying glass resting beside a covered mystery object under a small muted violet cloth, with a small question-mark-shaped wooden token | dusty violet and periwinkle |
+| Word Games | several cream wooden letter tiles on a shallow wooden rack, clearly showing the letters P L A Y, with two extra blank tiles slightly misaligned | buttery ochre and toasted cream |
 
 ## Checks
 

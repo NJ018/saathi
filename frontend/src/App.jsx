@@ -6,6 +6,7 @@ import ChatWindow from "./components/ChatWindow";
 import CompanionPanel from "./components/CompanionPanel";
 import HomeScreen from "./components/HomeScreen";
 import FeaturePreview from "./components/FeaturePreview";
+import PlayTogether from "./components/games/PlayTogether";
 import Preferences from "./components/Preferences";
 import ScreenPage from "./components/ScreenPage";
 import Dialog from "./components/Dialog";
@@ -294,12 +295,15 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}
         onPreferences={changePreferences} onManage={() => setDialog("memory")} onProfile={openProfile}/>
     </ScreenPage>;
-  } else {
-    screen = <FeaturePreview screen={currentScreen} navigate={navigate} companion={gameRow?.character} onReturnToChat={() => {
+  } else if (currentScreen.id === "play-together") {
+    screen = <PlayTogether key={gameKey ?? "games"} companions={rows.map(row => row.character)} companion={gameRow?.character}
+      profileName={profile.preferred_name} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} onReturnToChat={() => {
       if (character?.key !== gameRow.character.key) openCompanion(gameRow);
       else setMobileChatOpen(true);
       navigate("chats");
     }}/>;
+  } else {
+    screen = <FeaturePreview screen={currentScreen} navigate={navigate}/>;
   }
 
   return <>
