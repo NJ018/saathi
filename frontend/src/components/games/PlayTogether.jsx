@@ -5,6 +5,7 @@ import CompanionPicker from "./CompanionPicker";
 import GameCard from "./GameCard";
 import GameLayout from "./GameLayout";
 import MatchPreview from "./MatchPreview";
+import LudoPreview from "./ludo/LudoPreview";
 
 const featured = gameById.get("ludo");
 const previewSections = [
@@ -56,8 +57,11 @@ export default function PlayTogether({ companions, companion, profileName, loadi
   }
 
   return <GameLayout pageRef={page}>
-    {match ? <MatchPreview match={match} companions={companions} profileName={profileName}
-      onEdit={() => setSetup(match)} onBack={() => setMatch(null)}/>
+    {match ? match.game.id === "ludo"
+      ? <LudoPreview key={match.keys.join(":")} match={match} companions={companions} profileName={profileName}
+        setupOpen={Boolean(setup)} onEdit={() => setSetup(match)} onBack={() => setMatch(null)}/>
+      : <MatchPreview match={match} companions={companions} profileName={profileName}
+        onEdit={() => setSetup(match)} onBack={() => setMatch(null)}/>
       : <>
         <header className="play-heading">
           <div><h1>Play Together</h1><p>Unwind with a game and a companion of your choice.</p></div>

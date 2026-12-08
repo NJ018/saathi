@@ -114,6 +114,15 @@ shows the lineup for the current visit, and **Change setup** lets you edit it.
 Recently played, recommended games, and saved matches show sample entries that
 open setup previews. The screen uses the existing companion catalog.
 
+The Ludo lineup opens a 15-by-15 table preview. **Roll preview** shows a scripted
+dice value and highlights a sample move. Select the highlighted token or
+**Move token** to demonstrate the animation and pass the turn. **Preview result**
+shows an example outcome for the current lineup. Board geometry and the staged
+turn sequence live in separate modules so a game engine can supply snapshots
+later. Table chat uses local scripted lines. Optional sounds play through
+Web Audio, and spoken commentary uses an installed English device voice when
+available.
+
 ### Game artwork
 
 The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
