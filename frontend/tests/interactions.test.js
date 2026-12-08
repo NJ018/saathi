@@ -25,6 +25,8 @@ let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
 let holdReply;
+let loungeAudio;
+let microphoneTrack;
 let mobile = false;
 window.matchMedia = () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
@@ -42,7 +44,8 @@ class FakeRecorder {
 globalThis.MediaRecorder = FakeRecorder;
 Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { async getUserMedia() {
   if (permissionDenied) throw new DOMException('Denied', 'NotAllowedError');
-  return { getTracks: () => [{ stop() { trackStops++; } }] };
+  microphoneTrack = { enabled: true, stop() { trackStops++; } };
+  return { getTracks: () => [microphoneTrack] };
 } } });
 
 before(async () => {
@@ -89,10 +92,10 @@ before(async () => {
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
     if (holdReply && requests.at(-1).persona === holdReply.persona) await holdReply.promise;
-    return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: null, crisis: false, ai_notice: null }));
+    return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; holdReply = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -414,7 +417,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(window.location.pathname, href);
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
-    assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : 'Preview', { exact: true }));
+    assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode' : 'Preview', { exact: true }));
     assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
@@ -724,4 +727,89 @@ test('Ludo previews rolls, moves, companion reactions, pause, sound and a sample
   assert.ok(screen.getByText('Ready to roll'));
   assert.equal(log.queryByText('👏 Nice move'), null);
   assert.equal(requests.length, 0);
+});
+
+async function recordLoungeNote() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Record voice note' }));
+  await screen.findByText('Listening · recording a voice note');
+  fireEvent.click(screen.getByRole('button', { name: 'Stop recording' }));
+  await screen.findByText('Voice note ready to send');
+}
+
+test('Voice Lounge records, transcribes and plays one note in the existing conversation', async () => {
+  window.history.replaceState(null, '', '/voice-lounge');
+  seedChats([savedChat('voice-existing', 'friend', 'Our previous conversation')]);
+  let release;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { release = resolve; }) };
+  loungeAudio = 'dGVzdA==';
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Aarav' });
+  assert.ok(screen.getByText('Voice-message mode'));
+  assert.equal(screen.queryByText(/is speaking/), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Voice settings' }));
+  const settings = within(screen.getByRole('dialog', { name: 'Voice settings' }));
+  assert.equal(settings.getByRole('combobox', { name: 'Reply voice' }).value, 'companion');
+  fireEvent.change(settings.getByRole('combobox', { name: 'Speaking speed' }), { target: { value: '0.85' } });
+  fireEvent.click(settings.getByRole('button', { name: 'Done' }));
+  await recordLoungeNote();
+  assert.equal(trackStops, 1);
+  fireEvent.click(screen.getByRole('button', { name: 'Send voice note' }));
+  await screen.findByText('Processing your voice note…');
+  assert.equal(requests[0].voice_mode, 'companion');
+  assert.equal(requests[0].conversation_id, 'voice-existing');
+  release();
+  const transcript = within(screen.getByRole('region', { name: 'Transcript' }));
+  await transcript.findByText('My recorded thought');
+  assert.ok(transcript.getByText('I hear you. Tell me more.'));
+  const player = transcript.getByRole('button', { name: 'Play voice note' }).closest('.audio-player').querySelector('audio');
+  assert.equal(player.playbackRate, 0.85);
+  fireEvent.play(player);
+  fireEvent.playing(player);
+  await screen.findByText('Aarav is speaking');
+  fireEvent.click(screen.getByRole('button', { name: 'Mute speaker' }));
+  assert.equal(player.muted, true);
+  assert.equal(screen.queryByText('Aarav is speaking'), null);
+  fireEvent.change(screen.getByRole('slider', { name: /Speaker volume/ }), { target: { value: '35' } });
+  assert.equal(player.volume, 0.35);
+  const history = screen.getByText('Conversation history').closest('details');
+  history.open = true;
+  fireEvent(history, new window.Event('toggle'));
+  assert.ok(within(history).getByText('Our previous conversation'));
+});
+
+test('Voice Lounge mutes the microphone and releases it when the companion changes', async () => {
+  window.history.replaceState(null, '', '/voice-lounge');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record voice note' }));
+  await screen.findByText('Listening · recording a voice note');
+  fireEvent.click(screen.getByRole('button', { name: 'Mute microphone' }));
+  assert.equal(microphoneTrack.enabled, false);
+  assert.ok(screen.getByText('Microphone muted · recording continues'));
+  fireEvent.click(screen.getByRole('button', { name: 'Mute microphone' }));
+  assert.equal(microphoneTrack.enabled, true);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Switch companion' }), { target: { value: 'kabir' } });
+  await screen.findByRole('heading', { name: 'Kabir' });
+  assert.equal(trackStops, 1);
+  assert.equal(requests.length, 0);
+  fireEvent.click(screen.getByRole('button', { name: 'Voice settings' }));
+  const settings = within(screen.getByRole('dialog', { name: 'Voice settings' }));
+  assert.equal(settings.getByRole('combobox', { name: 'Reply voice' }).value, 'text');
+  assert.equal(settings.getAllByRole('option').filter(option => option.closest('select').value === 'text').length, 1);
+});
+
+test('ending Voice Lounge during processing keeps the sent turn in history without reopening the session', async () => {
+  window.history.replaceState(null, '', '/voice-lounge');
+  let release;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { release = resolve; }) };
+  loungeAudio = 'dGVzdA==';
+  render(React.createElement(App));
+  await recordLoungeNote();
+  fireEvent.click(screen.getByRole('button', { name: 'Send voice note' }));
+  await screen.findByText('Processing your voice note…');
+  fireEvent.click(screen.getByRole('button', { name: 'End conversation' }));
+  assert.ok(screen.getByText('Voice session ended'));
+  release();
+  await waitFor(() => assert.match(localStorage.getItem(`saathi_chats:${testAccount.id}`), /My recorded thought/));
+  assert.equal(within(screen.getByRole('region', { name: 'Transcript' })).queryByRole('button', { name: 'Play voice note' }), null);
+  assert.ok(screen.getByText('Voice session ended'));
 });

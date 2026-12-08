@@ -36,6 +36,12 @@ ID isolates each chat within its character. Turning off `remember` uses an
 uncheckpointed graph for each turn. An explicit request can still trigger a voice
 note when occasional voice replies are off and the character has voice enabled.
 
+Voice Lounge uses the same `POST /chat/voice` endpoint with an optional
+`voice_mode` of `companion`, `default`, or `text`. The catalog reports the
+configured choices as `lounge_voices`. Omitting the field keeps the chat
+endpoint’s occasional voice behavior. Each completed note returns its transcript
+along with the reply. Crisis replies stay in text.
+
 `GET /profile` returns `null` until an account has a stored row. A legacy profile
 can return a name with `age: null` so the UI can ask for the missing fields.
 `PUT /profile` saves `preferred_name`, `age` (an integer in years from 1 to 130),

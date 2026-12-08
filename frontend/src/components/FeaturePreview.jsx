@@ -3,16 +3,6 @@ import ScreenPage from "./ScreenPage";
 import { Icon } from "./Ui";
 
 const previews = {
-  "voice-lounge": {
-    tone: "lilac",
-    description: "A preview of a space for live voice conversations with companions.",
-    note: "Live voice sessions are unavailable. You can still send voice notes and listen to replies in Chats.",
-    examples: [
-      ["A one-to-one conversation", "An example session could start with a quick check-in with a companion."],
-      ["Session controls", "A live room could bring microphone controls and a clear way to leave into one place."],
-    ],
-    link: { to: "chats", label: "Open Chats" },
-  },
   "group-chats": {
     tone: "peach",
     description: "A preview of conversations with more than one companion.",

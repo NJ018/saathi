@@ -173,3 +173,44 @@ def test_legacy_usage_table_is_renamed_without_losing_rows(local_client):
         await session.engine.dispose()
 
     asyncio.run(upgrade())
+
+
+def test_voice_lounge_reuses_configured_voices_and_supports_text_replies(local_client, fake_models, monkeypatch):
+    monkeypatch.setattr(chat.settings, "elevenlabs_api_key", "test-key")
+    monkeypatch.setattr(chat.settings, "default_voice_id", "stock-default")
+    monkeypatch.setattr(chat.settings, "character_voice_ids", {"aarav": "stock-aarav"})
+    transcribe = AsyncMock(return_value="Hello from the lounge")
+    synthesize = AsyncMock(return_value=b"voice-audio")
+    monkeypatch.setattr(chat, "transcribe", transcribe)
+    monkeypatch.setattr(chat, "synthesize", synthesize)
+    data = {"persona": "aarav", "voice_replies": "false", "conversation_id": "saved-thread"}
+    audio = {"audio": ("note.mp4", b"recorded", "audio/mp4")}
+
+    with local_client() as client:
+        characters = {character["key"]: character for category in client.get("/personas").json() for character in category["characters"]}
+        assert characters["aarav"]["lounge_voices"] == ["companion", "default"]
+        assert characters["meera"]["lounge_voices"] == ["companion"]
+        assert characters["kabir"]["lounge_voices"] == []
+        assert "stock-aarav" not in str(characters)
+
+        for mode, voice_id in [("companion", "stock-aarav"), ("default", "")]:
+            response = client.post("/chat/voice", data={**data, "voice_mode": mode}, files=audio)
+            assert response.status_code == 200
+            assert response.json()["transcript"] == "Hello from the lounge"
+            assert base64.b64decode(response.json()["audio_b64"]) == b"voice-audio"
+            assert synthesize.await_args.args[1] == voice_id
+
+        transcribe.return_value = "Send me a voice note"
+        for persona, mode in [("aarav", "text"), ("kabir", "companion"), ("meera", "default")]:
+            response = client.post("/chat/voice", data={**data, "persona": persona, "voice_mode": mode}, files=audio)
+            assert response.status_code == 200
+            assert response.json()["audio_b64"] is None
+
+        transcribe.return_value = "I want to die"
+        crisis = client.post("/chat/voice", data={**data, "voice_mode": "companion"}, files=audio)
+        assert crisis.status_code == 200
+        assert crisis.json()["crisis"] is True
+        assert crisis.json()["audio_b64"] is None
+
+    assert synthesize.await_count == 2
+    assert all(call.args[0] == "note.mp4" for call in transcribe.await_args_list)

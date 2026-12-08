@@ -1,6 +1,7 @@
 import base64
 import logging
 import time
+from typing import Literal
 
 import httpx
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
@@ -24,6 +25,7 @@ router= APIRouter(prefix="/chat",tags=["chats"])
 logger = logging.getLogger(__name__)
 
 AI_NOTICE="Just a reminder: you're chatting with an AI, not a real person."
+VoiceMode = Literal["auto", "companion", "default", "text"]
 
 # TODO: move to the db so it survives restarts
 _last_notice: dict[str, float] = {}
@@ -64,7 +66,8 @@ async def authorize_character(key: str, user_id: str) -> tuple[Character, User |
   return character, profile
 
 
-async def run_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None) -> ChatResponse:
+async def run_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
+                   *, voice_mode: VoiceMode = "auto") -> ChatResponse:
   history_key = character.history_key
   thread_id = f"{user_id}:{history_key}"
   if req.conversation_id:
@@ -85,6 +88,7 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     relevant_memories=tuple(memories),
   )
   graph = request.app.state.graph if req.remember else request.app.state.ephemeral_graph
+  voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))
   state = await graph.ainvoke(
     {
       "messages": [HumanMessage(req.message)],
@@ -94,7 +98,7 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
       "check_feedback": "",
       "retries": 0,
       "send_as_voice": False,
-      "voice_requested": wants_voice_note(req.message),
+      "voice_requested": voice_requested,
       "memory_candidates": [],
       "generation_failed": False,
       "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
@@ -108,11 +112,12 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
   crisis= state.get("crisis",False)
   
   audio= None
-  if not crisis and state.get("send_as_voice") and (req.voice_replies or state.get("voice_requested")):
+  if not crisis and voice_mode != "text" and state.get("send_as_voice") and (req.voice_replies or voice_requested):
     try:
       delivery = voice_profile(character.key, state.get("emotion", "neutral"),
                                state.get("intensity", .3), state.get("confidence", .5))
-      audio_bytes = await synthesize(reply, character.voice_id, delivery=delivery)
+      voice_id = "" if voice_mode == "default" else character.voice_id
+      audio_bytes = await synthesize(reply, voice_id, delivery=delivery)
       if audio_bytes:
         audio = base64.b64encode(audio_bytes).decode("ascii")
     except (ElevenLabsAPIError, httpx.RequestError, TimeoutError) as error:
@@ -153,8 +158,11 @@ async def chat_voice(
   remember: bool = Form(True),
   voice_replies: bool = Form(True),
   save_details: bool = Form(False),
+  voice_mode: VoiceMode = Form("auto"),
 ):
   character, profile = await authorize_character(persona, account.id)
+  if voice_mode != "auto" and voice_mode not in character.lounge_voices:
+    voice_mode = "text"
   text = await transcribe(audio.filename or "note.webm", await audio.read())
   if not text:
     raise HTTPException(400, "couldn't hear anything in that voice note")
@@ -162,6 +170,6 @@ async def chat_voice(
   req = ChatRequest(persona=persona, message=text,
                   conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
                   save_details=save_details)
-  response = await run_turn(request, req, account.id, character, profile)
+  response = await run_turn(request, req, account.id, character, profile, voice_mode=voice_mode)
   response.transcript = text
   return response

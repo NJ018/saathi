@@ -57,7 +57,9 @@ export function sendText(payload, accountId) {
 
 export function sendVoice(blob, fields, accountId) {
   const form = new FormData();
-  form.append("audio", blob, "note.webm");
+  const format = blob.type.split(";")[0].split("/")[1];
+  const extension = ["mp4", "ogg", "wav", "webm"].includes(format) ? format : "webm";
+  form.append("audio", blob, `note.${extension}`);
   for (const [key, value] of Object.entries(fields)) {
     form.append(key, String(value));
   }

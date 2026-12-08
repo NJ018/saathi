@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Icon, Waveform } from "./Ui";
 import { formatDuration } from "../lib/state";
 
-export default function AudioPlayer({ src, blob, seconds = 0, speed = "1", onPlayback }) {
+export default function AudioPlayer({ src, blob, seconds = 0, speed = "1", volume = 1, muted = false, autoPlay = false,
+  onPlayback, onPlayingChange }) {
   const audio = useRef(null);
   const [objectUrl, setObjectUrl] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -21,8 +22,11 @@ export default function AudioPlayer({ src, blob, seconds = 0, speed = "1", onPla
   }, [blob]);
 
   useEffect(() => {
-    if (audio.current) audio.current.playbackRate = Number(speed);
-  }, [speed, source]);
+    if (audio.current) {
+      audio.current.playbackRate = Number(speed);
+      audio.current.volume = volume;
+    }
+  }, [speed, volume, source]);
 
   useEffect(() => {
     const player = audio.current;
@@ -55,11 +59,18 @@ export default function AudioPlayer({ src, blob, seconds = 0, speed = "1", onPla
   }
 
   return <div className="audio-player">
-    <audio ref={audio} src={source || undefined} preload="metadata" onDurationChange={updateDuration}
+    <audio ref={audio} src={source || undefined} preload="metadata" muted={muted} autoPlay={autoPlay} onDurationChange={updateDuration}
       onTimeUpdate={event => setElapsed(event.currentTarget.currentTime)}
       onPlay={event => { onPlayback?.(event.currentTarget); setPlaying(true); }}
-      onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-      onError={() => setError("Playback is unavailable. You can try again.")}/>
+      onPlaying={event => onPlayingChange?.(true, event.currentTarget)}
+      onWaiting={event => onPlayingChange?.(false, event.currentTarget)}
+      onPause={event => { setPlaying(false); onPlayingChange?.(false, event.currentTarget); }}
+      onEnded={event => { setPlaying(false); onPlayingChange?.(false, event.currentTarget); }}
+      onError={event => {
+        setPlaying(false);
+        onPlayingChange?.(false, event.currentTarget);
+        setError("Playback is unavailable. You can try again.");
+      }}/>
     <button type="button" className="audio-play" aria-label={playing ? "Pause voice note" : "Play voice note"} onClick={toggle} disabled={!source}>
       <Icon name={playing ? "pause" : "play"} size={20}/>
     </button>

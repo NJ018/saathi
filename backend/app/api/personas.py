@@ -25,6 +25,7 @@ def list_personas():
                     "image": character.image,
                     "greetings": character.greetings,
                     "voice_enabled": character.voice_enabled,
+                    "lounge_voices": character.lounge_voices,
                 }
                 for character in CHARACTERS.values() if character.category_key == category.key
             ],

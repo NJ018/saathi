@@ -3,9 +3,16 @@
 Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
-**Home**, **Chats**, and **Settings** use existing app data. **Play Together**
-uses the companion catalog for game setup. The other screens show labelled
-previews.
+**Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
+**Play Together** uses the companion catalog for game setup. The other screens
+show labelled previews.
+
+**Voice Lounge** records one voice note at a time. You can play or discard the
+recording before sending it. Its transcript and the companion’s reply appear
+after processing, and the same conversation is available in Chats. The voice
+picker shows the configured companion voice, a distinct Saathi default voice
+when available, and text replies. Speaking speed adjusts playback on this
+device.
 
 Home greets the signed-in user using the device's local time. Its recent chat
 rows and companion cards open the same conversations as Chats. The optional

@@ -7,6 +7,7 @@ import "./home.css";
 import "./chat.css";
 import "./games.css";
 import "./ludo.css";
+import "./voice-lounge.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

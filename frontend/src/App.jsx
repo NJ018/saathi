@@ -6,6 +6,7 @@ import ChatWindow from "./components/ChatWindow";
 import CompanionPanel from "./components/CompanionPanel";
 import HomeScreen from "./components/HomeScreen";
 import FeaturePreview from "./components/FeaturePreview";
+import VoiceLounge from "./components/VoiceLounge";
 import PlayTogether from "./components/games/PlayTogether";
 import Preferences from "./components/Preferences";
 import ScreenPage from "./components/ScreenPage";
@@ -97,6 +98,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [chats, setChats] = useState(() => preferences.remember ? loadChats(undefined, chatsKey) : []);
   const [selection, setSelection] = useState(null);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [loungeReading, setLoungeReading] = useState(false);
   const pending = useRef(new Map());
   const sentRecordings = useRef(new Map());
   const [pendingTurns, setPendingTurns] = useState(pending.current);
@@ -106,15 +108,17 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     () => buildCompanionList(personas, profile, chats, preferences.partner),
     [personas, profile, chats, preferences.partner],
   );
-  const active = rows.find(row => row.character.key === selection?.key) ?? rows.find(row => row.lastMessage);
+  const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
+  const inLounge = currentScreen.id === "voice-lounge";
+  const active = rows.find(row => row.character.key === selection?.key) ?? rows.find(row => row.lastMessage)
+    ?? (inLounge ? rows.find(row => (row.character.lounge_voices?.length ?? row.character.voice_enabled)) ?? rows[0] : undefined);
   const character = active?.character;
   const selected = (selection?.key === character?.key
     ? active?.threads.find(({ chat }) => chat.id === selection?.id)?.chat : undefined) ?? active?.threads[0]?.chat;
-  const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
   const gameKey = currentScreen.id === "play-together" ? new URLSearchParams(search).get("companion") : null;
   const gameRow = gameKey ? rows.find(row => row.character.key === gameKey) : undefined;
   const showChat = Boolean(currentScreen.id === "chats" && character && (!mobile || mobileChatOpen));
-  const openThreadId = showChat && !dialog ? selected?.id : undefined;
+  const openThreadId = (showChat || (inLounge && loungeReading)) && !dialog ? selected?.id : undefined;
   const pendingTurn = pendingTurns.get(character?.key);
   const responsePending = pendingTurn && pendingTurn.id === selected?.id ? pendingTurn.kind : null;
   const gameSearch = character ? `?${new URLSearchParams({ companion: character.key })}` : "";
@@ -180,7 +184,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     setPreferences(previous => ({ ...previous, ...change, ...(change.remember === false ? { saveDetails: false } : {}) }));
   }
 
-  async function run(text, recording) {
+  async function run(text, recording, voiceMode) {
     if (!character || pending.current.has(character.key)) return;
     if (character.category.adults_only && !(profile?.age >= 18)) return;
 
@@ -188,6 +192,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     const id = selected?.id ?? crypto.randomUUID();
     const fields = { persona: key, conversation_id: id, remember: preferences.remember,
       voice_replies: preferences.voiceReplies, save_details: preferences.saveDetails };
+    if (recording && voiceMode) fields.voice_mode = voiceMode;
     const outgoing = text ? [message("me", text)] : [];
     const updatedAt = Date.now();
     pending.current = new Map(pending.current).set(key, { id, kind: recording ? "voice" : "text" });
@@ -217,8 +222,10 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       if (response.ai_notice) additions.push(message("system", response.ai_notice));
       additions.push(message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis }));
       append(additions, true);
+      return response;
     } catch (error) {
       append([message("system", error.message, { error: true })]);
+      return { error: error.message };
     } finally {
       pending.current = new Map(pending.current);
       pending.current.delete(key);
@@ -290,6 +297,16 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     screen = <HomeScreen profile={profile} accountId={accountId} rows={rows} loading={loading} error={apiError}
       onRetry={() => setReload(value => value + 1)} navigate={navigate}
       onOpenChat={row => { openCompanion(row); navigate("chats"); }}/>;
+  } else if (inLounge) {
+    const loungeKey = selection?.key === character?.key ? selection?.id ?? "" : "";
+    screen = <VoiceLounge persona={character} roomKey={`${character?.key}:${loungeKey}`} rows={rows}
+      loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}
+      thread={selected} threads={active?.threads} busy={Boolean(pendingTurn)} voicePending={responsePending === "voice"}
+      preferences={preferences} recordings={sentRecordings.current}
+      onChangePreferences={changePreferences} onReading={setLoungeReading}
+      onPin={() => { if (selection?.key !== character.key) setSelection({ key: character.key }); }}
+      onCompanion={key => setSelection({ key })} onThread={id => setSelection({ key: character.key, id })}
+      onSend={(recording, mode) => run(null, recording, mode)}/>;
   } else if (currentScreen.id === "settings") {
     screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">
       <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}
