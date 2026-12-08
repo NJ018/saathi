@@ -25,8 +25,8 @@ test('corrupted or unavailable storage does not prevent startup', () => {
 });
 
 test('preferences validate stored values and preserve explicit opt-outs', () => {
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', partner: 'aditya' });
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', partner: '' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, partner: 'aditya' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, partner: '' });
 });
 
 test('invalid conversation records are discarded', () => {

@@ -28,7 +28,8 @@ let holdReply;
 let loungeAudio;
 let microphoneTrack;
 let mobile = false;
-window.matchMedia = () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} });
+let systemReduceMotion = false;
+window.matchMedia = query => ({ matches: query === '(prefers-reduced-motion: reduce)' ? systemReduceMotion : mobile, addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
 let memoryRequests = [];
 let failedMemoryScopes = new Set();
@@ -106,7 +107,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -514,7 +515,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode'
       : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data'
-      : label === 'Memory Lane' ? 'Scrapbook previews' : 'Preview', { exact: true }));
+      : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured preview' : 'Preview', { exact: true }));
     if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
@@ -814,6 +815,74 @@ test('Mood Insights weekly chart, calendar and history share the same labelled s
   fireEvent.click(within(calendar).getByRole('button', { name: 'Previous month' }));
   assert.ok(calendar.querySelector('[data-day="2026-05-26"][data-mood="calm"]'));
   assert.equal(requests.length, 0);
+});
+
+test('Relax Together previews all activities, scenes and eligible companions without starting a session', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  window.history.replaceState(null, '', '/relax-together');
+  const { container } = render(React.createElement(App));
+  const library = within(await screen.findByRole('region', { name: 'Choose an activity' }));
+  assert.deepEqual(library.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent), [
+    'Guided breathing', 'Bedtime stories', 'Ambient sounds', 'Guided relaxation', 'Gratitude reflections', 'Quiet conversation', 'Focus sessions', 'Study Together',
+  ]);
+  let settings = within(screen.getByRole('group', { name: 'Set the scene' }));
+  assert.equal(settings.getAllByRole('radio').length, 5);
+  fireEvent.click(settings.getByRole('radio', { name: 'Peaceful garden' }));
+  assert.match(container.querySelector('.relax-hero img').getAttribute('src'), /peaceful-garden\.jpg$/);
+  fireEvent.click(library.getByRole('button', { name: 'Preview Study Together' }));
+  let dialog = within(await screen.findByRole('dialog', { name: 'Set up Study Together' }));
+  assert.equal(dialog.queryByRole('radio', { name: /Kiara|Aditya/ }), null);
+  fireEvent.click(await dialog.findByRole('radio', { name: 'Meera' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Open player preview' }));
+  const player = within(screen.getByRole('region', { name: 'Study Together' }));
+  assert.ok(player.getByText('Meera'));
+  assert.match(container.querySelector('.relax-player-portrait img').getAttribute('src'), /meera\.webp$/);
+  const time = player.getByRole('timer', { name: 'Sample time remaining' });
+  assert.equal(time.textContent, '17:30');
+  assert.equal(player.getByRole('progressbar', { name: 'Sample session progress' }).value, 450);
+  const pomodoro = within(screen.getByRole('region', { name: 'Pomodoro preview' }));
+  assert.ok(pomodoro.getByText('25 min'));
+  assert.ok(pomodoro.getByText('5 min'));
+  assert.equal(screen.getByRole('button', { name: 'Play audio' }).disabled, true);
+  assert.equal(screen.getByRole('slider', { name: 'Volume' }).disabled, true);
+  assert.equal(container.querySelector('audio'), null);
+  fireEvent.click(player.getByRole('button', { name: 'Pause preview' }));
+  assert.ok(player.getByText('Preview paused'));
+  assert.equal(time.textContent, '17:30');
+  fireEvent.click(player.getByRole('button', { name: 'Resume preview' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Environment' }), { target: { value: 'moonlit-sky' } });
+  assert.match(container.querySelector('.relax-player-stage > img').getAttribute('src'), /moonlit-sky\.jpg$/);
+  fireEvent.click(screen.getByRole('button', { name: 'Exit preview' }));
+  assert.equal(document.activeElement.getAttribute('data-relax-trigger'), 'study');
+  settings = within(screen.getByRole('group', { name: 'Set the scene' }));
+  assert.equal(settings.getByRole('radio', { name: 'Moonlit sky' }).checked, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview Ambient sounds' }));
+  dialog = within(await screen.findByRole('dialog', { name: 'Set up Ambient sounds' }));
+  assert.equal(dialog.getByRole('radio', { name: 'Meera' }).checked, true);
+  assert.equal(requests.length, 0);
+});
+
+test('Relax Together keeps the motion choice for this account and follows device reduced motion', async () => {
+  window.history.replaceState(null, '', '/relax-together');
+  let view = render(React.createElement(App));
+  let motion = await screen.findByRole('switch', { name: 'Reduce motion' });
+  assert.equal(motion.checked, false);
+  fireEvent.click(motion);
+  assert.equal(screen.getByRole('main').dataset.reduceMotion, 'true');
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).relaxReduceMotion, true);
+  view.unmount();
+  view = render(React.createElement(App));
+  motion = await screen.findByRole('switch', { name: 'Reduce motion' });
+  assert.equal(motion.checked, true);
+  fireEvent.click(motion);
+  view.unmount();
+  systemReduceMotion = true;
+  render(React.createElement(App));
+  motion = await screen.findByRole('switch', { name: 'Reduce motion' });
+  assert.equal(motion.checked, true);
+  assert.equal(motion.disabled, true);
+  assert.equal(screen.getByRole('main').dataset.reduceMotion, 'true');
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).relaxReduceMotion, false);
 });
 
 test('chat replies keep their thread while another workspace screen is open', async () => {

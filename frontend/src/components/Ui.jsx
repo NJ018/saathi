@@ -9,6 +9,7 @@ const paths = {
   restart: <><path d="M4 10a8 8 0 1 1 1.2 7M4 4v6h6"/></>,
   trophy: <><path d="M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a3 3 0 0 0 4 3m8-5h4v2a3 3 0 0 1-4 3m-4 2v6m-4 3h8m-7-3h6"/></>,
   sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></>,
+  wind: <><path d="M3 8h12a2 2 0 1 0-2-2M2 12h17a2 2 0 1 1-2 2M4 16h8a2 2 0 1 1-2 2"/></>,
   moon: <path d="M20.8 14.5A8.8 8.8 0 0 1 9.5 3.2 9 9 0 1 0 20.8 14.5Z"/>,
   more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
   "panel-close": <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m7-10-3 3 3 3"/></>,

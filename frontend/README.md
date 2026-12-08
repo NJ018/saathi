@@ -7,6 +7,13 @@ and **My Diary** are in the bottom bar, with the remaining screens under **More*
 **Play Together** uses the companion catalog for game setup. **Mood Insights**
 and **Relax Together** show labelled previews.
 
+**Relax Together** supports eight activity previews across five illustrated
+settings. Choose an eligible companion or preview an activity on your own. The
+player shows sample time and progress, and Pause controls the scene animation.
+Audio and guided activities await their own implementations. The lounge follows
+the device’s reduced-motion setting and saves its own Reduce motion preference
+per account in this browser.
+
 **Memory Lane** uses the existing saved-details API for its timeline, sharing
 and deletion. Cards show the saving companion and the date Saathi saved the
 detail. The privacy switch uses the same consent as Settings. Turning it off
@@ -174,6 +181,24 @@ Use case: illustration-story. Asset: standalone landscape 3:2 illustration for a
 | Would You Rather | two miniature freestanding arched doors side by side, one warm apricot and one sage green, small pottery knobs and a little soft shadow | soft apricot and sage |
 | 20 Questions | a curved brass magnifying glass resting beside a covered mystery object under a small muted violet cloth, with a small question-mark-shaped wooden token | dusty violet and periwinkle |
 | Word Games | several cream wooden letter tiles on a shallow wooden rack, clearly showing the letters P L A Y, with two extra blank tiles slightly misaligned | buttery ochre and toasted cream |
+
+### Relax Together artwork
+
+The built-in ImageGen tool created the [five environment illustrations](public/images/relax/).
+The full scenes and thumbnails use the same art at different export sizes.
+Each prompt used the following brief and one scene description.
+
+```text
+Use case: illustration-story. Asset type: immersive landscape background and wide environment thumbnail for Saathi’s calming lounge. One wide landscape scene in a refined editorial gouache style with softly blended atmospheric perspective, natural painterly texture, believable lighting, muted pastel color, and gentle detail. Keep the far left and center quiet enough for layered UI, and put definition around the edges so the scene stays recognizable when cropped to a thumbnail. Full bleed; no people, no text, no interface, no lettering, no borders, no watermark.
+```
+
+| Image | Scene prompt |
+| --- | --- |
+| `rainy-window.jpg` | Look out through a large mullioned window beaded with rain toward a quiet, layered woodland and distant hills. A simple window seat with a folded linen throw and ceramic cup anchors the lower right. Deep sage, slate blue, muted mauve, cream highlights and subtle amber from inside. Make the trees and rainy glass the unmistakable focus of this scene. |
+| `peaceful-garden.jpg` | An unoccupied garden path curves beneath soft foliage into a tranquil flowering garden. A small stone bench and a handful of wildflowers sit quietly near the path. Soft morning light, eucalyptus greens, cream, muted lavender and a small touch of pink. |
+| `cozy-cafe.jpg` | An empty neighborhood café seen from a quiet corner, a gently lit timber table by a tall window with a simple glazed cup and paperback. Soft blurred windows and calm warm light, toasted cream, peach, espresso, dusty rose and subtle lavender. |
+| `mountain-sunset.jpg` | A still mountain lake reflecting sunset, with several layers of hazy peaks and fine silhouettes of hillside trees. A low golden sun glows through peach and dusty lavender clouds. Quiet warm color gradients and a generous sense of space. |
+| `moonlit-sky.jpg` | A serene moon above a misty lake and layered blue hills, a few sparse stars, thin wisps of lavender cloud and a restrained moon reflection. Deep ink blue, muted violet, silver cream and subdued green. |
 
 ## Checks
 

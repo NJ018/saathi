@@ -5,12 +5,12 @@ import ChatDashboard from "./components/ChatDashboard";
 import ChatWindow from "./components/ChatWindow";
 import CompanionPanel from "./components/CompanionPanel";
 import HomeScreen from "./components/HomeScreen";
-import FeaturePreview from "./components/FeaturePreview";
 import VoiceLounge from "./components/VoiceLounge";
 import GroupChats from "./components/groups/GroupChats";
 import DiaryScreen from "./components/diary/DiaryScreen";
 import MoodInsights from "./components/mood/MoodInsights";
 import MemoryLane from "./components/memory/MemoryLane";
+import RelaxTogether from "./components/relax/RelaxTogether";
 import PlayTogether from "./components/games/PlayTogether";
 import Preferences from "./components/Preferences";
 import ScreenPage from "./components/ScreenPage";
@@ -337,8 +337,10 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       else setMobileChatOpen(true);
       navigate("chats");
     }}/>;
-  } else {
-    screen = <FeaturePreview screen={currentScreen}/>;
+  } else if (currentScreen.id === "relax-together") {
+    screen = <RelaxTogether companions={rows.map(row => row.character)} loading={loading} error={apiError}
+      onRetry={() => setReload(value => value + 1)} reduceMotion={preferences.relaxReduceMotion}
+      onMotion={value => changePreferences({ relaxReduceMotion: value })}/>;
   }
 
   return <>
