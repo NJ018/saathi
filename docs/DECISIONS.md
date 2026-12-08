@@ -1,6 +1,6 @@
 # Architectural and product decisions
 
-These records summarize decisions evidenced by current code and Git history. Dates refer to the implementation period. Proposed changes belong in a separate entry until approved and implemented.
+These records summarize implementation decisions and approved product direction. Deferred features are identified explicitly.
 
 | Date | Decision | Rationale and constraints |
 | --- | --- | --- |
@@ -12,5 +12,6 @@ These records summarize decisions evidenced by current code and Git history. Dat
 | 2026-12-08 | Make Voice Lounge a voice-note surface over the existing chat model. | Both screens can reuse transcription, profile preferences, response synthesis, and thread history. Recording, processing, and speaking describe discrete operations. Any real-time transport remains a separate design. |
 | 2026-12-08 | Keep product previews honest and isolate their state. | Scripted Ludo, scripted group replies, sample Mood Insights data, and Relax Together demos define layouts with no new service. Keep sample data labelled, and separate game rules, group generation, and activity timing from presentation as those systems are built. |
 | 2026-12-08 | Keep Diary content on the browser and require an intentional sharing action. | The current discussion shortcut opens an individual chat without transferring entry content. Any future remote storage or explicit sharing needs an approved privacy and retention model. |
+| 2026-12-08 | Keep visible chat history in the browser for now. | Revisit cloud history and cross-device sync as the user base grows. Server checkpoints for companion context and consented saved details follow their existing storage rules. A later rollout should preserve existing browser histories and honor the conversation history preference. |
 
 See [architecture](ARCHITECTURE.md), [database](DATABASE.md), and [changelog](CHANGELOG.md) for the current contracts and source timeline.

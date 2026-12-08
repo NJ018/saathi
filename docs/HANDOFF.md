@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 8 December 2026.** Source baseline `01d282f` on `main`. The current deliverable is the documentation audit. No app, schema, dependency, or environment configuration change was made during it.
+**Last updated 8 December 2026.** Verified application source baseline `01d282f`. The latest update records the decision to keep visible chat history in the browser for now.
 
 ## Start here
 
@@ -18,6 +18,7 @@
 
 ## Open gaps and next work
 
+- Keep browser-local chat history for the current release. Revisit cloud sync as the user base grows. The browser quota can limit saved voice history, and the chat screen already reports failed saves. [Storage decision](DECISIONS.md)
 - If deployment is next, verify OTP delivery and session restoration at the target HTTPS origin. Check text and voice using authorized test accounts and confirm provider error behavior. Verify the PostgreSQL startup path against a disposable database before using it for real data.
 - If privacy or data management is next, define the lifecycle for checkpoints, app records, and browser data separately. Decide what account-wide delete or export means before implementing it. Check behavior for previously saved Partner details when a profile changes eligibility.
 - If a new feature is next, take the requested item from [FEATURES.md](FEATURES.md). Keep its preview labels until the underlying behavior is verified. Ludo currently uses a deterministic demo sequence. Future dice and move rules belong in a separate game module.

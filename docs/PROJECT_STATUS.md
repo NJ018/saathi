@@ -26,6 +26,7 @@ The audit used checked-in source, dependency manifests and lockfiles, Git histor
 
 | Area | State |
 | --- | --- |
+| Cloud chat history | Deferred. Keep visible conversation history in the browser and revisit cloud storage as the user base grows. [Decision record](DECISIONS.md) |
 | Games and groups | Game rules, opponent behavior, match persistence, and multi-agent group generation remain planned. |
 | Voice and relaxation | Streaming voice, relaxation audio and stories, timers, Pomodoro, and guided sessions remain planned. |
 | Journal and mood | Diary CRUD is browser-local. Remote storage, mood history, and AI analysis remain planned. |
