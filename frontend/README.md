@@ -71,20 +71,25 @@ serves on a port other than 5173, add that origin to `CORS_ORIGINS` in the backe
 For a production build on a static host, serve `index.html` for frontend routes
 such as `/chats`, `/my-diary`, and `/settings`. Forward API requests separately.
 
-The first visit after OTP verification opens onboarding. Profile changes under
-**Settings → Edit profile** are saved to the authenticated account. Partner
-access uses the saved, self-reported age. Adults can choose Aditya or Kiara under
-**Settings → Partner companion**. The choice is stored per account on this
-device. If no choice is saved, Saathi uses the most recent partner chat, the
-existing profile suggestion, or the catalog default, in that order.
+The first visit after OTP verification opens onboarding. **Settings → Profile
+and language** saves changes to the authenticated account. Partner access uses
+the saved, self-reported age. Adults can choose Aditya or Kiara under
+**Settings → Companions**. The choice is stored per account on this device. If
+no choice is saved, Saathi uses the most recent partner chat, the existing
+profile suggestion, or the catalog default, in that order. **Appearance** stores
+the Light, Dark, or System theme per account in this browser.
 
 Conversation history and playback preferences are stored per account on this
 device. Legacy chat IDs stay intact when the category maps to its default
 character. If a companion has several saved threads, use the **Conversation**
-menu inside their chat to open an earlier one. **Remember our conversations** controls local persistence and server
-checkpoint usage. Saved details have a separate opt-in. **Manage Memory** lets
-you share, revoke sharing, or delete individual saved details. Sharing does not
-join or copy conversation histories.
+menu inside their chat to open an earlier one. **Remember our conversations**
+controls local persistence and server checkpoint usage. Turning it off starts a
+temporary chat space and keeps the saved browser history available for when
+you turn it back on. Temporary chats are discarded at that point. Use **Clear
+saved chats** to remove the saved copies from the current browser. Saved
+details have a separate opt-in. **Manage Memory** lets you share, revoke sharing,
+or delete individual saved details. Notifications, email changes, account data
+export, and account deletion are labelled as planned in Settings.
 
 The in-chat recorder asks for microphone access when you choose **Start recording**.
 You can preview, send, cancel, or record again. Cancelling or leaving releases the

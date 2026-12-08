@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon } from "./Ui";
 
-export function ProfileForm({ initial, onSave, onCancel, onboarding = false }) {
+export function ProfileForm({ initial, onSave, onCancel, onboarding = false, settings = false }) {
   const [name, setName] = useState(initial?.preferred_name || "");
   const [age, setAge] = useState(initial?.age ?? "");
   const [gender, setGender] = useState(initial?.gender || "");
@@ -9,6 +9,9 @@ export function ProfileForm({ initial, onSave, onCancel, onboarding = false }) {
   const [address, setAddress] = useState(initial?.hindi_address || "neutral");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const changed = name.trim() !== initial?.preferred_name || Number(age) !== initial?.age || (gender || null) !== (initial?.gender ?? null)
+    || language !== initial?.preferred_language || address !== initial?.hindi_address;
 
   async function submit(event) {
     event.preventDefault();
@@ -19,39 +22,54 @@ export function ProfileForm({ initial, onSave, onCancel, onboarding = false }) {
     try {
       await onSave({ preferred_name: name.trim(), age: Number(age), gender: gender || null,
         preferred_language: language, hindi_address: address });
+      setSaved(true);
     } catch (issue) {
       setError(issue.message);
     } finally { setBusy(false); }
   }
 
-  return <form className="profile-form" onSubmit={submit} aria-busy={busy}>
-    <fieldset className="profile-fields" disabled={busy}>
-      <label className="setting-field">Preferred name
+  const nameField = <label className="setting-field">Preferred name
         <input autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} maxLength={50} placeholder="What should we call you?" required/>
-      </label>
-      <label className="setting-field">Age
+      </label>;
+  const ageField = <label className="setting-field">Age
         <input value={age} onChange={event => setAge(event.target.value)} type="number" inputMode="numeric" min={1} max={130} step={1} placeholder="In years" required/>
-      </label>
-      <label className="setting-field">Conversation language
+      </label>;
+  const languageField = <label className="setting-field">Conversation language
         <select value={language} onChange={event => setLanguage(event.target.value)}>
           <option value="english">English</option><option value="hindi">Hindi (देवनागरी)</option><option value="hinglish">Hinglish (Roman script)</option>
         </select>
-      </label>
-      <label className="setting-field"><span>Gender <span className="field-note">(optional)</span></span>
+      </label>;
+  const genderField = <label className="setting-field"><span>Gender <span className="field-note">(optional)</span></span>
         <select value={gender} onChange={event => setGender(event.target.value)}>
           <option value="">Prefer to leave blank</option><option value="woman">Woman or girl</option><option value="man">Man or boy</option><option value="nonbinary">Nonbinary</option><option value="another">Another identity</option>
         </select>
-      </label>
-      <label className="setting-field address-field">How should Saathi address you in Hindi or Hinglish?
+      </label>;
+  const addressField = <label className="setting-field address-field">How should Saathi address you in Hindi or Hinglish?
         <select value={address} onChange={event => setAddress(event.target.value)}>
           <option value="neutral">Use neutral wording</option><option value="feminine">Use feminine wording</option><option value="masculine">Use masculine wording</option>
         </select>
-      </label>
-    </fieldset>
+      </label>;
+
+  return <form className={`profile-form${settings ? " settings-profile-form" : ""}`} onSubmit={submit} aria-busy={busy} onChange={settings ? () => setSaved(false) : undefined}>
+    {settings ? <fieldset className="settings-profile-fields" disabled={busy}>
+      <section className="settings-panel" aria-labelledby="settings-personal-profile">
+        <header className="settings-panel-heading"><span><Icon name="user" size={21}/></span><div>
+          <h2 id="settings-personal-profile">Personal profile</h2><p>Your age determines partner eligibility. Gender is optional.</p>
+        </div></header>
+        <div className="settings-field-grid">{nameField}{ageField}{genderField}</div>
+      </section>
+      <section className="settings-panel" aria-labelledby="settings-conversation-language">
+        <header className="settings-panel-heading"><span><Icon name="globe" size={21}/></span><div>
+          <h2 id="settings-conversation-language">Preferred conversation language</h2><p>Choose how companions speak and address you in chats.</p>
+        </div></header>
+        <div className="settings-field-grid settings-language-fields">{languageField}{addressField}</div>
+      </section>
+    </fieldset> : <fieldset className="profile-fields" disabled={busy}>{nameField}{ageField}{languageField}{genderField}{addressField}</fieldset>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     <div className="profile-actions">
       {onCancel && <button className="button soft" type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
-      <button className="button primary" type="submit" disabled={busy}>{busy ? "Saving…" : onboarding ? "Continue to chats" : "Save preferences"} <Icon name={onboarding ? "arrow" : "check"} size={16}/></button>
+      <button className="button primary" type="submit" disabled={busy || (settings && !changed)}>{busy ? "Saving…" : onboarding ? "Continue to chats" : settings ? "Save profile and language" : "Save preferences"} <Icon name={onboarding ? "arrow" : "check"} size={16}/></button>
+      {settings && saved && <p className="settings-saved" role="status">Profile and language saved to your account.</p>}
     </div>
   </form>;
 }

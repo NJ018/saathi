@@ -8,7 +8,6 @@
 .error-banner{background:#fff0ec;border-radius:12px;color:#9f4b4b}
 .error-banner button{text-decoration:underline;font-weight:600}
 
-.preference-cards{display:flex;flex-direction:column;gap:16px}
 .preference-toggle{display:flex;justify-content:space-between;align-items:center;position:relative;gap:15px;margin:20px 0;cursor:pointer}
 .preference-toggle>span{max-width:82%}
 .preference-toggle strong{font-size:11px;display:block;margin-bottom:5px}
@@ -86,8 +85,6 @@
 .profile-form .error-banner { margin: 16px 0 0; padding: 12px; text-align: left; }
 .profile-account { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-top: 19px; color: #746478; font-size: 12px; overflow-wrap: anywhere; }
 .profile-signout { margin-top: 16px; }
-.profile-summary p { margin: 0 0 12px; color: #67546b; font-size: 13px; }
-.profile-summary h2 { margin-bottom: 10px; }
 .saved-details li small { display: block; color: #735e75; font-size: 10px; }
 .memory-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
 @keyframes companion-enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
@@ -105,12 +102,4 @@
   .memory-actions { flex-direction: column; align-items: end; }
 }
 
-.settings-card { padding: 15px; border: 1px solid #e9ddd6; border-radius: 16px; }
-.settings-card h2 { display: flex; gap: 8px; align-items: center; font: 600 17px/1.3 var(--serif); }
-.settings-card p { margin: 8px 0; font-size: 12px; }
-.settings-card .setting-field { margin: 12px 0 0; }
-.settings-card .preference-toggle { margin: 12px 0; }
-.settings-card .preference-toggle strong, .settings-card .setting-field { font-size: 13px; }
-.settings-card .setting-field select, .settings-card .preference-toggle small { font-size: 12px; }
-.settings-card .preference-toggle small { color: #715e73; }
 .app-dialog { max-height: calc(100dvh - 30px); }

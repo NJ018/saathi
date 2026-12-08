@@ -29,7 +29,9 @@ let loungeAudio;
 let microphoneTrack;
 let mobile = false;
 let systemReduceMotion = false;
-window.matchMedia = query => ({ matches: query === '(prefers-reduced-motion: reduce)' ? systemReduceMotion : mobile, addEventListener() {}, removeEventListener() {} });
+let systemDark = false;
+window.matchMedia = query => ({ matches: query.includes('prefers-reduced-motion') ? systemReduceMotion : query.includes('prefers-color-scheme') ? systemDark : mobile,
+  addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
 let memoryRequests = [];
 let failedMemoryScopes = new Set();
@@ -107,7 +109,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -116,6 +118,10 @@ function mainNavigation() {
 
 function visit(name) {
   fireEvent.click(mainNavigation().getByRole('link', { name, exact: true }));
+}
+
+function visitSetting(name) {
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('link', { name, exact: true }));
 }
 
 function companions() {
@@ -231,9 +237,11 @@ test('profile and voice preferences still update the existing chat request field
   fireEvent.click(voiceToggle);
   assert.equal(voiceToggle.getAttribute('aria-pressed'), 'false');
   visit('Settings');
+  visitSetting('Voice');
   assert.equal(screen.getByRole('switch', { name: /Voice Replies/ }).checked, false);
-  fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
   fireEvent.change(screen.getByRole('combobox', { name: 'Playback speed' }), { target: { value: '1.15' } });
+  visitSetting('History and memory');
+  fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
   visit('Chats');
   send('A fresh thought');
   await messages().findByText('I hear you. Tell me more.');
@@ -252,6 +260,7 @@ test('only the preferred adult partner appears and switching preserves both part
   send('Only for Aditya');
   await messages().findByText('I hear you. Tell me more.');
   visit('Settings');
+  visitSetting('Companions');
   fireEvent.change(screen.getByRole('combobox', { name: /Partner companion/ }), { target: { value: 'kiara' } });
   visit('Chats');
   await enterChat('Kiara');
@@ -265,6 +274,7 @@ test('only the preferred adult partner appears and switching preserves both part
   await screen.findByRole('heading', { name: 'Kiara', exact: true });
   assert.ok(messages().getByText('Only for Kiara'));
   visit('Settings');
+  visitSetting('Companions');
   fireEvent.change(screen.getByRole('combobox', { name: /Partner companion/ }), { target: { value: 'aditya' } });
   visit('Chats');
   await enterChat('Aditya');
@@ -396,6 +406,7 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   render(React.createElement(App));
   await enterChat();
   visit('Settings');
+  visitSetting('History and memory');
   const consent = screen.getByRole('switch', { name: /Save a few details/ });
   assert.equal(consent.checked, false);
   fireEvent.click(consent);
@@ -412,6 +423,113 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
   assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, false);
+});
+
+test('Settings saves profile and language with the existing account API and updates partner eligibility', async () => {
+  window.history.replaceState(null, '', '/settings');
+  seedChats([savedChat('saved', 'aarav', 'An earlier chat')]);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Personal profile' });
+  assert.ok(screen.getByRole('heading', { name: 'Preferred conversation language' }));
+  const save = screen.getByRole('button', { name: 'Save profile and language' });
+  assert.equal(save.disabled, true);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Preferred name' }), { target: { value: 'Asha' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Age' }), { target: { value: '17' } });
+  fireEvent.change(screen.getByRole('combobox', { name: /Gender/ }), { target: { value: 'nonbinary' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Conversation language' }), { target: { value: 'hinglish' } });
+  fireEvent.click(save);
+  await screen.findByText('Profile and language saved to your account.');
+  assert.deepEqual(profiles.get(testAccount.id), { ...profile, preferred_name: 'Asha', age: 17, gender: 'nonbinary', preferred_language: 'hinglish' });
+  visitSetting('Companions');
+  assert.equal(window.location.search, '?section=companions');
+  assert.ok(screen.getByText(/Your saved age is below 18/));
+  assert.equal(screen.queryByRole('combobox', { name: 'Partner companion' }), null);
+  assert.equal(screen.queryByRole('button', { name: /Open (Kiara|Aditya) chat/ }), null);
+  assert.deepEqual(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`)).map(chat => chat.id), ['saved']);
+});
+
+test('Settings leaves saved chats intact during temporary use and requires confirmation to clear them', async () => {
+  window.history.replaceState(null, '', '/settings?section=history');
+  const key = `saathi_chats:${testAccount.id}`;
+  seedChats([savedChat('local-copy', 'aarav', 'A saved conversation')]);
+  render(React.createElement(App));
+  const remember = await screen.findByRole('switch', { name: 'Remember our conversations' });
+  fireEvent.click(remember);
+  assert.equal(screen.getByRole('switch', { name: 'Save a few details across chats' }).disabled, true);
+  assert.equal(JSON.parse(localStorage.getItem(key))[0].id, 'local-copy');
+  visit('Chats');
+  await enterChat();
+  assert.equal(messages().queryByText('A saved conversation'), null);
+  send('Temporary chat text');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests.at(-1).remember, false);
+  assert.doesNotMatch(localStorage.getItem(key), /Temporary chat text/);
+  visit('Settings');
+  visitSetting('History and memory');
+  fireEvent.click(screen.getByRole('switch', { name: 'Remember our conversations' }));
+  visit('Chats');
+  assert.ok(await messages().findByText('A saved conversation'));
+  assert.equal(messages().queryByText('Temporary chat text'), null);
+  visit('Settings');
+  visitSetting('History and memory');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear saved chats' }));
+  let confirmation = within(screen.getByRole('dialog', { name: 'Clear saved chats?' }));
+  fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
+  assert.equal(JSON.parse(localStorage.getItem(key)).length, 1);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear saved chats' }));
+  confirmation = within(screen.getByRole('dialog', { name: 'Clear saved chats?' }));
+  fireEvent.click(confirmation.getByRole('button', { name: 'Clear chats from this browser' }));
+  assert.ok(screen.getByText('Saved chats cleared from this browser.'));
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)), []);
+});
+
+test('Settings applies and persists account-scoped themes across workspace routes', async () => {
+  window.history.replaceState(null, '', '/settings?section=appearance');
+  const key = `saathi_preferences:${testAccount.id}`;
+  localStorage.setItem(key, JSON.stringify({ voiceReplies: false, speed: '0.85' }));
+  let view = render(React.createElement(App));
+  const dark = await screen.findByRole('radio', { name: 'Dark mode' });
+  fireEvent.click(dark);
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  visit('Home');
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(JSON.parse(localStorage.getItem(key)).speed, '0.85');
+  assert.equal(JSON.parse(localStorage.getItem(key)).voiceReplies, false);
+  window.history.replaceState(null, '', '/settings?section=appearance');
+  view.unmount();
+  view = render(React.createElement(App));
+  assert.equal((await screen.findByRole('radio', { name: 'Dark mode' })).checked, true);
+  fireEvent.click(screen.getByRole('radio', { name: 'System theme' }));
+  assert.equal(document.documentElement.dataset.theme, 'light');
+  view.unmount();
+  systemDark = true;
+  render(React.createElement(App));
+  assert.equal((await screen.findByRole('radio', { name: 'System theme' })).checked, true);
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+});
+
+test('mobile Settings separates planned options from live controls and signs out through the account API', async () => {
+  mobile = true;
+  window.history.replaceState(null, '', '/settings?section=notifications');
+  render(React.createElement(App));
+  const section = await screen.findByRole('combobox', { name: 'Settings section' });
+  assert.equal(section.value, 'notifications');
+  assert.ok(screen.getByRole('heading', { name: 'Notification preferences' }));
+  assert.equal(screen.getAllByText('Planned').length, 2);
+  assert.equal(screen.queryByRole('switch'), null);
+  fireEvent.change(section, { target: { value: 'privacy' } });
+  assert.equal(window.location.search, '?section=privacy');
+  assert.ok(screen.getByText('Download account data'));
+  assert.equal(screen.queryByRole('button', { name: 'Delete your account' }), null);
+  assert.ok(screen.getByRole('link', { name: 'Memory Lane' }));
+  fireEvent.change(section, { target: { value: 'about' } });
+  assert.ok(screen.getByRole('heading', { name: 'Help and support' }));
+  fireEvent.change(section, { target: { value: 'account' } });
+  assert.ok(within(screen.getByRole('region', { name: 'Account management' })).getByText(testAccount.email));
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out', exact: true }));
+  await screen.findByRole('button', { name: 'Sign in', exact: true });
+  assert.equal(currentAccount, null);
+  assert.equal(document.documentElement.dataset.theme, undefined);
 });
 
 test('Memory Lane loads real scopes, sorts and filters cards, and applies confirmed controls to the saving companion', async () => {

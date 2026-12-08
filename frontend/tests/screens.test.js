@@ -66,14 +66,19 @@ test('inline recorder starts idle and never requests microphone access during re
   assert.match(html, /Voice message recorder/);
 });
 
-test('preferences render voice and consent controls and the adult partner choice', async () => {
-  const { partnerOptions } = buildCompanionList(personas, profile, []);
-  const html = await render('components/Preferences.jsx', { profile, preferences: { voiceReplies: false, remember: true, speed: '1.15' }, partnerOptions, partnerKey: 'kiara', onPreferences: noop, onManage: noop });
-  assert.match(html, /Partner companion/);
-  assert.match(html, /value="kiara" selected/);
-  assert.match(html, /Manage Memory/);
-  assert.equal((html.match(/role="switch"/g) || []).length, 3);
-  assert.match(html, /value="1.15" selected/);
+test('settings sections render profile, voice and consent controls, and the adult partner choice', async () => {
+  const { partnerOptions, rows } = buildCompanionList(personas, profile, []);
+  const props = { profile, email: 'local@example.com', preferences: { voiceReplies: false, remember: true, speed: '1.15' },
+    partnerOptions, rows, partnerKey: 'kiara', navigate: noop, onPreferences: noop, onManage: noop };
+  const renderSettings = search => render('components/settings/SettingsScreen.jsx', { ...props, search });
+  const [personal, voice, companion, history] = await Promise.all(['', '?section=voice', '?section=companions', '?section=history'].map(renderSettings));
+  assert.match(personal, /Preferred conversation language/);
+  assert.match(voice, /role="switch"/);
+  assert.match(voice, /value="1.15" selected/);
+  assert.match(companion, /Partner companion/);
+  assert.match(companion, /value="kiara" selected/);
+  assert.match(history, /Manage Memory/);
+  assert.equal((history.match(/role="switch"/g) || []).length, 2);
 });
 
 test('chat groups close messages from the same sender and keeps date separators and per-message times', async () => {

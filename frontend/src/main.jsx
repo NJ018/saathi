@@ -13,6 +13,8 @@ import "./diary.css";
 import "./mood-insights.css";
 import "./memory-lane.css";
 import "./relax.css";
+import "./settings.css";
+import "./appearance.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

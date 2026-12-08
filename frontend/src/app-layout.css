@@ -94,37 +94,7 @@
 .tone-peach { --screen-tint: #fae8de; --screen-ink: #77483e; }
 .tone-lilac { --screen-tint: #ebdeef; --screen-ink: #644478; }
 .tone-sage { --screen-tint: #e6ecdc; --screen-ink: #4c6140; }
-.screen-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(13px, 2.5vw, 25px);
-  padding: clamp(20px, 4.5vw, 48px);
-  border: 1px solid #ebdce4;
-  border-radius: 24px;
-  background: linear-gradient(115deg, var(--screen-tint), #fff8f2);
-}
-.screen-heading h1 { color: #3c2d40; font: 600 clamp(29px, 4vw, 52px)/1.12 var(--serif); letter-spacing: -.035em; }
-.screen-heading p { max-width: 49ch; margin-top: 11px; color: #644f65; font-size: 15px; line-height: 1.55; }
-.screen-symbol { display: grid; flex: 0 0 auto; place-items: center; width: 49px; height: 49px; border-radius: 14px; background: #fffcf8b3; color: var(--screen-ink); }
-.screen-heading .screen-symbol { width: 62px; height: 62px; }
 .preview-label { display: inline-block; width: max-content; padding: 4px 8px; border-radius: 8px; background: #fffcf8c7; color: var(--screen-ink); font-size: 11px; font-weight: 700; }
-.screen-heading .preview-label { margin-bottom: 8px; }
-.screen-page .preference-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
-  gap: 14px;
-}
-.screen-page .settings-card {
-  min-width: 0;
-  padding: clamp(16px, 2vw, 22px);
-  border: 1px solid #eddfdb;
-  border-radius: 17px;
-  background: #fffcf8;
-}
-.screen-page .preference-cards { margin-top: 20px; align-items: start; }
-.screen-page .settings-card h2 { color: #52395c; }
-.screen-page .settings-card select { background: #fffaf5; }
-.screen-page .settings-card :is(.field-note, .setting-note, .preference-toggle small) { line-height: 1.5; }
 
 .calendar-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin-block: 9px 7px; text-align: center; }
 .calendar-nav .icon-button { width: 31px; height: 31px; background: #f5ebf1; color: #72517b; }
@@ -192,10 +162,8 @@
   }
   .more-dialog h2 { margin: 0 0 11px 6px; }
   .more-links { display: grid; gap: 3px; }
-  .screen-heading .screen-symbol { width: 49px; height: 49px; }
   @keyframes more-enter { from { opacity: .65; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 }
 @media (max-width: 525px) {
   .screen-page { padding: 16px; }
-  .screen-heading { align-items: flex-start; flex-direction: column; }
 }

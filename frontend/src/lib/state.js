@@ -16,6 +16,7 @@ export function loadPreferences(storage = globalThis.localStorage, key = "saathi
     speed: ["0.85", "1", "1.15"].includes(value?.speed) ? value.speed : "1",
     loungeVoice: ["companion", "default", "text"].includes(value?.loungeVoice) ? value.loungeVoice : "companion",
     relaxReduceMotion: value?.relaxReduceMotion === true,
+    theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "light",
     partner: typeof value?.partner === "string" ? value.partner : "",
   };
 }

@@ -12,8 +12,7 @@ import MoodInsights from "./components/mood/MoodInsights";
 import MemoryLane from "./components/memory/MemoryLane";
 import RelaxTogether from "./components/relax/RelaxTogether";
 import PlayTogether from "./components/games/PlayTogether";
-import Preferences from "./components/Preferences";
-import ScreenPage from "./components/ScreenPage";
+import SettingsScreen from "./components/settings/SettingsScreen";
 import Dialog from "./components/Dialog";
 import MemoryManager from "./components/MemoryManager";
 import SignIn from "./components/SignIn";
@@ -21,6 +20,7 @@ import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
 import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
 import { buildCompanionList, loadChats, loadPreferences, readStored, writeStored } from "./lib/state";
+import useAppearance from "./lib/useAppearance";
 import { screens, useScreenRoute } from "./lib/routes";
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
@@ -99,7 +99,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [dialog, setDialog] = useState(null);
   const [storageWarning, setStorageWarning] = useState(false);
   const [preferences, setPreferences] = useState(() => loadPreferences(undefined, preferencesKey));
-  const [chats, setChats] = useState(() => preferences.remember ? loadChats(undefined, chatsKey) : []);
+  const [savedChats, setSavedChats] = useState(() => loadChats(undefined, chatsKey));
+  const [temporaryChats, setTemporaryChats] = useState([]);
+  const [chats, setChats] = preferences.remember ? [savedChats, setSavedChats] : [temporaryChats, setTemporaryChats];
   const [selection, setSelection] = useState(null);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [loungeReading, setLoungeReading] = useState(false);
@@ -108,6 +110,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [pendingTurns, setPendingTurns] = useState(pending.current);
   const readingThread = useRef(null);
   const mobile = useMobileLayout();
+  useAppearance(preferences.theme);
   const { rows, partnerOptions, partnerKey } = useMemo(
     () => buildCompanionList(personas, profile, chats, preferences.partner),
     [personas, profile, chats, preferences.partner],
@@ -160,8 +163,11 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
 
   useEffect(() => {
     writeStored(preferencesKey, preferences);
-    setStorageWarning(!writeStored(chatsKey, preferences.remember ? chats : []));
-  }, [chats, preferences, chatsKey, preferencesKey]);
+  }, [preferences, preferencesKey]);
+
+  useEffect(() => {
+    setStorageWarning(!writeStored(chatsKey, savedChats));
+  }, [savedChats, chatsKey]);
 
   useLayoutEffect(() => {
     readingThread.current = openThreadId;
@@ -174,7 +180,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     markRead();
     document.addEventListener("visibilitychange", markRead);
     return () => document.removeEventListener("visibilitychange", markRead);
-  }, [openThreadId]);
+  }, [openThreadId, setChats]);
 
   function openCompanion(row) {
     const id = row.threads[0]?.chat.id;
@@ -183,6 +189,12 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   }
 
   function changePreferences(change) {
+    if (typeof change.remember === "boolean" && change.remember !== preferences.remember) {
+      if (pending.current.size) return;
+      for (const chat of temporaryChats) for (const message of chat.messages) sentRecordings.current.delete(message.id);
+      setTemporaryChats([]);
+      setSelection(character ? { key: character.key } : null);
+    }
     if (change.partner && character?.category.key === "partner" && change.partner !== character.key) {
       setSelection(null);
       setMobileChatOpen(false);
@@ -264,13 +276,15 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   }
 
   function clearChats() {
-    if (pending.current.size) return;
-    writeStored(chatsKey, []);
-    sentRecordings.current.clear();
-    setChats([]);
-    setSelection(null);
-    setMobileChatOpen(false);
-    setDialog(null);
+    if (pending.current.size) return "Wait for the current reply before clearing saved chats.";
+    if (!writeStored(chatsKey, [])) return "This browser couldn’t clear your saved chats.";
+    for (const chat of savedChats) for (const message of chat.messages) sentRecordings.current.delete(message.id);
+    setSavedChats([]);
+    if (preferences.remember) {
+      setSelection(null);
+      setMobileChatOpen(false);
+    }
+    return "";
   }
 
   if (profile === undefined) return <main className="profile-loading">
@@ -326,10 +340,11 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     screen = <MemoryLane accountId={accountId} companions={memoryCompanions} preferences={preferences} onPreferences={changePreferences}
       loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} navigate={navigate}/>;
   } else if (currentScreen.id === "settings") {
-    screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">
-      <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}
-        onPreferences={changePreferences} onManage={() => setDialog("memory")} onProfile={openProfile}/>
-    </ScreenPage>;
+    screen = <SettingsScreen profile={profile} email={account.email} preferences={preferences} rows={rows} partnerOptions={partnerOptions}
+      partnerKey={partnerKey} savedChatCount={savedChats.length} chatBusy={pendingTurns.size > 0} signOutBusy={logoutBusy} signOutError={logoutError}
+      search={search} mobile={mobile} navigate={navigate} onSaveProfile={updateProfile} onPreferences={changePreferences} onManage={() => setDialog("memory")}
+      onClearChats={clearChats} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}
+      companionsLoading={loading} companionsError={apiError} onRetryCompanions={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "play-together") {
     screen = <PlayTogether key={gameKey ?? "games"} companions={rows.map(row => row.character)} companion={gameRow?.character}
       profileName={profile.preferred_name} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} onReturnToChat={() => {
@@ -353,9 +368,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       {logoutError && <p role="alert">{logoutError}</p>}
     </Dialog>}
     {dialog === "memory" && <Dialog title="Manage memory" onClose={() => setDialog(null)}>
-      <MemoryManager accountId={accountId} companions={memoryCompanions} defaultPersona={character?.key}/><hr/>
-      <p>Clear conversations from this device to start fresh. Server records and saved details stay available under their existing retention settings.</p>
-      <button className="button primary" disabled={pendingTurns.size > 0} onClick={clearChats}>Clear saved chats</button>
+      <MemoryManager accountId={accountId} companions={memoryCompanions} defaultPersona={character?.key}/>
     </Dialog>}
     {dialog === "companion" && character && <CompanionPanel persona={character} onClose={() => setDialog(null)}
       navigate={navigate} gameSearch={gameSearch}/>}

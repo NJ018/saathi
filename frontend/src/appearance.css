@@ -1,0 +1,155 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --night-base: #211c28;
+  --night-panel: #2e2637;
+  --night-field: #27202f;
+  --night-wash: #3d3049;
+  --night-active: #4b3657;
+  --night-line: #594862;
+  --night-text: #f5eaf3;
+  --night-muted: #d4c2d8;
+  --night-accent: #e6beef;
+  --night-danger: #ffbdcb;
+  --night-danger-fill: #4a2e3d;
+  --cream: var(--night-panel);
+  --purple: #ab7bbc;
+  --purple-dark: var(--night-accent);
+  --lilac: var(--night-wash);
+  --muted: var(--night-muted);
+  --line: var(--night-line);
+  background: var(--night-base);
+  color: var(--night-text);
+}
+
+/* Shared workspace chrome */
+:root[data-theme="dark"] :where(.app-frame, .app-rail, .app-rail-header, .app-tab-bar, .app-dialog) { border-color: var(--night-line); }
+:root[data-theme="dark"] :where(.app-rail, .app-tab-bar) { background: linear-gradient(155deg, #362842, #2a2232 72%); }
+:root[data-theme="dark"] :where(.app-brand .brand, .app-nav-link) { color: var(--night-text); }
+:root[data-theme="dark"] .app-nav-link .app-nav-icon { color: var(--night-accent); }
+:root[data-theme="dark"] .app-nav-link:is(:hover, [aria-current="page"], [data-active="true"]) { background: var(--night-active); color: var(--night-accent); }
+:root[data-theme="dark"] .app-nav-link[aria-current="page"] .app-nav-icon { background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] :where(.screen-page, .workspace, .group-workspace) { background: radial-gradient(ellipse at 92% 0, #37283e, transparent 60%), var(--night-base); }
+:root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(h1, h2, h3, legend, summary, strong) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.app-screen, .app-dialog) p { color: var(--night-muted); }
+:root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(.text-button, .home-text-link, .clear-chat-search) { color: var(--night-accent); }
+:root[data-theme="dark"] :where(.app-dialog .icon-button, .app-rail-toggle, .app-screen .icon-button:not(.relax-audio-actions .icon-button), .button.soft) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
+}
+:root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(.icon-button, .button.soft):hover { background: var(--night-active); }
+:root[data-theme="dark"] .button.primary { background: linear-gradient(130deg, #78508c, #684078); color: #fff4fb; }
+:root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(.setting-field :is(input, select), .search-field, .chat-history select,
+  .diary-filters select, .mood-history-filters input, .memory-filters select, .relax-player-settings select, .memory-edit-input textarea, .mood-check-note textarea) {
+  border-color: var(--night-line); background: var(--night-field); color: var(--night-text);
+}
+:root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(input, textarea)::placeholder { color: #baa8c0; }
+:root[data-theme="dark"] .search-field input { color: var(--night-text); }
+:root[data-theme="dark"] .search-field:focus-within, :root[data-theme="dark"] .composer:focus-within { box-shadow: 0 0 0 2px #936aa5; }
+:root[data-theme="dark"] :where(.tone-lilac, .tone-peach, .tone-sage, .home-screen .tone-rose, .home-screen .tone-olive, .home-screen .tone-sand, .home-screen .tone-honey) {
+  --screen-tint: #48374d; --screen-ink: #efcfec;
+}
+:root[data-theme="dark"] :where(.error-banner, .notice[role="alert"], .memory-load-error) { border-color: #775367; background: var(--night-danger-fill); color: var(--night-danger); }
+
+/* Settings */
+:root[data-theme="dark"] .settings-page {
+  --settings-ink: var(--night-text);
+  --settings-muted: var(--night-muted);
+  --settings-accent: var(--night-accent);
+  --settings-line: var(--night-line);
+  --settings-paper: var(--night-panel);
+  --settings-soft: var(--night-wash);
+  --settings-active: var(--night-active);
+  --settings-field: var(--night-field);
+  --settings-danger: var(--night-danger);
+  --settings-danger-fill: var(--night-danger-fill);
+}
+:root[data-theme="dark"] :is(.settings-action.button.settings-danger, .settings-confirm .settings-danger) { background: var(--night-danger-fill); color: var(--night-danger); }
+
+/* Common panels across the signed-in screens */
+:root[data-theme="dark"] :where(.companion-sidebar, .chat-header, .composer-area, .chat-welcome, .chat-screen, .companion-info-profile, .companion-info-details,
+  .home-recent-list, .home-recent-empty, .home-mood, .home-companion, .home-activity, .home-feature, .home-reflection,
+  .game-card, .game-feature, .game-feature-art, .game-preview-section, .game-picker-summary, .game-picker-option, .game-lineup li, .play-companion-context,
+  .game-board-panel, .game-dice-panel, .game-conversation, .game-table-tools button, .game-dice-main, .game-reactions button, .game-table-message > div,
+  .group-sidebar, .group-details, .group-thread-header, .group-composer, .group-mention-menu,
+  .lounge-transcript, .lounge-history, .lounge-empty, .lounge-switch, .lounge-draft,
+  .diary-paper, .insights-card, .insights-preview, .mood-reflection, .memory-card, .memory-side-card, .memory-empty,
+  .relax-activity-card, .relax-detail-card, .relax-motion.preference-toggle, .relax-setup-scene, .relax-setup-choice, .relax-exit) {
+  border-color: var(--night-line); background: var(--night-panel); color: var(--night-text);
+}
+:root[data-theme="dark"] :where(.composer, .group-composer-field, .voice-recorder, .diary-editor-field input) {
+  border-color: var(--night-line); background: var(--night-field); color: var(--night-text);
+}
+:root[data-theme="dark"] :where(.composer textarea, .group-composer-field textarea, .lounge-switch select) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.companion-row, .group-row, .home-recent, .game-picker-option, .game-preview-section li button,
+  .memory-preview-button, .relax-setup-choice, .companion-chat-picker li button, .calendar-days button):hover,
+:root[data-theme="dark"] :where(.companion-row, .group-row)[aria-current="true"],
+:root[data-theme="dark"] :where(.game-picker-option, .group-picker-list label, .relax-setup-choice):has(input:checked) { border-color: var(--night-line); background: var(--night-active); }
+:root[data-theme="dark"] :where(.chat-screen, .chat-welcome, .group-message-log) { background: radial-gradient(ellipse at 90% 1%, #35283f, transparent 69%), var(--night-base); }
+:root[data-theme="dark"] :where(.chat-header, .composer-area, .sidebar-header, .home-recent-list li, .memory-card-footer, .mood-history-list li, .game-reactions) { border-color: var(--night-line); }
+:root[data-theme="dark"] :where(.bubble.bot, .typing-bubble, .conversation-date span, .jump-to-latest, .companion-info-profile, .audio-play) {
+  border-color: var(--night-line); background: var(--night-panel); color: var(--night-text);
+}
+:root[data-theme="dark"] :where(.bubble.me, .group-message-mine .group-bubble, .game-table-message-you > div) { border-color: var(--night-line); background: var(--night-active); color: var(--night-text); }
+:root[data-theme="dark"] .bubble.crisis { border-color: #896d53; background: #45342e; }
+:root[data-theme="dark"] :where(.bubble-time, .audio-time, .conversation-date, .companion-role, .companion-preview, .companion-row time, .sidebar-status,
+  .typing-bubble, .chat-history label, .recording-timer, .home-recent time, .home-recent-copy span, .home-companion-copy span,
+  .game-players, .game-preview-section li small, .game-picker-option small, .game-dice-panel small, .table-seat-name small,
+  .group-row small, .group-bubble :is(small,time), .group-members-list small, .group-picker small, .group-settings-profile small,
+  .lounge-mode small, .lounge-control small, .lounge-volume, .lounge-history summary, .lounge-entry-heading span,
+  .memory-card-heading time, .memory-owner small, .memory-preview-button small, .relax-setup-choice small, .relax-motion small,
+  .companion-chat-picker li small) { color: var(--night-muted); }
+:root[data-theme="dark"] :where(.chat-back, .chat-play, .conversation-date span, .welcome-icon, .game-tag, .group-thread-divider, .lounge-state,
+  .lounge-mode span, .diary-link, .diary-entry li, .insights-sample, .memory-save-status, .relax-library > header > span,
+  .calendar-nav .icon-button, .mood-week-controls, .mood-bar-day) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] .chat-header-actions .voice-replies[aria-pressed="true"] { background: var(--night-active); color: var(--night-accent); }
+
+/* Keep illustrations and the game board in their original colours. */
+:root[data-theme="dark"] .home-hero { border-color: var(--night-line); background: linear-gradient(115deg, #302435, #473146); }
+:root[data-theme="dark"] .home-hero-art { opacity: .62; }
+:root[data-theme="dark"] :where(.home-greeting, .home-greeting svg, .home-hero h1 em) { color: var(--night-accent); }
+:root[data-theme="dark"] :where(.home-mood .mood-option, .home-mood legend, .mood-feedback) { color: var(--night-muted); }
+:root[data-theme="dark"] .home-mood .mood-option:is(:hover, :has(input:checked)) { background: var(--night-active); color: var(--night-accent); }
+:root[data-theme="dark"] :where(.game-tone-peach, .game-tone-lilac, .game-tone-rose, .game-tone-sage, .game-tone-honey) { --game-paper: var(--night-wash); --game-ink: var(--night-accent); }
+:root[data-theme="dark"] :where(.game-card-art, .game-feature-art img) { opacity: .89; }
+:root[data-theme="dark"] :where(.game-count-options span, .game-seat-count, .game-back, .table-turn-tag) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] .game-count-options :checked + span { background: var(--night-active); color: var(--night-text); }
+:root[data-theme="dark"] :where(.table-seat, .game-die-stage, .game-result-winner) { border-color: var(--night-line); background: var(--night-wash); }
+:root[data-theme="dark"] .lounge-stage {
+  border-color: color-mix(in srgb, var(--voice-ring), var(--night-line) 72%);
+  background: radial-gradient(ellipse at 50% 32%, color-mix(in srgb, var(--voice-ring) 26%, #382941), #382b43 55%, #2e2636);
+}
+:root[data-theme="dark"] .lounge-layout { --voice-ink: var(--night-accent); }
+:root[data-theme="dark"] :where(.lounge-control:not(.lounge-primary,.lounge-end) > span, .lounge-transcript-content article, .lounge-history-content li) { border-color: var(--night-line); background: var(--night-wash); }
+:root[data-theme="dark"] .lounge-control[aria-pressed="true"] > span { border-color: var(--night-line); background: var(--night-active); }
+:root[data-theme="dark"] :where(.group-chats) { --group-ink: var(--night-text); --group-muted: var(--night-muted); --group-line: var(--night-line); }
+:root[data-theme="dark"] .group-message-log .group-message:not(.group-message-mine) {
+  --bubble-colour: color-mix(in srgb, var(--speaker-colour) 25%, var(--night-panel)); --bubble-line: var(--night-line);
+}
+:root[data-theme="dark"] :where(.group-message-log .group-bubble h3, .group-mention-menu small) { color: var(--night-accent); }
+:root[data-theme="dark"] .group-mention-menu button:is(:hover, [data-highlighted]) { background: var(--night-active); }
+:root[data-theme="dark"] .diary-screen { --diary-ink: var(--night-text); --diary-muted: var(--night-muted); --diary-border: var(--night-line); --diary-paper: var(--night-panel); }
+:root[data-theme="dark"] :where(.diary-prompt, .diary-privacy, .diary-editor-prompt, .diary-tag, .diary-mood-options label:has(input:checked)) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
+}
+:root[data-theme="dark"] .diary-editor textarea { border-color: var(--night-line); background: repeating-linear-gradient(transparent 0 27px, #4d3c54 27px 28px) content-box, var(--night-field); }
+:root[data-theme="dark"] :where(.diary-privacy strong, .diary-prompt header, .diary-editor legend, .diary-editor-field, .diary-mood-options label) { color: var(--night-accent); }
+:root[data-theme="dark"] .calendar-days button:not([data-mood]) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.calendar-grid > span, .mood-week-scale) { color: var(--night-muted); }
+:root[data-theme="dark"] .calendar-days button[data-outside]:not([data-mood]) { color: var(--night-muted); }
+:root[data-theme="dark"] .calendar-days [aria-pressed="true"] { border-color: #bb88cc; background: var(--night-active); color: var(--night-text); }
+:root[data-theme="dark"] .mood-insights { --insight-ink: var(--night-text); --insight-muted: var(--night-muted); --insight-line: var(--night-line); --insight-paper: var(--night-panel); }
+:root[data-theme="dark"] :where(.mood-check-heading > span, .insights-picker .mood-option, .mood-intensity label > span, .mood-week-detail, .mood-check-details summary) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-text);
+}
+:root[data-theme="dark"] :where(.mood-suggestion-copy h3, .mood-action-link, .mood-discuss, .mood-check-note, .mood-intensity legend, .insights-picker legend,
+  .mood-history-list li small, .mood-week-detail strong, .mood-check-details small, .mood-history-filters label) { color: var(--night-accent); }
+:root[data-theme="dark"] .insights-picker .mood-option:has(input:checked) { background: var(--night-active); }
+:root[data-theme="dark"] .mood-week-days { background-image: repeating-linear-gradient(to top, var(--night-line) 0 1px, transparent 1px 20%); }
+:root[data-theme="dark"] .memory-lane { --memory-ink: var(--night-text); --memory-muted: var(--night-muted); --memory-line: var(--night-line); }
+:root[data-theme="dark"] .memory-hero { border-color: var(--night-line); background: linear-gradient(120deg, #33263d, #4c344c); }
+:root[data-theme="dark"] :where(.memory-owner strong, .memory-month h3, .memory-card blockquote, .memory-preview-button strong, .memory-edit-input) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.memory-card-category, .memory-side-icon, .memory-dialog blockquote, .memory-preview-example, .memory-hero .button) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
+}
+:root[data-theme="dark"] :where(.relax-page) { --relax-ink: var(--night-text); --relax-muted: var(--night-muted); --relax-edge: var(--night-line); --relax-paper: var(--night-panel); }
+:root[data-theme="dark"] :where(.relax-activity-icon, .relax-solo-icon) { background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] :where(.relax-text-button, .relax-player-settings label, .relax-pomodoro dd, .relax-motion strong) { color: var(--night-accent); }
