@@ -36,6 +36,8 @@ def review_reply(state):
         return "There is no earlier user context: do not invent a shared memory"
     if re.search(r"(?:hear.{0,25}(?:sadness|fear|anxiety).{0,15}(?:your )?voice|your tone (?:proves|tells me))", draft, re.I):
         return "The transcript does not establish vocal emotion; respond to the user's words"
+    if state.get("intent") == "casual":
+        return ""
     if GENERIC.search(draft):
         return "Replace the stock reassurance with a specific, natural response to what they actually said"
     if state.get("intent") == "venting" and ADVICE.search(draft):

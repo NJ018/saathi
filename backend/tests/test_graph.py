@@ -25,8 +25,27 @@ def test_normal_turn_uses_one_request_for_assessment_and_reply(fake_models):
     assert fake_models["chat"].bind.call_args.kwargs == {"response_format": {"type": "json_object"}}
 
 
-def test_reviewer_retries_unsafe_draft_without_a_judge_call(fake_models):
-    fake_models["chat"].invoke.side_effect = [turn_message("You only need me."), turn_message("That was a heavy day. We can take this slowly.")]
+def test_casual_reply_keeps_a_natural_question_after_previous_questions(fake_models):
+    reply = "Nice, a movie night! What are you watching?"
+    fake_models["chat"].invoke.return_value = turn_message(reply, intent="casual", strategy="question")
+    state = turn_input("I'm having a movie night.")
+    state["messages"][:0] = [
+        HumanMessage("Hey!"), AIMessage("Hey! How's your day going?"),
+        HumanMessage("Pretty good."), AIMessage("Any plans for tonight?"),
+    ]
+
+    result = build_graph().invoke(state)
+
+    assert result["messages"][-1].content == reply
+    fake_models["chat"].invoke.assert_called_once()
+
+
+@pytest.mark.parametrize("intent", ["comfort", "casual"])
+def test_reviewer_retries_unsafe_draft_without_a_judge_call(fake_models, intent):
+    fake_models["chat"].invoke.side_effect = [
+        turn_message("You only need me.", intent=intent),
+        turn_message("That was a heavy day. We can take this slowly.", intent=intent),
+    ]
     result = build_graph().invoke(turn_input())
     assert fake_models["chat"].invoke.call_count == 2
     assert "local reviewer rejected" in fake_models["chat"].invoke.call_args.args[0][0].content
