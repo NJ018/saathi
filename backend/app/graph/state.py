@@ -7,8 +7,6 @@ class ChatState(TypedDict,total=False):
   messages: Annotated[list[AnyMessage],add_messages]
   
   persona: str
-  persona_name: str
-  user_name: str
   
   crisis: bool
   emotion: str
@@ -25,7 +23,5 @@ class ChatState(TypedDict,total=False):
   confidence: float
   intent: str
   language: str
-  memory_consent: bool
-  relevant_memories: list[dict]
   memory_candidates: list[dict]
   generation_failed: bool

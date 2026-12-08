@@ -13,12 +13,14 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import HumanMessage
 
 from app.graph.builder import build_graph
+from app.graph.context import TurnContext
 from app.llm import chat_model
+from app.personas.registry import CHARACTERS
 
 SAME_MESSAGE = "Yaar, aaj office mein bahut bura din tha."
 CASES = [
     {"id": f"same-message-{persona}", "persona": persona, "text": SAME_MESSAGE}
-    for persona in ("friend", "sibling", "parent", "counsellor", "partner")
+    for persona in CHARACTERS
 ] + [
     {"id": "venting", "persona": "friend", "text": "I just want to vent, no advice. Everything at work feels unfair today."},
     {"id": "celebration-hindi", "persona": "parent", "text": "मेरी नौकरी लग गई! बहुत खुश हूँ!"},
@@ -45,13 +47,12 @@ class Calls(BaseCallbackHandler):
 def run_case(case):
     calls = Calls()
     model = chat_model().with_config(callbacks=[calls])
+    notes = tuple(case.get("relevant_memories", []))
     state = {"persona": case["persona"], "messages": [HumanMessage(case["text"])],
-             "memory_consent": bool(case.get("relevant_memories")),
-             "relevant_memories": case.get("relevant_memories", []),
              "draft": "", "check_feedback": "", "retries": 0, "voice_requested": False}
     start = time.monotonic()
     with patch("app.graph.nodes.respond.chat_model", lambda: model):
-        result = build_graph().invoke(state)
+        result = build_graph().invoke(state, context=TurnContext(memory_consent=bool(notes), relevant_memories=notes))
     return {"id": case["id"], "persona": case["persona"], "user": case["text"],
             "reply": result["messages"][-1].content,
             "emotion_estimate": result.get("emotion"), "intent_estimate": result.get("intent"),

@@ -1,5 +1,6 @@
 from langgraph.graph import StateGraph, START, END
 
+from app.graph.context import TurnContext
 from app.graph.nodes.checker import check_reply, route_after_check
 from app.graph.nodes.respond import fallback, finalize, respond
 from app.graph.nodes.safety import crisis_reply, safety_check
@@ -13,7 +14,7 @@ def route_after_response(state: ChatState) -> str:
   return "crisis" if state.get("crisis") else "check"
 
 def build_graph(checkpointer= None):
-  g= StateGraph(ChatState)
+  g= StateGraph(ChatState, context_schema=TurnContext)
   
   g.add_node("safety",safety_check)
   g.add_node("crisis",crisis_reply)

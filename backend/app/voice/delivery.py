@@ -2,12 +2,15 @@
 import re
 import unicodedata
 
+from app.personas.registry import get_character
+
 
 def voice_profile(persona, emotion="neutral", intensity=0.3, confidence=0.5):
-    stability, speed = {
-        "friend": (.46, 1.02), "sibling": (.62, .98), "parent": (.70, .95),
-        "counsellor": (.75, .96), "partner": (.56, .98),
-    }.get(persona, (.60, 1.0))
+    try:
+        character = get_character(persona)
+        stability, speed = character.voice_stability, character.voice_speed
+    except KeyError:
+        stability, speed = .60, 1.0
     strength = min(1.0, max(0.0, intensity)) if confidence >= .55 else 0.0
     if emotion in {"sadness", "loneliness", "anxiety", "disappointment", "anger", "frustration"}:
         stability += .10 * strength

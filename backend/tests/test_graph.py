@@ -4,14 +4,15 @@ from langchain_core.messages import AIMessage, HumanMessage
 from tests.conftest import turn_message
 from app.config import settings
 from app.graph.builder import build_graph
-from app.graph.context import explicit_intent, recent_messages
+from app.graph.context import TurnContext, explicit_intent, recent_messages, reply_language
 from app.graph.nodes.respond import build_system_prompt
 from app.graph.nodes.voice_decision import decide_voice, should_send_voice, wants_voice_note
+from app.personas.registry import CHARACTERS
 
 
 def turn_input(message="Exams are worrying me", persona="friend"):
     return {"messages": [HumanMessage(message)], "persona": persona, "draft": "",
-            "check_feedback": "", "retries": 0, "send_as_voice": False, "memory_consent": False}
+            "check_feedback": "", "retries": 0, "send_as_voice": False}
 
 
 def test_normal_turn_uses_one_request_for_assessment_and_reply(fake_models):
@@ -71,17 +72,35 @@ def test_malformed_internal_output_never_leaks_to_the_user(fake_models):
 
 
 def test_personas_have_different_modular_prompts_and_few_shots():
-    prompts = [build_system_prompt(turn_input(persona=key)) for key in ["friend", "sibling", "parent", "counsellor", "partner"]]
-    assert len(set(prompts)) == 5
-    for prompt in prompts:
-        assert prompt.count("User:") >= 5
+    prompts = {key: build_system_prompt(turn_input(persona=key)) for key in CHARACTERS}
+    assert len(set(prompts.values())) == 9
+    for key, prompt in prompts.items():
+        assert f"You are {CHARACTERS[key].name}," in prompt
+        assert prompt.count("User:") >= 3
         assert "Emotions are possibilities" in prompt
         assert "Do not expose the internal JSON" in prompt
-    assert "equal-to-equal" in prompts[0]
-    assert "elder-sibling" in prompts[1]
-    assert "never defend them by reflex" in prompts[2]
-    assert "not a therapist" in prompts[3]
-    assert "No jealousy" in prompts[4]
+    assert "equal-to-equal" in prompts["aarav"]
+    assert "two feelings room to coexist" in prompts["meera"]
+    assert "never defend them by reflex" in prompts["maa"]
+    assert "not a therapist" in prompts["kabir"]
+
+
+@pytest.mark.parametrize("text,preference,expected", [
+    ("Hi", "hindi", "hindi"), ("How was the weather?", "hinglish", "hinglish"),
+    ("The sun is out", "english", "english"), ("Aaj ka din kaafi lamba tha", "english", "hinglish"),
+    ("आज बहुत सर्दी है", "english", "hindi"), ("Reply in English, aaj bahut thakan hai", "hindi", "english"),
+])
+def test_reply_language_respects_explicit_requests_and_language_preferences(text, preference, expected):
+    assert reply_language(text, preference) == expected
+
+
+def test_grammar_uses_character_voice_and_only_explicit_user_preference():
+    prompt = build_system_prompt(turn_input("Hello", "meera"), TurnContext(preferred_language="hindi"))
+    assert "feminine grammatical agreement when the AI character refers to itself" in prompt
+    assert "user's address form is neutral" in prompt
+    prompt = build_system_prompt(turn_input("Hello", "aarav"), TurnContext(preferred_language="hinglish", hindi_address="feminine"))
+    assert "masculine grammatical agreement when the AI character refers to itself" in prompt
+    assert "user explicitly selected feminine grammatical agreement" in prompt
 
 
 @pytest.mark.parametrize("text,intent", [

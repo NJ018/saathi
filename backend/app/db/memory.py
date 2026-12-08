@@ -3,7 +3,7 @@ import re
 from datetime import timedelta, timezone
 from uuid import uuid4
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 
 from app.config import settings
 from app.db.models import SavedMemory, utcnow
@@ -47,14 +47,14 @@ async def retrieve(db, user_id, persona, query):
     # Remove expired details, including on read, rather than passing stale events on.
     await db.execute(delete(SavedMemory).where(SavedMemory.user_id == user_id, SavedMemory.expires_at <= utcnow()))
     rows = list((await db.scalars(select(SavedMemory).where(
-        SavedMemory.user_id == user_id, SavedMemory.persona == persona,
+        SavedMemory.user_id == user_id, or_(SavedMemory.persona == persona, SavedMemory.is_shared),
         SavedMemory.expires_at > utcnow(),
     ).order_by(SavedMemory.created_at.desc()).limit(settings.memory_max_items))).all())
     words = set(re.findall(r"\w{3,}", query.casefold()))
     def relevance(row):
         return len(words & set(re.findall(r"\w{3,}", row.content.casefold())))
     rows.sort(key=relevance, reverse=True)  # stable: recent facts break ties
-    return [{"kind": row.kind, "quote": row.content,
+    return [{"kind": row.kind, "quote": row.content, "shared_from_another_companion": row.persona != persona,
              "noted_at": row.created_at.replace(tzinfo=row.created_at.tzinfo or timezone.utc).isoformat()}
             for row in rows[:settings.memory_context_items]]
 

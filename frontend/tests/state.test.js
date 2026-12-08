@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadChats, loadPreferences, conversationTitle, filterChats, formatDuration, readStored, writeStored } from '../src/lib/state.js';
+import { buildCompanionList, formatChatTimestamp, formatDuration, indexCharacters, loadChats, loadPreferences, readStored, writeStored } from '../src/lib/state.js';
+import { personas, profile } from './fixtures.js';
 
 function storage(values = {}) { return { getItem: key => values[key] ?? null, setItem: (key, value) => { values[key] = value; } }; }
+
 test('corrupted or unavailable storage does not prevent startup', () => {
   assert.deepEqual(loadChats(storage({ saathi_chats: '{bad json' })), []);
   assert.deepEqual(loadChats(storage({ saathi_chats: null })), []);
@@ -10,23 +12,63 @@ test('corrupted or unavailable storage does not prevent startup', () => {
   assert.equal(readStored('name', 'fallback', denied), 'fallback');
   assert.equal(writeStored('name', 'value', denied), false);
 });
+
 test('preferences validate stored values and preserve explicit opt-outs', () => {
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: false, speed: '1.15' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15' });
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9' }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', partner: 'aditya' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', partner: '' });
 });
+
 test('invalid conversation records are discarded', () => {
-  const records = [{ id: 'valid', personaKey: 'friend', messages: [{ from: 'me', text: 'Hello' }, null, { from: 'other', text: 'invalid' }] }, { id: 'bad', personaKey: 'unknown', messages: [] }];
+  const records = [{ id: 'valid', personaKey: 'friend', messages: [{ from: 'me', text: 'Hello' }, null, { from: 'other', text: 'invalid' }] }, { id: 'bad', personaKey: null, messages: [] }];
   const loaded = loadChats(storage({ saathi_chats: JSON.stringify(records) }));
   assert.equal(loaded.length, 1);
   assert.deepEqual(loaded[0].messages, [{ from: 'me', text: 'Hello' }]);
 });
-test('history searches real conversations and sorts newest first', () => {
-  const chats = [{ id: 'older', personaKey: 'friend', updatedAt: 1, messages: [{ from: 'me', text: 'Family worries' }] }, { id: 'newer', personaKey: 'parent', updatedAt: 2, messages: [{ from: 'me', text: 'A long day' }] }, { id: 'empty', personaKey: 'friend', updatedAt: 3, messages: [{ from: 'bot', text: 'Welcome' }] }];
-  assert.deepEqual(filterChats(chats, '').map(chat => chat.id), ['newer', 'older']);
-  assert.deepEqual(filterChats(chats, 'FRIEND').map(chat => chat.id), ['older']);
-  assert.deepEqual(filterChats(chats, 'family').map(chat => chat.id), ['older']);
-  assert.equal(conversationTitle(chats[0].messages), 'Family worries');
+
+test('catalog aliases keep old conversations under their default character', () => {
+  const characters = indexCharacters(personas);
+  assert.equal(characters.get('friend'), characters.get('aarav'));
+  assert.equal(characters.get('meera').category.key, 'friend');
+  assert.equal(characters.get('partner').key, 'kiara');
 });
+
+test('partner selection respects age, explicit preference, legacy history, then existing defaults', () => {
+  const adult = { ...profile, gender: 'woman' };
+  const savedPartner = [{ id: 'old-partner', personaKey: 'partner', updatedAt: 100, messages: [{ from: 'me', text: 'Hi Kiara' }] }];
+  assert.equal(buildCompanionList(personas, adult, [], '').partnerKey, 'aditya');
+  assert.equal(buildCompanionList(personas, profile, [], '').partnerKey, 'kiara');
+  assert.equal(buildCompanionList(personas, adult, savedPartner, '').partnerKey, 'kiara');
+  assert.equal(buildCompanionList(personas, adult, savedPartner, 'aditya').partnerKey, 'aditya');
+  const minor = buildCompanionList(personas, { ...adult, age: 17 }, savedPartner, 'kiara');
+  assert.equal(minor.partnerOptions.length, 0);
+  assert.equal(minor.rows.length, 7);
+});
+
+test('the companion list groups legacy threads and ranks only actual messages above untouched companions', () => {
+  const chats = [
+    { id: 'archive', personaKey: 'aarav', updatedAt: 12, messages: [{ from: 'me', text: 'An earlier chat' }] },
+    { id: 'legacy', personaKey: 'friend', updatedAt: 40, messages: [{ from: 'me', text: 'A long day' }, { from: 'bot', text: 'Tell me more', createdAt: 20 }, { from: 'system', text: 'Not a preview', createdAt: 40 }] },
+    { id: 'voice', personaKey: 'meera', updatedAt: 22, messages: [{ from: 'me', text: 'A voice note', voice: true, createdAt: 22 }] },
+    { id: 'only-greeting', personaKey: 'parent', updatedAt: 50, messages: [{ from: 'bot', text: 'Hello' }] },
+  ];
+  const { rows } = buildCompanionList(personas, profile, chats, 'kiara');
+  assert.deepEqual(rows.map(row => row.character.key), ['meera', 'aarav', 'arjun', 'ananya', 'papa', 'maa', 'kabir', 'kiara']);
+  assert.deepEqual(rows[1].threads.map(({ chat }) => chat.id), ['legacy', 'archive']);
+  assert.equal(rows[1].lastMessage.text, 'Tell me more');
+  assert.equal(rows[1].timestamp, 20);
+  assert.equal(rows[5].lastMessage, undefined);
+  assert.equal(rows[5].threads[0].chat.id, 'only-greeting');
+});
+
+test('chat times use the actual message day and handle missing or invalid dates', () => {
+  const now = new Date(2026, 11, 8, 12);
+  assert.equal(formatChatTimestamp(now, { dayOnly: true, now }), 'Today');
+  assert.equal(formatChatTimestamp(new Date(2026, 11, 7, 16), { now }), 'Yesterday');
+  assert.match(formatChatTimestamp(new Date(2025, 11, 8), { now }), /2025/);
+  assert.equal(formatChatTimestamp(undefined), '');
+  assert.equal(formatChatTimestamp('invalid'), '');
+});
+
 test('recording and playback timers handle unknown durations', () => {
   assert.equal(formatDuration(64.8), '01:04');
   for (const invalid of [Infinity, NaN, -3, 0]) assert.equal(formatDuration(invalid), '00:00');

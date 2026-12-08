@@ -10,11 +10,12 @@ from pydantic import BaseModel
 
 from app.api.auth import SignedInAccount
 from app.config import settings
-from app.db.models import UsageEvent
+from app.db.models import UsageEvent, User
 from app.db.memory import retrieve, save_candidates
 from app.db.session import SessionLocal
+from app.graph.context import TurnContext
 from app.graph.nodes.voice_decision import wants_voice_note
-from app.personas.registry import get_persona
+from app.personas.registry import Character, get_character
 from app.voice.stt import transcribe
 from app.voice.tts import synthesize
 from app.voice.delivery import voice_profile
@@ -30,9 +31,6 @@ _last_notice: dict[str, float] = {}
 class ChatRequest(BaseModel):
   persona: str
   message: str
-  user_name: str=""
-  persona_name: str=""
-  is_adult: bool= False # TODO: take this from the users table once signup has an age check
   conversation_id: str = ""
   remember: bool = True
   voice_replies: bool = True
@@ -54,45 +52,56 @@ def notice_due(thread_id: str)->bool:
     return True
   return False
 
-async def run_turn(request: Request, req: ChatRequest, user_id: str) -> ChatResponse:
+async def authorize_character(key: str, user_id: str) -> tuple[Character, User | None]:
   try:
-    persona= get_persona(req.persona)
+    character = get_character(key)
   except KeyError:
-    raise HTTPException(404, "unknown persona")
-  
-  if persona.adults_only and not req.is_adult:
-    raise HTTPException(403, "this persona is only for users 18 and older")
-  
-  thread_id= f"{user_id}:{persona.key}"
+    raise HTTPException(404, "unknown persona") from None
+  async with SessionLocal() as db:
+    profile = await db.get(User, user_id)
+  if character.category.adults_only and (profile is None or profile.age is None or profile.age < 18):
+    raise HTTPException(403, "Partner companions are available to users aged 18 and older with a saved profile.")
+  return character, profile
+
+
+async def run_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None) -> ChatResponse:
+  history_key = character.history_key
+  thread_id = f"{user_id}:{history_key}"
   if req.conversation_id:
     thread_id += f":{req.conversation_id}"
   consent = req.remember and req.save_details
   memories = []
   if consent:
     async with SessionLocal() as db:
-      memories = await retrieve(db, user_id, persona.key, req.message)
+      memories = await retrieve(db, user_id, history_key, req.message)
       await db.commit()
+  age = profile.age if profile else None
+  context = TurnContext(
+    preferred_name=profile.name if profile else "",
+    age_group=("child" if age < 13 else "teen" if age < 18 else "adult") if age is not None else None,
+    preferred_language=profile.preferred_language if profile else None,
+    hindi_address=(profile.hindi_address or "neutral") if profile else "neutral",
+    memory_consent=consent,
+    relevant_memories=tuple(memories),
+  )
   graph = request.app.state.graph if req.remember else request.app.state.ephemeral_graph
   state = await graph.ainvoke(
     {
       "messages": [HumanMessage(req.message)],
-      "persona": persona.key,
-      "persona_name": req.persona_name or persona.label,
-      "user_name": req.user_name,
+      "persona": character.key,
       # reset per-turn fields, the checkpointer keeps old values otherwise
       "draft": "",
       "check_feedback": "",
       "retries": 0,
       "send_as_voice": False,
       "voice_requested": wants_voice_note(req.message),
-      "memory_consent": consent,
-      "relevant_memories": memories,
       "memory_candidates": [],
       "generation_failed": False,
       "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
       "intent": "casual", "language": "english", "topic": "unclear", "crisis": False,
     },
     {"configurable": {"thread_id": thread_id}},
+    context=context,
   )
   
   reply= state["messages"][-1].content
@@ -101,9 +110,9 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str) -> ChatResp
   audio= None
   if not crisis and state.get("send_as_voice") and (req.voice_replies or state.get("voice_requested")):
     try:
-      delivery = voice_profile(persona.key, state.get("emotion", "neutral"),
+      delivery = voice_profile(character.key, state.get("emotion", "neutral"),
                                state.get("intensity", .3), state.get("confidence", .5))
-      audio_bytes = await synthesize(reply, persona.voice_id, delivery=delivery)
+      audio_bytes = await synthesize(reply, character.voice_id, delivery=delivery)
       if audio_bytes:
         audio = base64.b64encode(audio_bytes).decode("ascii")
     except (ElevenLabsAPIError, httpx.RequestError, TimeoutError) as error:
@@ -116,8 +125,8 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str) -> ChatResp
     
   async with SessionLocal() as db:
     if consent and not crisis:
-      await save_candidates(db, user_id, persona.key, req.message, state.get("memory_candidates", []))
-    db.add(UsageEvent(user_id=user_id, persona=persona.key,
+      await save_candidates(db, user_id, history_key, req.message, state.get("memory_candidates", []))
+    db.add(UsageEvent(user_id=user_id, persona=history_key,
                           message_chars=len(req.message), crisis=crisis))
     await db.commit()
     
@@ -131,7 +140,8 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str) -> ChatResp
 
 @router.post("", response_model=ChatResponse)
 async def chat(body: ChatRequest, request: Request, account: SignedInAccount):
-  return await run_turn(request, body, account.id)
+  character, profile = await authorize_character(body.persona, account.id)
+  return await run_turn(request, body, account.id, character, profile)
 
 @router.post("/voice",response_model=ChatResponse)
 async def chat_voice(
@@ -139,22 +149,19 @@ async def chat_voice(
   account: SignedInAccount,
   audio: UploadFile = File(...),
   persona: str = Form(...),
-  user_name: str = Form(""),
-  persona_name: str = Form(""),
-  is_adult: bool = Form(False),
   conversation_id: str = Form(""),
   remember: bool = Form(True),
   voice_replies: bool = Form(True),
   save_details: bool = Form(False),
 ):
+  character, profile = await authorize_character(persona, account.id)
   text = await transcribe(audio.filename or "note.webm", await audio.read())
   if not text:
     raise HTTPException(400, "couldn't hear anything in that voice note")
 
   req = ChatRequest(persona=persona, message=text,
-                  user_name=user_name, persona_name=persona_name, is_adult=is_adult,
                   conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
                   save_details=save_details)
-  response = await run_turn(request, req, account.id)
+  response = await run_turn(request, req, account.id, character, profile)
   response.transcript = text
   return response

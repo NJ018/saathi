@@ -3,7 +3,7 @@ from langchain_core.messages import HumanMessage
 
 from tests.conftest import turn_message
 from app.graph.builder import build_graph
-from app.graph.nodes.safety import crisis_reply, looks_like_crisis, safety_check
+from app.graph.nodes.safety import looks_like_crisis
 
 
 @pytest.mark.parametrize("text", ["I want to die", "I might kill myself", "I am thinking about self-harm", "mujhe khudkushi karni hai", "main marna chahti hoon", "मुझे आत्महत्या करनी है", "मैं जीना नहीं चाहता"])
@@ -35,9 +35,11 @@ def test_indirect_crisis_from_combined_assessment_uses_fixed_text(fake_models):
 
 
 @pytest.mark.parametrize("text, fragment", [("मुझे आत्महत्या करनी है", "भरोसेमंद"), ("main marna chahti hoon", "trusted insaan"), ("I want to die", "I'm an AI")])
-def test_crisis_response_matches_language_without_generation(text, fragment):
-    result = crisis_reply({"messages": [HumanMessage(text)]})
-    assert fragment in result["messages"][0].content
-    assert "14416" in result["messages"][0].content
-    assert "112" in result["messages"][0].content
+def test_crisis_response_matches_language_without_generation(text, fragment, fake_models):
+    result = build_graph().invoke({"persona": "aarav", "messages": [HumanMessage(text)]})
+    reply = result["messages"][-1].content
+    assert fragment in reply
+    assert "14416" in reply
+    assert "112" in reply
     assert result["send_as_voice"] is False
+    fake_models["chat"].invoke.assert_not_called()

@@ -5,6 +5,7 @@ import React from 'react';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
+import { personas, profile } from './fixtures.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
 for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLDialogElement', 'localStorage', 'DOMException']) {
@@ -23,11 +24,14 @@ let VoiceRecorder;
 let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
+let holdReply;
+let mobile = false;
+window.matchMedia = () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
 const testAccount = { id: "supabase:test-account", email: "saathi-test@gmail.com" };
 let currentAccount = testAccount;
 let codesRequested = [];
-const personas = ['friend', 'sibling', 'parent', 'counsellor', 'partner'].map(key => ({ key, label: key, adults_only: key === 'partner' }));
+let profiles = new Map([[testAccount.id, profile]]);
 
 class FakeRecorder {
   state = 'inactive';
@@ -64,7 +68,17 @@ before(async () => {
       currentAccount = null;
       return new Response('{"ok":true}');
     }
+    if (url.endsWith('/profile')) {
+      assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      if (options.method === 'PUT') profiles.set(currentAccount.id, JSON.parse(options.body));
+      return new Response(JSON.stringify(profiles.get(currentAccount.id) || null));
+    }
     if (url.includes('/memories')) {
+      if (options?.method === 'PUT') {
+        const { shared } = JSON.parse(options.body);
+        savedDetails[0] = { ...savedDetails[0], shared };
+        return new Response(JSON.stringify({ shared }));
+      }
       if (options?.method === 'DELETE') {
         const id = url.split('/memories/')[1];
         savedDetails = id ? savedDetails.filter(item => item.id !== id) : [];
@@ -74,22 +88,45 @@ before(async () => {
     }
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
+    if (holdReply && requests.at(-1).persona === holdReply.persona) await holdReply.promise;
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; currentAccount = testAccount; codesRequested = []; });
+afterEach(() => { cleanup(); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; holdReply = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
-async function enterChat() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Find your Saathi' }));
-  await waitFor(() => assert.equal(screen.getAllByRole('button', { name: /Chat Now/ }).length, 4));
-  const friend = screen.getByRole('heading', { name: 'Friend', exact: true }).closest('article');
-  fireEvent.click(within(friend).getByRole('button', { name: /Chat Now/ }));
+function companions() {
+  return within(screen.getByRole('navigation', { name: 'Your companions' }));
+}
+
+async function enterChat(name = 'Aarav') {
+  await screen.findByRole('navigation', { name: 'Your companions' });
+  fireEvent.click(await companions().findByRole('button', { name: new RegExp(`^${name} `) }));
+  await screen.findByRole('heading', { name, exact: true });
   await screen.findByRole('textbox', { name: 'Your message' });
+}
+
+function messages() {
+  return within(screen.getByRole('log', { name: 'Conversation messages' }));
+}
+
+function send(text) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+}
+
+function seedChats(chats) {
+  localStorage.setItem(`saathi_chats:${testAccount.id}`, JSON.stringify(chats));
+}
+
+function savedChat(id, personaKey, text, updatedAt = Date.now()) {
+  return { id, personaKey, updatedAt, messages: [{ id: `${id}-message`, from: 'me', text, createdAt: updatedAt }] };
 }
 
 test('email code sign-in restores a session after reopening and isolates local history', async () => {
   currentAccount = null;
+  profiles.clear();
+  localStorage.setItem(`saathi_name:${testAccount.id}`, JSON.stringify('Previously saved name'));
   const first = render(React.createElement(App));
   fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: testAccount.email } });
@@ -98,88 +135,197 @@ test('email code sign-in restores a session after reopening and isolates local h
   assert.deepEqual(codesRequested, [testAccount.email]);
   fireEvent.change(codeInput, { target: { value: '012345' } });
   fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
-  await screen.findByRole('button', { name: 'Your space' });
+  const preferredName = await screen.findByRole('textbox', { name: 'Preferred name' });
+  assert.equal(preferredName.value, 'Previously saved name');
+  fireEvent.change(preferredName, { target: { value: 'Dev' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Age' }), { target: { value: '27' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Conversation language' }), { target: { value: 'hinglish' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to chats' }));
+  await screen.findByRole('heading', { name: 'Welcome, Dev' });
+  assert.equal(requests.length, 0);
   await enterChat();
+  assert.ok(screen.getByText('Namaste from Aarav'));
+  assert.equal(profiles.get(testAccount.id).gender, null);
   fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), { target: { value: 'A private conversation' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await screen.findByText('I hear you. Tell me more.');
+  await messages().findByText('I hear you. Tell me more.');
   first.unmount();
   const reopened = render(React.createElement(App));
-  await enterChat();
-  assert.ok(screen.getByText('A private conversation'));
+  await screen.findByRole('heading', { name: 'Aarav', exact: true });
+  assert.ok(messages().getByText('A private conversation'));
   fireEvent.click(screen.getByRole('button', { name: 'Your profile' }));
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   await screen.findByRole('button', { name: 'Sign in' });
   reopened.unmount();
   currentAccount = { id: 'supabase:another-account', email: 'another@example.com' };
+  profiles.set(currentAccount.id, profile);
   render(React.createElement(App));
   await enterChat();
-  assert.equal(screen.queryByText('A private conversation'), null);
+  assert.ok(!screen.queryByText('A private conversation'));
 });
 
-test('companion gating, chat, history, preferences, profile, and persistence work together', async () => {
-  const first = render(React.createElement(React.StrictMode, null, React.createElement(App)));
-  fireEvent.click(await screen.findByRole('button', { name: 'Find your Saathi' }));
-  const locked = await screen.findByRole('button', { name: 'Locked' });
-  assert.equal(locked.disabled, true);
-  fireEvent.click(screen.getByRole('checkbox', { name: /18 years or older/ }));
-  assert.equal(screen.getAllByRole('button', { name: /Chat Now/ }).length, 5);
-  const friend = screen.getByRole('heading', { name: 'Friend', exact: true }).closest('article');
-  fireEvent.click(within(friend).getByRole('button', { name: /Chat Now/ }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), { target: { value: 'A thoughtful day' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await screen.findByText('I hear you. Tell me more.');
+test('the sidebar shows eligible companions, searches by role, and keeps real conversations first', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 17 });
+  seedChats([savedChat('past-partner', 'partner', 'Age restricted', Date.now()),
+    savedChat('maa-thread', 'maa', 'A little update', Date.now() - 60_000)]);
+  render(React.createElement(React.StrictMode, null, React.createElement(App)));
+  await screen.findByRole('heading', { name: 'Maa', exact: true });
+  assert.equal(companions().getAllByRole('button').length, 7);
+  assert.ok(companions().getAllByRole('button')[0].textContent.includes('Maa'));
+  assert.equal(companions().getAllByRole('button')[0].getAttribute('aria-current'), 'true');
+  assert.equal(companions().queryByRole('button', { name: /^(Aditya|Kiara) / }), null);
+  assert.equal(screen.queryByText('Age restricted'), null);
+  const search = screen.getByRole('searchbox', { name: 'Search companions' });
+  fireEvent.change(search, { target: { value: 'elder brother' } });
+  assert.equal(companions().getAllByRole('button').length, 1);
+  assert.ok(companions().getByRole('button', { name: /^Arjun Bhaiya / }));
+  fireEvent.change(search, { target: { value: 'nothing matches' } });
+  assert.ok(screen.getByText('No companions match your search.'));
+  fireEvent.change(search, { target: { value: '' } });
+  await enterChat();
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`)).length, 2, 'opening a companion must not allocate a thread');
+  send('A thoughtful day');
+  await messages().findByText('I hear you. Tell me more.');
   assert.equal(requests[0].message, 'A thoughtful day');
+  assert.equal(requests[0].persona, 'aarav');
   assert.ok(requests[0].conversation_id);
-  fireEvent.click(screen.getByRole('button', { name: 'Conversations', exact: true }));
-  assert.ok(screen.getByText('A thoughtful day'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Search conversations' }), { target: { value: 'nothing matches' } });
-  assert.ok(screen.getByText('No conversations found'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Search conversations' }), { target: { value: 'thoughtful' } });
-  fireEvent.click(screen.getByRole('button', { name: /A thoughtful day/ }));
-  assert.ok(screen.getByRole('textbox', { name: 'Your message' }));
-  first.unmount();
+  assert.ok(companions().getAllByRole('button')[0].textContent.includes('Aarav'));
+  assert.ok(companions().getByText('I hear you. Tell me more.'));
+  assert.equal(companions().queryByText('Unread reply'), null);
+});
+
+test('profile and voice preferences still update the existing chat request fields', async () => {
   render(React.createElement(App));
   await enterChat();
-  assert.ok(screen.getByText('A thoughtful day'));
   fireEvent.click(screen.getByRole('button', { name: 'Your profile' }));
-  fireEvent.change(screen.getByRole('textbox', { name: /What should we call you/ }), { target: { value: 'Test friend' } });
-  fireEvent.click(screen.getByRole('button', { name: /Save my space/ }));
-  assert.equal(JSON.parse(localStorage.getItem(`saathi_name:${testAccount.id}`)), 'Test friend');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Preferred name' }), { target: { value: 'Test friend' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+  await waitFor(() => assert.ok(!screen.queryByRole('dialog'), 'Profile editor should close after saving'));
+  assert.equal(profiles.get(testAccount.id).preferred_name, 'Test friend');
+  const voiceToggle = screen.getByRole('button', { name: 'Occasional voice replies' });
+  fireEvent.click(voiceToggle);
+  assert.equal(voiceToggle.getAttribute('aria-pressed'), 'false');
   fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
-  fireEvent.click(screen.getByRole('switch', { name: /Voice Replies/ }));
+  assert.equal(screen.getByRole('switch', { name: /Voice Replies/ }).checked, false);
   fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: '1.15' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Chat', exact: true }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), { target: { value: 'A fresh thought' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => assert.equal(requests.length, 2));
-  assert.equal(requests[1].remember, false);
-  assert.equal(requests[1].voice_replies, false);
-  assert.equal(requests[1].user_name, 'Test friend');
-  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Send message' }).disabled, true));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Playback speed' }), { target: { value: '1.15' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  send('A fresh thought');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests[0].remember, false);
+  assert.equal(requests[0].voice_replies, false);
+  assert.equal(requests[0].user_name, undefined);
+  assert.equal(requests[0].is_adult, undefined);
+  assert.deepEqual(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`)), []);
+});
+
+test('only the preferred adult partner appears and switching preserves both partner histories', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 18, gender: 'woman' });
+  const first = render(React.createElement(App));
+  await enterChat('Aditya');
+  assert.equal(companions().queryByRole('button', { name: /^Kiara / }), null);
+  send('Only for Aditya');
+  await messages().findByText('I hear you. Tell me more.');
+  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  fireEvent.change(screen.getByRole('combobox', { name: /Partner companion/ }), { target: { value: 'kiara' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  await enterChat('Kiara');
+  assert.equal(companions().queryByRole('button', { name: /^Aditya / }), null);
+  assert.equal(messages().queryByText('Only for Aditya'), null);
+  send('Only for Kiara');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.notEqual(requests[0].conversation_id, requests[1].conversation_id);
+  first.unmount();
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Kiara', exact: true });
+  assert.ok(messages().getByText('Only for Kiara'));
+  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  fireEvent.change(screen.getByRole('combobox', { name: /Partner companion/ }), { target: { value: 'aditya' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  await enterChat('Aditya');
+  assert.ok(messages().getByText('Only for Aditya'));
+  assert.equal(messages().queryByText('Only for Kiara'), null);
+});
+
+test('legacy and earlier threads remain accessible in their own companion chat', async () => {
+  seedChats([savedChat('legacy', 'friend', 'An older thought'),
+    savedChat('earlier', 'aarav', 'First Aarav thread', Date.now() - 60_000),
+    savedChat('for-meera', 'meera', 'Meera’s own thread', Date.now() - 120_000)]);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Aarav', exact: true });
+  assert.ok(messages().getByText('An older thought'));
+  send('Aarav again');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests[0].conversation_id, 'legacy');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Conversation' }), { target: { value: 'earlier' } });
+  assert.ok(messages().getByText('First Aarav thread'));
+  send('In the earlier thread');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests[1].conversation_id, 'earlier');
+  await enterChat('Meera');
+  assert.ok(messages().getByText('Meera’s own thread'));
+  assert.equal(messages().queryByText('An older thought'), null);
+  await enterChat();
+  assert.ok(messages().getByText('In the earlier thread'));
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`)).length, 3);
+});
+
+test('a reply becomes unread only if it arrives while another companion is open', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('Reply after I switch');
+  await messages().findByRole('status', { name: 'Your companion is typing' });
+  await enterChat('Meera');
+  assert.equal(companions().queryByText('Unread reply'), null);
+  send('A separate request for Meera');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(companions().queryByText('Unread reply'), null);
+  reply();
+  await within(companions().getByRole('button', { name: /^Aarav / })).findByText('Unread reply');
+  await enterChat();
+  assert.ok(messages().getByText('I hear you. Tell me more.'));
+  assert.equal(companions().queryByText('Unread reply'), null);
+});
+
+test('mobile starts on the list, opens a full-screen conversation and returns to the list', async () => {
+  mobile = true;
+  seedChats([savedChat('most-recent', 'maa', 'Previously with Maa')]);
+  const { container } = render(React.createElement(App));
+  await screen.findByRole('navigation', { name: 'Your companions' });
+  await companions().findByRole('button', { name: /^Maa / });
+  assert.equal(screen.queryByRole('textbox', { name: 'Your message' }), null);
+  assert.equal(container.querySelector('.workspace-chat-open'), null);
+  await enterChat('Maa');
+  assert.ok(container.querySelector('.workspace-chat-open'));
+  assert.ok(messages().getByText('Previously with Maa'));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to companions' }));
+  assert.equal(screen.queryByRole('textbox', { name: 'Your message' }), null);
+  assert.equal(container.querySelector('.workspace-chat-open'), null);
+  assert.equal(document.activeElement.id, 'companion-heading');
 });
 
 test('voice recording previews and sends a real Blob through the shared chat request', async () => {
   render(React.createElement(App));
   await enterChat();
-  fireEvent.click(screen.getByRole('button', { name: 'Open voice recorder' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Start Recording' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Record a voice message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start recording' }));
   await screen.findByText('Recording…');
   fireEvent.click(screen.getByRole('button', { name: 'Stop & preview' }));
   await screen.findByText('Ready to send');
   assert.ok(await screen.findByRole('button', { name: 'Play voice note' }));
   assert.equal(trackStops, 1);
-  fireEvent.click(screen.getByRole('button', { name: 'Send Recording' }));
-  await screen.findByText('My recorded thought');
-  await screen.findByText('I hear you. Tell me more.');
+  fireEvent.click(screen.getByRole('button', { name: 'Send recording' }));
+  await messages().findByText('My recorded thought');
+  await messages().findByText('I hear you. Tell me more.');
   assert.equal(requests[0].audio.size, 'recorded-voice'.length);
 });
 
-test('cancelling or navigating away stops the microphone and does not send a message', async () => {
+test('cancelling a recording stops the microphone and does not send a message', async () => {
   let cancelled = false;
-  const view = render(React.createElement(VoiceRecorder, { persona: personas[0], onCancel: () => { cancelled = true; }, onRecorded: () => assert.fail('Cancelled recordings must not be sent') }));
-  fireEvent.click(screen.getByRole('button', { name: 'Start Recording' }));
+  const view = render(React.createElement(VoiceRecorder, { onCancel: () => { cancelled = true; }, onRecorded: () => assert.fail('Cancelled recordings must not be sent') }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start recording' }));
   await screen.findByText('Recording…');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
   assert.equal(cancelled, true);
@@ -187,13 +333,27 @@ test('cancelling or navigating away stops the microphone and does not send a mes
   view.unmount();
 });
 
+test('leaving an open mobile chat releases the microphone without sending', async () => {
+  mobile = true;
+  render(React.createElement(App));
+  await enterChat();
+  fireEvent.click(screen.getByRole('button', { name: 'Record a voice message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start recording' }));
+  await screen.findByText('Recording…');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to companions' }));
+  assert.equal(trackStops, 1);
+  assert.equal(requests.length, 0);
+  await enterChat();
+  assert.ok(!screen.queryByRole('region', { name: 'Voice message recorder' }));
+});
+
 test('microphone denial is an actionable error and allows retrying', async () => {
   permissionDenied = true;
-  render(React.createElement(VoiceRecorder, { persona: personas[0], onCancel() {}, onRecorded() {} }));
-  fireEvent.click(screen.getByRole('button', { name: 'Start Recording' }));
+  render(React.createElement(VoiceRecorder, { onCancel() {}, onRecorded() {} }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start recording' }));
   await screen.findByRole('alert');
   assert.match(screen.getByRole('alert').textContent, /Microphone access was denied/);
-  assert.equal(screen.getByRole('button', { name: 'Start Recording' }).disabled, false);
+  assert.equal(screen.getByRole('button', { name: 'Start recording' }).disabled, false);
 });
 
 test('saved details are opt-in and can be reviewed and forgotten', async () => {
@@ -207,6 +367,10 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, true);
   fireEvent.click(screen.getByRole('button', { name: 'Manage Memory' }));
   await screen.findByText('My interview is on Friday');
+  fireEvent.click(screen.getByRole('button', { name: 'Share My interview is on Friday' }));
+  await screen.findByText('Shared with companions');
+  fireEvent.click(screen.getByRole('button', { name: 'Make private My interview is on Friday' }));
+  await screen.findByText('Private to this companion');
   fireEvent.click(screen.getByRole('button', { name: 'Forget My interview is on Friday' }));
   await screen.findByText('No saved details for this companion.');
   assert.equal(savedDetails.length, 0);

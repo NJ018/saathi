@@ -1,8 +1,71 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { formatChatTimestamp } from "../lib/state";
 import { Brand, Icon, Portrait } from "./Ui";
-import { PERSONA_DETAILS } from "../lib/state";
-export default function AppShell({ page, persona, personas, isAdult, onNavigate, onPick, onProfile, onHelp, children }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  function navigate(next) { setMenuOpen(false); onNavigate(next); }
-  return <div className="workspace"><aside className={`sidebar ${menuOpen ? "menu-open" : ""}`}><Brand onClick={() => navigate("home")}/><nav aria-label="Workspace navigation">{[["chat", "Chat", "chat"], ["voice", "Voice", "mic"], ["conversations", "Conversations", "history"], ["preferences", "Preferences", "settings"]].map(([key, label, icon]) => <button key={key} className={page === key ? "active" : ""} onClick={() => navigate(key)}><Icon name={icon} size={19}/>{label}</button>)}</nav><div className="sidebar-companions"><p>Your Companions</p>{personas.map(item => <button key={item.key} className={persona?.key === item.key ? "selected" : ""} onClick={() => { setMenuOpen(false); if (item.adults_only && !isAdult) navigate("companions"); else onPick(item); }}><Portrait persona={item.key}/><span>{PERSONA_DETAILS[item.key]?.title || item.label}</span>{item.adults_only && !isAdult && <Icon name="lock" size={14}/>}</button>)}</div><div className="sidebar-bottom"><Icon name="leaf" size={19}/><p>A little more heard.<br/>A little less alone.</p><span>Always AI. Always here to listen.</span></div></aside>{menuOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)}/>}<div className="workspace-main"><div className="workspace-toolbar"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Icon name="menu"/></button><span className="toolbar-note">YOUR SPACE TO FEEL HEARD</span><div><button className="icon-button" aria-label="About your AI companion" onClick={onHelp}><Icon name="help" size={18}/></button><button className="icon-button profile-button" aria-label="Your profile" onClick={onProfile}><Icon name="user" size={18}/></button></div></div>{children}</div></div>;
+
+function CompanionRow({ row, active, openThreadId, onOpen }) {
+  const { character, threads, lastMessage, timestamp } = row;
+  const unread = threads.some(({ chat }) => chat.unread && chat.id !== openThreadId);
+  const time = formatChatTimestamp(timestamp);
+  const preview = lastMessage && (lastMessage.voice || lastMessage.audio ? `Voice message · ${lastMessage.text}` : lastMessage.text);
+  const id = `companion-${character.key}`;
+  const description = [time && `${id}-time`, preview && `${id}-preview`, unread && `${id}-unread`].filter(Boolean).join(" ");
+
+  return <li>
+    <button className="companion-row" aria-labelledby={`${id}-name ${id}-role`} aria-describedby={description || undefined}
+      aria-current={active ? "true" : undefined} onClick={() => onOpen(row)}>
+      <Portrait image={character.image}/>
+      <span className="companion-row-content">
+        <span className="companion-row-heading">
+          <strong id={`${id}-name`}>{character.name}</strong>
+          {time && <time id={`${id}-time`} dateTime={new Date(timestamp).toISOString()}>{time}</time>}
+        </span>
+        <span id={`${id}-role`} className="companion-role">{character.category.key === "partner" ? "Partner" : character.role}</span>
+        {preview && <span id={`${id}-preview`} className="companion-preview">{lastMessage.from === "me" && "You: "}{preview}</span>}
+      </span>
+      {unread && <span className="companion-unread"><span id={`${id}-unread`} className="sr-only">Unread reply</span></span>}
+    </button>
+  </li>;
+}
+
+export default function AppShell({ rows, activeKey, openThreadId, mobileChatOpen,
+  onOpen, onProfile, onPreferences, loading, error, onRetry, children }) {
+  const [search, setSearch] = useState("");
+  const heading = useRef(null);
+  const wasChatOpen = useRef(false);
+  const query = search.trim().toLowerCase();
+  const filtered = rows.filter(({ character }) =>
+    `${character.name} ${character.role} ${character.category.label}`.toLowerCase().includes(query),
+  );
+
+  useEffect(() => {
+    if (wasChatOpen.current && !mobileChatOpen) heading.current?.focus({ preventScroll: true });
+    wasChatOpen.current = mobileChatOpen;
+  }, [mobileChatOpen]);
+
+  return <div className={`workspace${mobileChatOpen ? " workspace-chat-open" : ""}`}>
+    <aside className="companion-sidebar" aria-labelledby="companion-heading">
+      <header className="sidebar-header">
+        <Brand/>
+        <div className="sidebar-actions">
+          <button className="icon-button" aria-label="Preferences" title="Preferences" onClick={onPreferences}><Icon name="settings" size={20}/></button>
+          <button className="icon-button profile-button" aria-label="Your profile" title="Your profile" onClick={onProfile}><Icon name="user" size={19}/></button>
+        </div>
+      </header>
+      <div className="sidebar-search">
+        <h1 id="companion-heading" ref={heading} tabIndex={-1}>Your companions</h1>
+        <label className="search-field">
+          <Icon name="search" size={18}/>
+          <input type="search" placeholder="Search companions" aria-label="Search companions" value={search} onChange={event => setSearch(event.target.value)}/>
+        </label>
+      </div>
+      <nav className="companion-list" aria-labelledby="companion-heading">
+        {loading && <p className="sidebar-status" role="status">Opening your companions…</p>}
+        {error && <div className="sidebar-status" role="alert"><p>{error}</p><button className="text-button" onClick={onRetry}>Try again</button></div>}
+        {filtered.length > 0 ? <ul>{filtered.map(row => <CompanionRow key={row.character.key} row={row}
+          active={activeKey === row.character.key} openThreadId={openThreadId} onOpen={onOpen}/>)}</ul>
+          : !loading && !error && <p className="sidebar-status" role="status">{query ? "No companions match your search." : "No companions available."}</p>}
+      </nav>
+    </aside>
+    <div className="workspace-main">{children}</div>
+  </div>;
 }

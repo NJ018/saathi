@@ -2,8 +2,8 @@ import random
 import re
 
 from app.graph.state import ChatState
+from app.personas.registry import supports_voice
 
-VOICE_PERSONAS = {"friend", "sibling", "parent", "partner"}
 COMFORT_STRATEGIES = {"reflection", "affirmation", "self_disclosure"}
 VOICE_CHANCE = 0.35
 
@@ -30,7 +30,7 @@ def wants_voice_note(text: str) -> bool:
 
 
 def should_send_voice(persona: str, strategy: str, reply: str, roll: float, *, requested: bool = False) -> bool:
-  if persona not in VOICE_PERSONAS:
+  if not supports_voice(persona):
     return False
   if requested:
     return True

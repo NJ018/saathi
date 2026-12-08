@@ -1,9 +1,9 @@
 # Saathi
 
-Saathi is a React and FastAPI chat app with five AI personas: friend, elder sibling,
-parent, counsellor, and partner. It supports text messages, voice transcription,
-occasional spoken replies, and conversation memory. The partner persona requires
-the user to select the adult checkbox.
+Saathi is a React and FastAPI chat app with nine AI companions across Friend,
+Elder Sibling, Parent, Counsellor, and Partner. It supports text, voice notes,
+and character-specific conversation history. Partner companions require a saved
+profile with a self-reported age of 18 or above.
 
 The AI pipeline checks for crisis messages, identifies an emotional support
 strategy, drafts a reply, checks it, and retries or falls back when necessary.
@@ -24,7 +24,8 @@ cp -n .env.example .env
 ```
 
 In `backend/.env`, set `GROQ_API_KEY` for chat and transcription. Set
-`ELEVENLABS_API_KEY` and `DEFAULT_VOICE_ID` for spoken replies. To sign in locally,
+`ELEVENLABS_API_KEY` and `DEFAULT_VOICE_ID` for spoken replies. Set
+`CHARACTER_VOICE_IDS` to assign individual stock voices. To sign in locally,
 configure [email sign-in](#email-sign-in) and set `AUTH_COOKIE_SECURE=false`.
 Then start the API from `backend/`.
 
@@ -63,7 +64,12 @@ an unused Vite starter.
    [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
 4. Open Saathi and choose **Sign in** or start a chat. Enter an email address and
    the code delivered to it. The browser keeps its session for 30 days by
-   default. Use the profile menu to sign out.
+   default. After OTP verification, set a preferred name, age and conversation
+   language. Gender is optional. Choose neutral, feminine or masculine address
+   for Hindi and Hinglish. Use **Preferences → Edit profile** to update these fields.
+   The dashboard opens after sign-in and profile setup. Choose a character
+   directly under **Your companions**. Adults can choose which partner appears
+   on this device under **Preferences → Partner companion**.
 
 Chats and preferences saved by the anonymous prototype stay under their original
 browser keys. Signed-in accounts start with their own history.
@@ -86,10 +92,11 @@ browser keys. Signed-in accounts start with their own history.
 
 ## Storage
 
-By default, SQLite stores app data in `backend/saathi.db` and conversation
-checkpoints in `backend/checkpoints.db`. Keep both files to retain usage records
-and conversation history across server restarts. Paths are relative to the
-backend process's working directory.
+By default, SQLite stores profiles and app data in `backend/saathi.db` and
+conversation checkpoints in `backend/checkpoints.db`. Keep both files to retain
+these records across restarts. The backend adds new columns on startup. Legacy
+category chats and saved details reopen under the corresponding default
+character. Paths are relative to the backend process's working directory.
 
 PostgreSQL is also supported. See [backend setup](backend/README.md) for its
 configuration and the existing-table upgrade behavior.
@@ -110,29 +117,30 @@ They do not call paid APIs.
 ```sh
 cd frontend
 npm run build
+npm test
 ```
 
-For a live smoke test, chat with each persona, try an unknown persona through
-`/docs`, confirm partner returns 403 when `is_adult` is false, record a voice
-message, and play a spoken reply. Restart the backend and continue the same
-conversation to check provider-backed memory behavior. Recording requires
-microphone permission and localhost or HTTPS.
+For a live smoke test, finish OTP onboarding, switch between the two friends,
+confirm that a profile under 18 receives 403 for a Partner turn, and record and
+play a voice note. Restart the backend and reopen an earlier conversation.
+Recording requires microphone permission and localhost or HTTPS.
 
 The [build guide](guide.md) describes the implementation stages. The
-[evaluation plan](backend/eval/README.md) covers later model-quality evaluation;
-those evaluation datasets and runners have not been built yet.
+[evaluation runner](backend/eval/README.md) covers model-quality evaluation.
 
 ## Conversation quality and memory
 
 The companion now combines emotional context and reply generation into one
-normal model request, with distinct persona prompts and English/Hindi/Hinglish
-examples. Emotions are tentative estimates; venting and advice requests receive
-different strategies. Local review checks repetition, generic reassurance and
-explicit boundary violations. Voice delivery varies conservatively with persona
-and context. No new API provider or paid infrastructure was added.
+normal model request, with distinct character prompts and English, Hindi and
+Hinglish examples. The saved language is the default and can be overridden in
+the conversation. Local review checks explicit boundary violations and applies
+style checks to other intents while preserving valid casual drafts. Voice
+delivery varies with the character and context.
 
 Cross-chat saved details are optional and off by default. Enable **Save a few
-details across chats** under Preferences, and use Manage Memory to review or
-forget them. Memory-off turns use a graph without checkpoints. See the
+details across chats** under Preferences. Each detail starts private to its
+character. Use **Manage Memory** to share, make private, or forget individual
+details. Conversation history stays scoped to its character. Memory-off turns
+use a graph without checkpoints. See the
 [architecture review](backend/docs/conversation-design.md) and
 [backend configuration](backend/README.md) for retention, consent and limits.

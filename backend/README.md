@@ -20,28 +20,41 @@ Then run:
 python -m uvicorn app.main:app --reload
 ```
 
-The API exposes `GET /health`, `GET /personas`, `POST /chat`, and
-`POST /chat/voice`. Interactive documentation is at `http://localhost:8000/docs`.
-API clients use the session cookie issued by `POST /auth/verify-code` and
-send `persona` and `is_adult` on each turn. Browser write requests include an
-`Origin` from `CORS_ORIGINS`. Text requests
-also send `message`, while voice requests upload an `audio` file as multipart
-form data. `user_name` and `persona_name` are optional.
-Both routes also accept optional `conversation_id`, `remember` (default true),
-and `voice_replies` (default true). A conversation ID isolates each saved chat.
-Disabling memory uses an uncheckpointed graph for each turn. Disabling
-occasional voice replies still allows an explicit request for a voice note.
+The API exposes `GET /health`, `GET /personas`, `GET /profile`, `PUT /profile`,
+`POST /chat`, and `POST /chat/voice`. Interactive API documentation is at
+`http://localhost:8000/docs`. Profile, chat, and memory routes use the session
+cookie issued by `POST /auth/verify-code`. Browser writes include an `Origin`
+from `CORS_ORIGINS`.
 
-`/chat` returns 403 for a non-adult requesting partner and 404 for an unknown
-persona. The response includes `reply`, `crisis`, `audio_b64`, `transcript`, and
-`ai_notice`; audio is an MP3 encoded as Base64 when voice is selected.
+`GET /personas` returns the five categories with their character entries and
+default character keys. A chat turn sends the character key in `persona` and
+sends `message` for text or an `audio` file for voice. Older category keys still
+resolve to their default characters, using the original saved thread IDs.
+Both routes also accept optional `conversation_id`, `remember` (default true),
+`voice_replies` (default true), and `save_details` (default false). A conversation
+ID isolates each chat within its character. Turning off `remember` uses an
+uncheckpointed graph for each turn. An explicit request can still trigger a voice
+note when occasional voice replies are off and the character has voice enabled.
+
+`GET /profile` returns `null` until an account has a stored row. A legacy profile
+can return a name with `age: null` so the UI can ask for the missing fields.
+`PUT /profile` saves `preferred_name`, `age` (an integer in years from 1 to 130),
+`preferred_language` (`english`, `hindi`, `hinglish`), optional `gender` (`woman`,
+`man`, `nonbinary`, `another`, or `null`), and `hindi_address` (`neutral`,
+`feminine`, `masculine`). Profile updates are scoped to the verified account.
+Partner requires a saved age of at least 18 on both chat routes, including
+legacy requests. Age is self-reported. Old request fields such as `is_adult`,
+`user_name`, and `persona_name` are ignored.
+
+Chat returns 403 for a request to a locked character and 404 for an unknown key.
+The response includes `reply`, `crisis`, `audio_b64`, `transcript`, and
+`ai_notice`. Audio is an MP3 encoded as Base64 when voice is selected.
 If speech synthesis fails or returns no audio, the endpoint still returns the
 generated text, records usage, and leaves `audio_b64` null. The server logs a
 sanitized error type and status for diagnosis.
-For friend, sibling, parent, and partner, an explicit request such as "send me a
-voice note" or "voice note bhejo" selects audio for that turn without the usual
-random selection or comforting-strategy requirement. Counsellor and crisis
-responses remain text only. The preference is reset on the next message.
+An explicit request such as "send me a voice note" selects audio for that turn
+when the character has voice enabled. Kabir is text-only until you set a
+Kabir-specific voice. Crisis responses always stay in text.
 
 Use a stock voice that your ElevenLabs plan permits through the API. Community
 Voice Library voices require a paid plan for API use, even if you can preview
@@ -54,7 +67,8 @@ API keys does not remove it. Check your account's available built-in voices.
 | --- | --- |
 | `GROQ_API_KEY` | Chat, judge, and speech transcription credentials |
 | `ELEVENLABS_API_KEY` | Speech synthesis credentials |
-| `DEFAULT_VOICE_ID` | Stock voice used when a persona has no voice override |
+| `DEFAULT_VOICE_ID` | Stock voice used when an enabled character has no voice override |
+| `CHARACTER_VOICE_IDS` | JSON object of character keys and stock voice IDs, for example `{"meera":"...","kabir":"..."}` |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./saathi.db` |
 | `CHECKPOINT_PATH` | `./checkpoints.db`, used in SQLite mode |
 | `CORS_ORIGINS` | JSON array, default `["http://localhost:5173"]` |
@@ -63,19 +77,37 @@ API keys does not remove it. Check your account's available built-in voices.
 | `MAX_CHECKER_RETRIES` | Bounded local-review retries, default 1 |
 | `AI_NOTICE_EVERY_HOURS` | Reminder interval, default 3 |
 
-Conversation checkpoints are scoped by the verified account, persona, and optional
+Conversation checkpoints are scoped by the verified account, character, and optional
 conversation ID and persist across restarts. FastAPI hashes session tokens before
 storing them in the database. `GET /auth/me` restores the current account and
 `POST /auth/logout` revokes the current session.
 When conversation memory is enabled, the redesigned frontend also saves visible
 messages on this device, so saved chats can be reopened from Conversations.
-Manage Memory clears those local chats and starts new conversation threads; it
-does not erase historical server records. Turning memory off stops local history
+Manage Memory can clear local chats and start new conversation threads. Historical
+server records are retained. Turning memory off stops local history
 storage and uses an uncheckpointed graph, so those turns do not write transcripts
 or emotional assessments. Usage metadata is still recorded.
 AI notice timestamps are in process memory and reset on server restart.
-The adult checkbox is self-reported; this prototype does not implement signup
-or verified age checks.
+
+## Upgrade existing data
+
+Restart the backend after upgrading. Startup adds `age`, `gender`,
+`preferred_language`, and `hindi_address` to `users` and a private-by-default
+`is_shared` flag to `saved_memories` on SQLite and PostgreSQL. Existing profiles,
+auth sessions, saved details, and usage events keep their IDs. The previous
+`is_adult` value cannot establish eligibility. Existing accounts complete
+onboarding once, with their previous display name used when available.
+
+| Existing category key | Default character | Preserved history key |
+| --- | --- | --- |
+| `friend` | Aarav (`aarav`) | `friend` |
+| `sibling` | Ananya Didi (`ananya`) | `sibling` |
+| `parent` | Maa (`maa`) | `parent` |
+| `counsellor` | Kabir (`kabir`) | `counsellor` |
+| `partner` | Kiara (`kiara`) | `partner` |
+
+The four other characters use their own keys for both saved details and
+checkpoints. Existing browser conversations retain their conversation IDs.
 
 ## PostgreSQL option
 
@@ -106,8 +138,8 @@ exercise the real startup, graph, HTTP routes, and checkpoint reopening without
 requiring credentials. PostgreSQL connectivity and real provider output require
 a separate live check with your configured services.
 
-Try `/health`, `/personas`, a normal `/chat`, partner with `is_adult=false`, and
-an unknown persona. Test a recorded Hindi voice message through the frontend,
+Try `/health`, `/personas`, a normal `/chat`, a Partner turn with a saved age
+under 18, and an unknown character. Test a recorded Hindi voice message through the frontend,
 check its transcript, and play a spoken response. Keep the same user ID and
 persona after restarting the server to check conversation memory.
 
@@ -118,9 +150,17 @@ language, strategy, safety assessment and the natural reply in one Groq request.
 Only the conversational reply is exposed. Deterministic keyword safety handles
 obvious crises without a model call; indirect risks are checked in the combined
 assessment. Local review catches explicit boundary violations, repetition, stock
-phrases, unwanted lists and advice during venting, with a bounded retry.
+phrases, unwanted lists and advice during venting, with a bounded retry. Valid
+casual replies bypass the style checks. The model gets the saved name, age band,
+reply language, and grammatical form through per-turn runtime context. Email,
+profile gender and exact age stay in the application. Hindi and Hinglish address
+defaults to neutral phrasing. An explicit language request or clear Hindi or
+Hinglish wording can override the saved language for a turn.
 
-Persona profiles and diverse examples live in `app/personas/prompts/`. The
+Character prompts and multilingual examples live in `app/personas/prompts/characters/`.
+To add a character, add its entry to `app/personas/registry.py`, its prompt under
+`characters/`, and its portrait under `frontend/public/images/personas/`. Keep the
+existing default keys to preserve older chat associations. The
 architecture review and limitations are in [conversation-design.md](docs/conversation-design.md).
 The independent judge model is retained for experiments but is not on the normal
 route. The provider can still fail, and pattern checks do not guarantee semantic
@@ -134,11 +174,17 @@ turn. Quotes are filtered, deduplicated, capped and expire after 90 days by
 default. Sensitive details and emotion profiles are excluded. The main chat
 history/checkpoints are separate from these records.
 
-Manage Memory lists and deletes one or all saved details for a companion.
-Disabling consent prevents use and saving without deleting existing details.
+Manage Memory lists one character's saved details and lets the account owner
+delete or share them individually. Sharing makes the quote available as
+context to the account's other characters while both memory settings are on.
+Making a detail private stops retrieval for other characters on later turns.
+Earlier messages may still contain details discussed at the time. Disabling
+consent stops use and saving while existing details stay available for review.
 The API scopes all saved-detail operations to the signed-in account.
 
 - `GET /memories?persona=...` lists unexpired details.
+- `PUT /memories/{id}/sharing` takes `{ "persona": "aarav", "shared": true }`
+  to share a saved detail, or `false` to make it private again.
 - `DELETE /memories/{id}` removes one detail, with JSON `{ "persona": "friend" }`.
 - `DELETE /memories` removes all for that persona, with the same JSON body.
 

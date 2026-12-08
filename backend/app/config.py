@@ -13,6 +13,7 @@ class Settings(BaseSettings):
   
   tts_model: str= "eleven_multilingual_v2"
   default_voice_id: str =""
+  character_voice_ids: dict[str, str] = Field(default_factory=dict)
   
   database_url: str="sqlite+aiosqlite:///./saathi.db"
   checkpoint_path: str="./checkpoints.db"

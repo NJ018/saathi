@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, DateTime, Integer, String, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -17,6 +17,10 @@ class User(Base):
   name: Mapped[str]=mapped_column(String,default="")
   is_adult:Mapped[bool]=mapped_column(Boolean,default=False)
   created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+  age: Mapped[int | None] = mapped_column(Integer)
+  gender: Mapped[str | None] = mapped_column(String(16))
+  preferred_language: Mapped[str | None] = mapped_column(String(16))
+  hindi_address: Mapped[str | None] = mapped_column(String(16))
 
 
 class AuthSession(Base):
@@ -49,6 +53,7 @@ class SavedMemory(Base):
   persona: Mapped[str] = mapped_column(String, index=True)
   kind: Mapped[str] = mapped_column(String)
   content: Mapped[str] = mapped_column(String(200))
+  is_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 

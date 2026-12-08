@@ -43,6 +43,14 @@ export function signOut(accountId) {
   return request("/auth/logout", { method: "POST", accountId });
 }
 
+export function getProfile(accountId) {
+  return request("/profile", { accountId, signal: AbortSignal.timeout(8000) });
+}
+
+export function saveProfile(accountId, profile) {
+  return request("/profile", jsonRequest("PUT", profile, accountId));
+}
+
 export function sendText(payload, accountId) {
   return request("/chat", jsonRequest("POST", payload, accountId));
 }
@@ -63,4 +71,8 @@ export function getMemories(accountId, persona) {
 export function forgetMemory(accountId, persona, memoryId) {
   const path = memoryId ? `/memories/${encodeURIComponent(memoryId)}` : "/memories";
   return request(path, jsonRequest("DELETE", { persona }, accountId));
+}
+
+export function setMemorySharing(accountId, persona, memoryId, shared) {
+  return request(`/memories/${encodeURIComponent(memoryId)}/sharing`, jsonRequest("PUT", { persona, shared }, accountId));
 }

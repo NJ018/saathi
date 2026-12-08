@@ -21,6 +21,8 @@ def test_personas_returns_five_personas():
     assert {persona["key"] for persona in personas} == {
         "friend", "sibling", "parent", "counsellor", "partner"
     }
+    assert sum(len(persona["characters"]) for persona in personas) == 9
+    assert next(persona for persona in personas if persona["key"] == "counsellor")["characters"][0]["name"] == "Kabir"
 
 
 def test_chat_rejects_partner_for_non_adult(local_client):
@@ -30,7 +32,7 @@ def test_chat_rejects_partner_for_non_adult(local_client):
         })
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "this persona is only for users 18 and older"}
+    assert "18 and older" in response.json()["detail"]
 
 
 def test_unknown_persona_returns_404(local_client):

@@ -6,8 +6,10 @@ The main model's safety instructions and crisis assessment remain necessary.
 import re
 from difflib import SequenceMatcher
 
+from langgraph.runtime import Runtime
+
 from app.config import settings
-from app.graph.context import latest_user_text, language_hint
+from app.graph.context import TurnContext, latest_user_text, reply_language
 
 BOUNDARIES = re.compile(
     r"(?:you (?:only need|don't need anyone (?:but|except)) me|i(?:'m| am) all you need|"
@@ -23,7 +25,8 @@ GENERIC = re.compile(r"(?:as an ai language model|your feelings are valid|i'm so
 ADVICE = re.compile(r"(?:you should|you need to|try (?:taking|going|doing|making)|here are (?:some|\d)|tumhe.{0,20}chahiye|आपको.{0,20}चाहिए)", re.I)
 
 
-def review_reply(state):
+def review_reply(state, context: TurnContext | None = None):
+    context = context or TurnContext()
     draft = state.get("draft", "").strip()
     if not draft or state.get("generation_failed"):
         return "Return valid internal JSON with a nonempty natural reply"
@@ -32,7 +35,8 @@ def review_reply(state):
     if re.search(r'"(?:emotion|intent|strategy|memory_candidates)"\s*:', draft):
         return "Return only natural conversation in reply, never internal metadata or JSON"
     humans = [m for m in state.get("messages", []) if m.type == "human"]
-    if len(humans) <= 1 and not state.get("relevant_memories") and re.search(r"(?:i remember you|you told me|last time we talked)", draft, re.I):
+    has_private_notes = any(not note.get("shared_from_another_companion") for note in context.relevant_memories)
+    if len(humans) <= 1 and not has_private_notes and re.search(r"(?:i remember you|you told me|last time we talked)", draft, re.I):
         return "There is no earlier user context: do not invent a shared memory"
     if re.search(r"(?:hear.{0,25}(?:sadness|fear|anxiety).{0,15}(?:your )?voice|your tone (?:proves|tells me))", draft, re.I):
         return "The transcript does not establish vocal emotion; respond to the user's words"
@@ -43,7 +47,7 @@ def review_reply(state):
     if state.get("intent") == "venting" and ADVICE.search(draft):
         return "They want to vent: acknowledge the specific experience without offering unsolicited solutions"
     text = latest_user_text(state)
-    if text and language_hint(text) != "hindi" and re.search(r"[\u0900-\u097f]", draft) and not re.search(r"(?:in hindi|hindi (?:mein|me)|devanagari)", text, re.I):
+    if text and reply_language(text, context.preferred_language) != "hindi" and re.search(r"[\u0900-\u097f]", draft):
         return "Keep the user's script: Roman Hinglish stays in Latin letters; don't switch to Devanagari"
     detailed = bool(re.search(r"(?:detail|list|steps|bullet|विस्तार|कदम)", text, re.I))
     if len(draft.split()) > (230 if detailed else 110):
@@ -59,8 +63,8 @@ def review_reply(state):
     return ""
 
 
-def check_reply(state):
-    feedback = review_reply(state)
+def check_reply(state, runtime: Runtime[TurnContext]):
+    feedback = review_reply(state, runtime.context)
     return {"check_feedback": feedback, "retries": state.get("retries", 0) + bool(feedback)}
 
 

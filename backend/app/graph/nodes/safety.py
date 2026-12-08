@@ -1,11 +1,12 @@
 import re
 
 from langchain_core.messages import AIMessage
+from langgraph.runtime import Runtime
 
 from app.config import settings
 from app.graph.state import ChatState
 from app.personas.registry import render_prompt
-from app.graph.context import latest_user_text, language_hint
+from app.graph.context import TurnContext, latest_user_text, reply_language
 
 # Quick first pass so the obvious cases never depend on an API call.
 # The combined assessment/reply call catches indirect signals after this pass.
@@ -22,9 +23,9 @@ def looks_like_crisis(text: str)-> bool:
 def safety_check(state: ChatState)->dict:
   return {"crisis": looks_like_crisis(latest_user_text(state))}
 
-def crisis_reply(state: ChatState)-> dict:
+def crisis_reply(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   # Fixed text on purpose. No persona, no LLM, no voice note.
-  language = language_hint(latest_user_text(state))
+  language = reply_language(latest_user_text(state), (runtime.context or TurnContext()).preferred_language)
   name = "crisis_reply" if language == "english" else f"crisis_reply_{language}"
   text= render_prompt(name,helpline=settings.helpline)
   return {"messages":[AIMessage(text)],"draft":"", "memory_candidates":[], "crisis":True, "send_as_voice":False}
