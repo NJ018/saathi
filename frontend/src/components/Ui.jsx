@@ -21,6 +21,7 @@ const paths = {
   lock: <><rect x="5" y="10" width="14" height="12" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 15v3"/></>,
   arrow: <path d="M4 12h16m-6-6 6 6-6 6"/>,
   back: <path d="M20 12H4m6-6-6 6 6 6"/>,
+  down: <path d="M12 4v16m-6-6 6 6 6-6"/>,
   send: <><path d="m22 2-7 20-4-9-9-4Z"/><path d="m11 13 11-11"/></>,
   close: <path d="m6 6 12 12M6 18 18 6"/>,
   help: <><circle cx="12" cy="12" r="9"/><path d="M9.5 8a2.5 2.5 0 1 1 4 2c-1.5 1-1.5 1-1.5 3M12 17h.01"/></>,

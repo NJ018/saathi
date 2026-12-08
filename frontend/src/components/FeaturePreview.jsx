@@ -1,6 +1,6 @@
 import ScreenLink from "./ScreenLink";
 import ScreenPage from "./ScreenPage";
-import { Icon } from "./Ui";
+import { Icon, Portrait } from "./Ui";
 
 const previews = {
   "play-together": {
@@ -72,9 +72,14 @@ const previews = {
   },
 };
 
-export default function FeaturePreview({ screen, navigate }) {
+export default function FeaturePreview({ screen, navigate, companion, onReturnToChat }) {
   const { tone, description, note, examples, link } = previews[screen.id];
   return <ScreenPage title={screen.label} description={description} icon={screen.icon} tone={tone} preview>
+    {companion && <div className="game-companion">
+      <Portrait image={companion.image}/>
+      <p>Game ideas with <strong>{companion.name}</strong></p>
+      <button className="button soft small" onClick={onReturnToChat}>Back to chat</button>
+    </div>}
     <p className="preview-notice"><Icon name="info" size={19}/><span>{note}</span></p>
     <section className="preview-examples" aria-labelledby="examples-title">
       <h2 id="examples-title">What it could look like</h2>

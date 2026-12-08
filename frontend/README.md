@@ -17,6 +17,12 @@ chat activity. Search by name or relationship. Desktop restores the most recent
 eligible chat. On mobile, choose a chat from the companion list and use the back
 button to return. Character metadata and greetings come from `GET /personas`.
 
+The chat header and composer stay in view while messages scroll. If you scroll
+back to read earlier messages, incoming replies leave you in place. Use
+**Jump to latest** to return. On desktop, **Enter** sends a message and
+**Shift+Enter** adds a line. The companion info panel shows the selected
+character's profile. **Play** opens that character's game previews.
+
 ```sh
 npm install
 VITE_API_URL=http://localhost:8001 npm run dev
@@ -45,6 +51,8 @@ join or copy conversation histories.
 The in-chat recorder asks for microphone access when you choose **Start recording**.
 You can preview, send, cancel, or record again. Cancelling or leaving releases the
 microphone. Recording needs localhost or HTTPS and browser MediaRecorder support.
+You can replay a sent recording during the current visit. When chat history is
+enabled, its transcript stays with the conversation across reloads.
 
 ## Home illustrations
 

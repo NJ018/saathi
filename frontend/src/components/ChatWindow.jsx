@@ -1,39 +1,79 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import MessageBubble from "./MessageBubble";
+import ScreenLink from "./ScreenLink";
 import VoiceRecorder from "./VoiceRecorder";
 import { formatChatTimestamp } from "../lib/state";
 import { Icon, Portrait } from "./Ui";
 
-export default function ChatWindow({ persona, messages, threads = [], selectedId, busy, typing, mobile, onBack,
-  onSend, onRecorded, onInfo, onThread, voiceReplies, onVoiceReplies, speed }) {
+const groupWindow = 5 * 60 * 1000;
+const latestThreshold = 72;
+
+export default function ChatWindow({ persona, messages, threads = [], selectedId, busy, responsePending, sentRecordings,
+  mobile, onBack, onSend, onRecorded, onInfo, onThread, voiceReplies, onVoiceReplies, speed, navigate, gameSearch }) {
   const [input, setInput] = useState("");
   const [recording, setRecording] = useState(false);
+  const [atLatest, setAtLatest] = useState(true);
   const messageList = useRef(null);
+  const followsLatest = useRef(true);
+  const [initialMessages] = useState(() => new Set(messages.map(message => message.id)));
   const title = useRef(null);
+  const textarea = useRef(null);
   const voiceButton = useRef(null);
   const restoreVoiceFocus = useRef(false);
+  const activeAudio = useRef(null);
   const history = threads.filter(thread => thread.firstMessage || thread.chat.id === selectedId);
+  const responseStatus = responsePending === "voice" ? "Working on your voice note…" : `${persona.name} is typing…`;
 
-  useEffect(() => {
+  function stickToLatest() {
     const list = messageList.current;
-    list.scrollTop = list.scrollHeight;
-  }, [messages, typing]);
+    if (list && followsLatest.current) list.scrollTop = list.scrollHeight;
+  }
+
+  useLayoutEffect(stickToLatest, [messages, responsePending, recording]);
+  useLayoutEffect(() => {
+    const field = textarea.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+    stickToLatest();
+  }, [input, recording]);
+
   useEffect(() => {
     if (mobile) title.current?.focus({ preventScroll: true });
   }, [mobile]);
   useEffect(() => {
     if (!recording && restoreVoiceFocus.current) {
-      voiceButton.current?.focus();
+      voiceButton.current?.focus({ preventScroll: true });
       restoreVoiceFocus.current = false;
     }
   }, [recording]);
 
-  function submit(event) {
-    event.preventDefault();
+  function trackScroll(event) {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+    followsLatest.current = scrollHeight - scrollTop - clientHeight <= latestThreshold;
+    setAtLatest(followsLatest.current);
+  }
+
+  function jumpToLatest() {
+    followsLatest.current = true;
+    messageList.current.scrollTop = messageList.current.scrollHeight;
+    messageList.current.focus({ preventScroll: true });
+    setAtLatest(true);
+  }
+
+  function sendText() {
     const text = input.trim();
     if (!text || busy) return;
+    followsLatest.current = true;
+    setAtLatest(true);
     onSend(text);
     setInput("");
+  }
+
+  function keyboardSend(event) {
+    if (mobile || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    sendText();
   }
 
   function closeRecorder() {
@@ -41,20 +81,46 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
     setRecording(false);
   }
 
-  let previousDay;
+  const playAudio = useCallback(player => {
+    if (activeAudio.current && activeAudio.current !== player && !activeAudio.current.paused) activeAudio.current.pause();
+    activeAudio.current = player;
+  }, []);
+
+  const bubbles = useMemo(() => {
+    let previousDay;
+    let previousMessage;
+    return messages.map(entry => {
+      const day = entry.from === "system" ? "" : formatChatTimestamp(entry.createdAt, { dayOnly: true });
+      const dayChanged = day && day !== previousDay;
+      const gap = new Date(entry.createdAt).getTime() - new Date(previousMessage?.createdAt).getTime();
+      const grouped = !dayChanged && entry.from === previousMessage?.from && gap >= 0 && gap <= groupWindow
+        && Boolean(entry.crisis) === Boolean(previousMessage?.crisis);
+      if (day) previousDay = day;
+      previousMessage = entry.from === "system" ? null : entry;
+      return <Fragment key={entry.id}>
+        {dayChanged && <div className="conversation-date"><span>{day}</span></div>}
+        <MessageBubble message={entry} persona={persona} speed={speed} grouped={grouped}
+          animate={!initialMessages.has(entry.id)} recording={sentRecordings?.get(entry.id)} onPlayback={playAudio}/>
+      </Fragment>;
+    });
+  }, [messages, persona, speed, initialMessages, sentRecordings, playAudio]);
+
   return <main className="chat-screen">
     <header className="chat-header">
       <div className="chat-header-main">
-        {mobile && <button className="icon-button chat-back" aria-label="Back to companions" onClick={onBack}><Icon name="back" size={23}/></button>}
+        {mobile && <button className="icon-button chat-back" aria-label="Back to companions" onClick={onBack}><Icon name="back" size={22}/></button>}
         <Portrait image={persona.image}/>
         <div className="chat-heading">
           <h1 ref={title} tabIndex={-1}>{persona.name}</h1>
           <p>{persona.role} <span>· AI companion</span></p>
         </div>
         <div className="chat-header-actions">
+          <ScreenLink className="chat-play" to="play-together" search={gameSearch} navigate={navigate} aria-label={`Game previews with ${persona.name}`} title={`Game previews with ${persona.name}`}>
+            <Icon name="gamepad" size={19}/><span>Play</span>
+          </ScreenLink>
           {persona.voice_enabled && <button className="icon-button voice-replies" aria-label="Occasional voice replies" title="Occasional voice replies"
-            aria-pressed={voiceReplies} onClick={onVoiceReplies}><Icon name={voiceReplies ? "volume" : "volume-off"} size={20}/></button>}
-          <button className="icon-button" aria-label="About this companion" title="About this companion" onClick={onInfo}><Icon name="info" size={20}/></button>
+            aria-pressed={voiceReplies} onClick={onVoiceReplies}><Icon name={voiceReplies ? "volume" : "volume-off"} size={19}/></button>}
+          <button className="icon-button" aria-label="About this companion" title="About this companion" aria-haspopup="dialog" onClick={onInfo}><Icon name="info" size={20}/></button>
         </div>
       </div>
       {history.length > 1 && <label className="chat-history"><span>Conversation</span><select value={selectedId} onChange={event => onThread(event.target.value)}>
@@ -63,25 +129,34 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
         </option>)}
       </select></label>}
     </header>
-    <div className="messages" ref={messageList} role="log" aria-label="Conversation messages" aria-live="polite" tabIndex={0}>
-      {messages.map(entry => {
-        const day = entry.from !== "system" && formatChatTimestamp(entry.createdAt, { dayOnly: true });
-        const dayChanged = day && day !== previousDay;
-        if (day) previousDay = day;
-        return <Fragment key={entry.id}>
-          {dayChanged && <div className="conversation-date">{day}</div>}
-          <MessageBubble message={entry} persona={persona} speed={speed}/>
-        </Fragment>;
-      })}
-      {typing && <div className="message-row bot"><Portrait image={persona.image} className="message-avatar"/><div className="typing-bubble" role="status" aria-label="Your companion is typing"><i/><i/><i/></div></div>}
+    <div className="chat-message-area">
+      <div className="messages" ref={messageList} onScroll={trackScroll} role="log" aria-label="Conversation messages" tabIndex={0}>
+        <div className="message-flow">
+          {bubbles}
+          {responsePending && <div className="message-row bot typing-row">
+            <div className="message-avatar-slot"><Portrait image={persona.image} className="message-avatar"/></div>
+            <div className="typing-bubble" role="status" aria-label={responseStatus}>
+              <span className="typing-dots" aria-hidden="true"><i/><i/><i/></span>
+              <span>{responseStatus}</span>
+            </div>
+          </div>}
+        </div>
+      </div>
+      {!atLatest && <button className="jump-to-latest" onClick={jumpToLatest}><Icon name="down" size={17}/>Jump to latest</button>}
     </div>
     <div className="composer-area">
-      {recording ? <VoiceRecorder onCancel={closeRecorder} onRecorded={blob => { closeRecorder(); onRecorded(blob); }} busy={busy}/>
-        : <form className="composer" onSubmit={submit}>
-          <label className="sr-only" htmlFor="chat-message">Your message</label>
-          <input id="chat-message" value={input} onChange={event => setInput(event.target.value)} placeholder="Type a message…" autoComplete="off" maxLength={12000}/>
+      {recording ? <VoiceRecorder onCancel={closeRecorder} onPlayback={playAudio} onRecorded={(blob, seconds) => {
+        followsLatest.current = true;
+        setAtLatest(true);
+        closeRecorder();
+        onRecorded(blob, seconds);
+      }} busy={busy}/>
+        : <form className="composer" onSubmit={event => { event.preventDefault(); sendText(); }}>
           <button type="button" ref={voiceButton} className="icon-button mic-button" aria-label="Record a voice message" title="Record a voice message" disabled={busy} onClick={() => setRecording(true)}><Icon name="mic" size={21}/></button>
-          <button className="send-button" aria-label="Send message" disabled={busy || !input.trim()}><Icon name="send" size={20}/></button>
+          <label className="sr-only" htmlFor="chat-message">Your message</label>
+          <textarea id="chat-message" ref={textarea} rows={1} value={input} onChange={event => setInput(event.target.value)} onKeyDown={keyboardSend}
+            placeholder={`Message ${persona.name}…`} autoComplete="off" maxLength={12000}/>
+          <button className="send-button" aria-label="Send message" disabled={busy || !input.trim()}><Icon name="send" size={19}/></button>
         </form>}
       <p className="composer-disclaimer">A thoughtful AI companion. Not a substitute for professional care.</p>
     </div>

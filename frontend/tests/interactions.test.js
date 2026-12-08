@@ -286,7 +286,7 @@ test('a reply becomes unread only if it arrives while another companion is open'
   render(React.createElement(App));
   await enterChat();
   send('Reply after I switch');
-  await messages().findByRole('status', { name: 'Your companion is typing' });
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
   await enterChat('Meera');
   assert.equal(companions().queryByText('Unread reply'), null);
   send('A separate request for Meera');
@@ -316,8 +316,10 @@ test('mobile starts on the list, opens a full-screen conversation and returns to
   assert.equal(document.activeElement.id, 'companion-heading');
 });
 
-test('voice recording previews and sends a real Blob through the shared chat request', async () => {
-  render(React.createElement(App));
+test('voice recording previews, uploads, and replays the sent note for the current visit', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  const view = render(React.createElement(App));
   await enterChat();
   fireEvent.click(screen.getByRole('button', { name: 'Record a voice message' }));
   fireEvent.click(screen.getByRole('button', { name: 'Start recording' }));
@@ -327,9 +329,17 @@ test('voice recording previews and sends a real Blob through the shared chat req
   assert.ok(await screen.findByRole('button', { name: 'Play voice note' }));
   assert.equal(trackStops, 1);
   fireEvent.click(screen.getByRole('button', { name: 'Send recording' }));
-  await messages().findByText('My recorded thought');
+  await messages().findByRole('status', { name: 'Working on your voice note…' });
+  reply();
   await messages().findByText('I hear you. Tell me more.');
+  assert.ok(messages().getByRole('button', { name: 'Play voice note' }));
   assert.equal(requests[0].audio.size, 'recorded-voice'.length);
+  assert.doesNotMatch(localStorage.getItem(`saathi_chats:${testAccount.id}`), /blob:|recorded-voice/);
+  view.unmount();
+  render(React.createElement(App));
+  await screen.findByRole('log', { name: 'Conversation messages' });
+  assert.ok(messages().getByText('My recorded thought'));
+  assert.equal(messages().queryByRole('button', { name: 'Play voice note' }), null);
 });
 
 test('cancelling a recording stops the microphone and does not send a message', async () => {
@@ -461,7 +471,7 @@ test('chat replies keep their thread while another workspace screen is open', as
   render(React.createElement(App));
   await enterChat();
   send('A message before leaving');
-  await messages().findByRole('status', { name: 'Your companion is typing' });
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
   visit('Home');
   assert.ok(screen.getByRole('button', { name: 'Open Aarav chat' }));
   reply();
@@ -547,4 +557,60 @@ test('Home routes its feature previews and active voice-note card through the ex
   assert.equal(window.location.pathname, '/chats');
   await enterChat();
   assert.ok(screen.getByRole('button', { name: 'Record a voice message' }));
+});
+
+test('the companion panel and Play shortcut preserve context and return to the selected saved thread', async () => {
+  seedChats([savedChat('recent', 'aarav', 'Latest thread'),
+    savedChat('older', 'friend', 'The earlier thread', Date.now() - 10000)]);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Aarav', exact: true });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Conversation' }), { target: { value: 'older' } });
+  fireEvent.click(screen.getByRole('button', { name: 'About this companion' }));
+  const panel = within(await screen.findByRole('dialog', { name: 'Companion info' }));
+  assert.ok(panel.getByRole('heading', { name: 'Aarav' }));
+  assert.ok(panel.getByText(/Male Friend · AI companion/));
+  assert.ok(panel.getByText(/likes keeping conversation easy/));
+  fireEvent.click(panel.getByRole('button', { name: 'Close dialog' }));
+  const play = screen.getByRole('link', { name: 'Game previews with Aarav' });
+  assert.equal(play.getAttribute('href'), '/play-together?companion=aarav');
+  fireEvent.click(play);
+  assert.equal(window.location.search, '?companion=aarav');
+  assert.ok(screen.getByText('Preview', { exact: true }));
+  assert.ok(screen.getByText('Game ideas with', { exact: false }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
+  assert.ok(messages().getByText('The earlier thread'));
+  send('Back in the same thread');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests[0].conversation_id, 'older');
+});
+
+test('the Play Together query does not select a companion outside the user’s eligibility', async () => {
+  window.history.replaceState(null, '', '/play-together?companion=kiara');
+  profiles.set(testAccount.id, { ...profile, age: 17 });
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Play Together' });
+  assert.equal(screen.queryByRole('button', { name: 'Back to chat' }), null);
+  assert.equal(screen.queryByText('Kiara', { exact: true }), null);
+});
+
+test('desktop Enter sends multiline text and typing matches only the pending turn', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  assert.equal(messages().queryByRole('status'), null);
+  const input = screen.getByRole('textbox', { name: 'Your message' });
+  fireEvent.change(input, { target: { value: 'First line\nSecond line' } });
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+  assert.equal(requests.length, 0);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  assert.equal(requests[0].message, 'First line\nSecond line');
+  await enterChat('Meera');
+  assert.equal(messages().queryByRole('status'), null);
+  await enterChat();
+  assert.ok(messages().getByRole('status', { name: 'Aarav is typing…' }));
+  reply();
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(messages().queryByRole('status'), null);
 });

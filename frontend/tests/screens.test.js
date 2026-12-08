@@ -49,14 +49,14 @@ test('onboarding renders account-scoped profile fields and enters chat directly'
 });
 
 test('chat renders escaped messages, voice controls, mobile back, and busy submission state', async () => {
-  const html = await render('components/ChatWindow.jsx', { persona: personas[0].characters[0], messages: [{ id: '1', from: 'me', text: '<script>unsafe</script>' }, { id: '2', from: 'bot', text: 'A voice reply', audio: 'dGVzdA==' }], busy: true, typing: true, mobile: true, voiceReplies: true, onSend: noop, onRecorded: noop, onInfo: noop });
+  const html = await render('components/ChatWindow.jsx', { persona: personas[0].characters[0], messages: [{ id: '1', from: 'me', text: '<script>unsafe</script>' }, { id: '2', from: 'bot', text: 'A voice reply', audio: 'dGVzdA==' }], busy: true, responsePending: "text", mobile: true, voiceReplies: true, onSend: noop, onRecorded: noop, onInfo: noop });
   assert.match(html, /&lt;script&gt;/);
   assert.match(html, /Play voice note/);
   assert.match(html, /Record a voice message/);
   assert.match(html, /aria-label="Occasional voice replies"[^>]*aria-pressed="true"/);
   assert.match(html, /Back to companions/);
   assert.match(html, /Send message" disabled/);
-  assert.match(html, /Your companion is typing/);
+  assert.match(html, /Aarav is typing/);
 });
 
 test('inline recorder starts idle and never requests microphone access during render', async () => {
@@ -74,4 +74,22 @@ test('preferences render voice and consent controls and the adult partner choice
   assert.match(html, /Manage Memory/);
   assert.equal((html.match(/role="switch"/g) || []).length, 3);
   assert.match(html, /value="1.15" selected/);
+});
+
+test('chat groups close messages from the same sender and keeps date separators and per-message times', async () => {
+  const today = new Date();
+  today.setHours(10, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const messages = [
+    { id: 'older', from: 'bot', text: 'Yesterday’s message', createdAt: yesterday.getTime() },
+    { id: 'start', from: 'bot', text: 'Today’s message', createdAt: today.getTime() },
+    { id: 'grouped', from: 'bot', text: 'A quick follow-up', createdAt: today.getTime() + 30000 },
+    { id: 'later', from: 'bot', text: 'A little later', createdAt: today.getTime() + 600000 },
+  ];
+  const html = await render('components/ChatWindow.jsx', { persona: personas[0].characters[0], messages });
+  assert.equal((html.match(/class="conversation-date"/g) || []).length, 2);
+  assert.equal((html.match(/message-row bot message-grouped/g) || []).length, 1);
+  assert.equal((html.match(/class="bubble-time"/g) || []).length, 4);
+  assert.doesNotMatch(html, /message-new/);
 });

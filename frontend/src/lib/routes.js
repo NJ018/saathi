@@ -15,31 +15,32 @@ export const screens = [
 
 const base = import.meta.env?.BASE_URL ?? "/";
 
-export function screenHref(id) {
-  return `${base}${id ?? ""}`;
+export function screenHref(id, search = "") {
+  return `${base}${id ?? ""}${search}`;
 }
 
 function currentScreen() {
   const path = window.location.pathname.replace(/\/$/, "");
-  return screens.find(screen => screenHref(screen.id) === path)?.id ?? null;
+  const route = screens.find(screen => screenHref(screen.id) === path)?.id ?? null;
+  return { route, search: window.location.search };
 }
 
 export function useScreenRoute() {
-  const [route, setRoute] = useState(currentScreen);
+  const [{ route, search }, setLocation] = useState(currentScreen);
   useEffect(() => {
-    const update = () => setRoute(currentScreen());
+    const update = () => setLocation(currentScreen());
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
   }, []);
 
-  const navigate = useCallback((id, { replace = false } = {}) => {
-    const href = screenHref(id);
-    if (window.location.pathname !== href) {
+  const navigate = useCallback((id, { replace = false, search = "" } = {}) => {
+    const href = screenHref(id, search);
+    if (window.location.pathname + window.location.search !== href) {
       if (replace) window.history.replaceState(null, "", href);
       else window.history.pushState(null, "", href);
     }
-    setRoute(id);
+    setLocation({ route: id, search });
   }, []);
 
-  return [route, navigate];
+  return [route, navigate, search];
 }

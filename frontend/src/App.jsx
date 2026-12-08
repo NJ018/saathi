@@ -3,6 +3,7 @@ import Landing from "./components/Landing";
 import AppLayout from "./components/AppLayout";
 import ChatDashboard from "./components/ChatDashboard";
 import ChatWindow from "./components/ChatWindow";
+import CompanionPanel from "./components/CompanionPanel";
 import HomeScreen from "./components/HomeScreen";
 import FeaturePreview from "./components/FeaturePreview";
 import Preferences from "./components/Preferences";
@@ -38,7 +39,7 @@ function useMobileLayout() {
 export default function App() {
   const [account, setAccount] = useState();
   const [signingIn, setSigningIn] = useState(false);
-  const [route, navigate] = useScreenRoute();
+  const [route, navigate, search] = useScreenRoute();
   const sessionRevision = useRef(0);
 
   useEffect(() => {
@@ -69,14 +70,14 @@ export default function App() {
   }
 
   if (account === undefined) return <main className="empty-workspace" role="status">Opening Saathi…</main>;
-  if (account) return <Saathi key={account.id} account={account} route={route} navigate={navigate} onAccountChange={changeAccount}/>;
+  if (account) return <Saathi key={account.id} account={account} route={route} search={search} navigate={navigate} onAccountChange={changeAccount}/>;
   return <>
     <Landing onSignIn={() => setSigningIn(true)}/>
     {signingIn && <SignIn onClose={() => setSigningIn(false)} onSignedIn={changeAccount}/>}
   </>;
 }
 
-function Saathi({ account, route, navigate, onAccountChange }) {
+function Saathi({ account, route, search, navigate, onAccountChange }) {
   const accountId = account.id;
   const preferencesKey = `saathi_preferences:${accountId}`;
   const chatsKey = `saathi_chats:${accountId}`;
@@ -96,6 +97,7 @@ function Saathi({ account, route, navigate, onAccountChange }) {
   const [selection, setSelection] = useState(null);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const pending = useRef(new Map());
+  const sentRecordings = useRef(new Map());
   const [pendingTurns, setPendingTurns] = useState(pending.current);
   const readingThread = useRef(null);
   const mobile = useMobileLayout();
@@ -108,9 +110,13 @@ function Saathi({ account, route, navigate, onAccountChange }) {
   const selected = (selection?.key === character?.key
     ? active?.threads.find(({ chat }) => chat.id === selection?.id)?.chat : undefined) ?? active?.threads[0]?.chat;
   const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
+  const gameKey = currentScreen.id === "play-together" ? new URLSearchParams(search).get("companion") : null;
+  const gameRow = gameKey ? rows.find(row => row.character.key === gameKey) : undefined;
   const showChat = Boolean(currentScreen.id === "chats" && character && (!mobile || mobileChatOpen));
   const openThreadId = showChat && !dialog ? selected?.id : undefined;
-  const pendingId = pendingTurns.get(character?.key);
+  const pendingTurn = pendingTurns.get(character?.key);
+  const responsePending = pendingTurn && pendingTurn.id === selected?.id ? pendingTurn.kind : null;
+  const gameSearch = character ? `?${new URLSearchParams({ companion: character.key })}` : "";
   const greeting = useMemo(() => character ? {
     id: "welcome", from: "bot", text: character.greetings[profile?.preferred_language] || character.greetings.english,
   } : null, [character, profile?.preferred_language]);
@@ -173,7 +179,7 @@ function Saathi({ account, route, navigate, onAccountChange }) {
     setPreferences(previous => ({ ...previous, ...change, ...(change.remember === false ? { saveDetails: false } : {}) }));
   }
 
-  async function run(text, blob) {
+  async function run(text, recording) {
     if (!character || pending.current.has(character.key)) return;
     if (character.category.adults_only && !(profile?.age >= 18)) return;
 
@@ -183,7 +189,7 @@ function Saathi({ account, route, navigate, onAccountChange }) {
       voice_replies: preferences.voiceReplies, save_details: preferences.saveDetails };
     const outgoing = text ? [message("me", text)] : [];
     const updatedAt = Date.now();
-    pending.current = new Map(pending.current).set(key, id);
+    pending.current = new Map(pending.current).set(key, { id, kind: recording ? "voice" : "text" });
     setPendingTurns(pending.current);
     setChats(previous => {
       if (selected) return previous.map(chat => chat.id === id
@@ -200,9 +206,13 @@ function Saathi({ account, route, navigate, onAccountChange }) {
     }
 
     try {
-      const response = blob ? await sendVoice(blob, fields, accountId) : await sendText({ ...fields, message: text }, accountId);
+      const response = recording ? await sendVoice(recording.blob, fields, accountId) : await sendText({ ...fields, message: text }, accountId);
       const additions = [];
-      if (response.transcript) additions.push(message("me", response.transcript, { voice: true }));
+      if (response.transcript) {
+        const transcript = message("me", response.transcript, { voice: true });
+        if (recording) sentRecordings.current.set(transcript.id, recording);
+        additions.push(transcript);
+      }
       if (response.ai_notice) additions.push(message("system", response.ai_notice));
       additions.push(message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis }));
       append(additions, true);
@@ -242,6 +252,7 @@ function Saathi({ account, route, navigate, onAccountChange }) {
   function clearChats() {
     if (pending.current.size) return;
     writeStored(chatsKey, []);
+    sentRecordings.current.clear();
     setChats([]);
     setSelection(null);
     setMobileChatOpen(false);
@@ -263,10 +274,11 @@ function Saathi({ account, route, navigate, onAccountChange }) {
       loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}>
       {showChat ? <ChatWindow key={`${character.key}:${selection?.key === character.key ? selection.id ?? "" : ""}`}
         persona={character} messages={messages} threads={active.threads} selectedId={selected?.id}
-        busy={Boolean(pendingId)} typing={Boolean(pendingId && pendingId === selected?.id)}
-        onSend={text => run(text)} onRecorded={blob => run(null, blob)}
+        busy={Boolean(pendingTurn)} responsePending={responsePending} sentRecordings={sentRecordings.current}
+        onSend={text => run(text)} onRecorded={(blob, seconds) => run(null, { blob, seconds })}
         onThread={id => setSelection({ key: character.key, id })}
-        onBack={() => setMobileChatOpen(false)} onInfo={() => setDialog("help")} mobile={mobile}
+        onBack={() => setMobileChatOpen(false)} onInfo={() => setDialog("companion")} mobile={mobile}
+        navigate={navigate} gameSearch={gameSearch}
         voiceReplies={preferences.voiceReplies} onVoiceReplies={() => changePreferences({ voiceReplies: !preferences.voiceReplies })}
         speed={preferences.speed}/>
         : <main className="chat-welcome"><div><span className="welcome-icon"><Icon name="chat" size={33}/></span>
@@ -283,7 +295,11 @@ function Saathi({ account, route, navigate, onAccountChange }) {
         onPreferences={changePreferences} onManage={() => setDialog("memory")} onProfile={openProfile}/>
     </ScreenPage>;
   } else {
-    screen = <FeaturePreview screen={currentScreen} navigate={navigate}/>;
+    screen = <FeaturePreview screen={currentScreen} navigate={navigate} companion={gameRow?.character} onReturnToChat={() => {
+      if (character?.key !== gameRow.character.key) openCompanion(gameRow);
+      else setMobileChatOpen(true);
+      navigate("chats");
+    }}/>;
   }
 
   return <>
@@ -300,10 +316,7 @@ function Saathi({ account, route, navigate, onAccountChange }) {
       <p>Clear conversations from this device to start fresh. Server records and saved details stay available under their existing retention settings.</p>
       <button className="button primary" disabled={pendingTurns.size > 0} onClick={clearChats}>Clear saved chats</button>
     </Dialog>}
-    {dialog === "help" && <Dialog title={`About ${character?.name ?? "Saathi"}`} onClose={() => setDialog(null)}>
-      {character && <p>{character.description}</p>}
-      <p>Saathi is an AI companion for everyday support. You can type or record a message. {character?.voice_enabled && "For a spoken reply, ask “send me a voice note.”"}</p>
-      <button className="button primary" onClick={() => setDialog(null)}>Got it</button>
-    </Dialog>}
+    {dialog === "companion" && character && <CompanionPanel persona={character} onClose={() => setDialog(null)}
+      navigate={navigate} gameSearch={gameSearch}/>}
   </>;
 }

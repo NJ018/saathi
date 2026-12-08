@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Ui";
-import { AudioPlayer } from "./MessageBubble";
+import AudioPlayer from "./AudioPlayer";
 import { formatDuration } from "../lib/state";
 
-export default function VoiceRecorder({ onCancel, onRecorded, busy }) {
+export default function VoiceRecorder({ onCancel, onRecorded, onPlayback, busy }) {
   const recorder = useRef(null);
   const stream = useRef(null);
   const mounted = useRef(true);
@@ -15,7 +15,6 @@ export default function VoiceRecorder({ onCancel, onRecorded, busy }) {
   const [status, setStatus] = useState("idle");
   const [seconds, setSeconds] = useState(0);
   const [blob, setBlob] = useState(null);
-  const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
 
   function releaseMicrophone() {
@@ -38,12 +37,6 @@ export default function VoiceRecorder({ onCancel, onRecorded, busy }) {
     };
   }, []);
   useEffect(() => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [blob]);
-  useEffect(() => {
     if (status !== "recording") return;
     const timer = setInterval(() => setSeconds((Date.now() - startedAt.current) / 1000), 250);
     return () => clearInterval(timer);
@@ -56,7 +49,6 @@ export default function VoiceRecorder({ onCancel, onRecorded, busy }) {
     setError("");
     setStatus("requesting");
     setBlob(null);
-    setPreview("");
     try {
       if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) throw new Error("Recording isn’t supported in this browser. Try a recent browser on localhost or HTTPS.");
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -108,10 +100,11 @@ export default function VoiceRecorder({ onCancel, onRecorded, busy }) {
   }
 
   async function send() {
+    const duration = status === "recording" ? (Date.now() - startedAt.current) / 1000 : seconds;
     const recording = status === "recording" ? await stop() : blob;
     if (!mounted.current || discarded.current) return;
     if (!recording?.size) setError("Record a little message first.");
-    else onRecorded(recording);
+    else onRecorded(recording, duration);
   }
 
   const active = status === "recording";
@@ -123,7 +116,7 @@ export default function VoiceRecorder({ onCancel, onRecorded, busy }) {
       </span>
       <span className="recording-timer">{formatDuration(seconds)}</span>
     </div>
-    {ready && preview && <div className="recording-preview"><AudioPlayer src={preview}/><button className="text-button" onClick={start}>Record again</button></div>}
+    {ready && blob && <div className="recording-preview"><AudioPlayer blob={blob} seconds={seconds} onPlayback={onPlayback}/><button className="text-button" onClick={start}>Record again</button></div>}
     {error && <p className="recording-error" role="alert">{error}</p>}
     <div className="recording-actions">
       <button className="button soft small" onClick={() => { discard(); onCancel(); }}>Cancel</button>
