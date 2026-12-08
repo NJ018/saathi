@@ -6,6 +6,12 @@ and **My Diary** are in the bottom bar, with the remaining screens under **More*
 **Home**, **Chats**, and **Settings** use existing app data. The other screens
 show labelled previews.
 
+Home greets the signed-in user using the device's local time. Its recent chat
+rows and companion cards open the same conversations as Chats. The optional
+daily mood check-in stores the latest choice per account on this device, and
+**Clear mood** removes the choice. Home links to existing voice notes through
+Chats and shows labelled previews for games, journaling, relaxation, and Ludo.
+
 **Your companions** lists individual characters with previews and timestamps for
 chat activity. Search by name or relationship. Desktop restores the most recent
 eligible chat. On mobile, choose a chat from the companion list and use the back
@@ -39,6 +45,24 @@ join or copy conversation histories.
 The in-chat recorder asks for microphone access when you choose **Start recording**.
 You can preview, send, cancel, or record again. Cancelling or leaving releases the
 microphone. Recording needs localhost or HTTPS and browser MediaRecorder support.
+
+## Home illustrations
+
+The built-in ImageGen tool produced the [hero](public/images/home/quiet-corner.jpg)
+and [Ludo](public/images/home/ludo.jpg) illustrations. The project uses compressed
+JPEG copies.
+
+**Hero prompt**
+
+```text
+Use case: illustration-story. Asset: standalone website hero background for Saathi, a cozy personal space. Landscape 3:2. Create one original, carefully composed editorial illustration in soft gouache and fine colored pencil on warm ivory paper. On the right two thirds, a sunlit arched window looks onto muted hills and a small flowering tree, with a dusty lavender upholstered armchair, an open book and steaming terracotta chai cup, a few sage leaves, and a sleeping ginger cat on a small round rug. Gentle late-afternoon peach light, lavender, warm ivory, muted olive and restrained terracotta; tactile matte paper and purposeful soft shapes. Keep it calm and sparse like a literary magazine spot illustration. The objects are fully visible with room at the right edge. The far left third is nearly empty warm pale ivory paper fading smoothly into the scene, to allow blending with a cream UI. All canvas margins softly recede toward pale ivory. Full-color rich detail on the right only. No people, no letters, no logos, no words, no watermarks, no border, no panels, no UI.
+```
+
+**Ludo prompt**
+
+```text
+Use case: illustration-story. Asset: landscape 3:2 editorial spot illustration for a Ludo board game preview card in a cozy app. Overhead oblique close-up of a simple generic Ludo board placed diagonally on warm cream paper, a small off-white die with plum pips and a few colored wooden pawns in muted lavender, terracotta, sage and golden ochre. Focus on the tactile little objects; keep the composition sparse and in the middle, with enough margin for rounded image cropping. Soft colored-pencil and gouache with fine matte paper texture, warm afternoon shadow, warm pinkish cream backdrop, pleasant editorial illustration matching a small literary magazine. Cheerful muted colors, no neon. One illustration only, no people, hands, lettering, logo, labels, typography, UI elements, watermark or frame.
+```
 
 ## Character portraits
 

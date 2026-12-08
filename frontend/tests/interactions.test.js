@@ -409,10 +409,10 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
   }
   assert.equal(requests.length, 0);
   visit('Home');
-  assert.ok(screen.getByRole('heading', { name: 'Welcome home, Dev' }));
+  assert.ok(screen.getByRole('heading', { name: 'Your little corner of the world.' }));
   unmount();
   render(React.createElement(App));
-  await screen.findByRole('heading', { name: 'Welcome home, Dev' });
+  await screen.findByRole('heading', { name: 'Your little corner of the world.' });
   assert.ok(screen.getByRole('button', { name: 'Expand navigation' }));
 });
 
@@ -470,4 +470,81 @@ test('chat replies keep their thread while another workspace screen is open', as
   assert.ok(messages().getByText('I hear you. Tell me more.'));
   assert.equal(window.location.pathname, '/chats');
   assert.equal(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`))[0].id, requests[0].conversation_id);
+});
+
+test('Home greets the signed-in user and opens the latest eligible chats and companion cards', async () => {
+  window.history.replaceState(null, '', '/home');
+  profiles.set(testAccount.id, { ...profile, preferred_name: 'Asha', age: 17 });
+  const now = Date.now();
+  seedChats([savedChat('maa', 'maa', 'The latest update', now), savedChat('legacy', 'friend', 'Aarav’s chat', now - 1000),
+    savedChat('ananya', 'ananya', 'A note for Ananya', now - 2000), savedChat('papa', 'papa', 'An older chat', now - 3000),
+    savedChat('partner', 'kiara', 'Age-restricted chat', now + 1000)]);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Your little corner of the world.' });
+  assert.ok(screen.getByText(/Good (morning|afternoon|evening), Asha/));
+  const recent = within(screen.getByRole('region', { name: 'Continue a conversation' }));
+  await recent.findByRole('button', { name: 'Open Maa chat' });
+  assert.deepEqual(recent.getAllByRole('button').map(button => button.getAttribute('aria-label')),
+    ['Open Maa chat', 'Open Aarav chat', 'Open Ananya Didi chat']);
+  assert.ok(recent.getByText('You: The latest update'));
+  const cards = within(screen.getByRole('region', { name: 'Your companions' }));
+  assert.equal(cards.queryByRole('button', { name: 'Chat with Kiara' }), null);
+  fireEvent.click(recent.getByRole('button', { name: 'Open Aarav chat' }));
+  assert.ok(messages().getByText('Aarav’s chat'));
+  send('Continuing the saved thread');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests[0].conversation_id, 'legacy');
+  visit('Home');
+  fireEvent.click(screen.getByRole('button', { name: 'Chat with Meera' }));
+  assert.ok(messages().getByText('Hello from Meera'));
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`)).length, 5);
+});
+
+test('the daily check-in offers five moods, saves locally per account, and can be cleared', async () => {
+  window.history.replaceState(null, '', '/home');
+  const key = `saathi_daily_mood:${testAccount.id}`;
+  localStorage.setItem(key, JSON.stringify({ day: '2000-01-01', mood: 'great' }));
+  const first = render(React.createElement(App));
+  let mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  assert.equal(mood.getAllByRole('radio').length, 5);
+  assert.equal(mood.getByRole('radio', { name: 'Great' }).checked, false);
+  fireEvent.click(mood.getByRole('radio', { name: 'Good' }));
+  assert.equal(mood.getByRole('radio', { name: 'Good' }).checked, true);
+  assert.equal(JSON.parse(localStorage.getItem(key)).mood, 'good');
+  assert.ok(screen.getByText('Saved for today on this device.'));
+  first.unmount();
+  const second = render(React.createElement(App));
+  mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  assert.equal(mood.getByRole('radio', { name: 'Good' }).checked, true);
+  second.unmount();
+  const account = currentAccount;
+  currentAccount = { id: 'other-mood-account', email: 'other@example.invalid' };
+  profiles.set(currentAccount.id, profile);
+  const other = render(React.createElement(App));
+  mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  assert.ok(mood.getAllByRole('radio').every(option => !option.checked));
+  other.unmount();
+  currentAccount = account;
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear mood' }));
+  assert.equal(JSON.parse(localStorage.getItem(key)), null);
+  assert.equal(requests.length, 0);
+});
+
+test('Home routes its feature previews and active voice-note card through the existing app screens', async () => {
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Your little corner of the world.' });
+  assert.ok(screen.getByRole('heading', { name: 'Today’s reflection' }));
+  const activities = within(screen.getByRole('region', { name: 'Make some time for you' }));
+  assert.equal(activities.getAllByRole('link').length, 4);
+  assert.equal(activities.getAllByText('Preview').length, 3);
+  fireEvent.click(screen.getByRole('link', { name: 'See the Ludo preview' }));
+  assert.equal(window.location.pathname, '/play-together');
+  assert.ok(screen.getByRole('heading', { name: 'Ludo with companions' }));
+  visit('Home');
+  fireEvent.click(screen.getByRole('link', { name: /Voice conversations/ }));
+  assert.equal(window.location.pathname, '/chats');
+  await enterChat();
+  assert.ok(screen.getByRole('button', { name: 'Record a voice message' }));
 });

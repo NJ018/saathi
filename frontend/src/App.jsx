@@ -274,7 +274,9 @@ function Saathi({ account, route, navigate, onAccountChange }) {
         </div></main>}
     </ChatDashboard>;
   } else if (currentScreen.id === "home") {
-    screen = <HomeScreen profile={profile} rows={rows} navigate={navigate} onOpenChat={row => { openCompanion(row); navigate("chats"); }}/>;
+    screen = <HomeScreen profile={profile} accountId={accountId} rows={rows} loading={loading} error={apiError}
+      onRetry={() => setReload(value => value + 1)} navigate={navigate}
+      onOpenChat={row => { openCompanion(row); navigate("chats"); }}/>;
   } else if (currentScreen.id === "settings") {
     screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">
       <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}

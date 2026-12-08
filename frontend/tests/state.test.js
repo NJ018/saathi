@@ -2,6 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCompanionList, formatChatTimestamp, formatDuration, indexCharacters, loadChats, loadPreferences, readStored, writeStored } from '../src/lib/state.js';
 import { personas, profile } from './fixtures.js';
+import { greetingFor, localDay } from '../src/lib/home.js';
+
+test('Home uses local hours for greetings and the local calendar day for check-ins', () => {
+  const at = hour => new Date(2026, 11, 8, hour);
+  assert.deepEqual(greetingFor(at(5)), { text: 'Good morning', icon: 'sun' });
+  assert.equal(greetingFor(at(11)).text, 'Good morning');
+  assert.equal(greetingFor(at(12)).text, 'Good afternoon');
+  assert.equal(greetingFor(at(16)).text, 'Good afternoon');
+  assert.deepEqual(greetingFor(at(17)), { text: 'Good evening', icon: 'moon' });
+  assert.equal(localDay(at(0)), '2026-12-08');
+});
 
 function storage(values = {}) { return { getItem: key => values[key] ?? null, setItem: (key, value) => { values[key] = value; } }; }
 

@@ -8,6 +8,7 @@ const previews = {
     description: "A preview of short games to play with a companion.",
     note: "These are examples of game formats. Playing games is unavailable in this preview.",
     examples: [
+      ["Ludo with companions", "A classic race around the board with bright tokens and a bit of luck. Imagine taking turns rolling the die with a companion."],
       ["Word association", "Start with a word like “monsoon” and take turns saying the first word that comes to mind."],
       ["Would you rather?", "A rainy afternoon with a book or an early-morning walk? Pick one and tell the story behind it."],
       ["Story starters", "Someone left a handwritten note on the train seat. Take turns adding a line to the story."],
