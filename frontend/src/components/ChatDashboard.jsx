@@ -27,8 +27,8 @@ function CompanionRow({ row, active, openThreadId, onOpen }) {
   </li>;
 }
 
-export default function AppShell({ rows, activeKey, openThreadId, mobileChatOpen,
-  onOpen, onProfile, onPreferences, loading, error, onRetry, children }) {
+export default function ChatDashboard({ rows, activeKey, openThreadId, mobileChatOpen,
+  onOpen, onProfile, loading, error, onRetry, children }) {
   const [search, setSearch] = useState("");
   const heading = useRef(null);
   const wasChatOpen = useRef(false);
@@ -45,14 +45,13 @@ export default function AppShell({ rows, activeKey, openThreadId, mobileChatOpen
   return <div className={`workspace${mobileChatOpen ? " workspace-chat-open" : ""}`}>
     <aside className="companion-sidebar" aria-labelledby="companion-heading">
       <header className="sidebar-header">
-        <Brand/>
+        <div className="chat-dashboard-title"><span className="chat-mobile-brand" aria-hidden="true"><Brand/></span><h1>Chats</h1></div>
         <div className="sidebar-actions">
-          <button className="icon-button" aria-label="Preferences" title="Preferences" onClick={onPreferences}><Icon name="settings" size={20}/></button>
           <button className="icon-button profile-button" aria-label="Your profile" title="Your profile" onClick={onProfile}><Icon name="user" size={19}/></button>
         </div>
       </header>
       <div className="sidebar-search">
-        <h1 id="companion-heading" ref={heading} tabIndex={-1}>Your companions</h1>
+        <h2 id="companion-heading" ref={heading} tabIndex={-1}>Your companions</h2>
         <label className="search-field">
           <Icon name="search" size={18}/>
           <input type="search" placeholder="Search companions" aria-label="Search companions" value={search} onChange={event => setSearch(event.target.value)}/>

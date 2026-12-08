@@ -1,6 +1,11 @@
 # Saathi frontend
 
-Saathi opens the messaging dashboard after email sign-in and profile onboarding.
+Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
+sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
+and **My Diary** are in the bottom bar, with the remaining screens under **More**.
+**Home**, **Chats**, and **Settings** use existing app data. The other screens
+show labelled previews.
+
 **Your companions** lists individual characters with previews and timestamps for
 chat activity. Search by name or relationship. Desktop restores the most recent
 eligible chat. On mobile, choose a chat from the companion list and use the back
@@ -13,11 +18,13 @@ VITE_API_URL=http://localhost:8001 npm run dev
 
 Use your backend port. The client defaults to `http://localhost:8000`. If Vite
 serves on a port other than 5173, add that origin to `CORS_ORIGINS` in the backend.
+For a production build on a static host, serve `index.html` for frontend routes
+such as `/chats`, `/my-diary`, and `/settings`. Forward API requests separately.
 
 The first visit after OTP verification opens onboarding. Profile changes under
-**Preferences → Edit profile** are saved to the authenticated account. Partner
+**Settings → Edit profile** are saved to the authenticated account. Partner
 access uses the saved, self-reported age. Adults can choose Aditya or Kiara under
-**Preferences → Partner companion**. The choice is stored per account on this
+**Settings → Partner companion**. The choice is stored per account on this
 device. If no choice is saved, Saathi uses the most recent partner chat, the
 existing profile suggestion, or the catalog default, in that order.
 

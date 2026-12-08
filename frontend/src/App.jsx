@@ -1,8 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Landing from "./components/Landing";
-import AppShell from "./components/AppShell";
+import AppLayout from "./components/AppLayout";
+import ChatDashboard from "./components/ChatDashboard";
 import ChatWindow from "./components/ChatWindow";
+import HomeScreen from "./components/HomeScreen";
+import FeaturePreview from "./components/FeaturePreview";
 import Preferences from "./components/Preferences";
+import ScreenPage from "./components/ScreenPage";
 import Dialog from "./components/Dialog";
 import MemoryManager from "./components/MemoryManager";
 import SignIn from "./components/SignIn";
@@ -10,6 +14,7 @@ import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
 import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
 import { buildCompanionList, loadChats, loadPreferences, readStored, writeStored } from "./lib/state";
+import { screens, useScreenRoute } from "./lib/routes";
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
 
@@ -33,6 +38,7 @@ function useMobileLayout() {
 export default function App() {
   const [account, setAccount] = useState();
   const [signingIn, setSigningIn] = useState(false);
+  const [route, navigate] = useScreenRoute();
   const sessionRevision = useRef(0);
 
   useEffect(() => {
@@ -58,18 +64,19 @@ export default function App() {
   function changeAccount(next) {
     sessionRevision.current++;
     setSigningIn(false);
+    navigate(next ? "chats" : null, { replace: true });
     setAccount(next);
   }
 
   if (account === undefined) return <main className="empty-workspace" role="status">Opening Saathi…</main>;
-  if (account) return <Saathi key={account.id} account={account} onAccountChange={changeAccount}/>;
+  if (account) return <Saathi key={account.id} account={account} route={route} navigate={navigate} onAccountChange={changeAccount}/>;
   return <>
     <Landing onSignIn={() => setSigningIn(true)}/>
     {signingIn && <SignIn onClose={() => setSigningIn(false)} onSignedIn={changeAccount}/>}
   </>;
 }
 
-function Saathi({ account, onAccountChange }) {
+function Saathi({ account, route, navigate, onAccountChange }) {
   const accountId = account.id;
   const preferencesKey = `saathi_preferences:${accountId}`;
   const chatsKey = `saathi_chats:${accountId}`;
@@ -100,7 +107,8 @@ function Saathi({ account, onAccountChange }) {
   const character = active?.character;
   const selected = (selection?.key === character?.key
     ? active?.threads.find(({ chat }) => chat.id === selection?.id)?.chat : undefined) ?? active?.threads[0]?.chat;
-  const showChat = Boolean(character && (!mobile || mobileChatOpen));
+  const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
+  const showChat = Boolean(currentScreen.id === "chats" && character && (!mobile || mobileChatOpen));
   const openThreadId = showChat && !dialog ? selected?.id : undefined;
   const pendingId = pendingTurns.get(character?.key);
   const greeting = useMemo(() => character ? {
@@ -126,6 +134,12 @@ function Saathi({ account, onAccountChange }) {
       .catch(error => { if (current) setProfileError(error.message); });
     return () => { current = false; };
   }, [accountId, profileReload]);
+
+  useEffect(() => {
+    if (!route && profile?.age != null) navigate("chats", { replace: true });
+  }, [route, profile?.age, navigate]);
+
+  useEffect(() => { setDialog(null); }, [route]);
 
   useEffect(() => {
     writeStored(preferencesKey, preferences);
@@ -211,6 +225,7 @@ function Saathi({ account, onAccountChange }) {
 
   async function updateProfile(values) {
     const saved = await saveProfile(accountId, values);
+    if (profile?.age == null) navigate("chats", { replace: true });
     if (saved.age < 18 && character?.category.adults_only) {
       setSelection(null);
       setMobileChatOpen(false);
@@ -241,9 +256,10 @@ function Saathi({ account, onAccountChange }) {
     return <Onboarding email={account.email} initial={{ ...profile, preferred_name: profile?.preferred_name || (typeof oldName === "string" ? oldName : "") }} onSave={updateProfile} onSignOut={logout} signingOut={logoutBusy} signOutError={logoutError}/>;
   }
 
-  return <>
-    <AppShell rows={rows} activeKey={character?.key} openThreadId={openThreadId} mobileChatOpen={mobile && showChat}
-      onOpen={openCompanion} onPreferences={() => setDialog("preferences")} onProfile={openProfile}
+  let screen;
+  if (currentScreen.id === "chats") {
+    screen = <ChatDashboard rows={rows} activeKey={character?.key} openThreadId={openThreadId} mobileChatOpen={mobile && showChat}
+      onOpen={openCompanion} onProfile={openProfile}
       loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}>
       {showChat ? <ChatWindow key={`${character.key}:${selection?.key === character.key ? selection.id ?? "" : ""}`}
         persona={character} messages={messages} threads={active.threads} selectedId={selected?.id}
@@ -256,19 +272,28 @@ function Saathi({ account, onAccountChange }) {
         : <main className="chat-welcome"><div><span className="welcome-icon"><Icon name="chat" size={33}/></span>
           <h1>Welcome, {profile.preferred_name}</h1><p>Choose a companion from the sidebar to start chatting.</p>
         </div></main>}
-    </AppShell>
-    {storageWarning && <div className="storage-warning" role="status">Your browser couldn’t save this conversation. It will remain available while this page is open.</div>}
-    {dialog === "preferences" && <Dialog title="Preferences" onClose={() => setDialog(null)}>
+    </ChatDashboard>;
+  } else if (currentScreen.id === "home") {
+    screen = <HomeScreen profile={profile} rows={rows} navigate={navigate} onOpenChat={row => { openCompanion(row); navigate("chats"); }}/>;
+  } else if (currentScreen.id === "settings") {
+    screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">
       <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}
         onPreferences={changePreferences} onManage={() => setDialog("memory")} onProfile={openProfile}/>
-    </Dialog>}
+    </ScreenPage>;
+  } else {
+    screen = <FeaturePreview screen={currentScreen} navigate={navigate}/>;
+  }
+
+  return <>
+    <AppLayout route={currentScreen.id} navigate={navigate} mobile={mobile} chatOpen={mobile && showChat}>{screen}</AppLayout>
+    {storageWarning && <div className="storage-warning" role="status">Your browser couldn’t save this conversation. It will remain available while this page is open.</div>}
     {dialog === "profile" && <Dialog title="Your profile" onClose={() => setDialog(null)}>
       <p>Signed in as {account.email}. Your profile is saved to your account.</p>
       <ProfileForm initial={profile} onSave={updateProfile}/>
       <button className="text-button profile-signout" type="button" onClick={logout} disabled={logoutBusy}>Sign out</button>
       {logoutError && <p role="alert">{logoutError}</p>}
     </Dialog>}
-    {dialog === "memory" && <Dialog title="Manage memory" onClose={() => setDialog("preferences")}>
+    {dialog === "memory" && <Dialog title="Manage memory" onClose={() => setDialog(null)}>
       <MemoryManager accountId={accountId} companions={personas.filter(category => !category.adults_only || profile.age >= 18).flatMap(category => category.characters)} defaultPersona={character?.key}/><hr/>
       <p>Clear conversations from this device to start fresh. Server records and saved details stay available under their existing retention settings.</p>
       <button className="button primary" disabled={pendingTurns.size > 0} onClick={clearChats}>Clear saved chats</button>

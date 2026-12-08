@@ -92,8 +92,16 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; holdReply = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; holdReply = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
 after(async () => { await server?.close(); dom.window.close(); });
+
+function mainNavigation() {
+  return within(screen.getByRole('navigation', { name: 'Main navigation' }));
+}
+
+function visit(name) {
+  fireEvent.click(mainNavigation().getByRole('link', { name, exact: true }));
+}
 
 function companions() {
   return within(screen.getByRole('navigation', { name: 'Your companions' }));
@@ -125,6 +133,7 @@ function savedChat(id, personaKey, text, updatedAt = Date.now()) {
 
 test('email code sign-in restores a session after reopening and isolates local history', async () => {
   currentAccount = null;
+  window.history.replaceState(null, '', '/my-diary');
   profiles.clear();
   localStorage.setItem(`saathi_name:${testAccount.id}`, JSON.stringify('Previously saved name'));
   const first = render(React.createElement(App));
@@ -142,6 +151,7 @@ test('email code sign-in restores a session after reopening and isolates local h
   fireEvent.change(screen.getByRole('combobox', { name: 'Conversation language' }), { target: { value: 'hinglish' } });
   fireEvent.click(screen.getByRole('button', { name: 'Continue to chats' }));
   await screen.findByRole('heading', { name: 'Welcome, Dev' });
+  assert.equal(window.location.pathname, '/chats');
   assert.equal(requests.length, 0);
   await enterChat();
   assert.ok(screen.getByText('Namaste from Aarav'));
@@ -205,11 +215,11 @@ test('profile and voice preferences still update the existing chat request field
   const voiceToggle = screen.getByRole('button', { name: 'Occasional voice replies' });
   fireEvent.click(voiceToggle);
   assert.equal(voiceToggle.getAttribute('aria-pressed'), 'false');
-  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  visit('Settings');
   assert.equal(screen.getByRole('switch', { name: /Voice Replies/ }).checked, false);
   fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
   fireEvent.change(screen.getByRole('combobox', { name: 'Playback speed' }), { target: { value: '1.15' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  visit('Chats');
   send('A fresh thought');
   await messages().findByText('I hear you. Tell me more.');
   assert.equal(requests[0].remember, false);
@@ -226,9 +236,9 @@ test('only the preferred adult partner appears and switching preserves both part
   assert.equal(companions().queryByRole('button', { name: /^Kiara / }), null);
   send('Only for Aditya');
   await messages().findByText('I hear you. Tell me more.');
-  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  visit('Settings');
   fireEvent.change(screen.getByRole('combobox', { name: /Partner companion/ }), { target: { value: 'kiara' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  visit('Chats');
   await enterChat('Kiara');
   assert.equal(companions().queryByRole('button', { name: /^Aditya / }), null);
   assert.equal(messages().queryByText('Only for Aditya'), null);
@@ -239,9 +249,9 @@ test('only the preferred adult partner appears and switching preserves both part
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Kiara', exact: true });
   assert.ok(messages().getByText('Only for Kiara'));
-  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  visit('Settings');
   fireEvent.change(screen.getByRole('combobox', { name: /Partner companion/ }), { target: { value: 'aditya' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  visit('Chats');
   await enterChat('Aditya');
   assert.ok(messages().getByText('Only for Aditya'));
   assert.equal(messages().queryByText('Only for Kiara'), null);
@@ -360,7 +370,7 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   savedDetails = [{ id: 'detail-1', kind: 'event', quote: 'My interview is on Friday' }];
   render(React.createElement(App));
   await enterChat();
-  fireEvent.click(screen.getByRole('button', { name: 'Preferences', exact: true }));
+  visit('Settings');
   const consent = screen.getByRole('switch', { name: /Save a few details/ });
   assert.equal(consent.checked, false);
   fireEvent.click(consent);
@@ -377,4 +387,87 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(screen.getByRole('switch', { name: /Remember our conversations/ }));
   assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, false);
+});
+
+test('desktop navigation reaches every preview, highlights routes, and remembers collapse', async () => {
+  const { container, unmount } = render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Chats', exact: true });
+  assert.equal(mainNavigation().getAllByRole('link').length, 10);
+  assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
+  assert.ok(container.querySelector('.app-frame-collapsed'));
+  assert.equal(screen.getByRole('button', { name: 'Expand navigation' }).getAttribute('aria-expanded'), 'false');
+  for (const label of ['Play Together', 'Voice Lounge', 'Group Chats', 'My Diary', 'Mood Insights', 'Memory Lane', 'Relax Together']) {
+    const link = mainNavigation().getByRole('link', { name: label });
+    const href = link.getAttribute('href');
+    fireEvent.click(link);
+    assert.equal(window.location.pathname, href);
+    assert.equal(link.getAttribute('aria-current'), 'page');
+    assert.ok(screen.getByRole('heading', { name: label, exact: true }));
+    assert.ok(screen.getByText('Preview', { exact: true }));
+    assert.equal(screen.queryByRole('textbox'), null);
+  }
+  assert.equal(requests.length, 0);
+  visit('Home');
+  assert.ok(screen.getByRole('heading', { name: 'Welcome home, Dev' }));
+  unmount();
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Welcome home, Dev' });
+  assert.ok(screen.getByRole('button', { name: 'Expand navigation' }));
+});
+
+test('signed-in deep links and browser history select the matching screen', async () => {
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Mood Insights' });
+  visit('Settings');
+  assert.equal(window.location.pathname, '/settings');
+  assert.equal(document.title, 'Settings | Saathi');
+  window.history.back();
+  await screen.findByRole('heading', { name: 'Mood Insights' });
+  assert.equal(mainNavigation().getByRole('link', { name: 'Mood Insights' }).getAttribute('aria-current'), 'page');
+  window.history.forward();
+  await screen.findByRole('heading', { name: 'Settings' });
+  assert.equal(window.location.pathname, '/settings');
+});
+
+test('mobile navigation opens remaining screens through More and returns to Chats', async () => {
+  mobile = true;
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Chats', exact: true });
+  assert.deepEqual(mainNavigation().getAllByRole('link').map(link => link.getAttribute('aria-label')), ['Home', 'Chats', 'Voice Lounge', 'My Diary']);
+  assert.equal(screen.queryByRole('button', { name: 'Collapse navigation' }), null);
+  const more = mainNavigation().getByRole('button', { name: 'More' });
+  fireEvent.click(more);
+  const drawer = within(screen.getByRole('dialog', { name: 'More' }));
+  assert.equal(drawer.getAllByRole('link').length, 6);
+  fireEvent.click(drawer.getByRole('link', { name: 'Group Chats' }));
+  assert.ok(screen.getByRole('heading', { name: 'Group Chats' }));
+  assert.ok(!screen.queryByRole('dialog'));
+  assert.equal(more.getAttribute('data-active'), 'true');
+  fireEvent.click(more);
+  assert.equal(screen.getByRole('link', { name: 'Group Chats' }).getAttribute('aria-current'), 'page');
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  visit('Chats');
+  await enterChat();
+  assert.equal(screen.queryByRole('navigation', { name: 'Main navigation' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to companions' }));
+  assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
+});
+
+test('chat replies keep their thread while another workspace screen is open', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('A message before leaving');
+  await messages().findByRole('status', { name: 'Your companion is typing' });
+  visit('Home');
+  assert.ok(screen.getByRole('button', { name: 'Open Aarav chat' }));
+  reply();
+  await waitFor(() => assert.equal(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`))[0].unread, true));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Aarav chat' }));
+  assert.ok(messages().getByText('I hear you. Tell me more.'));
+  assert.equal(window.location.pathname, '/chats');
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`))[0].id, requests[0].conversation_id);
 });

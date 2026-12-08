@@ -146,18 +146,13 @@
 
 /* Messaging dashboard */
 .workspace {
-  --chat-gutter: clamp(18px, 4vw, 58px);
+  --chat-gutter: clamp(16px, 3.25vw, 50px);
   display: grid;
-  grid-template-columns: clamp(290px, 29vw, 380px) minmax(0, 1fr);
-  width: calc(100% - 32px);
-  max-width: 1500px;
-  height: calc(100dvh - 28px);
-  margin: 14px auto;
+  grid-template-columns: clamp(230px, 25vw, 340px) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid #eadcd9;
-  border-radius: 20px;
   background: var(--cream);
-  box-shadow: 0 12px 50px #7e5a6810;
 }
 .companion-sidebar {
   display: flex;
@@ -177,12 +172,13 @@
   padding: 14px 22px;
   border-bottom: 1px solid var(--line);
 }
-.sidebar-header .brand { font-size: 28px; }
-.sidebar-header .brand svg { width: 31px; }
+.chat-dashboard-title { display: flex; align-items: center; gap: 8px; }
+.chat-dashboard-title h1 { font: 600 25px/1.2 var(--serif); }
+.chat-mobile-brand { display: none; }
 .sidebar-actions, .chat-header-actions { display: flex; gap: 7px; }
 .sidebar-actions .icon-button, .chat-header .icon-button { width: 42px; height: 42px; }
 .sidebar-search { flex: 0 0 auto; padding: 22px 20px 13px; }
-.sidebar-search h1 { margin: 0 0 12px 2px; font: 600 23px/1.2 var(--serif); }
+.sidebar-search h2 { margin: 0 0 12px 2px; font: 600 19px/1.2 var(--serif); }
 .search-field {
   display: flex;
   align-items: center;
@@ -320,24 +316,23 @@
 .recording-preview .audio-player { min-width: min(225px, 100%); }
 .recording-error { color: #9c5360; font-size: 12px; }
 .settings-card { padding: 15px; border: 1px solid #e9ddd6; border-radius: 16px; }
-.settings-card h3 { display: flex; gap: 8px; align-items: center; font: 600 16px/1.3 var(--serif); }
-.app-dialog .settings-card p { margin: 8px 0; font-size: 12px; }
-.app-dialog .settings-card .setting-field { margin: 12px 0 0; }
+.settings-card h2 { display: flex; gap: 8px; align-items: center; font: 600 17px/1.3 var(--serif); }
+.settings-card p { margin: 8px 0; font-size: 12px; }
+.settings-card .setting-field { margin: 12px 0 0; }
 .settings-card .preference-toggle { margin: 12px 0; }
 .settings-card .preference-toggle strong, .settings-card .setting-field { font-size: 13px; }
 .settings-card .setting-field select, .settings-card .preference-toggle small { font-size: 12px; }
 .settings-card .preference-toggle small { color: #715e73; }
 .app-dialog { max-height: calc(100dvh - 30px); }
-.app-dialog:has(.preference-cards) { max-width: 520px; }
 
-@media (max-width: 1099px) {
-  .workspace { width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
-}
 @media (max-width: 760px) {
   .workspace { --chat-gutter: 15px; grid-template-columns: minmax(0, 1fr); }
   .workspace:not(.workspace-chat-open) .workspace-main, .workspace-chat-open .companion-sidebar { display: none; }
   .companion-sidebar { border: 0; }
   .sidebar-header { min-height: 68px; padding: 10px 17px; }
+  .chat-mobile-brand { display: block; }
+  .chat-mobile-brand .brand > span { display: none; }
+  .chat-mobile-brand svg { width: 27px; height: 28px; }
   .sidebar-search { padding: 17px 16px 11px; }
   .companion-list { padding-inline: 8px; }
   .search-field input, .composer input { font-size: 16px; }

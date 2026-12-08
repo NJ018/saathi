@@ -61,7 +61,7 @@ export default function Onboarding({ email, initial, onSave, onSignOut, signingO
     <div className="onboarding-card">
       <aside className="onboarding-aside">
         <div className="onboarding-brand"><Icon name="leaf" size={25}/>Saathi</div>
-        <div><h1>Make yourself <br/>at home.</h1><p>Set up how your companions chat with you. You can change these details anytime in Preferences.</p></div>
+        <div><h1>Make yourself <br/>at home.</h1><p>Set up how your companions chat with you. You can change these details anytime in Settings.</p></div>
         <div className="onboarding-portraits" aria-hidden="true">
           {['friend.jpg', 'parent.jpg', 'counsellor.jpg'].map(image => <img key={image} src={`${import.meta.env.BASE_URL}images/personas/${image}`} alt=""/>)}</div>
       </aside>

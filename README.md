@@ -66,10 +66,10 @@ an unused Vite starter.
    the code delivered to it. The browser keeps its session for 30 days by
    default. After OTP verification, set a preferred name, age and conversation
    language. Gender is optional. Choose neutral, feminine or masculine address
-   for Hindi and Hinglish. Use **Preferences → Edit profile** to update these fields.
+   for Hindi and Hinglish. Use **Settings → Edit profile** to update these fields.
    The dashboard opens after sign-in and profile setup. Choose a character
    directly under **Your companions**. Adults can choose which partner appears
-   on this device under **Preferences → Partner companion**.
+   on this device under **Settings → Partner companion**.
 
 Chats and preferences saved by the anonymous prototype stay under their original
 browser keys. Signed-in accounts start with their own history.
@@ -79,6 +79,7 @@ browser keys. Signed-in accounts start with their own history.
 - Serve the frontend and API on one HTTPS origin. Build the frontend with
   `VITE_API_URL=/api`. Route `/api/*` to FastAPI with `/api` stripped from the
   forwarded path, and preserve the original `Origin` header and cookies.
+  Serve the frontend's `index.html` for app routes such as `/chats` and `/settings`.
 - On the backend, set `AUTH_COOKIE_SECURE=true` and set `CORS_ORIGINS` to the
   exact public frontend origin, for example `["https://saathi.example.com"]`.
   Set `DATABASE_URL` to a persistent, private PostgreSQL database to share sessions,
@@ -138,7 +139,7 @@ style checks to other intents while preserving valid casual drafts. Voice
 delivery varies with the character and context.
 
 Cross-chat saved details are optional and off by default. Enable **Save a few
-details across chats** under Preferences. Each detail starts private to its
+details across chats** under Settings. Each detail starts private to its
 character. Use **Manage Memory** to share, make private, or forget individual
 details. Conversation history stays scoped to its character. Memory-off turns
 use a graph without checkpoints. See the

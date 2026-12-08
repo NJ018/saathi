@@ -27,7 +27,7 @@ test('landing preserves Saathi branding and provides a direct sign-in entry', as
 test('companion sidebar shows eligible characters and only real message previews', async () => {
   const chats = [{ id: '1', personaKey: 'friend', updatedAt: Date.now(), messages: [{ from: 'me', text: 'Hi Aarav' }] }];
   const { rows } = buildCompanionList(personas, { ...profile, age: 16 }, chats);
-  const html = await render('components/AppShell.jsx', { rows, activeKey: 'aarav', openThreadId: '1' });
+  const html = await render('components/ChatDashboard.jsx', { rows, activeKey: 'aarav', openThreadId: '1' });
   assert.match(html, /Your companions/);
   assert.match(html, /Search companions/);
   assert.match(html, /Meera/);

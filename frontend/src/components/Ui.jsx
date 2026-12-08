@@ -1,4 +1,12 @@
 const paths = {
+  home: <><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 21v-7h6v7"/></>,
+  gamepad: <><path d="M7 7h10c2 0 3.4 1.4 4 3.8l1 4.2c.7 3.1-2.3 4.5-4.3 2.4L15.5 15h-7l-2.2 2.4C4.3 19.5 1.3 18.1 2 15l1-4.2C3.6 8.4 5 7 7 7Z"/><path d="M8 9.5v4M6 11.5h4M16 11.5h.01M19 11.5h.01"/></>,
+  people: <><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 4a3 3 0 0 1 0 6m5 11v-3a4 4 0 0 0-4-4"/></>,
+  book: <><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Zm-1 14a2 2 0 0 1 2-2h13"/><path d="M8 8h7m-7 4h4"/></>,
+  chart: <><path d="M4 4v15a1 1 0 0 0 1 1h15M8 16v-3m4 3v-6m4 6V7m4 9v-5"/></>,
+  more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
+  "panel-close": <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m7-10-3 3 3 3"/></>,
+  "panel-open": <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m5-10 3 3-3 3"/></>,
   chat: <><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2v-9.5A8.5 8.5 0 0 1 10.5 4h2A8.5 8.5 0 0 1 21 11.5Z"/><path d="M7 12h.01M12 12h.01M17 12h.01"/></>,
   mic: <><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></>,
   settings: <><path d="m9 3-1 3-3 1 1 3-2 2 2 2-1 3 3 1 1 3h6l1-3 3-1-1-3 2-2-2-2 1-3-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/></>,
