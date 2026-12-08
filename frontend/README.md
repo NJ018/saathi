@@ -7,6 +7,11 @@ and **My Diary** are in the bottom bar, with the remaining screens under **More*
 **Play Together** uses the companion catalog for game setup. **Mood Insights**,
 **Memory Lane**, and **Relax Together** show labelled previews.
 
+**Mood Insights** lets you try a self-reported check-in with an optional
+intensity and note. The check-in resets when you leave the screen. The chart,
+calendar and history use the same fictional dataset. Activity suggestions are
+prewritten for each mood, and opening a companion chat sends no check-in data.
+
 **My Diary** saves entries per account in the current browser. There is no
 server sync or Saathi-managed encryption. Calendar marks, search, filters and
 gratitude notes use the local entries. **Discuss with a companion** opens a

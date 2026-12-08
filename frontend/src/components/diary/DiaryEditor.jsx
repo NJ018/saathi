@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from "react";
-import { diaryTags, parseDiaryDay } from "../../lib/diary";
+import { diaryTags } from "../../lib/diary";
+import { parseLocalDay } from "../../lib/dates";
 import { moods } from "../../lib/moods";
 import Dialog from "../Dialog";
-import { Icon, MoodFace, Portrait } from "../Ui";
+import { Icon, MoodFace } from "../Ui";
 
 export default function DiaryEditor({ entry, entryDay, prompt, gratitude, onSave, onRemove, onDiscuss, onClose }) {
   const moodId = useId();
@@ -12,7 +13,7 @@ export default function DiaryEditor({ entry, entryDay, prompt, gratitude, onSave
   const [error, setError] = useState("");
   const dirty = draft.title !== initial.title || draft.body !== initial.body || draft.day !== initial.day
     || draft.mood !== initial.mood || diaryTags.some(tag => draft.tags.includes(tag.id) !== initial.tags.includes(tag.id));
-  const canSave = Boolean(draft.body.trim() && parseDiaryDay(draft.day));
+  const canSave = Boolean(draft.body.trim() && parseLocalDay(draft.day));
 
   useEffect(() => {
     if (!dirty) return;
@@ -91,17 +92,5 @@ export default function DiaryEditor({ entry, entryDay, prompt, gratitude, onSave
         </div>
       </footer>}
     </form>
-  </Dialog>;
-}
-
-export function DiaryDiscussion({ rows, loading, error, onRetry, onChat, onClose }) {
-  return <Dialog title="Discuss with a companion" className="diary-discussion" onClose={onClose}>
-    <p>Choose a companion to open their chat. Your entry stays in My Diary. You decide what to write and send in Chats.</p>
-    {loading && <p role="status">Finding your companions…</p>}
-    {error && <p role="alert">{error} <button className="text-button" onClick={onRetry}>Try again</button></p>}
-    {!loading && !error && !rows.length && <p>No companions are available.</p>}
-    <ul>{rows.map(row => <li key={row.character.key}><button onClick={() => onChat(row)} aria-label={`Open ${row.character.name} chat`}>
-      <Portrait image={row.character.image}/><span><strong>{row.character.name}</strong><small>{row.character.role}</small></span><Icon name="arrow" size={17}/>
-    </button></li>)}</ul>
   </Dialog>;
 }

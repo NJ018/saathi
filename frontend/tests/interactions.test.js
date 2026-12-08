@@ -418,8 +418,8 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode'
-      : label === 'My Diary' ? 'Saved in this browser.' : 'Preview', { exact: true }));
-    if (label !== 'Group Chats') assert.equal(screen.queryByRole('textbox'), null);
+      : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data' : 'Preview', { exact: true }));
+    if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
   visit('Home');
@@ -649,6 +649,74 @@ test('a diary storage failure keeps the draft open and a later save can succeed'
   fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
   assert.ok(screen.getByText('Entry saved in this browser.'));
   assert.ok(screen.getByText('Keep this draft here.'));
+  assert.equal(requests.length, 0);
+});
+
+test('Mood Insights previews an optional note and intensity without saving or sharing the check-in', async () => {
+  const homeKey = `saathi_daily_mood:${testAccount.id}`;
+  const homeMood = JSON.stringify({ day: '2026-06-28', mood: 'good' });
+  localStorage.setItem(homeKey, homeMood);
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  const picker = within(await screen.findByRole('group', { name: 'Choose a mood' }));
+  assert.deepEqual(picker.getAllByRole('radio').map(option => option.value), ['happy', 'calm', 'neutral', 'sad', 'anxious', 'frustrated']);
+  assert.ok(picker.getAllByRole('radio').every(option => !option.checked));
+  fireEvent.click(picker.getByRole('radio', { name: 'Anxious' }));
+  assert.ok(screen.getByRole('heading', { name: 'Take a minute to pause' }));
+  assert.equal(screen.getByRole('link', { name: 'Explore relaxation previews' }).getAttribute('href'), '/relax-together');
+  fireEvent.click(screen.getByText('Add intensity or a note'));
+  fireEvent.click(screen.getByRole('radio', { name: '4 of 5, Strong' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'A little about why' }), { target: { value: 'A note I have chosen to keep here.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Preview check-in' }));
+  assert.ok(screen.getByText('Check-in previewed · Anxious · Strong.'));
+  const history = within(screen.getByRole('region', { name: 'Mood history' }));
+  assert.equal(history.queryByText('A note I have chosen to keep here.'), null);
+  assert.equal(localStorage.getItem(homeKey), homeMood);
+  assert.ok(Object.values(localStorage).every(value => !value.includes('A note I have chosen to keep here.')));
+  fireEvent.click(screen.getByRole('button', { name: 'Talk with a companion' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Talk with a companion' }));
+  assert.equal(dialog.queryByRole('button', { name: /Kiara|Aditya/ }), null);
+  fireEvent.click(await dialog.findByRole('button', { name: 'Open Aarav chat' }));
+  assert.equal(window.location.pathname, '/chats');
+  assert.equal((await screen.findByRole('textbox', { name: 'Your message' })).value, '');
+  assert.equal(requests.length, 0);
+  visit('Mood Insights');
+  assert.ok(within(screen.getByRole('group', { name: 'Choose a mood' })).getAllByRole('radio').every(option => !option.checked));
+  assert.equal(screen.queryByText('Check-in previewed · Anxious · Strong.'), null);
+});
+
+test('Mood Insights weekly chart, calendar and history share the same labelled sample data', async () => {
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  const chart = await screen.findByRole('region', { name: 'Weekly mood chart' });
+  assert.equal(within(chart).getByText('Sample week').textContent, 'Sample week');
+  const chartGroup = within(chart).getByRole('group', { name: 'Daily sample moods and intensity' });
+  assert.equal(within(chartGroup).getAllByRole('button').length, 7);
+  fireEvent.click(chartGroup.querySelector('[data-day="2026-06-27"]'));
+  assert.ok(within(chart).getByText(/No sample check-in/));
+  fireEvent.click(within(chart).getByRole('button', { name: 'Previous week' }));
+  assert.ok(chartGroup.querySelector('[data-day="2026-06-15"]'));
+  fireEvent.click(within(chart).getByRole('button', { name: 'Next week' }));
+  assert.ok(chartGroup.querySelector('[data-day="2026-06-23"]'));
+  const calendar = await screen.findByRole('region', { name: 'Mood calendar' });
+  const history = within(screen.getByRole('region', { name: 'Mood history' }));
+  assert.ok(within(calendar).getByText('Sample month'));
+  assert.ok(history.getByText('Sample entries'));
+  const day = calendar.querySelector('[data-day="2026-06-23"]');
+  assert.match(day.getAttribute('aria-label'), /Anxious, sample check-in/);
+  fireEvent.click(day);
+  assert.equal(history.getByLabelText('From').value, '2026-06-23');
+  assert.equal(history.getByLabelText('To').value, '2026-06-23');
+  assert.equal(history.getAllByRole('listitem').length, 1);
+  assert.ok(history.getByText('I kept thinking about tomorrow’s meeting.'));
+  fireEvent.change(history.getByLabelText('To'), { target: { value: '2026-06-22' } });
+  assert.ok(history.getByText('Choose an end date on or after the start date.'));
+  fireEvent.click(history.getByRole('button', { name: 'Clear dates' }));
+  fireEvent.click(history.getByRole('button', { name: 'Show more sample entries' }));
+  assert.equal(history.getAllByRole('listitem').length, 8);
+  fireEvent.click(within(calendar).getByRole('button', { name: 'Previous month' }));
+  assert.ok(calendar.querySelector('[data-day="2026-05-26"][data-mood="calm"]'));
   assert.equal(requests.length, 0);
 });
 

@@ -10,6 +10,7 @@ import "./ludo.css";
 import "./voice-lounge.css";
 import "./group-chats.css";
 import "./diary.css";
+import "./mood-insights.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

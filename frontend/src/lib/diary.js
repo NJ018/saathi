@@ -1,4 +1,4 @@
-import { localDay } from "./home.js";
+import { parseLocalDay } from "./dates.js";
 import { moods } from "./moods.js";
 import { readStored } from "./state.js";
 
@@ -31,21 +31,11 @@ export function dailyWritingPrompt(day) {
   return writingPrompts[((dayNumber % writingPrompts.length) + writingPrompts.length) % writingPrompts.length];
 }
 
-export function parseDiaryDay(day) {
-  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith("0000")) return null;
-  const date = new Date(`${day}T12:00:00`);
-  return Number.isFinite(date.getTime()) && localDay(date) === day ? date : null;
-}
-
-export function diaryDateLabel(day, options = { weekday: "long", month: "long", day: "numeric", year: "numeric" }) {
-  return parseDiaryDay(day)?.toLocaleDateString(undefined, options) ?? "";
-}
-
 export function readDiaryEntries(key) {
   const entries = readStored(key, []);
   if (!Array.isArray(entries)) return [];
   return entries.filter(entry => entry && typeof entry.id === "string" && typeof entry.title === "string"
-    && typeof entry.body === "string" && parseDiaryDay(entry.day)).map(entry => ({
+    && typeof entry.body === "string" && parseLocalDay(entry.day)).map(entry => ({
     id: entry.id, title: entry.title, body: entry.body, day: entry.day,
     mood: moods.some(mood => mood.id === entry.mood) ? entry.mood : "",
     tags: diaryTags.filter(tag => Array.isArray(entry.tags) && entry.tags.includes(tag.id)).map(tag => tag.id),
@@ -63,25 +53,4 @@ export function filterDiaryEntries(entries, { day, query, mood, tag, gratitude }
     && (!tag || entry.tags.includes(tag)) && (!gratitude || entry.tags.includes("gratitude"))
     && (!search || `${entryTitle(entry)}\n${entry.body}`.toLowerCase().includes(search)))
     .sort((a, b) => b.day.localeCompare(a.day) || b.updatedAt - a.updatedAt);
-}
-
-export function shiftDiaryDate(date, days) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
-export function diaryMonth(date, offset = 0) {
-  const first = new Date(date);
-  first.setDate(1);
-  first.setMonth(first.getMonth() + offset);
-  return first;
-}
-
-export function calendarDays(month) {
-  const first = diaryMonth(month);
-  const firstWeekday = (first.getDay() + 6) % 7;
-  const lastDay = shiftDiaryDate(diaryMonth(month, 1), -1).getDate();
-  const cells = Math.ceil((firstWeekday + lastDay) / 7) * 7;
-  return Array.from({ length: cells }, (_, index) => shiftDiaryDate(first, index - firstWeekday));
 }

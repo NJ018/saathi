@@ -134,11 +134,47 @@
 .screen-page .settings-card select { background: #fffaf5; }
 .screen-page .settings-card :is(.field-note, .setting-note, .preference-toggle small) { line-height: 1.5; }
 
+.calendar-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin-block: 9px 7px; text-align: center; }
+.calendar-nav .icon-button { width: 31px; height: 31px; background: #f5ebf1; color: #72517b; }
+.calendar-nav .icon-button:hover { background: #ecdeee; }
+.calendar-prev svg { rotate: 180deg; }
+.calendar-nav strong { font-size: 13px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; }
+.calendar-grid > span { margin-bottom: 3px; color: #725d74; font-size: 10px; font-weight: 650; }
+.calendar-days button {
+  position: relative;
+  min-width: 0;
+  min-height: clamp(29px, 3vw, 38px);
+  padding: 3px 1px 6px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #513c55;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-days [data-outside] { color: #85757d; }
+.calendar-days button:hover { background: #f1e7f2; }
+.calendar-days [aria-current="date"] { border-color: #d6badf; font-weight: 700; }
+.calendar-days [aria-pressed="true"] { border-color: #d9b8e3; background: #eaddf0; color: #562f62; font-weight: 700; }
+.calendar-days button:focus-visible { z-index: 1; outline-offset: -2px; }
+
+.companion-chat-picker h2 { margin-bottom: 12px; color: #47354b; font: 600 30px/1.15 var(--serif); }
+.companion-chat-picker > p { margin-block: 8px; color: #746373; }
+.companion-chat-picker ul { display: grid; gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; }
+.companion-chat-picker li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 9px; color: #604569; text-align: left; }
+.companion-chat-picker li button:hover { background: #f2e8f2; }
+.companion-chat-picker li button span { flex: 1; }
+.companion-chat-picker li img { width: 34px; height: 34px; border-radius: 50%; }
+.companion-chat-picker li strong, .companion-chat-picker li small { display: block; font-size: 12px; }
+.companion-chat-picker li small { color: #746373; font-size: 11px; }
+
 
 @media (max-width: 1099px) {
   .app-frame { width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
 }
 @media (max-width: 760px) {
+  .calendar-days button { min-height: 36px; }
+  .app-dialog.companion-chat-picker h2 { font-size: 24px; }
   .app-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .app-frame-chat-open { grid-template-rows: minmax(0, 1fr); }
   .app-tab-bar {

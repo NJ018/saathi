@@ -3,15 +3,6 @@ import ScreenPage from "./ScreenPage";
 import { Icon } from "./Ui";
 
 const previews = {
-  "mood-insights": {
-    tone: "sage",
-    description: "A preview of how mood check-ins could be collected and reviewed over time.",
-    note: "A fictional check-in and reflection show what a mood review could look like.",
-    examples: [
-      ["Example check-in", "Mixed · I felt rushed this morning and more settled after lunch."],
-      ["Example weekly reflection", "What helped you feel more settled this week? What would you like to make more time for?"],
-    ],
-  },
   "memory-lane": {
     tone: "peach",
     description: "A preview of a timeline for revisiting moments you choose to keep.",

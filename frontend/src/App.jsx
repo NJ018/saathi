@@ -9,6 +9,7 @@ import FeaturePreview from "./components/FeaturePreview";
 import VoiceLounge from "./components/VoiceLounge";
 import GroupChats from "./components/groups/GroupChats";
 import DiaryScreen from "./components/diary/DiaryScreen";
+import MoodInsights from "./components/mood/MoodInsights";
 import PlayTogether from "./components/games/PlayTogether";
 import Preferences from "./components/Preferences";
 import ScreenPage from "./components/ScreenPage";
@@ -314,6 +315,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       mobile={mobile} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "my-diary") {
     screen = <DiaryScreen accountId={accountId} rows={rows} mobile={mobile} loading={loading} error={apiError}
+      onRetry={() => setReload(value => value + 1)} onChat={row => { openCompanion(row); navigate("chats"); }}/>;
+  } else if (currentScreen.id === "mood-insights") {
+    screen = <MoodInsights rows={rows} loading={loading} error={apiError} navigate={navigate}
       onRetry={() => setReload(value => value + 1)} onChat={row => { openCompanion(row); navigate("chats"); }}/>;
   } else if (currentScreen.id === "settings") {
     screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">

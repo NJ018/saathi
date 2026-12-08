@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { dailyWritingPrompt, diaryDateLabel, diaryMonth, diaryTags, entryTitle, filterDiaryEntries,
-  gratitudePrompt, parseDiaryDay, readDiaryEntries } from "../../lib/diary";
-import { localDay } from "../../lib/home";
+import { dailyWritingPrompt, diaryTags, entryTitle, filterDiaryEntries, gratitudePrompt, readDiaryEntries } from "../../lib/diary";
+import { formatLocalDay, localDay, monthStart, parseLocalDay } from "../../lib/dates";
 import { moods } from "../../lib/moods";
 import { writeStored } from "../../lib/state";
 import { Icon, MoodFace } from "../Ui";
+import CompanionChatPicker from "../CompanionChatPicker";
 import DiaryCalendar from "./DiaryCalendar";
-import DiaryEditor, { DiaryDiscussion } from "./DiaryEditor";
+import DiaryEditor from "./DiaryEditor";
 
 const emptyFilters = { day: "", query: "", mood: "", tag: "", gratitude: false };
 
 function EntryCard({ entry, onOpen }) {
-  const date = diaryDateLabel(entry.day, { month: "long", day: "numeric", year: "numeric" });
+  const date = formatLocalDay(entry.day, { month: "long", day: "numeric", year: "numeric" });
   const mood = moods.find(option => option.id === entry.mood);
   const title = entryTitle(entry);
   return <article className="diary-entry diary-paper">
@@ -40,7 +40,7 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
   const storageKey = `saathi_diary:${accountId}`;
   const today = localDay(new Date());
   const [entries, setEntries] = useState(() => readDiaryEntries(storageKey));
-  const [month, setMonth] = useState(() => diaryMonth(parseDiaryDay(today)));
+  const [month, setMonth] = useState(() => monthStart(parseLocalDay(today)));
   const [filters, setFilters] = useState(emptyFilters);
   const [editor, setEditor] = useState(null);
   const [discuss, setDiscuss] = useState(false);
@@ -71,7 +71,7 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
     const next = [...current, entry];
     if (!writeStored(storageKey, next)) return false;
     setEntries(next);
-    setMonth(diaryMonth(parseDiaryDay(entry.day)));
+    setMonth(monthStart(parseLocalDay(entry.day)));
     if (!filterDiaryEntries([entry], filters).length) {
       setFilters({ ...emptyFilters, day: filters.day ? entry.day : "", gratitude: filters.gratitude && entry.tags.includes("gratitude") });
     }
@@ -124,7 +124,7 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
                 <option value="">All tags</option>{diaryTags.map(tag => <option key={tag.id} value={tag.id}>{tag.label}</option>)}
               </select>
             </div>
-            {hasFilters && <div className="diary-filter-summary"><p role="status">{visibleEntries.length} {visibleEntries.length === 1 ? "entry" : "entries"}{filters.day ? ` · ${diaryDateLabel(filters.day)}` : ""}</p>
+            {hasFilters && <div className="diary-filter-summary"><p role="status">{visibleEntries.length} {visibleEntries.length === 1 ? "entry" : "entries"}{filters.day ? ` · ${formatLocalDay(filters.day)}` : ""}</p>
               <button className="text-button" onClick={() => setFilters({ ...emptyFilters, gratitude: filters.gratitude })}>Reset filters</button>
             </div>}
             {visibleEntries.length > 0 ? <div className="diary-entry-list">{visibleEntries.map(entry => <EntryCard key={entry.id} entry={entry} onOpen={() => openEditor({ entry })}/>)}</div>
@@ -146,6 +146,8 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
     </div>
     {editor && <DiaryEditor entry={editor.entry} entryDay={editor.day} gratitude={editor.gratitude} prompt={editor.prompt}
       onSave={saveEntry} onRemove={removeEntry} onClose={() => setEditor(null)} onDiscuss={() => { setEditor(null); setDiscuss(true); }}/>}
-    {discuss && <DiaryDiscussion rows={rows} loading={loading} error={error} onRetry={onRetry} onChat={onChat} onClose={() => setDiscuss(false)}/>}
+    {discuss && <CompanionChatPicker title="Discuss with a companion" rows={rows} loading={loading} error={error}
+      description="Choose a companion to open their chat. Your entry stays in My Diary. You decide what to write and send in Chats."
+      onRetry={onRetry} onChat={onChat} onClose={() => setDiscuss(false)}/>}
   </main>;
 }
