@@ -87,12 +87,12 @@ Conversation checkpoints are scoped by the verified account, character, and opti
 conversation ID and persist across restarts. FastAPI hashes session tokens before
 storing them in the database. `GET /auth/me` restores the current account and
 `POST /auth/logout` revokes the current session.
-When conversation memory is enabled, the redesigned frontend also saves visible
-messages on this device, so saved chats can be reopened from Conversations.
-Manage Memory can clear local chats and start new conversation threads. Historical
-server records are retained. Turning memory off stops local history
-storage and uses an uncheckpointed graph, so those turns do not write transcripts
-or emotional assessments. Usage metadata is still recorded.
+When conversation memory is enabled, the frontend saves visible messages in this
+browser, so saved chats can be reopened from Chats. **Settings → History and memory**
+can clear the browser's saved chats. **Manage Memory** and **Memory Lane** manage
+saved details separately. Previously written checkpoints remain in server storage.
+Turning memory off starts a temporary chat space and uses an uncheckpointed graph.
+Usage metadata is still recorded. See [storage and retention](../docs/DATABASE.md).
 AI notice timestamps are in process memory and reset on server restart.
 
 ## Upgrade existing data
@@ -174,11 +174,11 @@ safety. A local, persona-aware fallback prevents malformed metadata leaking.
 
 `save_details` is a separate opt-in, default false, for both JSON and voice forms.
 It requires `remember=true`. Enable **Save a few details across chats** under
-Preferences to save non-sensitive preferences, goals or events across chats with
+**Settings → History and memory** to save preferences, goals or events across chats with
 that companion. A maximum of two short exact user quotes can be proposed per
 turn. Quotes are filtered, deduplicated, capped and expire after 90 days by
-default. Sensitive details and emotion profiles are excluded. The main chat
-history/checkpoints are separate from these records.
+default. Candidate filters screen for sensitive details. Saved memories contain
+quoted facts. The main chat history and checkpoints are separate records.
 
 Manage Memory lists one character's saved details and lets the account owner
 delete or share them individually. Sharing makes the quote available as

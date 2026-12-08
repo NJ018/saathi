@@ -1,0 +1,25 @@
+# Saathi development instructions
+
+## Permanent rules
+
+1. Read [PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and [HANDOFF.md](docs/HANDOFF.md) before starting a new task. Read the other project documentation when relevant.
+2. Never remove or rewrite existing working functionality unnecessarily.
+3. Inspect existing components, helpers, tests, and API contracts before creating new ones.
+4. Maintain the existing UI design, coding conventions, and architecture.
+5. Preserve backward compatibility wherever possible. Treat account IDs, persona aliases, history keys, cookie behavior, and browser storage keys as data contracts.
+6. Never expose, overwrite, or commit environment secrets or API keys. Use the tracked `.env.example` files as the configuration reference. Keep credentials and user data out of logs, fixtures, documentation, and handoff notes.
+7. Run relevant tests, linting, type checking, and build verification after implementation. Report which checks ran and any unavailable checks.
+8. Update relevant documentation after completing each significant feature. Record important changes in [CHANGELOG.md](docs/CHANGELOG.md) and architectural choices in [DECISIONS.md](docs/DECISIONS.md).
+9. Update [HANDOFF.md](docs/HANDOFF.md) with unfinished tasks, known bugs, next steps, and validation results.
+10. Ask for approval before destructive changes, major architectural changes, or database migrations.
+11. Keep documentation concise, accurate, and synchronized with the codebase.
+12. Never claim a feature is implemented without verifying it in source code. Distinguish tested behavior, source-reviewed behavior, and plans. State explicitly when a live integration is unverified.
+
+## Working in this repository
+
+- Use [frontend/](frontend/) for the React app and [backend/](backend/) for FastAPI. The separate [saathi/](saathi/) directory is an unused Vite starter.
+- Reuse the shared layout, companion eligibility, API client, and voice capture code. Preserve Saathi’s warm palette, serif headings, realistic companion portraits, responsive navigation, and accessibility conventions.
+- Preserve authentication and account scoping for private data. Keep character histories separate and preserve the difference between browser history, server conversation checkpoints, and consented saved details.
+- Keep unfinished features visibly labelled as previews. Keep user-entered diary and mood text out of companion requests unless an explicit sharing action is implemented and authorized.
+
+Run `npm test` and `npm run build` from `frontend/`. Run `python -m pytest -q` from `backend/` using its development environment. The active application has no configured lint or type-check command. See the [README](README.md) for setup and [project status](docs/PROJECT_STATUS.md) for the latest results.

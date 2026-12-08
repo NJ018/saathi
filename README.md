@@ -9,6 +9,15 @@ The AI pipeline checks for crisis messages, identifies an emotional support
 strategy, drafts a reply, checks it, and retries or falls back when necessary.
 Crisis replies use a fixed message and are never sent as audio.
 
+## Project documentation
+
+Read the [development rules](AGENTS.md), [project status](docs/PROJECT_STATUS.md),
+and [handoff](docs/HANDOFF.md) at the start of development.
+
+- [Architecture](docs/ARCHITECTURE.md) and [feature inventory](docs/FEATURES.md)
+- [Database and storage](docs/DATABASE.md) and [API and integrations](docs/API.md)
+- [Decision records](docs/DECISIONS.md) and [development changelog](docs/CHANGELOG.md)
+
 ## Run locally
 
 Use Python 3.13 or newer and a Node.js version supported by the Vite dependency.
@@ -66,10 +75,10 @@ an unused Vite starter.
    the code delivered to it. The browser keeps its session for 30 days by
    default. After OTP verification, set a preferred name, age and conversation
    language. Gender is optional. Choose neutral, feminine or masculine address
-   for Hindi and Hinglish. Use **Settings → Edit profile** to update these fields.
+   for Hindi and Hinglish. Use **Settings → Profile and language** to update these fields.
    The dashboard opens after sign-in and profile setup. Choose a character
    directly under **Your companions**. Adults can choose which partner appears
-   on this device under **Settings → Partner companion**.
+   on this device under **Settings → Companions → Partner companion**.
 
 Chats and preferences saved by the anonymous prototype stay under their original
 browser keys. Signed-in accounts start with their own history.
@@ -126,8 +135,8 @@ confirm that a profile under 18 receives 403 for a Partner turn, and record and
 play a voice note. Restart the backend and reopen an earlier conversation.
 Recording requires microphone permission and localhost or HTTPS.
 
-The [build guide](guide.md) describes the implementation stages. The
-[evaluation runner](backend/eval/README.md) covers model-quality evaluation.
+See the [project status](docs/PROJECT_STATUS.md) for the audit baseline and the
+[evaluation runner](backend/eval/README.md) for model-quality evaluation.
 
 ## Conversation quality and memory
 
@@ -139,9 +148,9 @@ style checks to other intents while preserving valid casual drafts. Voice
 delivery varies with the character and context.
 
 Cross-chat saved details are optional and off by default. Enable **Save a few
-details across chats** under Settings. Each detail starts private to its
-character. Use **Manage Memory** to share, make private, or forget individual
-details. Conversation history stays scoped to its character. Memory-off turns
-use a graph without checkpoints. See the
+details across chats** under **Settings → History and memory**. Each detail starts
+private to its character. Use **Memory Lane** or **Manage Memory** to share, make
+private, or forget individual details. Conversation history stays scoped to its
+character. Memory-off turns use a graph without checkpoints. See the
 [architecture review](backend/docs/conversation-design.md) and
 [backend configuration](backend/README.md) for retention, consent and limits.
