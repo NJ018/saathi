@@ -3,15 +3,6 @@ import ScreenPage from "./ScreenPage";
 import { Icon } from "./Ui";
 
 const previews = {
-  "group-chats": {
-    tone: "peach",
-    description: "A preview of conversations with more than one companion.",
-    note: "These are example groups. Creating and joining group chats is unavailable.",
-    examples: [
-      ["The weekend table", "Aarav and Meera offer different takes on what to do with a free afternoon."],
-      ["A little perspective", "Ananya Didi and Arjun Bhaiya bring two perspectives to a decision you’re thinking through."],
-    ],
-  },
   "my-diary": {
     tone: "lilac",
     description: "A preview of a diary for writing and revisiting your own reflections.",

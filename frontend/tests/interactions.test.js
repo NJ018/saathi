@@ -418,7 +418,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode' : 'Preview', { exact: true }));
-    assert.equal(screen.queryByRole('textbox'), null);
+    if (label !== 'Group Chats') assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
   visit('Home');
@@ -466,6 +466,84 @@ test('mobile navigation opens remaining screens through More and returns to Chat
   assert.equal(screen.queryByRole('navigation', { name: 'Main navigation' }), null);
   fireEvent.click(screen.getByRole('button', { name: 'Back to companions' }));
   assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
+});
+
+test('group previews use distinct speakers and keep mentions, settings and messages within their room', async () => {
+  seedChats([savedChat('individual', 'aarav', 'My individual chat')]);
+  window.history.replaceState(null, '', '/group-chats');
+  render(React.createElement(App));
+  const log = await screen.findByRole('log', { name: 'Group conversation' });
+  const rooms = within(screen.getByRole('navigation', { name: 'Preview groups' }));
+  assert.deepEqual(within(log).getAllByRole('heading').map(heading => heading.textContent), ['Maa', 'Papa', 'Ananya Didi', 'Arjun Bhaiya']);
+  assert.equal(log.querySelectorAll('article > img').length, 4);
+  assert.ok(within(rooms.getByRole('button', { name: /Family Room/ })).getByText('A little catch-up after a long day.'));
+  const composer = screen.getByRole('textbox', { name: 'Group preview message' });
+  fireEvent.change(composer, { target: { value: 'Hi @ar' } });
+  assert.ok(screen.getByRole('button', { name: 'Mention Arjun Bhaiya' }));
+  assert.equal(screen.queryByRole('button', { name: 'Mention Aarav' }), null);
+  fireEvent.keyDown(composer, { key: 'Enter' });
+  assert.equal(composer.value, 'Hi @Arjun ');
+  fireEvent.click(screen.getByRole('button', { name: 'Add preview message' }));
+  assert.equal(log.querySelector('mark').textContent, '@Arjun');
+  fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+  const settings = within(screen.getByRole('dialog', { name: 'Group settings' }));
+  assert.ok(settings.getByText('Elder Sister'));
+  fireEvent.click(settings.getByRole('checkbox', { name: 'Colour-code companion messages' }));
+  assert.equal(log.dataset.accents, 'false');
+  fireEvent.click(settings.getByRole('button', { name: 'Close dialog' }));
+  fireEvent.click(rooms.getByRole('button', { name: /Best Friends/ }));
+  assert.ok(screen.getByRole('heading', { name: 'Meera' }));
+  assert.equal(screen.queryByText('Your preview messages'), null);
+  fireEvent.click(rooms.getByRole('button', { name: /Career Guidance/ }));
+  assert.ok(screen.getByRole('heading', { name: 'Kabir' }));
+  fireEvent.click(rooms.getByRole('button', { name: /Family Room/ }));
+  assert.ok(screen.getByText('@Arjun', { selector: 'mark' }));
+  assert.equal(requests.length, 0);
+  visit('Chats');
+  const individualMessages = await screen.findByRole('log', { name: 'Conversation messages' });
+  assert.ok(within(individualMessages).getByText('My individual chat'));
+  visit('Group Chats');
+  assert.equal(screen.queryByText('Your preview messages'), null);
+});
+
+test('mobile custom groups include eligible members and Weekend Hangout previews the chosen lineup', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  mobile = true;
+  window.history.replaceState(null, '', '/group-chats');
+  render(React.createElement(App));
+  const customButton = await screen.findByRole('button', { name: /Custom Group/ });
+  assert.equal(screen.queryByRole('textbox', { name: 'Group preview message' }), null);
+  fireEvent.click(customButton);
+  const setup = within(screen.getByRole('dialog', { name: 'Create a custom group' }));
+  assert.ok(setup.getByLabelText(/Group image/));
+  assert.equal(setup.queryByRole('checkbox', { name: /Kiara|Aditya/ }), null);
+  const submit = setup.getByRole('button', { name: 'Open group preview' });
+  fireEvent.change(setup.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Sunday Chai' } });
+  fireEvent.click(setup.getByRole('checkbox', { name: /Maa/ }));
+  assert.equal(submit.disabled, true);
+  fireEvent.click(setup.getByRole('checkbox', { name: /Meera/ }));
+  fireEvent.click(submit);
+  assert.ok(screen.getByRole('heading', { name: 'Sunday Chai' }));
+  assert.ok(screen.getByText('Preview · 2 AI companions'));
+  assert.equal(screen.queryByRole('navigation', { name: 'Preview groups' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Insert @mention' }));
+  const mentions = within(screen.getByRole('group', { name: 'Mention a companion' }));
+  assert.deepEqual(mentions.getAllByRole('button').map(button => button.getAttribute('aria-label')), ['Mention Maa', 'Mention Meera']);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to groups' }));
+  fireEvent.click(screen.getByRole('button', { name: /Weekend Hangout/ }));
+  assert.ok(screen.getByRole('heading', { name: 'Aarav' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+  const settings = within(screen.getByRole('dialog', { name: 'Group settings' }));
+  fireEvent.click(settings.getByRole('button', { name: 'Choose companions' }));
+  const weekend = within(screen.getByRole('dialog', { name: 'Choose weekend companions' }));
+  fireEvent.click(weekend.getByRole('checkbox', { name: /Aarav/ }));
+  fireEvent.click(weekend.getByRole('checkbox', { name: /Papa/ }));
+  fireEvent.click(weekend.getByRole('button', { name: 'Apply to preview' }));
+  assert.ok(screen.getByRole('heading', { name: 'Weekend Hangout' }));
+  assert.equal(screen.queryByRole('heading', { name: 'Aarav' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+  assert.ok(within(screen.getByRole('dialog')).getByText('Papa'));
+  assert.equal(requests.length, 0);
 });
 
 test('chat replies keep their thread while another workspace screen is open', async () => {

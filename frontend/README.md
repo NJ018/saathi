@@ -7,6 +7,11 @@ and **My Diary** are in the bottom bar, with the remaining screens under **More*
 **Play Together** uses the companion catalog for game setup. The other screens
 show labelled previews.
 
+**Group Chats** has sample rooms and an editable custom group preview. Group
+images, member choices and preview messages stay in this screen for the current
+visit. Type `@` to choose an eligible member of the room. Preview messages do
+not reach a companion or change individual chats.
+
 **Voice Lounge** records one voice note at a time. You can play or discard the
 recording before sending it. Its transcript and the companion’s reply appear
 after processing, and the same conversation is available in Chats. The voice

@@ -7,6 +7,7 @@ import CompanionPanel from "./components/CompanionPanel";
 import HomeScreen from "./components/HomeScreen";
 import FeaturePreview from "./components/FeaturePreview";
 import VoiceLounge from "./components/VoiceLounge";
+import GroupChats from "./components/groups/GroupChats";
 import PlayTogether from "./components/games/PlayTogether";
 import Preferences from "./components/Preferences";
 import ScreenPage from "./components/ScreenPage";
@@ -307,6 +308,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       onPin={() => { if (selection?.key !== character.key) setSelection({ key: character.key }); }}
       onCompanion={key => setSelection({ key })} onThread={id => setSelection({ key: character.key, id })}
       onSend={(recording, mode) => run(null, recording, mode)}/>;
+  } else if (currentScreen.id === "group-chats") {
+    screen = <GroupChats companions={rows.map(row => row.character)} profileName={profile.preferred_name}
+      mobile={mobile} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "settings") {
     screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">
       <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}
