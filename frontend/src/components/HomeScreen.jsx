@@ -8,7 +8,7 @@ import { Icon, Portrait } from "./Ui";
 const activities = [
   { to: "play-together", title: "Play together", description: "Word games and story starters", icon: "gamepad", tone: "peach", preview: true },
   { to: "chats", title: "Voice conversations", description: "Share a voice note in Chats", icon: "mic", tone: "lilac" },
-  { to: "my-diary", title: "Write in your diary", description: "Put a little of today into words", icon: "book", tone: "rose", preview: true },
+  { to: "my-diary", title: "Write in your diary", description: "Put a little of today into words", icon: "book", tone: "rose" },
   { to: "relax-together", title: "Relax together", description: "Take a quiet moment to yourself", icon: "leaf", tone: "sage", preview: true },
 ];
 

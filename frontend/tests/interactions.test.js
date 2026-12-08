@@ -417,7 +417,8 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(window.location.pathname, href);
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
-    assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode' : 'Preview', { exact: true }));
+    assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode'
+      : label === 'My Diary' ? 'Saved in this browser.' : 'Preview', { exact: true }));
     if (label !== 'Group Chats') assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
@@ -546,6 +547,111 @@ test('mobile custom groups include eligible members and Weekend Hangout previews
   assert.equal(requests.length, 0);
 });
 
+test('diary entries save locally and support calendar browsing, search, filters and gratitude', async () => {
+  window.history.replaceState(null, '', '/my-diary');
+  let view = render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Your first page is waiting' });
+  fireEvent.click(screen.getByRole('button', { name: 'Write with this prompt' }));
+  let editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  assert.ok(editor.getByRole('blockquote'));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Title' }), { target: { value: 'A quiet evening' } });
+  fireEvent.change(editor.getByLabelText('Date'), { target: { value: '2024-02-29' } });
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'On the way home I saw the jacaranda in bloom.' } });
+  fireEvent.click(editor.getByRole('radio', { name: 'Good' }));
+  fireEvent.click(editor.getByRole('checkbox', { name: 'Family' }));
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.ok(screen.getByText('Entry saved in this browser.'));
+  assert.equal(requests.length, 0);
+  const calendar = screen.getByRole('region', { name: 'Calendar' });
+  const february = new Date(2024, 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  assert.ok(within(calendar).getByText(february));
+  const leapDay = calendar.querySelector('[data-day="2024-02-29"]');
+  assert.equal(leapDay.dataset.entries, 'true');
+  assert.match(leapDay.getAttribute('aria-label'), /1 entry/);
+  fireEvent.click(leapDay);
+  assert.equal(leapDay.getAttribute('aria-pressed'), 'true');
+  assert.ok(screen.getByRole('button', { name: 'A quiet evening' }));
+  fireEvent.click(calendar.querySelector('[data-day="2024-02-28"]'));
+  assert.ok(screen.getByRole('heading', { name: 'A blank page for this day' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search entries' }), { target: { value: 'JACARANDA' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by tag' }), { target: { value: 'family' } });
+  assert.ok(screen.getByRole('button', { name: 'A quiet evening' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by mood' }), { target: { value: 'low' } });
+  assert.ok(screen.getByRole('heading', { name: 'No matching entries' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add gratitude' }));
+  editor = within(screen.getByRole('dialog', { name: 'New gratitude note' }));
+  assert.equal(editor.getByRole('checkbox', { name: 'Gratitude' }).checked, true);
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Tea with my neighbour.' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View gratitude entries' }));
+  assert.ok(screen.getByRole('button', { name: 'Gratitude note' }));
+  assert.equal(screen.queryByRole('button', { name: 'A quiet evening' }), null);
+  view.unmount();
+  view = render(React.createElement(App));
+  assert.ok(await screen.findByRole('button', { name: 'A quiet evening' }));
+  assert.ok(screen.getByRole('button', { name: 'Gratitude note' }));
+  view.unmount();
+  currentAccount = { id: 'other-diary-account', email: 'other@example.device' };
+  profiles.set(currentAccount.id, profile);
+  render(React.createElement(App));
+  assert.ok(await screen.findByRole('heading', { name: 'Your first page is waiting' }));
+  assert.equal(screen.queryByText(/jacaranda/), null);
+});
+
+test('discussing a diary entry opens an eligible chat without transferring entry text or metadata', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  seedChats([savedChat('one-to-one', 'aarav', 'An existing chat message')]);
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([
+    { id: 'private', title: 'For my eyes', body: 'A private sentence', day: '2024-02-29', mood: 'tense', tags: ['work'] },
+  ]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'For my eyes' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Unfinished changes' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Discuss with a companion' }));
+  fireEvent.click(editor.getByRole('button', { name: 'Discard and continue' }));
+  const picker = within(await screen.findByRole('dialog', { name: 'Discuss with a companion' }));
+  assert.equal(picker.queryByRole('button', { name: /Kiara|Aditya/ }), null);
+  fireEvent.click(await picker.findByRole('button', { name: 'Open Aarav chat' }));
+  assert.equal(window.location.pathname, '/chats');
+  assert.equal((await screen.findByRole('textbox', { name: 'Your message' })).value, '');
+  assert.ok(messages().getByText('An existing chat message'));
+  assert.equal(screen.queryByText('A private sentence'), null);
+  assert.equal(requests.length, 0);
+  visit('My Diary');
+  fireEvent.click(await screen.findByRole('button', { name: 'For my eyes' }));
+  assert.equal(screen.getByRole('textbox', { name: 'Your writing' }).value, 'A private sentence');
+});
+
+test('a diary storage failure keeps the draft open and a later save can succeed', async () => {
+  const { setItem } = window.Storage.prototype;
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'New entry' }));
+  const editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  const body = editor.getByRole('textbox', { name: 'Your writing' });
+  fireEvent.change(body, { target: { value: 'Keep this draft here.' } });
+  try {
+    window.Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('saathi_diary:')) throw new DOMException('Full', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+    fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+    assert.match(editor.getByRole('alert').textContent, /couldn’t save the entry/);
+    assert.equal(body.value, 'Keep this draft here.');
+    assert.equal(screen.queryByText('Entry saved in this browser.'), null);
+  } finally {
+    window.Storage.prototype.setItem = setItem;
+  }
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.ok(screen.getByText('Entry saved in this browser.'));
+  assert.ok(screen.getByText('Keep this draft here.'));
+  assert.equal(requests.length, 0);
+});
+
 test('chat replies keep their thread while another workspace screen is open', async () => {
   let reply;
   holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
@@ -629,7 +735,11 @@ test('Home routes its feature previews and active voice-note card through the ex
   assert.ok(screen.getByRole('heading', { name: 'Today’s reflection' }));
   const activities = within(screen.getByRole('region', { name: 'Make some time for you' }));
   assert.equal(activities.getAllByRole('link').length, 4);
-  assert.equal(activities.getAllByText('Preview').length, 3);
+  assert.equal(activities.getAllByText('Preview').length, 2);
+  fireEvent.click(activities.getByRole('link', { name: /Write in your diary/ }));
+  assert.equal(window.location.pathname, '/my-diary');
+  assert.ok(screen.getByRole('heading', { name: 'My Diary' }));
+  visit('Home');
   fireEvent.click(screen.getByRole('link', { name: 'See the Ludo preview' }));
   assert.equal(window.location.pathname, '/play-together');
   assert.ok(screen.getByRole('heading', { name: 'Ludo with companions' }));

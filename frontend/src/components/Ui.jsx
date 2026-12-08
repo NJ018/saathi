@@ -26,6 +26,8 @@ const paths = {
   support: <><circle cx="12" cy="12" r="4"/><path d="M12 2c5-3 9 3 5 6 6-1 8 6 2 8 3 5-3 9-7 5-4 4-10 0-7-5-6-2-4-9 2-8-4-3 0-9 5-6Z"/></>,
   user: <><circle cx="12" cy="7" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2Z"/></>,
   lock: <><rect x="5" y="10" width="14" height="12" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 15v3"/></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01m4 0h.01m4 0h.01M8 17h.01m4 0h.01"/></>,
+  pen: <><path d="m16 4 4 4M4 20l4-.8L20.8 6.4a1.7 1.7 0 0 0 0-2.4l-.8-.8a1.7 1.7 0 0 0-2.4 0L4.8 16Z"/><path d="M12 20h8"/></>,
   arrow: <path d="M4 12h16m-6-6 6 6-6 6"/>,
   back: <path d="M20 12H4m6-6-6 6 6 6"/>,
   down: <path d="M12 4v16m-6-6 6 6 6-6"/>,
@@ -53,6 +55,13 @@ export function Brand({ onClick }) {
 }
 export function Portrait({ image = "friend.jpg", className = "" }) {
   return <img className={`portrait ${className}`} src={`${import.meta.env.BASE_URL}images/personas/${image}`} alt="" decoding="async" />;
+}
+export function MoodFace({ mood }) {
+  return <span className={`mood-face tone-${mood.tone}`}>
+    <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5"/><path d={mood.eyes}/><path d={mood.mouth}/>
+    </svg>
+  </span>;
 }
 export function Waveform({ animated = false }) {
   return <span className={`wave-bars ${animated ? "is-active" : ""}`} aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ "--bar-height": `${8 + ((i * 17 + 9) % 25)}px`, "--delay": `${i * 35}ms` }} />)}</span>;

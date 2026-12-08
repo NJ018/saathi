@@ -3,15 +3,6 @@ import ScreenPage from "./ScreenPage";
 import { Icon } from "./Ui";
 
 const previews = {
-  "my-diary": {
-    tone: "lilac",
-    description: "A preview of a diary for writing and revisiting your own reflections.",
-    note: "Diary entries can’t be written or saved in this preview.",
-    examples: [
-      ["Example writing prompt", "What’s one thing from today you’d like to remember?"],
-      ["Example diary entry", "I took the long way home and noticed how quiet the park gets just before dusk."],
-    ],
-  },
   "mood-insights": {
     tone: "sage",
     description: "A preview of how mood check-ins could be collected and reviewed over time.",

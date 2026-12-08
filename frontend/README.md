@@ -4,8 +4,14 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** uses the companion catalog for game setup. The other screens
-show labelled previews.
+**Play Together** uses the companion catalog for game setup. **Mood Insights**,
+**Memory Lane**, and **Relax Together** show labelled previews.
+
+**My Diary** saves entries per account in the current browser. There is no
+server sync or Saathi-managed encryption. Calendar marks, search, filters and
+gratitude notes use the local entries. **Discuss with a companion** opens a
+regular chat with an empty composer. The diary sends no entry text or metadata
+to Chats or to any AI service.
 
 **Group Chats** has sample rooms and an editable custom group preview. Group
 images, member choices and preview messages stay in this screen for the current
@@ -23,7 +29,7 @@ Home greets the signed-in user using the device's local time. Its recent chat
 rows and companion cards open the same conversations as Chats. The optional
 daily mood check-in stores the latest choice per account on this device, and
 **Clear mood** removes the choice. Home links to existing voice notes through
-Chats and shows labelled previews for games, journaling, relaxation, and Ludo.
+Chats and shows labelled previews for games, relaxation, and Ludo.
 
 **Your companions** lists individual characters with previews and timestamps for
 chat activity. Search by name or relationship. Desktop restores the most recent
