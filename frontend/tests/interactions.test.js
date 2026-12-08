@@ -30,6 +30,9 @@ let microphoneTrack;
 let mobile = false;
 window.matchMedia = () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
+let memoryRequests = [];
+let failedMemoryScopes = new Set();
+let failedMemoryActions = new Set();
 const testAccount = { id: "supabase:test-account", email: "saathi-test@gmail.com" };
 let currentAccount = testAccount;
 let codesRequested = [];
@@ -77,17 +80,25 @@ before(async () => {
       return new Response(JSON.stringify(profiles.get(currentAccount.id) || null));
     }
     if (url.includes('/memories')) {
-      if (options?.method === 'PUT') {
-        const { shared } = JSON.parse(options.body);
-        savedDetails[0] = { ...savedDetails[0], shared };
-        return new Response(JSON.stringify({ shared }));
+      const path = new URL(url);
+      const body = options.body ? JSON.parse(options.body) : {};
+      const persona = path.searchParams.get('persona') ?? body.persona;
+      const id = path.pathname.split('/')[2];
+      const method = options.method ?? 'GET';
+      assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      memoryRequests.push({ method, persona, id });
+      const inScope = item => (item.persona ?? 'aarav') === persona;
+      if (failedMemoryActions.has(method)) return new Response('{"detail":"The change could not be saved"}', { status: 503 });
+      if (method === 'PUT') {
+        savedDetails = savedDetails.map(item => item.id === id && inScope(item) ? { ...item, shared: body.shared } : item);
+        return new Response(JSON.stringify({ shared: body.shared }));
       }
-      if (options?.method === 'DELETE') {
-        const id = url.split('/memories/')[1];
-        savedDetails = id ? savedDetails.filter(item => item.id !== id) : [];
+      if (method === 'DELETE') {
+        savedDetails = savedDetails.filter(item => !inScope(item) || (id && item.id !== id));
         return new Response(JSON.stringify({ ok: true }));
       }
-      return new Response(JSON.stringify(savedDetails));
+      if (failedMemoryScopes.has(persona)) return new Response('{"detail":"Temporarily unavailable"}', { status: 503 });
+      return new Response(JSON.stringify(savedDetails.filter(inScope)));
     }
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
@@ -95,7 +106,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -402,6 +413,90 @@ test('saved details are opt-in and can be reviewed and forgotten', async () => {
   assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, false);
 });
 
+test('Memory Lane loads real scopes, sorts and filters cards, and applies confirmed controls to the saving companion', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  savedDetails = [
+    { id: 'goal', persona: 'meera', kind: 'goal', quote: 'I want to learn pottery.', created_at: '2026-11-17T13:00:00', shared: false },
+    { id: 'event', persona: 'aarav', kind: 'event', quote: 'I have a course on Friday.', created_at: '2026-12-02T12:00:00+00:00', shared: false },
+    { id: 'pref', persona: 'aarav', kind: 'preference', quote: 'I like tea without sugar.', created_at: '2026-12-04T12:00:00+00:00', shared: false },
+    { id: 'partner', persona: 'kiara', kind: 'preference', quote: 'A partner-only detail.', created_at: '2026-11-03T12:00:00+00:00', shared: false },
+  ];
+  window.history.replaceState(null, '', '/memory-lane');
+  render(React.createElement(App));
+  const lane = within(await screen.findByRole('region', { name: 'Saved details' }));
+  await lane.findByText('I want to learn pottery.');
+  const allCards = lane.getAllByRole('article');
+  assert.deepEqual(allCards.map(card => card.querySelector('blockquote').textContent), ['I like tea without sugar.', 'I have a course on Friday.', 'I want to learn pottery.']);
+  assert.equal(allCards[0].querySelector('time').dateTime, '2026-12-04T12:00:00.000Z');
+  assert.ok(allCards[2].querySelector('img').getAttribute('src').endsWith('/meera.webp'));
+  assert.equal(memoryRequests.some(request => ['kiara', 'aditya'].includes(request.persona)), false);
+  fireEvent.change(lane.getByRole('searchbox', { name: 'Search memories' }), { target: { value: 'POTTERY' } });
+  fireEvent.change(lane.getByRole('combobox', { name: 'Filter by companion' }), { target: { value: 'aarav' } });
+  assert.ok(lane.getByRole('heading', { name: 'No matching details' }));
+  fireEvent.click(lane.getByRole('button', { name: 'Reset filters' }));
+  fireEvent.change(lane.getByRole('combobox', { name: 'Filter by category' }), { target: { value: 'goal' } });
+  const card = within(lane.getByRole('article'));
+  assert.ok(card.getByText('I want to learn pottery.'));
+  fireEvent.click(card.getByRole('button', { name: 'Edit Preview' }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Edit a memory · Preview' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Detail' }), { target: { value: 'Example edit for pottery.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Preview edit' }));
+  assert.ok(dialog.getByText('Preview of your edit'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  assert.ok(card.getByText('I want to learn pottery.'));
+  assert.ok(memoryRequests.every(request => request.method === 'GET'));
+  fireEvent.click(card.getByRole('button', { name: 'Share' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Share this detail?' }));
+  assert.equal(memoryRequests.filter(request => request.method === 'PUT').length, 0);
+  fireEvent.click(dialog.getByRole('button', { name: 'Share with companions' }));
+  await card.findByText('Shared with companions');
+  assert.deepEqual(memoryRequests.at(-1), { method: 'PUT', persona: 'meera', id: 'goal' });
+  fireEvent.click(card.getByRole('button', { name: 'Make private' }));
+  await card.findByText('Private to this companion');
+  fireEvent.click(card.getByRole('button', { name: 'Delete' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Delete this saved detail?' }));
+  failedMemoryActions.add('DELETE');
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete saved detail' }));
+  assert.ok(await dialog.findByRole('alert'));
+  assert.equal(savedDetails.some(memory => memory.id === 'goal'), true);
+  failedMemoryActions.delete('DELETE');
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete saved detail' }));
+  await lane.findByText('Saved detail deleted.');
+  assert.deepEqual(memoryRequests.at(-1), { method: 'DELETE', persona: 'meera', id: 'goal' });
+  assert.equal(savedDetails.some(memory => memory.id === 'goal'), false);
+});
+
+test('Memory Lane retries failed scopes, reuses consent, and keeps fictional previews out of the timeline', async () => {
+  failedMemoryScopes.add('meera');
+  savedDetails = [{ id: 'pref', persona: 'aarav', kind: 'preference', quote: 'I prefer quiet rooms.', created_at: '2026-12-02T12:00:00+00:00' }];
+  window.history.replaceState(null, '', '/memory-lane');
+  render(React.createElement(App));
+  assert.ok(await screen.findByText('I prefer quiet rooms.'));
+  assert.ok(await screen.findByText('Couldn’t load saved details for Meera.'));
+  assert.ok(memoryRequests.some(request => request.persona === 'aditya'));
+  failedMemoryScopes.clear();
+  memoryRequests = [];
+  fireEvent.click(screen.getByRole('button', { name: 'Retry failed companions' }));
+  await waitFor(() => assert.equal(screen.queryByText('Couldn’t load saved details for Meera.'), null));
+  assert.deepEqual(memoryRequests.map(request => request.persona), ['meera']);
+  fireEvent.click(screen.getByRole('button', { name: 'Privacy settings' }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Memory privacy' }));
+  const consent = dialog.getByRole('switch');
+  assert.equal(consent.checked, false);
+  fireEvent.click(consent);
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  assert.ok(screen.getByText('Saving and reuse on'));
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, true);
+  fireEvent.click(screen.getByRole('button', { name: /Favourite conversation moments/ }));
+  dialog = within(screen.getByRole('dialog', { name: 'Favourite conversation moments · Preview' }));
+  assert.ok(dialog.getByText('Fictional example'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Mark example as favourite' }));
+  assert.equal(dialog.getByRole('button', { name: 'Remove example favourite' }).getAttribute('aria-pressed'), 'true');
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  assert.equal(within(screen.getByRole('region', { name: 'Saved details' })).getAllByRole('article').length, 1);
+  assert.ok(memoryRequests.every(request => request.method === 'GET'));
+});
+
 test('desktop navigation reaches every preview, highlights routes, and remembers collapse', async () => {
   const { container, unmount } = render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Chats', exact: true });
@@ -418,7 +513,8 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Setup preview' : label === 'Voice Lounge' ? 'Voice-message mode'
-      : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data' : 'Preview', { exact: true }));
+      : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data'
+      : label === 'Memory Lane' ? 'Scrapbook previews' : 'Preview', { exact: true }));
     if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);

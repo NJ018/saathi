@@ -1,18 +1,7 @@
-import ScreenLink from "./ScreenLink";
 import ScreenPage from "./ScreenPage";
 import { Icon } from "./Ui";
 
 const previews = {
-  "memory-lane": {
-    tone: "peach",
-    description: "A preview of a timeline for revisiting moments you choose to keep.",
-    note: "The timeline uses sample moments. You can manage real saved companion details in Settings.",
-    examples: [
-      ["Example milestone", "The day I finished a project I’d been working on for months."],
-      ["Example small moment", "An evening chai with an old friend after a long week."],
-    ],
-    link: { to: "settings", label: "Open Settings" },
-  },
   "relax-together": {
     tone: "sage",
     description: "A preview of quiet ways to pause with a companion.",
@@ -24,8 +13,8 @@ const previews = {
   },
 };
 
-export default function FeaturePreview({ screen, navigate }) {
-  const { tone, description, note, examples, link } = previews[screen.id];
+export default function FeaturePreview({ screen }) {
+  const { tone, description, note, examples } = previews[screen.id];
   return <ScreenPage title={screen.label} description={description} icon={screen.icon} tone={tone} preview>
     <p className="preview-notice"><Icon name="info" size={19}/><span>{note}</span></p>
     <section className="preview-examples" aria-labelledby="examples-title">
@@ -36,6 +25,5 @@ export default function FeaturePreview({ screen, navigate }) {
         </article>)}
       </div>
     </section>
-    {link && <ScreenLink to={link.to} navigate={navigate} className="button soft preview-link">{link.label}<Icon name="arrow" size={17}/></ScreenLink>}
   </ScreenPage>;
 }

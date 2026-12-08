@@ -10,6 +10,7 @@ import VoiceLounge from "./components/VoiceLounge";
 import GroupChats from "./components/groups/GroupChats";
 import DiaryScreen from "./components/diary/DiaryScreen";
 import MoodInsights from "./components/mood/MoodInsights";
+import MemoryLane from "./components/memory/MemoryLane";
 import PlayTogether from "./components/games/PlayTogether";
 import Preferences from "./components/Preferences";
 import ScreenPage from "./components/ScreenPage";
@@ -111,6 +112,8 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     () => buildCompanionList(personas, profile, chats, preferences.partner),
     [personas, profile, chats, preferences.partner],
   );
+  const memoryCompanions = useMemo(() => personas.filter(category => !category.adults_only || profile?.age >= 18)
+    .flatMap(category => category.characters), [personas, profile?.age]);
   const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
   const inLounge = currentScreen.id === "voice-lounge";
   const active = rows.find(row => row.character.key === selection?.key) ?? rows.find(row => row.lastMessage)
@@ -319,6 +322,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   } else if (currentScreen.id === "mood-insights") {
     screen = <MoodInsights rows={rows} loading={loading} error={apiError} navigate={navigate}
       onRetry={() => setReload(value => value + 1)} onChat={row => { openCompanion(row); navigate("chats"); }}/>;
+  } else if (currentScreen.id === "memory-lane") {
+    screen = <MemoryLane accountId={accountId} companions={memoryCompanions} preferences={preferences} onPreferences={changePreferences}
+      loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} navigate={navigate}/>;
   } else if (currentScreen.id === "settings") {
     screen = <ScreenPage title="Settings" description="Manage your profile, voice preferences, and conversation memory." icon={currentScreen.icon} tone="lilac">
       <Preferences profile={profile} preferences={preferences} partnerOptions={partnerOptions} partnerKey={partnerKey}
@@ -332,7 +338,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       navigate("chats");
     }}/>;
   } else {
-    screen = <FeaturePreview screen={currentScreen} navigate={navigate}/>;
+    screen = <FeaturePreview screen={currentScreen}/>;
   }
 
   return <>
@@ -345,7 +351,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       {logoutError && <p role="alert">{logoutError}</p>}
     </Dialog>}
     {dialog === "memory" && <Dialog title="Manage memory" onClose={() => setDialog(null)}>
-      <MemoryManager accountId={accountId} companions={personas.filter(category => !category.adults_only || profile.age >= 18).flatMap(category => category.characters)} defaultPersona={character?.key}/><hr/>
+      <MemoryManager accountId={accountId} companions={memoryCompanions} defaultPersona={character?.key}/><hr/>
       <p>Clear conversations from this device to start fresh. Server records and saved details stay available under their existing retention settings.</p>
       <button className="button primary" disabled={pendingTurns.size > 0} onClick={clearChats}>Clear saved chats</button>
     </Dialog>}

@@ -128,7 +128,6 @@
 .preview-card { border-top: 4px solid var(--screen-tint); }
 .preview-card h3 { margin-bottom: 7px; color: #49364f; font: 600 17px/1.3 var(--serif); }
 .preview-card p { color: #725d73; font-size: 14px; line-height: 1.55; }
-.preview-link { margin-top: 20px; }
 .screen-page .preference-cards { margin-top: 20px; align-items: start; }
 .screen-page .settings-card h2 { color: #52395c; }
 .screen-page .settings-card select { background: #fffaf5; }

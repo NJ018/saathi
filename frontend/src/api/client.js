@@ -66,8 +66,8 @@ export function sendVoice(blob, fields, accountId) {
   return request("/chat/voice", { method: "POST", body: form, accountId });
 }
 
-export function getMemories(accountId, persona) {
-  return request(`/memories?persona=${encodeURIComponent(persona)}`, { accountId });
+export function getMemories(accountId, persona, signal) {
+  return request(`/memories?persona=${encodeURIComponent(persona)}`, { accountId, signal });
 }
 
 export function forgetMemory(accountId, persona, memoryId) {

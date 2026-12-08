@@ -11,6 +11,7 @@ import "./voice-lounge.css";
 import "./group-chats.css";
 import "./diary.css";
 import "./mood-insights.css";
+import "./memory-lane.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

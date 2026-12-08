@@ -4,8 +4,15 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** uses the companion catalog for game setup. **Mood Insights**,
-**Memory Lane**, and **Relax Together** show labelled previews.
+**Play Together** uses the companion catalog for game setup. **Mood Insights**
+and **Relax Together** show labelled previews.
+
+**Memory Lane** uses the existing saved-details API for its timeline, sharing
+and deletion. Cards show the saving companion and the date Saathi saved the
+detail. The privacy switch uses the same consent as Settings. Turning it off
+stops saving and reuse from this browser, while saved details can still be
+reviewed or removed. Editing, upcoming dates, achievements and favourite
+conversation moments are labelled previews.
 
 **Mood Insights** lets you try a self-reported check-in with an optional
 intensity and note. The check-in resets when you leave the screen. The chart,
