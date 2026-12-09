@@ -130,7 +130,7 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
           <p>{persona.role} <span>· AI companion</span></p>
         </div>
         <div className="chat-header-actions">
-          <ScreenLink className="chat-play" to="play-together" search={gameSearch} navigate={navigate} aria-label={`Game previews with ${persona.name}`} title={`Game previews with ${persona.name}`}>
+          <ScreenLink className="chat-play" to="play-together" search={gameSearch} navigate={navigate} aria-label={`Play games with ${persona.name}`} title={`Play games with ${persona.name}`}>
             <Icon name="gamepad" size={19}/><span>Play</span>
           </ScreenLink>
           {persona.voice_enabled && <button className="icon-button voice-replies" aria-label="Occasional voice replies" title="Occasional voice replies"

@@ -105,7 +105,7 @@ def replay_response(answer: turns.AnsweredTurn, *, voice: bool) -> ChatResponse:
 
 async def run_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
                    *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
-                   voice_mode: VoiceMode = "auto") -> ChatResponse:
+                   voice_mode: VoiceMode = "auto", game_context: str = "") -> ChatResponse:
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
@@ -123,6 +123,7 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     memory_consent=consent,
     relevant_memories=tuple(memories),
     transcript=() if req.remember else bounded_history(req.history),
+    game=game_context,
   )
   graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))

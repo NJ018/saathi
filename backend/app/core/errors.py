@@ -33,11 +33,14 @@ class AppError(Exception):
     detail = "The request could not be completed."
 
     def __init__(self, detail: str | None = None, *, code: str | None = None,
-                 status_code: int | None = None, headers: dict[str, str] | None = None):
+                 status_code: int | None = None, headers: dict[str, str] | None = None,
+                 extra: dict | None = None):
         self.detail = detail or self.detail
         self.code = code or self.code
         self.status_code = status_code or self.status_code
         self.headers = headers or {}
+        # Additional top-level body fields, such as the latest state after a conflict.
+        self.extra = extra or {}
         super().__init__(self.detail)
 
 
@@ -67,24 +70,25 @@ class UsageLimitError(RateLimitedError):
     code = "usage_limit_reached"
 
 
-def error_body(detail: str, code: str, errors: list[dict] | None = None) -> dict:
-    body = {"detail": detail, "code": code, "request_id": current_request_id()}
+def error_body(detail: str, code: str, errors: list[dict] | None = None, extra: dict | None = None) -> dict:
+    body = {**(extra or {}), "detail": detail, "code": code, "request_id": current_request_id()}
     if errors is not None:
         body["errors"] = errors
     return body
 
 
 def error_response(status_code: int, detail: str, code: str | None = None, *,
-                   headers: dict[str, str] | None = None, errors: list[dict] | None = None) -> JSONResponse:
+                   headers: dict[str, str] | None = None, errors: list[dict] | None = None,
+                   extra: dict | None = None) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
-        content=error_body(detail, code or STATUS_CODES.get(status_code, "error"), errors),
+        content=error_body(detail, code or STATUS_CODES.get(status_code, "error"), errors, extra),
         headers=headers,
     )
 
 
 async def app_error_handler(_request: Request, error: AppError) -> JSONResponse:
-    return error_response(error.status_code, error.detail, error.code, headers=error.headers)
+    return error_response(error.status_code, error.detail, error.code, headers=error.headers, extra=error.extra)
 
 
 async def http_error_handler(_request: Request, error: StarletteHTTPException) -> JSONResponse:

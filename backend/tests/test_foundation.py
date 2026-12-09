@@ -59,9 +59,10 @@ def test_fresh_database_migrates_to_head_matching_the_models(temp_engine):
         return tables, differences, revision
 
     tables, differences, revision = run(scenario())
-    assert {"users", "auth_sessions", "usage_events", "saved_memories", "provider_usage_daily"} <= tables
+    assert {"users", "auth_sessions", "usage_events", "saved_memories", "provider_usage_daily",
+            "game_matches", "game_participants", "game_moves"} <= tables
     assert differences == []
-    assert revision == migrate.head_revision() == "0002_provider_usage_daily"
+    assert revision == migrate.head_revision() == "0003_game_matches"
 
 
 def test_pre_alembic_database_keeps_rows_and_gains_missing_columns(temp_engine):
@@ -92,8 +93,8 @@ def test_pre_alembic_database_keeps_rows_and_gains_missing_columns(temp_engine):
     assert tuple(user) == ("Asha", None, None)
     assert tuple(event) == (7, "friend")
     assert tuple(memory) == ("learn guitar", 0)
-    assert "usuage_events" not in tables and {"auth_sessions", "provider_usage_daily"} <= tables
-    assert revision == "0002_provider_usage_daily"
+    assert "usuage_events" not in tables and {"auth_sessions", "provider_usage_daily", "game_matches"} <= tables
+    assert revision == "0003_game_matches"
 
 
 def test_downgrade_drops_only_usage_counters_and_refuses_the_baseline(temp_engine):
@@ -101,6 +102,10 @@ def test_downgrade_drops_only_usage_counters_and_refuses_the_baseline(temp_engin
         await session.init_db()
         async with temp_engine.begin() as connection:
             await connection.execute(text("INSERT INTO users (id, name, is_adult, created_at) VALUES ('u', 'U', 0, '2026-12-01')"))
+            await connection.run_sync(lambda conn: command.downgrade(migrate.alembic_config(conn), "0002_provider_usage_daily"))
+        async with temp_engine.connect() as connection:
+            without_games = await connection.run_sync(lambda conn: set(inspect(conn).get_table_names()))
+        async with temp_engine.begin() as connection:
             await connection.run_sync(lambda conn: command.downgrade(migrate.alembic_config(conn), "0001_baseline"))
         async with temp_engine.connect() as connection:
             tables = await connection.run_sync(lambda conn: set(inspect(conn).get_table_names()))
@@ -110,9 +115,11 @@ def test_downgrade_drops_only_usage_counters_and_refuses_the_baseline(temp_engin
                 await connection.run_sync(lambda conn: command.downgrade(migrate.alembic_config(conn), "base"))
         revision = await migrate.current_revision()
         await temp_engine.dispose()
-        return tables, users, revision
+        return without_games, tables, users, revision
 
-    tables, users, revision = run(scenario())
+    without_games, tables, users, revision = run(scenario())
+    assert not {"game_matches", "game_participants", "game_moves"} & without_games
+    assert {"provider_usage_daily", "users", "saved_memories"} <= without_games
     assert "provider_usage_daily" not in tables and "users" in tables
     assert users == 1
     assert revision == "0001_baseline"

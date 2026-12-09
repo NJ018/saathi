@@ -83,6 +83,11 @@ class Settings(BaseSettings):
   usage_global_daily_tts_characters: int = Field(default=50_000, ge=0)
   usage_retention_days: int = Field(default=90, ge=7, le=730)
 
+  # Optional companion chat during a game (Play Together). Moves and reactions never
+  # call a model; only messages the user sends do, and each counts as a chat turn.
+  games_chat_enabled: bool = True
+  games_chat_per_match: int = Field(default=20, ge=0, le=200)
+
   # Operator metrics at GET /internal/metrics with "Authorization: Bearer <token>".
   # Empty disables the endpoint (404). Use a long random value.
   metrics_token: str = ""

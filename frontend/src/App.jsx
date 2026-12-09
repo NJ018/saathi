@@ -24,6 +24,7 @@ import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationH
   sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
 import { screens, useScreenRoute } from "./lib/routes";
+import { playSearch } from "./lib/games/tictactoe";
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
 
@@ -127,7 +128,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const character = active?.character;
   const selected = (selection?.key === character?.key
     ? active?.threads.find(({ chat }) => chat.id === selection?.id)?.chat : undefined) ?? active?.threads[0]?.chat;
-  const gameKey = currentScreen.id === "play-together" ? new URLSearchParams(search).get("companion") : null;
+  const gameParams = new URLSearchParams(currentScreen.id === "play-together" ? search : "");
+  const gameKey = gameParams.get("companion");
+  const matchId = gameParams.get("match");
   const gameRow = gameKey ? rows.find(row => row.character.key === gameKey) : undefined;
   const showChat = Boolean(currentScreen.id === "chats" && character && (!mobile || mobileChatOpen));
   const openThreadId = (showChat || (inLounge && loungeReading)) && !dialog ? selected?.id : undefined;
@@ -445,7 +448,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       onClearChats={clearChats} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}
       companionsLoading={loading} companionsError={apiError} onRetryCompanions={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "play-together") {
-    screen = <PlayTogether key={gameKey ?? "games"} companions={rows.map(row => row.character)} companion={gameRow?.character}
+    screen = <PlayTogether key={gameKey ?? "games"} accountId={accountId} matchId={matchId}
+      onOpenMatch={(id, { replace = false } = {}) => navigate("play-together", { search: playSearch(gameKey, id), replace })}
+      companions={rows.map(row => row.character)} companion={gameRow?.character}
       profileName={profile.preferred_name} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} onReturnToChat={() => {
       if (character?.key !== gameRow.character.key) openCompanion(gameRow);
       else setMobileChatOpen(true);

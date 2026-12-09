@@ -15,6 +15,8 @@ async function request(path, { accountId, ...options } = {}) {
       code: typeof body.code === "string" ? body.code : null,
       requestId: body.request_id ?? response.headers.get("X-Request-ID"),
       retryAfter: Number.isFinite(retryAfter) ? retryAfter : null,
+      // Game conflicts (409) carry the latest match so the board can be redrawn.
+      match: body.match && typeof body.match === "object" ? body.match : null,
     });
   }
   return response.json();
@@ -88,4 +90,48 @@ export function setMemorySharing(accountId, persona, memoryId, shared) {
 
 export function getUsage(accountId, signal) {
   return request("/usage", { accountId, signal });
+}
+
+export function getGames(accountId, signal) {
+  return request("/games", { accountId, signal });
+}
+
+export function getGameStats(accountId, game, signal) {
+  return request(`/games/stats?game=${encodeURIComponent(game)}`, { accountId, signal });
+}
+
+export function getMatches(accountId, view, { game, limit = 5, signal } = {}) {
+  const query = new URLSearchParams({ view, limit: String(limit) });
+  if (game) query.set("game", game);
+  return request(`/games/matches?${query}`, { accountId, signal });
+}
+
+export function createMatch(accountId, body, signal) {
+  return request("/games/matches", { ...jsonRequest("POST", body, accountId), signal });
+}
+
+export function getMatch(accountId, matchId, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}`, { accountId, signal });
+}
+
+export function playMove(accountId, matchId, body, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/moves`, { ...jsonRequest("POST", body, accountId), signal });
+}
+
+export function companionMove(accountId, matchId, version, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/companion-move`,
+    { ...jsonRequest("POST", { version }, accountId), signal });
+}
+
+// action: "pause", "resume" or "abandon".
+export function changeMatch(accountId, matchId, action, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/${action}`, { method: "POST", accountId, signal });
+}
+
+export function restartMatch(accountId, matchId, body, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/restart`, { ...jsonRequest("POST", body, accountId), signal });
+}
+
+export function sendTableChat(accountId, matchId, body, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/chat`, { ...jsonRequest("POST", body, accountId), signal });
 }

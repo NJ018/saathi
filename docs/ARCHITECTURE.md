@@ -1,6 +1,6 @@
 # Saathi architecture
 
-This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026 and conversation hardening on 10 December 2026. See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
+This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening and the Play Together game foundation (Tic-Tac-Toe) on 10 December 2026. See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
 
 ## Repository map
 
@@ -13,6 +13,7 @@ This describes the checked-in implementation at source baseline `01d282f` on 8 D
 | [backend/app/](../backend/app/) | Python 3.13+ FastAPI service. Routers, Pydantic contracts, async SQLAlchemy storage, LangGraph, persona registry, and voice adapters. |
 | [backend/app/core/](../backend/app/core/) | Cross-cutting: error envelope, structured logging, rate limiter, ASGI middleware, and keyset pagination. |
 | [app/api/deps.py](../backend/app/api/deps.py), [app/schemas/](../backend/app/schemas/), [app/services/](../backend/app/services/), [app/repositories/](../backend/app/repositories/) | Layers for new features: shared route dependencies, response models, logic, and queries. Services: daily usage budgets, turn coordination (`turns`), companion eligibility, and in-process metrics. |
+| [backend/app/games/](../backend/app/games/) | Pure game engines (no I/O, no model calls): the engine protocol, Tic-Tac-Toe with Minimax, companion play styles, and template reactions. |
 | [backend/app/db/migrations/](../backend/app/db/migrations/) | Alembic environment and revisions for application tables. `python -m app.db.migrate` applies them. |
 | [backend/tests/](../backend/tests/), [frontend/tests/](../frontend/tests/) | Pytest and Node test runner suites. The frontend uses React Testing Library and jsdom. |
 | [backend/eval/](../backend/eval/) | 112 synthetic multi-turn scenarios across the nine characters (run offline by pytest) and an opt-in live runner. Provider-backed evaluation is outside the regular tests. |
@@ -63,6 +64,21 @@ Middleware runs from the outside in: request context, `no-store` headers, CORS, 
 - Groq transcribes submitted voice notes. Optional ElevenLabs speech uses character voice settings and delivery profiles. Voice Lounge states describe recording, processing, or playing a note. The current transport sends discrete requests.
 
 Source references for this flow are [chat routes](../backend/app/api/chat.py), [model setup](../backend/app/llm.py), [voice helpers](../backend/app/voice/), and the earlier [conversation design review](../backend/docs/conversation-design.md).
+
+## Play Together games
+
+Tic-Tac-Toe is the first real game. The other eight catalogue entries, including Ludo, are still labelled previews.
+
+- **Layers.** [api/games.py](../backend/app/api/games.py) → [services/games.py](../backend/app/services/games.py) (lifecycle, integrity, reactions, statistics) → [repositories/games.py](../backend/app/repositories/games.py) → the `game_*` tables. Engines in [app/games/](../backend/app/games/) are pure functions over a JSON state, so they can be tested exhaustively without a database.
+- **Engine contract.** [base.py](../backend/app/games/base.py) defines `GameEngine`: `new_state`, `validate_state`, `seat_to_move`, `legal_moves`, `parse_move`, `play` (returns the new state plus facts such as `blocked`, `threat`, `fork` and `win`), `outcome`, `choose_move(state, seat, level, style, rng)`, `view`, `describe` and `describe_move`. The service never inspects a board itself.
+- **Tic-Tac-Toe.** [tictactoe.py](../backend/app/games/tictactoe.py) stores a nine-character board. The seat that starts plays X. Minimax is written from scratch and memoized (5,477 positions). It scores a win as `10 - filled squares` and a loss as the negative, so it prefers quicker wins and slower losses. Beginner plays at random. Easy always takes a win, blocks half the time and otherwise prefers good squares. Medium searches, but on 25% of turns it picks a random weaker move when one exists. Hard always plays a best move; tests play every reachable game and show it never loses. Randomness comes from an injected `random.Random`.
+- **Companions.** [personalities.py](../backend/app/games/personalities.py) gives each character a style (attacking, corners, centre, edges or balanced) drawn from their persona description. A style only weights moves the level already allows. On Hard it chooses between equally optimal moves, so the result never changes.
+- **Reactions.** [reactions.py](../backend/app/games/reactions.py) holds 486 local lines: 12 events × 9 characters × English, Hinglish and Hindi. The service maps engine facts to one event per turn, avoids the last 12 lines used and skips minor events right after another reaction. No model call.
+- **Integrity.** Clients send the square, the match `version` and an `action_id`. The server validates eligibility, status and turn, applies the move and the companion's reply in one transaction, and stores the outcome. `version` is SQLAlchemy's optimistic lock: a stale or concurrent write gets 409 with the latest match in `match`. A repeated `action_id` (move) or `request_id` (create, restart) returns the earlier result with `replayed: true`. Pause, resume and abandon are no-ops when already in that state.
+- **Table chat.** `POST /games/matches/{id}/chat` reuses `chat.run_turn` with `remember=false`, text-only replies and a read-only description of the board from `engine.describe`. The prompt says the engine alone makes moves and decides results. It goes through the usual chat rate limit, daily budget and review, plus a per-match allowance reserved atomically and released on failure.
+- **Frontend.** [PlayTogether](../frontend/src/components/games/PlayTogether.jsx) loads the catalogue, record and match lists. The match is addressed as `?match=<id>` (with the optional `companion` parameter), so links and reloads restore it. [TicTacToeMatch](../frontend/src/components/games/tictactoe/TicTacToeMatch.jsx) shows only what the server returned. It holds the companion's reply back for 650 ms to show "thinking" (skipped with reduced motion), reuses the same request body when retrying, and asks for the companion's move when the companion starts or the page reopens on its turn.
+
+**Adding a game.** Implement `GameEngine` in `app/games/<game>.py`, register it in `app/games/__init__.py` with tests like `test_games_engine.py`, map its facts to reaction events and lines, and add an action schema if moves aren't `{"cell"}`. The tables, endpoints, statistics and integrity rules are shared. On the frontend, mark the catalogue entry `playable` and add a match component beside `tictactoe/`. A new state shape needs no migration because `state` is JSON with its own `schema` number.
 
 ## Persona and history identity
 

@@ -1,11 +1,22 @@
 import { useState } from "react";
+import { gameFailure } from "../../lib/games/tictactoe";
 import Dialog from "../Dialog";
 import { Icon, Portrait } from "../Ui";
 
-export default function CompanionPicker({ setup, companions, loading, error, onRetry, onClose, onPreview }) {
+// Playable games (`game.playable`) start a real, saved match; the others still set up a preview.
+export default function CompanionPicker({ setup, companions, loading, error, onRetry, onClose, onPreview,
+  catalogue, catalogueError, onRetryCatalogue, onStart }) {
   const { game } = setup;
   const [players, setPlayers] = useState(setup.players);
   const [picks, setPicks] = useState(setup.keys);
+  const [level, setLevel] = useState(null);
+  const [first, setFirst] = useState("human");
+  // A new id for each distinct choice; resubmitting the same choice after a failure reuses it,
+  // so the server creates the match at most once.
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  const difficulty = level ?? catalogue?.default_level ?? null;
   const seats = players - 1;
   const eligible = new Set(companions.map(companion => companion.key));
   const selected = picks.filter(key => eligible.has(key));
@@ -15,22 +26,46 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
     setPicks(selected.slice(0, count - 1));
   }
 
+  function changed() {
+    setRequestId(crypto.randomUUID());
+    setStartError("");
+  }
+
   function changeCompanion(key) {
+    changed();
     if (seats === 1) setPicks([key]);
     else if (selected.includes(key)) setPicks(selected.filter(pick => pick !== key));
     else if (selected.length < seats) setPicks([...selected, key]);
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (selected.length === seats) onPreview({ game, players, keys: selected });
+    if (selected.length !== seats) return;
+    if (!game.playable) {
+      onPreview({ game, players, keys: selected });
+      return;
+    }
+    if (!difficulty || starting) return;
+    setStarting(true);
+    setStartError("");
+    try {
+      await onStart({ game: game.id, companion: selected[0], difficulty, first, request_id: requestId });
+    } catch (failure) {
+      const text = gameFailure(failure);
+      if (text) setStartError(text);
+      setStarting(false);
+    }
   }
+
+  const chosen = companions.find(companion => companion.key === selected[0]);
+  const ready = selected.length === seats && (!game.playable || Boolean(difficulty)) && !starting;
 
   return <Dialog title={`Set up ${game.name}`} onClose={onClose} className="game-picker">
     <form onSubmit={submit} className="game-picker-form">
       <div className="game-picker-summary">
         <img src={game.image} alt=""/>
-        <p>Pick your lineup to preview the match. The player count includes you.</p>
+        <p>{game.playable ? "Choose who you’d like to play with and how hard the game should be."
+          : "Pick your lineup to preview the match. The player count includes you."}</p>
       </div>
       <fieldset className="game-picker-count">
         <legend>Total players</legend>
@@ -62,9 +97,37 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
           })}
         </ul>}
       </fieldset>
+      {game.playable && <>
+        <fieldset className="game-picker-levels">
+          <legend>Difficulty</legend>
+          {catalogueError && <p role="alert">{catalogueError} <button type="button" className="text-button" onClick={onRetryCatalogue}>Try again</button></p>}
+          {!catalogue && !catalogueError && <p role="status">Loading difficulty levels…</p>}
+          {catalogue && <div className="game-level-options">
+            {catalogue.levels.map(option => <label key={option.key}>
+              <input className="sr-only" type="radio" name="game-level" value={option.key} checked={difficulty === option.key}
+                onChange={() => { changed(); setLevel(option.key); }} aria-label={option.label} aria-describedby={`game-level-${option.key}`}/>
+              <span><strong>{option.label}</strong><small id={`game-level-${option.key}`}>{option.description}</small></span>
+            </label>)}
+          </div>}
+        </fieldset>
+        <fieldset className="game-picker-count">
+          <legend>Who goes first</legend>
+          <div className="game-count-options">
+            {[["human", "You first"], ["companion", `${chosen?.name ?? "Companion"} first`], ["random", "Random"]].map(([value, label]) => <label key={value}>
+              <input className="sr-only" type="radio" name="game-first" value={value} checked={first === value}
+                onChange={() => { changed(); setFirst(value); }}/>
+              <span>{label}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        {startError && <p className="game-picker-error" role="alert">{startError}</p>}
+      </>}
       <div className="game-picker-actions">
         <button type="button" className="button soft" onClick={onClose}>Cancel</button>
-        <button className="button primary game-primary" type="submit" disabled={selected.length !== seats}>Preview match <Icon name="arrow" size={16}/></button>
+        {game.playable
+          ? <button className="button primary game-primary" type="submit" disabled={!ready}>
+            {starting ? "Starting…" : startError ? "Try again" : "Start match"} <Icon name="arrow" size={16}/></button>
+          : <button className="button primary game-primary" type="submit" disabled={selected.length !== seats}>Preview match <Icon name="arrow" size={16}/></button>}
       </div>
     </form>
   </Dialog>;

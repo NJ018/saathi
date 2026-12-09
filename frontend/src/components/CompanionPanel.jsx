@@ -17,7 +17,7 @@ export default function CompanionPanel({ persona, onClose, navigate, gameSearch 
         : `You can send a voice note to ${persona.name} and get a text reply.`}</p></div>
     </div>
     <ScreenLink className="button soft companion-info-play" to="play-together" search={gameSearch} navigate={navigate}>
-      <Icon name="gamepad" size={19}/>Game previews with {persona.name}<Icon name="arrow" size={17}/>
+      <Icon name="gamepad" size={19}/>Play games with {persona.name}<Icon name="arrow" size={17}/>
     </ScreenLink>
   </Dialog>;
 }

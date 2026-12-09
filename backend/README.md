@@ -92,6 +92,7 @@ API keys does not remove it. Check your account's available built-in voices.
 | `USAGE_LIMITS_ENABLED`, `USAGE_DAILY_*`, `USAGE_GLOBAL_DAILY_*` | Daily per-account and all-account provider budgets (UTC); 0 disables one |
 | `METRICS_TOKEN` | Enables `GET /internal/metrics` for `Authorization: Bearer <token>`. Empty (default) disables it. Use a long random value. |
 | `COST_GROQ_INPUT_PER_MILLION`, `COST_GROQ_OUTPUT_PER_MILLION`, `COST_GROQ_PER_VOICE_NOTE`, `COST_ELEVENLABS_PER_THOUSAND_CHARACTERS` | USD prices for metric cost estimates only. 0 (default) reports cost as null. |
+| `GAMES_CHAT_ENABLED`, `GAMES_CHAT_PER_MATCH` | Optional table chat during games: `true`, 20 messages per match (0–200; 0 turns it off). Gameplay itself never calls a model. |
 
 See [.env.example](.env.example) for every limit and its default, and
 [request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.
@@ -117,7 +118,8 @@ this directory before starting the API. Use `alembic current`, `alembic history`
 and `alembic check` to inspect the schema. The baseline revision adds `age`, `gender`,
 `preferred_language`, and `hindi_address` to `users` and a private-by-default
 `is_shared` flag to `saved_memories` on SQLite and PostgreSQL when they are missing.
-Revision 0002 adds the `provider_usage_daily` counters table. Existing profiles,
+Revision 0002 adds the `provider_usage_daily` counters table. Revision 0003 adds
+the `game_matches`, `game_participants` and `game_moves` tables. Existing profiles,
 auth sessions, saved details, and usage events keep their IDs. The previous
 `is_adult` value cannot establish eligibility. Existing accounts complete
 onboarding once, with their previous display name used when available.

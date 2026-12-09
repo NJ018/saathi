@@ -18,6 +18,9 @@ class TurnContext:
     # Temporary (uncheckpointed) chats only: recent turns supplied by the user's
     # device as {"role": "user" | "assistant", "text": ...}. Untrusted context.
     transcript: tuple[dict, ...] = ()
+    # Play Together chat only: a read-only match summary built by the server from
+    # stored game data (app.services.games.game_context). Never user text.
+    game: str = ""
 
 
 def latest_user_text(state):

@@ -11,9 +11,12 @@ The schema below comes from the [SQLAlchemy models](../backend/app/db/models.py)
 | `usage_events` | Auto-increment integer `id` PK, indexed string `user_id`, string `persona`, integer `message_chars`, boolean `crisis`, UTC `created_at`. Completed turns write usage metadata even in temporary chats. |
 | `saved_memories` | String UUID `id` PK, indexed string `user_id`, indexed string `persona`, string `kind`, `content` varchar(200), `is_shared` boolean default false, UTC `created_at`, indexed `expires_at`. |
 | `provider_usage_daily` | Integer `id` PK, `user_id` varchar(80), `usage_date` date (UTC), `provider` varchar(32), `metric` varchar(48), bigint `quantity` default 0, `updated_at`. Unique `(user_id, usage_date, provider, metric)`; index `(usage_date, provider, metric)`. `user_id` `*` holds the all-accounts total. Counts only, never content. Rows older than `USAGE_RETENTION_DAYS` (90) are deleted at startup. |
+| `game_matches` | `id` varchar(36) PK, `user_id` varchar(80), `game` varchar(32), `difficulty` and `status` varchar(16), nullable `outcome` varchar(8), JSON `state` (the engine position) and `commentary` (recent reaction line IDs and the last reaction), integer `version` (optimistic lock), nullable `request_id` varchar(64) and `previous_match_id` varchar(36), integer `chat_turns` default 0, UTC `created_at`, `updated_at`, nullable `completed_at`. Unique `(user_id, request_id)`; index `(user_id, status, updated_at)`. Neither JSON column holds text the user wrote. |
+| `game_participants` | Integer `id` PK, `match_id` varchar(36), `seat` integer, `kind` varchar(16) (`human` or `companion`), nullable `companion` varchar(32) (character key), `marker` varchar(16) (`X` or `O`). Unique `(match_id, seat)`. |
+| `game_moves` | Integer `id` PK, `match_id` varchar(36), `seq` integer, `seat` integer, JSON `action` (Tic-Tac-Toe: `{"cell": 0-8}`), nullable `action_id` varchar(64) (the client's idempotency key), UTC `created_at`. Unique `(match_id, seq)` and `(match_id, action_id)`. |
 | `alembic_version` | Alembic's current revision. |
 
-Ownership is a logical relationship through the verified `supabase:<uuid>` account ID. Sessions can exist before a profile is created. These models have no database foreign keys or cascades. Usage and saved details store the canonical persona history key, which may be a legacy category key.
+Ownership is a logical relationship through the verified `supabase:<uuid>` account ID. Game participants and moves belong to their match through `match_id`, and every game query starts from a match owned by the signed-in account. Sessions can exist before a profile is created. These models have no database foreign keys or cascades. Usage and saved details store the canonical persona history key, which may be a legacy category key.
 
 ## Conversation checkpoints
 
@@ -22,6 +25,12 @@ Ownership is a logical relationship through the verified `supabase:<uuid>` accou
 - Thread identity is `account-id:history-key[:conversation-id]`. The client supplies the optional conversation ID. Preserve the legacy key mappings in [architecture](ARCHITECTURE.md).
 - No schema change came with conversation hardening. Checkpoint state now also holds `context_trail` (the last three tentative assessments: emotion, intensity, intent, strategy, and a topic of up to 60 characters), per-turn token and call counters, user messages with IDs `turn-<turn_id>` when the client sent one, and a `saathi_crisis` flag in the response metadata of fixed crisis replies. Retries read these to answer a repeated `turn_id`.
 - Checkpointing can persist messages and inferred turn metadata. A bounded current message list and prompt budget limit recent context. Older snapshots can remain. The app has no checkpoint purge or export endpoint, and browser chat clearing leaves previously written server records in place.
+
+## Game data
+
+- A match stores the board, who plays which mark, each accepted move, the status and outcome, and which template reactions were shown. The engine builds all of it. Clients send only the square they want, never boards, winners or results.
+- Table chat messages are not stored. The chat route uses the temporary-chat graph (`remember=false`, no checkpoint); the browser keeps the conversation on the match page only and sends up to 12 recent lines as untrusted history. A completed chat turn writes the usual usage metadata and increments the match's `chat_turns` count.
+- Matches have no expiry and no delete endpoint yet. Abandoned matches stay listed under "Recently played" and are excluded from wins, losses, draws and win rate. Any future account deletion must include the three game tables.
 
 ## Saved detail lifecycle
 
@@ -52,11 +61,12 @@ Browser storage is scoped by origin and, for user records, the account key. Sign
 | --- | --- |
 | `0001_baseline` | Brings an empty database, or one written by the earlier startup DDL, to the four original tables. It renames `usuage_events` when `usage_events` is absent and adds the missing profile columns and the `is_shared` flag. Rows are left in place. If both usage tables exist, neither is merged or removed. The frozen schema lives in [baseline.py](../backend/app/db/baseline.py). |
 | `0002_provider_usage_daily` | Adds `provider_usage_daily`. Skips creation if a pre-Alembic development database already has it. |
+| `0003_game_matches` | Adds `game_matches`, `game_participants` and `game_moves` for Play Together (approved 10 December 2026). Each table is created only if absent. `downgrade` drops the three tables and their index. |
 
 - **Startup.** With `DB_AUTO_MIGRATE=true` (the default), startup upgrades to the latest revision in one transaction. On PostgreSQL, an advisory lock prevents concurrent workers from migrating at the same time.
 - **Separate deploy step.** Set `DB_AUTO_MIGRATE=false` and run `python -m app.db.migrate` from `backend/`. Startup then refuses a schema that is not at the latest revision.
 - **New schema changes.** Change the models, then run `alembic revision --autogenerate -m "<change>" --rev-id 0003_<name>` from `backend/`. Review the generated file, add a `downgrade`, and confirm `alembic check` reports no drift. Get approval before merging a schema change (AGENTS.md rule 10). Test it on a copy of representative data.
-- **Rollback.** Back up the app database and the checkpoint store together before upgrading. On SQLite, copy `saathi.db` and `checkpoints.db`. On PostgreSQL, use `pg_dump`. The previous code (`5a648f2`) runs against an upgraded database without a downgrade because it ignores `alembic_version` and `provider_usage_daily`. `alembic downgrade 0001_baseline` drops only the usage counters. Downgrading past the baseline is refused because it would drop user data. Restore the backup instead.
-- **Verification.** Tests run both revisions on fresh and legacy SQLite databases, check that the models match the migrations, and test downgrade and refusal. A scratch copy of a local development database kept every row count after upgrading. PostgreSQL migrations are unverified against a live server.
+- **Rollback.** Back up the app database and the checkpoint store together before upgrading. On SQLite, copy `saathi.db` and `checkpoints.db`. On PostgreSQL, use `pg_dump`. The previous code (`5a648f2`) runs against an upgraded database without a downgrade because it ignores `alembic_version` and `provider_usage_daily`. `alembic downgrade 0002_provider_usage_daily` drops only the game tables, which loses saved matches and game history, so back up first. `alembic downgrade 0001_baseline` also drops the usage counters. Code from before revision 0003 runs against an upgraded database, because it never reads the game tables. Downgrading past the baseline is refused because it would drop user data. Restore the backup instead.
+- **Verification.** Tests run every revision on fresh and legacy SQLite databases, downgrade to 0002 and then 0001, check that the models match the migrations, and test downgrade and refusal. A scratch copy of a local development database kept every row count after upgrading. PostgreSQL migrations are unverified against a live server.
 
 Switching database backends does not transfer data. Ownership is logical through the account ID, with no foreign keys or cascades. See the [backend setup](../backend/README.md#upgrade-existing-data).

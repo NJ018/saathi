@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, internal, memories, personas, profile, usage
+from app.api import auth, chat, games, internal, memories, personas, profile, usage
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
 from app.core.logging import configure_logging
@@ -97,7 +97,7 @@ app.add_middleware(
   expose_headers=["X-Request-ID", "Retry-After"],
 )
 
-PRIVATE_PREFIXES = {"auth", "chat", "internal", "memories", "profile", "usage"}
+PRIVATE_PREFIXES = {"auth", "chat", "games", "internal", "memories", "profile", "usage"}
 
 
 @app.middleware("http")
@@ -117,6 +117,7 @@ app.include_router(memories.router)
 app.include_router(profile.router)
 app.include_router(usage.router)
 app.include_router(internal.router)
+app.include_router(games.router)
 
 @app.get("/health")
 def health():

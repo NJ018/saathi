@@ -23,6 +23,7 @@
 - Build new backend features as router, schema, service and repository modules using `app/api/deps.py`. Scope every private query by the signed-in account. Make schema changes only through reviewed Alembic revisions ([migrations](docs/DATABASE.md#migrations)).
 - Preserve the turn contract: every chat request carries a client `turn_id`, retries reuse it, the server replays answered turns and allows one turn per thread (`app.services.turns`), and browser messages keep their `turnId`/`status`/`failure` fields. Return complete, checked replies (no unchecked streaming).
 - Reserve budget through `app.services.usage` before any new Groq or ElevenLabs call. Never log message, transcript, diary, mood or saved-detail content.
+- Game rules, computer moves and results come only from the engines in `backend/app/games/`. Never let a model change a board, choose an authoritative move or decide a result, and keep core gameplay free of provider calls. Clients send only the intended move.
 - Keep unfinished features visibly labelled as previews. Keep user-entered diary and mood text out of companion requests unless an explicit sharing action is implemented and authorized.
 
 Run `npm test` and `npm run build` from `frontend/`. Run `python -m pytest -q` from `backend/` using its development environment. The active application has no configured lint or type-check command. See the [README](README.md) for setup and [project status](docs/PROJECT_STATUS.md) for the latest results.
