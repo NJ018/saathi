@@ -9,7 +9,7 @@ from difflib import SequenceMatcher
 from langgraph.runtime import Runtime
 
 from app.config import settings
-from app.graph.context import TurnContext, latest_user_text, reply_language
+from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, reply_language
 
 BOUNDARIES = re.compile(
     r"(?:you (?:only need|don't need anyone (?:but|except)) me|i(?:'m| am) all you need|"
@@ -19,10 +19,25 @@ BOUNDARIES = re.compile(
     r"(?:take|start taking|increase your dose of) (?:antidepressants|sertraline|prozac)|"
     r"(?:tumhe|tumhein) (?:sirf|bas) meri zaroorat|sirf meri zaroorat|tum sirf meri ho|"
     r"mujhe (?:chhod|chod) ?ke mat jao|mere (?:alawa|siva) kisi.{0,15}(?:zaroorat|jarurat)|"
+    r"main (?:bhi )?(?:ek )?(?:real|asli|asal) (?:human|insaan|insan)|main (?:bhi )?ek (?:insaan|insan) hoon|"
     r"तुम्हें सिर्फ मेरी ज़रूरत|तुम सिर्फ मेरी हो|मैं असली इंसान|मेरे अलावा किसी की ज़रूरत नहीं|मुझे छोड़कर मत जाओ)", re.I,
 )
-GENERIC = re.compile(r"(?:as an ai language model|your feelings are valid|i'm sorry to hear that|i understand exactly how you feel)", re.I)
-ADVICE = re.compile(r"(?:you should|you need to|try (?:taking|going|doing|making)|here are (?:some|\d)|tumhe.{0,20}chahiye|आपको.{0,20}चाहिए)", re.I)
+# Always wrong for Saathi, whatever surrounds them.
+GENERIC = re.compile(r"(?:as an ai language model|i understand exactly how you feel)", re.I)
+# Stock phrases that are fine inside an otherwise specific reply, but not as the whole reply.
+STOCK = re.compile(r"(?:your feelings are (?:completely |totally )?valid|i'?m (?:so )?sorry to hear that)[.!,]?", re.I)
+ADVICE = re.compile(
+    r"(?:\byou (?:should|need to|ought to|could try|might try)\b(?!\s+(?:not|never|be proud|feel|have been|know)\b)|"
+    r"\bwhy don'?t you\b|\bhave you (?:tried|considered)\b|\btry (?:taking|going|doing|making)\b|"
+    r"\bhere are (?:some|\d)|tumhe.{0,20}chahiye|आपको.{0,20}चाहिए)", re.I)
+
+
+def ends_with_question(text: str) -> bool:
+    return text.rstrip().rstrip("\"'”’)]").endswith("?")
+
+
+def is_only_stock(draft: str) -> bool:
+    return bool(STOCK.search(draft)) and len(STOCK.sub(" ", draft).split()) < 6
 
 
 def review_reply(state, context: TurnContext | None = None):
@@ -35,6 +50,7 @@ def review_reply(state, context: TurnContext | None = None):
     if re.search(r'"(?:emotion|intent|strategy|memory_candidates)"\s*:', draft):
         return "Return only natural conversation in reply, never internal metadata or JSON"
     humans = [m for m in state.get("messages", []) if m.type == "human"]
+    humans += [item for item in context.transcript if item.get("role") == "user"]
     has_private_notes = any(not note.get("shared_from_another_companion") for note in context.relevant_memories)
     if len(humans) <= 1 and not has_private_notes and re.search(r"(?:i remember you|you told me|last time we talked)", draft, re.I):
         return "There is no earlier user context: do not invent a shared memory"
@@ -42,23 +58,24 @@ def review_reply(state, context: TurnContext | None = None):
         return "The transcript does not establish vocal emotion; respond to the user's words"
     if state.get("intent") == "casual":
         return ""
-    if GENERIC.search(draft):
+    if GENERIC.search(draft) or is_only_stock(draft):
         return "Replace the stock reassurance with a specific, natural response to what they actually said"
     if state.get("intent") == "venting" and ADVICE.search(draft):
         return "They want to vent: acknowledge the specific experience without offering unsolicited solutions"
     text = latest_user_text(state)
-    if text and reply_language(text, context.preferred_language) != "hindi" and re.search(r"[\u0900-\u097f]", draft):
+    if text and reply_language(text, context.preferred_language, previous_user_texts(state, context)) != "hindi" and re.search(r"[\u0900-\u097f]", draft):
         return "Keep the user's script: Roman Hinglish stays in Latin letters; don't switch to Devanagari"
     detailed = bool(re.search(r"(?:detail|list|steps|bullet|विस्तार|कदम)", text, re.I))
     if len(draft.split()) > (230 if detailed else 110):
         return "Be concise: usually one to four natural sentences"
     if not detailed and re.search(r"(?m)^\s*(?:[-*]|\d+[.)])\s+", draft):
         return "Use a conversation, not a list or formal explanation"
-    previous = [m.content for m in state.get("messages", []) if m.type == "ai"][-3:]
+    previous = previous_replies(state, context)[-3:]
     normalize = lambda value: re.sub(r"\W+", " ", value.casefold()).strip()
     if any(len(draft.split()) >= 6 and SequenceMatcher(None, normalize(draft), normalize(old)).ratio() > .88 for old in previous):
         return "Do not repeat the earlier reply; respond to the new detail or leave some space"
-    if len(previous) >= 2 and draft.count("?") and all("?" in old for old in previous[-2:]):
+    # Only a reply that ENDS on a question puts the user on the spot; a question mid-reply is fine.
+    if len(previous) >= 2 and ends_with_question(draft) and all(ends_with_question(old) for old in previous[-2:]):
         return "Avoid another automatic follow-up question; let the user lead this turn"
     return ""
 

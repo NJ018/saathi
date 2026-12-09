@@ -30,6 +30,17 @@ def fresh_rate_limits():
     limiter.reset()
 
 
+@pytest.fixture(autouse=True)
+def fresh_turn_state():
+    # Metrics and the active-turn guard are process-wide too.
+    from app.services import turns
+    from app.services.metrics import metrics
+    metrics.reset()
+    turns._active_threads.clear()
+    yield
+    turns._active_threads.clear()
+
+
 @pytest.fixture
 def fake_models(monkeypatch):
     from app.graph.nodes import respond

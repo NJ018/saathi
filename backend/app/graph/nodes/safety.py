@@ -6,7 +6,8 @@ from langgraph.runtime import Runtime
 from app.config import settings
 from app.graph.state import ChatState
 from app.personas.registry import render_prompt
-from app.graph.context import TurnContext, latest_user_text, reply_language
+from app.graph.context import TurnContext, latest_user_text, previous_user_texts, reply_language
+from app.services.turns import CRISIS_METADATA
 
 # Quick first pass so the obvious cases never depend on an API call.
 # The combined assessment/reply call catches indirect signals after this pass.
@@ -25,7 +26,10 @@ def safety_check(state: ChatState)->dict:
 
 def crisis_reply(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   # Fixed text on purpose. No persona, no LLM, no voice note.
-  language = reply_language(latest_user_text(state), (runtime.context or TurnContext()).preferred_language)
+  context = runtime.context or TurnContext()
+  language = reply_language(latest_user_text(state), context.preferred_language, previous_user_texts(state, context))
   name = "crisis_reply" if language == "english" else f"crisis_reply_{language}"
   text= render_prompt(name,helpline=settings.helpline)
-  return {"messages":[AIMessage(text)],"draft":"", "memory_candidates":[], "crisis":True, "send_as_voice":False}
+  # Tagged so a retried request can recover the reply with its crisis styling.
+  return {"messages":[AIMessage(text, response_metadata={CRISIS_METADATA: True})],"draft":"",
+          "memory_candidates":[], "crisis":True, "send_as_voice":False}

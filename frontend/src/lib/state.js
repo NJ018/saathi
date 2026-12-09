@@ -1,3 +1,5 @@
+import { restoreTurnStatus } from "./turns.js";
+
 export function readStored(key, fallback, storage = globalThis.localStorage) {
   try { const value = storage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; }
 }
@@ -25,7 +27,8 @@ export function loadChats(storage = globalThis.localStorage, key = "saathi_chats
   const value = readStored(key, [], storage);
   if (!Array.isArray(value)) return [];
   return value.filter(chat => chat && typeof chat.id === "string" && typeof chat.personaKey === "string" && Array.isArray(chat.messages))
-    .map(chat => ({ ...chat, messages: chat.messages.filter(m => m && ["me", "bot", "system"].includes(m.from) && typeof m.text === "string") }));
+    .map(chat => ({ ...chat, messages: chat.messages.filter(m => m && ["me", "bot", "system"].includes(m.from) && typeof m.text === "string")
+      .map(restoreTurnStatus) }));
 }
 
 export function indexCharacters(categories) {

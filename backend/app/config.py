@@ -83,6 +83,15 @@ class Settings(BaseSettings):
   usage_global_daily_tts_characters: int = Field(default=50_000, ge=0)
   usage_retention_days: int = Field(default=90, ge=7, le=730)
 
+  # Operator metrics at GET /internal/metrics with "Authorization: Bearer <token>".
+  # Empty disables the endpoint (404). Use a long random value.
+  metrics_token: str = ""
+  # Provider prices in USD, used only to estimate cost in metrics. 0 = not configured (reported as null).
+  cost_groq_input_per_million: float = Field(default=0, ge=0)
+  cost_groq_output_per_million: float = Field(default=0, ge=0)
+  cost_groq_per_voice_note: float = Field(default=0, ge=0)
+  cost_elevenlabs_per_thousand_characters: float = Field(default=0, ge=0)
+
   @field_validator("rate_limit_otp_ip", "rate_limit_otp_email", "rate_limit_verify_ip",
                    "rate_limit_verify_email", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes")
   @classmethod

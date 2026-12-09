@@ -1,13 +1,12 @@
 import base64
 import logging
 import time
-from typing import Literal
 
 import httpx
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from langchain_core.messages import HumanMessage
-from pydantic import BaseModel, Field, field_validator
+from groq import APIError as GroqAPIError
+from groq import APITimeoutError as GroqTimeoutError
 
 from app.api.auth import SignedInAccount
 from app.api.deps import limit_account
@@ -19,8 +18,11 @@ from app.db.session import SessionLocal
 from app.graph.context import TurnContext
 from app.graph.nodes.safety import looks_like_crisis
 from app.graph.nodes.voice_decision import wants_voice_note
-from app.personas.registry import Character, get_character
-from app.services import usage
+from app.personas.registry import Character
+from app.schemas.chat import (TURN_ID_PATTERN, ChatRequest, ChatResponse, VoiceMode, bounded_history,
+                              parse_history_field)
+from app.services import eligibility, turns, usage
+from app.services.metrics import TurnMetrics, metrics
 from app.voice.stt import transcribe
 from app.voice.tts import synthesize
 from app.voice.delivery import spoken_text, voice_profile
@@ -29,35 +31,10 @@ router= APIRouter(prefix="/chat",tags=["chats"])
 logger = logging.getLogger(__name__)
 
 AI_NOTICE="Just a reminder: you're chatting with an AI, not a real person."
-VoiceMode = Literal["auto", "companion", "default", "text"]
 
 # TODO: move to the db so it survives restarts
 _last_notice: dict[str, float] = {}
 
-class ChatRequest(BaseModel):
-  persona: str = Field(max_length=64)
-  message: str
-  conversation_id: str = Field(default="", max_length=200)
-  remember: bool = True
-  voice_replies: bool = True
-  save_details: bool = False
-
-  @field_validator("message")
-  @classmethod
-  def bounded_message(cls, value: str) -> str:
-    if not value.strip():
-      raise ValueError("Write a message before sending.")
-    if len(value) > settings.max_message_chars:
-      raise ValueError(f"Messages can be up to {settings.max_message_chars:,} characters.")
-    return value
-  
-class ChatResponse(BaseModel):
-  reply: str
-  crisis: bool= False
-  audio_b64: str | None=None
-  transcript: str | None=None
-  ai_notice: str | None=None
-  
 
 def notice_due(thread_id: str)->bool:
   now= time.time()
@@ -68,28 +45,74 @@ def notice_due(thread_id: str)->bool:
   return False
 
 async def authorize_character(key: str, user_id: str) -> tuple[Character, User | None]:
-  try:
-    character = get_character(key)
-  except KeyError:
-    raise HTTPException(404, "unknown persona") from None
+  character = eligibility.find_character(key)
   async with SessionLocal() as db:
     profile = await db.get(User, user_id)
-  if character.category.adults_only and (profile is None or profile.age is None or profile.age < 18):
-    raise HTTPException(403, "Partner companions are available to users aged 18 and older with a saved profile.")
+  eligibility.ensure_eligible(character, profile)
   return character, profile
 
 
+class TurnRecorder:
+  """Collects numbers about one turn for metrics. Never holds content."""
+
+  def __init__(self, route: str, persona: str):
+    self.route, self.persona = route, persona
+    self.started = time.perf_counter()
+    self.facts: dict = {}
+    self.done = False
+
+  def finish(self, outcome: str, **facts) -> None:
+    if self.done:
+      return
+    self.done = True
+    metrics.record(TurnMetrics(route=self.route, outcome=outcome, persona=self.persona,
+                               latency_ms=round((time.perf_counter() - self.started) * 1000),
+                               **{**self.facts, **facts}))
+
+  def fail(self, error: Exception) -> None:
+    if isinstance(error, AppError) and error.code == "turn_in_progress":
+      outcome = "conflict"
+    elif isinstance(error, AppError):
+      outcome = f"failed:{error.code}"
+    elif isinstance(error, GroqTimeoutError):
+      outcome = "failed:provider_timeout"
+    elif isinstance(error, (GroqAPIError, ElevenLabsAPIError, httpx.HTTPError, TimeoutError)):
+      outcome = "failed:provider_error"
+    elif isinstance(error, HTTPException):
+      outcome = f"failed:http_{error.status_code}"
+    else:
+      outcome = "failed:internal_error"
+    self.finish(outcome)
+
+
+def graph_for(request: Request, remember: bool):
+  return request.app.state.graph if remember else request.app.state.ephemeral_graph
+
+
+async def earlier_turn(request: Request, remember: bool, thread_id: str, turn_id: str):
+  """Stored messages of a saved conversation (for retries) and the reply already given to turn_id, if any."""
+  if not (remember and turn_id):
+    return [], None
+  stored = await turns.stored_messages(graph_for(request, remember), thread_id)
+  return stored, turns.find_answer(stored, turn_id)
+
+
+def replay_response(answer: turns.AnsweredTurn, *, voice: bool) -> ChatResponse:
+  # No provider call, usage event or audio: the reply was produced and counted earlier.
+  return ChatResponse(reply=answer.reply, crisis=answer.crisis,
+                      transcript=answer.user_text if voice else None, replayed=True)
+
+
 async def run_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
-                   *, voice_mode: VoiceMode = "auto") -> ChatResponse:
+                   *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
+                   voice_mode: VoiceMode = "auto") -> ChatResponse:
   history_key = character.history_key
-  thread_id = f"{user_id}:{history_key}"
-  if req.conversation_id:
-    thread_id += f":{req.conversation_id}"
   consent = req.remember and req.save_details
   memories = []
   if consent:
     async with SessionLocal() as db:
-      memories = await retrieve(db, user_id, history_key, req.message)
+      memories = await retrieve(db, user_id, history_key, req.message,
+                                exclude_personas=eligibility.excluded_history_keys(profile))
       await db.commit()
   age = profile.age if profile else None
   context = TurnContext(
@@ -99,8 +122,9 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     hindi_address=(profile.hindi_address or "neutral") if profile else "neutral",
     memory_consent=consent,
     relevant_memories=tuple(memories),
+    transcript=() if req.remember else bounded_history(req.history),
   )
-  graph = request.app.state.graph if req.remember else request.app.state.ephemeral_graph
+  graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))
   reservation = None
   # The local crisis check answers with fixed text and no provider call, so a
@@ -109,8 +133,9 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     async with SessionLocal() as db:
       await usage.ensure_available(db, user_id, usage.CHAT_TOKENS)
       reservation = await usage.reserve(db, user_id, usage.CHAT_TURNS)
+  messages = turns.user_messages(req.message, req.turn_id, stored or [])
   try:
-    state = await invoke_graph(graph, req, character, voice_requested, thread_id, context)
+    state = await invoke_graph(graph, messages, character, voice_requested, thread_id, context)
   except Exception:
     async with SessionLocal() as db:
       await usage.release(db, reservation)
@@ -121,18 +146,27 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
 
   reply= state["messages"][-1].content
   crisis= state.get("crisis",False)
-  
+  calls = state.get("provider_calls", 0)
+  recorder.facts.update(
+    provider_calls=calls, checker_retries=state.get("retries", 0), fallback=bool(state.get("used_fallback")),
+    salvaged=bool(state.get("salvaged_output")), crisis=bool(crisis), local_crisis=bool(crisis and not calls),
+    input_tokens=state.get("input_tokens", 0), output_tokens=state.get("output_tokens", 0), total_tokens=tokens,
+  )
+
   audio= None
   if not crisis and voice_mode != "text" and state.get("send_as_voice") and (req.voice_replies or voice_requested):
     audio = await synthesize_reply(user_id, character, reply, state, voice_mode)
-    
+    if audio:
+      recorder.facts["tts_characters"] = len(spoken_text(reply))
+
   async with SessionLocal() as db:
     if consent and not crisis:
       await save_candidates(db, user_id, history_key, req.message, state.get("memory_candidates", []))
     db.add(UsageEvent(user_id=user_id, persona=history_key,
                           message_chars=len(req.message), crisis=crisis))
     await db.commit()
-    
+
+  recorder.finish("crisis" if crisis else "fallback" if state.get("used_fallback") else "answered")
   return ChatResponse(
     reply=reply,
     crisis=crisis,
@@ -141,11 +175,11 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
   )
 
 
-async def invoke_graph(graph, req: ChatRequest, character: Character, voice_requested: bool,
+async def invoke_graph(graph, messages: list, character: Character, voice_requested: bool,
                        thread_id: str, context: TurnContext) -> dict:
   return await graph.ainvoke(
     {
-      "messages": [HumanMessage(req.message)],
+      "messages": messages,
       "persona": character.key,
       # reset per-turn fields, the checkpointer keeps old values otherwise
       "draft": "",
@@ -157,7 +191,8 @@ async def invoke_graph(graph, req: ChatRequest, character: Character, voice_requ
       "generation_failed": False,
       "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
       "intent": "casual", "language": "english", "topic": "unclear", "crisis": False,
-      "provider_tokens": 0,
+      "provider_tokens": 0, "provider_calls": 0, "input_tokens": 0, "output_tokens": 0,
+      "used_fallback": False, "salvaged_output": False,
     },
     {"configurable": {"thread_id": thread_id}},
     context=context,
@@ -205,7 +240,19 @@ async def read_audio(audio: UploadFile) -> bytes:
 @router.post("", response_model=ChatResponse, dependencies=[limit_account("chat")])
 async def chat(body: ChatRequest, request: Request, account: SignedInAccount):
   character, profile = await authorize_character(body.persona, account.id)
-  return await run_turn(request, body, account.id, character, profile)
+  thread_id = turns.thread_id_for(account.id, character.history_key, body.conversation_id)
+  recorder = TurnRecorder("text", character.history_key)
+  try:
+    async with turns.exclusive_turn(thread_id):
+      stored, answer = await earlier_turn(request, body.remember, thread_id, body.turn_id)
+      if answer:
+        recorder.finish("replayed")
+        return replay_response(answer, voice=False)
+      return await run_turn(request, body, account.id, character, profile,
+                            thread_id=thread_id, recorder=recorder, stored=stored)
+  except Exception as error:
+    recorder.fail(error)
+    raise
 
 @router.post("/voice",response_model=ChatResponse, dependencies=[limit_account("voice")])
 async def chat_voice(
@@ -218,27 +265,44 @@ async def chat_voice(
   voice_replies: bool = Form(True),
   save_details: bool = Form(False),
   voice_mode: VoiceMode = Form("auto"),
+  turn_id: str = Form("", pattern=TURN_ID_PATTERN),
+  history: str = Form("", max_length=64_000),
 ):
   character, profile = await authorize_character(persona, account.id)
   if voice_mode != "auto" and voice_mode not in character.lounge_voices:
     voice_mode = "text"
-  data = await read_audio(audio)
-  async with SessionLocal() as db:
-    reservation = await usage.reserve(db, account.id, usage.VOICE_NOTES)
+  earlier = parse_history_field(history) if not remember else []
+  thread_id = turns.thread_id_for(account.id, character.history_key, conversation_id)
+  recorder = TurnRecorder("voice", character.history_key)
   try:
-    text = await transcribe(audio.filename or "note.webm", data)
-  except Exception:
-    async with SessionLocal() as db:
-      await usage.release(db, reservation)
-    raise
-  if not text:
-    raise HTTPException(400, "couldn't hear anything in that voice note")
-  if len(text) > settings.max_message_chars:
-    raise AppError("This voice note is too long to answer. Try a shorter note.", code="message_too_long")
+    async with turns.exclusive_turn(thread_id):
+      # A retried voice note is answered from the checkpoint without transcribing it again.
+      stored, answer = await earlier_turn(request, remember, thread_id, turn_id)
+      if answer:
+        recorder.finish("replayed")
+        return replay_response(answer, voice=True)
+      data = await read_audio(audio)
+      async with SessionLocal() as db:
+        reservation = await usage.reserve(db, account.id, usage.VOICE_NOTES)
+      try:
+        text = await transcribe(audio.filename or "note.webm", data)
+      except Exception:
+        async with SessionLocal() as db:
+          await usage.release(db, reservation)
+        raise
+      recorder.facts["voice_notes"] = 1
+      if not text:
+        raise HTTPException(400, "couldn't hear anything in that voice note")
+      if len(text) > settings.max_message_chars:
+        raise AppError("This voice note is too long to answer. Try a shorter note.", code="message_too_long")
 
-  req = ChatRequest(persona=persona, message=text,
-                  conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
-                  save_details=save_details)
-  response = await run_turn(request, req, account.id, character, profile, voice_mode=voice_mode)
+      req = ChatRequest(persona=persona, message=text,
+                      conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
+                      save_details=save_details, turn_id=turn_id, history=earlier)
+      response = await run_turn(request, req, account.id, character, profile, thread_id=thread_id,
+                                recorder=recorder, stored=stored, voice_mode=voice_mode)
+  except Exception as error:
+    recorder.fail(error)
+    raise
   response.transcript = text
   return response

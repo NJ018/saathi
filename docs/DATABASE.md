@@ -20,6 +20,7 @@ Ownership is a logical relationship through the verified `supabase:<uuid>` accou
 - With SQLite, the application uses `DATABASE_URL` for the app tables and `CHECKPOINT_PATH` for a separate LangGraph SQLite saver. Defaults are `saathi.db` and `checkpoints.db`, relative to the backend process directory.
 - With PostgreSQL, the app uses the configured PostgreSQL database for app and checkpoint tables, and `CHECKPOINT_PATH` is unused. LangGraph owns checkpoint table definitions and setup. Its SQLite saver uses `checkpoints` and `writes`. The PostgreSQL saver uses `checkpoint_migrations`, `checkpoints`, `checkpoint_blobs`, and `checkpoint_writes`.
 - Thread identity is `account-id:history-key[:conversation-id]`. The client supplies the optional conversation ID. Preserve the legacy key mappings in [architecture](ARCHITECTURE.md).
+- No schema change came with conversation hardening. Checkpoint state now also holds `context_trail` (the last three tentative assessments: emotion, intensity, intent, strategy, and a topic of up to 60 characters), per-turn token and call counters, user messages with IDs `turn-<turn_id>` when the client sent one, and a `saathi_crisis` flag in the response metadata of fixed crisis replies. Retries read these to answer a repeated `turn_id`.
 - Checkpointing can persist messages and inferred turn metadata. A bounded current message list and prompt budget limit recent context. Older snapshots can remain. The app has no checkpoint purge or export endpoint, and browser chat clearing leaves previously written server records in place.
 
 ## Saved detail lifecycle
@@ -27,6 +28,7 @@ Ownership is a logical relationship through the verified `supabase:<uuid>` accou
 - Capture and retrieval require both `remember` and `save_details`. The second setting is off by default. Saved details start private to the companion that saved them.
 - The app considers up to two candidates per turn. Only source-text quotes of 4–200 characters in the preference, goal, or event categories can be saved. Local filters and case-insensitive deduplication reduce inappropriate or repeated capture. Filter coverage is limited. Crisis turns skip capture.
 - Defaults are 20 details per companion, 90-day expiration, and up to four eligible details in turn context. API listing and consented retrieval lazily remove expired details for the account. Retrieval ranks recent candidates by word overlap.
+- Listing and sharing Partner details require an adult profile. Deletion is always allowed. Retrieval for an account without an adult profile skips shared details from Partner scopes.
 - Sharing exposes the item to other companions for future consented turns within the same account. Making it private or deleting it changes future detail retrieval. Earlier conversation messages and checkpoints have a separate lifecycle. [Memory implementation](../backend/app/db/memory.py)
 
 ## Browser storage
@@ -34,13 +36,13 @@ Ownership is a logical relationship through the verified `supabase:<uuid>` accou
 | Key | Content |
 | --- | --- |
 | `saathi_preferences:<account-id>` | Partner choice, theme, chat history/consent toggles, voice replies and playback preferences, and relaxation motion setting. |
-| `saathi_chats:<account-id>` | Visible thread IDs, messages, timestamps, unread state, and any returned reply audio stored with messages. Temporary chats stay in memory. |
+| `saathi_chats:<account-id>` | Visible thread IDs, messages, timestamps, unread state, and any returned reply audio stored with messages. User messages may carry `turnId`, `status` (`sending` or `failed`), `failure` (`{text, retryable}`), and `voiceMode`. On load, `sending` becomes an interrupted failure. Temporary chats stay in memory. |
 | `saathi_diary:<account-id>` | Journal content, dates, moods, categories, and tags as local browser data. |
 | `saathi_daily_mood:<account-id>` | Latest Home mood check-in and its local calendar date. |
 | `saathi_name:<account-id>` | Legacy preferred-name fallback for onboarding. |
 | `saathi_navigation_collapsed` | Sidebar collapsed state shared by accounts on the browser. |
 
-Browser storage is scoped by origin and, for user records, the account key. Sign-out leaves these keys in place. The app does not add its own encryption or cross-device sync to browser storage. The browser keeps sent user recordings in memory for playback during the current visit. Transcribed messages and companion audio can be saved with normal history. The anonymous prototype’s unsuffixed keys are not imported into signed-in accounts.
+Browser storage is scoped by origin and, for user records, the account key. Sign-out leaves these keys in place. The app does not add its own encryption or cross-device sync to browser storage. The browser keeps sent user recordings in memory for playback and retries during the current visit. Temporary chats send up to 12 recent turns (6,000 characters) with each request. The server uses them for that turn's prompt only and does not store them, although they reach Groq as part of the prompt. Transcribed messages and companion audio can be saved with normal history. The anonymous prototype’s unsuffixed keys are not imported into signed-in accounts.
 
 ## Migrations
 

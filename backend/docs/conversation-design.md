@@ -41,6 +41,29 @@ settings and retrieved notes through LangGraph runtime context, separate from
 checkpoint state. A shared note carries a flag marking it as a detail the user
 shared from another companion. It does not imply a shared chat history.
 
+## Multi-turn context and turn reliability (December 2026)
+
+The prompt now carries more of the conversation without extra model calls:
+
+- a persona anchor that names the character and role;
+- the openings and questions of the last three replies, so they are not reused;
+- a tentative context trail of the last three assessments (emotion, intensity, intent,
+  strategy, short topic), persisted in the checkpoint and framed as estimates;
+- a continuation hint for brief messages ("ok", "hmm", an emoji), whose language
+  follows the most recent substantive message;
+- for temporary chats, up to 12 recent turns supplied by the device as untrusted context.
+
+Parsing keeps a valid reply when only metadata is malformed, provided the crisis flag
+is a real boolean. The reviewer still rejects explicit violations, but no longer
+regenerates a specific reply because it contains "your feelings are valid", a negated
+"you shouldn't have to", or a question in the middle. Repetition and invented-memory
+checks also consider temporary-chat history.
+
+Each turn has a client `turn_id`. A retry of an answered turn returns the stored reply
+without another model call, and one turn runs at a time per thread. Replies are not
+streamed, because the crisis flag and review apply to the whole reply. See the
+[decision records](../../docs/DECISIONS.md).
+
 ## Consent and retention
 
 The verified Supabase ID scopes profiles, sessions, checkpoints, and notes. Each
@@ -86,7 +109,8 @@ No emotion is inferred from vocal tone, no cloned voices or new providers are
 introduced, and audio failures still preserve text. Style exaggeration stays at
 zero to avoid adding its documented latency. Playback speed is still user-controlled.
 
-Use `pytest` for deterministic checks and `python -m eval.run --live` for a small
-synthetic live sample. The runner reports requests, token usage, latency and
+Use `pytest` for deterministic checks, including 112 synthetic multi-turn scenarios
+across the nine characters, and `python -m eval.run --live` (optionally
+`--suite scenarios`) for a synthetic live sample. The runner reports requests, token usage, latency and
 distinct same-input replies, without an extra paid judging pass. Quantitative
 safety recall and clinical or human-quality validation are not implied.

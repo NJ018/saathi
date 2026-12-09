@@ -57,19 +57,20 @@ export function saveProfile(accountId, profile) {
   return request("/profile", jsonRequest("PUT", profile, accountId));
 }
 
-export function sendText(payload, accountId) {
-  return request("/chat", jsonRequest("POST", payload, accountId));
+export function sendText(payload, accountId, signal) {
+  return request("/chat", { ...jsonRequest("POST", payload, accountId), signal });
 }
 
-export function sendVoice(blob, fields, accountId) {
+export function sendVoice(blob, fields, accountId, signal) {
   const form = new FormData();
   const format = blob.type.split(";")[0].split("/")[1];
   const extension = ["mp4", "ogg", "wav", "webm"].includes(format) ? format : "webm";
   form.append("audio", blob, `note.${extension}`);
   for (const [key, value] of Object.entries(fields)) {
-    form.append(key, String(value));
+    if (value === undefined) continue;
+    form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
   }
-  return request("/chat/voice", { method: "POST", body: form, accountId });
+  return request("/chat/voice", { method: "POST", body: form, accountId, signal });
 }
 
 export function getMemories(accountId, persona, signal) {

@@ -40,6 +40,11 @@ const testAccount = { id: "supabase:test-account", email: "saathi-test@gmail.com
 let currentAccount = testAccount;
 let codesRequested = [];
 let profiles = new Map([[testAccount.id, profile]]);
+// Scripted chat failures ('network' or { status, body, headers }) and extra reply fields.
+let chatFailures = [];
+let replyExtras = {};
+let online = true;
+Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
 
 class FakeRecorder {
   state = 'inactive';
@@ -105,11 +110,16 @@ before(async () => {
     }
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
+    if (chatFailures.length) {
+      const failure = chatFailures.shift();
+      if (failure === 'network') throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify(failure.body), { status: failure.status, headers: failure.headers });
+    }
     if (holdReply && requests.at(-1).persona === holdReply.persona) await holdReply.promise;
-    return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null }));
+    return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -1351,4 +1361,171 @@ test('ending Voice Lounge during processing keeps the sent turn in history witho
   await waitFor(() => assert.match(localStorage.getItem(`saathi_chats:${testAccount.id}`), /My recorded thought/));
   assert.equal(within(screen.getByRole('region', { name: 'Transcript' })).queryByRole('button', { name: 'Play voice note' }), null);
   assert.ok(screen.getByText('Voice session ended'));
+});
+
+
+// Turn reliability: ids, retries, cancellation, interrupted turns and recovery -------------
+
+function storedMessages() {
+  return JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`))[0].messages;
+}
+
+test('a failed reply can be retried once with the same turn id and no duplicate message', async () => {
+  chatFailures = [{ status: 502, body: { detail: 'Groq could not complete the request. Please try again later.', code: 'provider_error' } }];
+  render(React.createElement(App));
+  await enterChat();
+  send('Exams worry me');
+  const alert = await messages().findByRole('alert');
+  assert.match(alert.textContent, /Groq could not complete the request/);
+  assert.equal(storedMessages().filter(item => item.from === 'me').length, 1);
+  fireEvent.click(messages().getByRole('button', { name: 'Retry' }));
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(messages().queryByRole('alert'), null);
+  assert.equal(requests.length, 2);
+  assert.match(requests[0].turn_id, /^[A-Za-z0-9_-]{8,64}$/);
+  assert.equal(requests[1].turn_id, requests[0].turn_id);
+  assert.equal(requests[1].message, 'Exams worry me');
+  assert.deepEqual(storedMessages().slice(1).map(item => [item.from, item.text, item.status]), [
+    ['me', 'Exams worry me', undefined], ['bot', 'I hear you. Tell me more.', undefined]]);
+  send('Another thought');
+  await waitFor(() => assert.equal(requests.length, 3));
+  assert.notEqual(requests[2].turn_id, requests[0].turn_id);
+});
+
+test('limits that retrying cannot fix offer only removal', async () => {
+  chatFailures = [{ status: 429, body: { detail: 'You’ve reached today’s message limit. It resets at midnight UTC.', code: 'usage_limit_reached' }, headers: { 'Retry-After': '3600' } }];
+  render(React.createElement(App));
+  await enterChat();
+  send('One more message');
+  assert.match((await messages().findByRole('alert')).textContent, /today’s message limit/);
+  assert.equal(messages().queryByRole('button', { name: 'Retry' }), null);
+  fireEvent.click(messages().getByRole('button', { name: 'Remove' }));
+  assert.equal(messages().queryByText('One more message'), null);
+  assert.equal(storedMessages().some(item => item.text === 'One more message'), false);
+});
+
+test('stopping a slow reply frees the conversation, and a retry keeps the turn id', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('Are you there?');
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  fireEvent.click(messages().getByRole('button', { name: 'Stop waiting' }));
+  assert.match((await messages().findByRole('alert')).textContent, /You stopped waiting for this reply/);
+  assert.equal(messages().queryByRole('status'), null);
+  fireEvent.click(messages().getByRole('button', { name: 'Retry' }));
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  reply();
+  await messages().findByText('I hear you. Tell me more.');
+  await waitFor(() => assert.equal(messages().queryByRole('status'), null));
+  assert.equal(messages().getAllByText('I hear you. Tell me more.').length, 1);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].turn_id, requests[0].turn_id);
+});
+
+test('a turn interrupted by closing the page can be retried after reopening', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  const view = render(React.createElement(App));
+  await enterChat();
+  send('Sent just before closing');
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  view.unmount();
+  reply();
+  holdReply = undefined;
+  assert.equal(storedMessages().find(item => item.from === 'me').status, 'sending');
+  replyExtras = { reply: 'The reply I already wrote.', replayed: true };
+  render(React.createElement(App));
+  await enterChat();
+  assert.match((await messages().findByRole('alert')).textContent, /page closed or reloaded/);
+  fireEvent.click(messages().getByRole('button', { name: 'Retry' }));
+  await messages().findByText('The reply I already wrote.');
+  assert.equal(requests.at(-1).turn_id, requests[0].turn_id);
+  assert.equal(messages().queryByText('I hear you. Tell me more.'), null);
+});
+
+test('an interrupted voice note explains it must be recorded again', async () => {
+  seedChats([{ id: 'voice-thread', personaKey: 'aarav', updatedAt: Date.now(), messages: [
+    { id: 'note', from: 'me', text: 'Voice note', voice: true, turnId: 'turn-voice-1', status: 'sending', createdAt: Date.now() }] }]);
+  render(React.createElement(App));
+  await enterChat();
+  assert.match((await messages().findByRole('alert')).textContent, /Record it again/);
+  assert.equal(messages().queryByRole('button', { name: 'Retry' }), null);
+});
+
+test('a busy conversation is retried automatically after Retry-After', async () => {
+  chatFailures = [{ status: 409, body: { detail: 'Your previous message in this conversation is still being answered.', code: 'turn_in_progress' }, headers: { 'Retry-After': '1' } }];
+  render(React.createElement(App));
+  await enterChat();
+  send('Second message');
+  await messages().findByText('I hear you. Tell me more.', {}, { timeout: 3000 });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].turn_id, requests[0].turn_id);
+  assert.equal(messages().queryByRole('alert'), null);
+});
+
+test('messages written offline wait for the connection, then send once', async () => {
+  online = false;
+  render(React.createElement(App));
+  await enterChat();
+  send('Written on the train');
+  await messages().findByRole('status', { name: 'Waiting for your connection…' });
+  assert.equal(requests.length, 0);
+  online = true;
+  window.dispatchEvent(new window.Event('online'));
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(requests.length, 1);
+});
+
+test('temporary chats send recent turns from this device because nothing is saved on the server', async () => {
+  localStorage.setItem(`saathi_preferences:${testAccount.id}`, JSON.stringify({ remember: false }));
+  render(React.createElement(App));
+  await enterChat();
+  send('My sister’s wedding is next week');
+  await messages().findByText('I hear you. Tell me more.');
+  send('I’m nervous about my speech');
+  await waitFor(() => assert.equal(requests.length, 2));
+  assert.equal(requests[0].remember, false);
+  assert.deepEqual(requests[1].history.slice(-2), [
+    { role: 'user', text: 'My sister’s wedding is next week' }, { role: 'assistant', text: 'I hear you. Tell me more.' }]);
+});
+
+test('simultaneous turns with different companions keep separate ids and threads', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('For Aarav');
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  await enterChat('Meera');
+  send('For Meera');
+  await messages().findByText('I hear you. Tell me more.');
+  reply();
+  await within(companions().getByRole('button', { name: /^Aarav / })).findByText('Unread reply');
+  assert.notEqual(requests[0].turn_id, requests[1].turn_id);
+  assert.notEqual(requests[0].conversation_id, requests[1].conversation_id);
+  const chats = JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`));
+  for (const [persona, text] of [['aarav', 'For Aarav'], ['meera', 'For Meera']]) {
+    const thread = chats.find(chat => chat.personaKey === persona);
+    assert.deepEqual(thread.messages.slice(1).map(item => item.text), [text, 'I hear you. Tell me more.']);
+  }
+});
+
+test('a Voice Lounge note that failed is re-sent with the same turn and replaces its failed entry', async () => {
+  window.history.replaceState(null, '', '/voice-lounge');
+  seedChats([savedChat('voice-existing', 'friend', 'Our previous conversation')]);
+  chatFailures = [{ status: 504, body: { detail: 'Groq took too long to respond. Please try again.', code: 'provider_timeout' } }];
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Aarav' });
+  await recordLoungeNote();
+  fireEvent.click(screen.getByRole('button', { name: 'Send voice note' }));
+  assert.match((await screen.findByRole('alert')).textContent, /Groq took too long/);
+  fireEvent.click(screen.getByRole('button', { name: 'Send voice note' }));
+  const transcript = within(screen.getByRole('region', { name: 'Transcript' }));
+  await transcript.findByText('My recorded thought');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].turn_id, requests[0].turn_id);
+  const voiceNotes = storedMessages().filter(item => item.voice);
+  assert.deepEqual(voiceNotes.map(item => [item.text, item.status]), [['My recorded thought', undefined]]);
 });

@@ -63,3 +63,21 @@ test('usage summaries are read for the signed-in account', async t => {
   });
   assert.equal((await getUsage('account')).limits_enabled, true);
 });
+test('chat requests can be cancelled and voice history is sent as JSON', async t => {
+  const controller = new AbortController();
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.signal, controller.signal);
+    if (url.endsWith('/chat/voice')) {
+      assert.deepEqual(JSON.parse(options.body.get('history')), [{ role: 'user', text: 'Earlier' }]);
+      assert.equal(options.body.get('turn_id'), 'turn-abcdef');
+      assert.equal(options.body.has('voice_mode'), false);
+    } else {
+      assert.equal(JSON.parse(options.body).turn_id, 'turn-abcdef');
+    }
+    return new Response(JSON.stringify({ reply: 'ok' }));
+  });
+  await sendText({ persona: 'aarav', message: 'Hi', turn_id: 'turn-abcdef' }, 'account', controller.signal);
+  await sendVoice(new Blob(['x'], { type: 'audio/webm' }),
+    { persona: 'aarav', turn_id: 'turn-abcdef', history: [{ role: 'user', text: 'Earlier' }], voice_mode: undefined },
+    'account', controller.signal);
+});

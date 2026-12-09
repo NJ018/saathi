@@ -90,6 +90,9 @@
 }
 :root[data-theme="dark"] :where(.bubble.me, .group-message-mine .group-bubble, .game-table-message-you > div) { border-color: var(--night-line); background: var(--night-active); color: var(--night-text); }
 :root[data-theme="dark"] .bubble.crisis { border-color: #896d53; background: #45342e; }
+:root[data-theme="dark"] .bubble.failed { border-color: #775367; }
+:root[data-theme="dark"] .message-failure { color: var(--night-danger); }
+:root[data-theme="dark"] .typing-actions { color: var(--night-muted); }
 :root[data-theme="dark"] :where(.bubble-time, .audio-time, .conversation-date, .companion-role, .companion-preview, .companion-row time, .sidebar-status,
   .typing-bubble, .chat-history label, .recording-timer, .home-recent time, .home-recent-copy span, .home-companion-copy span,
   .game-players, .game-preview-section li small, .game-picker-option small, .game-dice-panel small, .table-seat-name small,

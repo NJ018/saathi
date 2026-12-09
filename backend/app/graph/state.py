@@ -27,3 +27,12 @@ class ChatState(TypedDict,total=False):
   generation_failed: bool
   # Model tokens reported by the provider during this turn, for usage budgets.
   provider_tokens: int
+  # Per-turn metrics, reset with each turn's input.
+  provider_calls: int
+  input_tokens: int
+  output_tokens: int
+  used_fallback: bool
+  salvaged_output: bool
+  # Persisted across turns in checkpointed chats: the last three tentative
+  # assessments (no message text), used for continuity, never shown to users.
+  context_trail: list[dict]

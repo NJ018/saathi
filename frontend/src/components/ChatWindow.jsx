@@ -3,13 +3,14 @@ import MessageBubble from "./MessageBubble";
 import ScreenLink from "./ScreenLink";
 import VoiceRecorder from "./VoiceRecorder";
 import { formatChatTimestamp } from "../lib/state";
+import { SLOW_REPLY_MS } from "../lib/turns";
 import { Icon, Portrait } from "./Ui";
 
 const groupWindow = 5 * 60 * 1000;
 const latestThreshold = 72;
 
-export default function ChatWindow({ persona, messages, threads = [], selectedId, busy, responsePending, sentRecordings,
-  mobile, onBack, onSend, onRecorded, onInfo, onThread, voiceReplies, onVoiceReplies, speed, navigate, gameSearch }) {
+export default function ChatWindow({ persona, messages, threads = [], selectedId, busy, responsePending, responseWaiting, sentRecordings,
+  mobile, onBack, onSend, onRecorded, onInfo, onThread, onCancel, onRetry, onDiscard, voiceReplies, onVoiceReplies, speed, navigate, gameSearch }) {
   const [input, setInput] = useState("");
   const [recording, setRecording] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
@@ -22,7 +23,20 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
   const restoreVoiceFocus = useRef(false);
   const activeAudio = useRef(null);
   const history = threads.filter(thread => thread.firstMessage || thread.chat.id === selectedId);
-  const responseStatus = responsePending === "voice" ? "Working on your voice note…" : `${persona.name} is typing…`;
+  const responseStatus = responseWaiting ? "Waiting for your connection…"
+    : responsePending === "voice" ? "Working on your voice note…" : `${persona.name} is typing…`;
+  const [slow, setSlow] = useState(false);
+  const actions = useRef({});
+  useLayoutEffect(() => { actions.current = { onRetry, onDiscard }; });
+  const retry = useCallback(message => actions.current.onRetry?.(message), []);
+  const discard = useCallback(message => actions.current.onDiscard?.(message), []);
+
+  useEffect(() => {
+    setSlow(false);
+    if (!responsePending || responseWaiting) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_REPLY_MS);
+    return () => clearTimeout(timer);
+  }, [responsePending, responseWaiting]);
 
   function stickToLatest() {
     const list = messageList.current;
@@ -100,10 +114,11 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
       return <Fragment key={entry.id}>
         {dayChanged && <div className="conversation-date"><span>{day}</span></div>}
         <MessageBubble message={entry} persona={persona} speed={speed} grouped={grouped}
-          animate={!initialMessages.has(entry.id)} recording={sentRecordings?.get(entry.id)} onPlayback={playAudio}/>
+          animate={!initialMessages.has(entry.id)} recording={sentRecordings?.get(entry.id)} onPlayback={playAudio}
+          busy={busy} onRetry={retry} onDiscard={discard}/>
       </Fragment>;
     });
-  }, [messages, persona, speed, initialMessages, sentRecordings, playAudio]);
+  }, [messages, persona, speed, initialMessages, sentRecordings, playAudio, busy, retry, discard]);
 
   return <main className="chat-screen">
     <header className="chat-header">
@@ -135,9 +150,15 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
           {bubbles}
           {responsePending && <div className="message-row bot typing-row">
             <div className="message-avatar-slot"><Portrait image={persona.image} className="message-avatar"/></div>
-            <div className="typing-bubble" role="status" aria-label={responseStatus}>
-              <span className="typing-dots" aria-hidden="true"><i/><i/><i/></span>
-              <span>{responseStatus}</span>
+            <div className="typing-stack">
+              <div className="typing-bubble" role="status" aria-label={responseStatus}>
+                <span className="typing-dots" aria-hidden="true"><i/><i/><i/></span>
+                <span>{responseStatus}</span>
+              </div>
+              <div className="typing-actions">
+                {slow && <span>Taking longer than usual.</span>}
+                {onCancel && <button type="button" className="text-button" onClick={onCancel}>Stop waiting</button>}
+              </div>
             </div>
           </div>}
         </div>

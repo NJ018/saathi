@@ -90,6 +90,8 @@ API keys does not remove it. Check your account's available built-in voices.
 | `RATE_LIMITS_ENABLED`, `RATE_LIMIT_*` | Per-process limits such as `30/minute`, or `off` |
 | `PROVIDER_MAX_RETRIES`, `*_TIMEOUT_SECONDS` | 1 retry; 30 s for Groq, transcription and speech; 8 s for Supabase |
 | `USAGE_LIMITS_ENABLED`, `USAGE_DAILY_*`, `USAGE_GLOBAL_DAILY_*` | Daily per-account and all-account provider budgets (UTC); 0 disables one |
+| `METRICS_TOKEN` | Enables `GET /internal/metrics` for `Authorization: Bearer <token>`. Empty (default) disables it. Use a long random value. |
+| `COST_GROQ_INPUT_PER_MILLION`, `COST_GROQ_OUTPUT_PER_MILLION`, `COST_GROQ_PER_VOICE_NOTE`, `COST_ELEVENLABS_PER_THOUSAND_CHARACTERS` | USD prices for metric cost estimates only. 0 (default) reports cost as null. |
 
 See [.env.example](.env.example) for every limit and its default, and
 [request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.
@@ -157,7 +159,8 @@ python -m pytest
 
 Tests isolate storage in temporary SQLite files and mock provider calls. They
 exercise the real startup, graph, HTTP routes, and checkpoint reopening without
-requiring credentials. PostgreSQL connectivity and real provider output require
+requiring credentials. They also run the 112 multi-turn scenarios in
+[eval/](eval/README.md) with a scripted model. PostgreSQL connectivity and real provider output require
 a separate live check with your configured services.
 
 Try `/health`, `/personas`, a normal `/chat`, a Partner turn with a saved age
@@ -232,6 +235,7 @@ For a small synthetic live evaluation using your existing Groq quota:
 
 ```sh
 python -m eval.run --live --limit 10 --output /tmp/saathi-eval.json
+python -m eval.run --live --suite scenarios --limit 112 --output /tmp/saathi-scenarios.json
 ```
 
 Offline tests use no paid services. Live results report same-input persona

@@ -161,9 +161,21 @@
 .bubble time:only-child { margin-left: 0; }
 .message-new .bubble { animation: chat-message-in .22s ease-out; }
 @keyframes chat-message-in { from { opacity: .42; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+/* Turns that are still sending, or that failed and can be retried */
+.message-row.message-status.me { flex-direction: column; align-items: flex-end; }
+.bubble.sending { opacity: .74; }
+.bubble.failed { border-color: #e7b9c2; border-style: dashed; }
+.message-failure { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 6px; max-width: min(83%, 630px); margin-top: 3px; color: #8d4756; font-size: 11px; line-height: 1.45; }
+.message-failure p { display: flex; align-items: flex-start; gap: 5px; text-align: end; }
+.message-failure p svg { flex: 0 0 auto; margin-top: 2px; }
+.message-failure-actions { display: flex; gap: 2px; }
+.message-failure-actions .text-button:disabled { opacity: .5; }
 .notice { display: flex; align-items: flex-start; justify-content: center; gap: 7px; max-width: 88%; margin: 12px auto; padding: 4px 8px; color: #715b71; font-size: 11px; line-height: 1.5; text-align: center; }
 .notice[role="alert"] { padding: 8px; border: 1px solid #f0d7d8; border-radius: 10px; background: #fff0ee; color: #8d4756; }
 .typing-bubble { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #eddfdb; border-radius: 6px 15px 15px; background: #fffbf7; color: #725575; font-size: 12px; }
+.typing-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.typing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; color: #725575; font-size: 11px; }
+.typing-actions .text-button, .message-failure-actions .text-button { min-height: 28px; padding: 4px 6px; font-size: 11px; }
 .typing-dots { display: flex; align-items: center; gap: 3px; }
 .typing-dots i { width: 4px; height: 4px; border-radius: 50%; background: #9c69a4; animation: chat-dot 1.3s infinite ease-in-out; }
 .typing-dots i:nth-child(2) { animation-delay: .14s; }

@@ -20,6 +20,8 @@ import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
 import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
 import { buildCompanionList, loadChats, loadPreferences, readStored, writeStored } from "./lib/state";
+import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationHistory, failureFor, isOffline, placeReply,
+  sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
 import { screens, useScreenRoute } from "./lib/routes";
 
@@ -106,6 +108,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [loungeReading, setLoungeReading] = useState(false);
   const pending = useRef(new Map());
+  const turnControllers = useRef(new Map());
   const sentRecordings = useRef(new Map());
   const [pendingTurns, setPendingTurns] = useState(pending.current);
   const readingThread = useRef(null);
@@ -130,6 +133,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const openThreadId = (showChat || (inLounge && loungeReading)) && !dialog ? selected?.id : undefined;
   const pendingTurn = pendingTurns.get(character?.key);
   const responsePending = pendingTurn && pendingTurn.id === selected?.id ? pendingTurn.kind : null;
+  const responseWaiting = Boolean(responsePending && pendingTurn.waiting);
   const gameSearch = character ? `?${new URLSearchParams({ companion: character.key })}` : "";
   const greeting = useMemo(() => character ? {
     id: "welcome", from: "bot", text: character.greetings[profile?.preferred_language] || character.greetings.english,
@@ -160,6 +164,13 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   }, [route, profile?.age, navigate]);
 
   useEffect(() => { setDialog(null); }, [route]);
+
+  // Leaving the account (sign-out or switch) stops waiting for its replies. A turn
+  // left "sending" is shown as interrupted, with a retry, when the chats load again.
+  useEffect(() => {
+    const controllers = turnControllers.current;
+    return () => { for (const controller of controllers.values()) controller.abort("closed"); };
+  }, []);
 
   useEffect(() => {
     writeStored(preferencesKey, preferences);
@@ -202,53 +213,140 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     setPreferences(previous => ({ ...previous, ...change, ...(change.remember === false ? { saveDetails: false } : {}) }));
   }
 
-  async function run(text, recording, voiceMode) {
+  function setPendingTurn(key, value) {
+    pending.current = new Map(pending.current);
+    if (value) pending.current.set(key, value);
+    else pending.current.delete(key);
+    setPendingTurns(pending.current);
+  }
+
+  // One turn: the user's message (or voice note) and the companion's reply. The turn
+  // id lets the server recognise a retry, so a reply is never generated twice.
+  async function run(text, recording, voiceMode, retryOf) {
     if (!character || pending.current.has(character.key)) return;
     if (character.category.adults_only && !(profile?.age >= 18)) return;
 
     const key = character.key;
-    const id = selected?.id ?? crypto.randomUUID();
+    const thread = selected;
+    const id = thread?.id ?? crypto.randomUUID();
+    // A note re-sent from the Voice Lounge carries the turn id of its first attempt.
+    const earlier = retryOf ?? (recording?.turnId
+      ? thread?.messages.find(item => item.turnId === recording.turnId && item.status === "failed") : undefined);
+    const turnId = earlier?.turnId ?? recording?.turnId ?? crypto.randomUUID();
+    if (recording) recording.turnId = turnId;
+    const mode = voiceMode ?? earlier?.voiceMode;
+    let sent;
+    if (earlier) {
+      const { failure: _failure, ...rest } = earlier;
+      sent = { ...rest, status: "sending" };
+    } else {
+      sent = message("me", recording ? "Voice note" : text, { turnId, status: "sending",
+        ...(recording ? { voice: true, ...(mode ? { voiceMode: mode } : {}) } : {}) });
+    }
+    if (recording) sentRecordings.current.set(sent.id, recording);
     const fields = { persona: key, conversation_id: id, remember: preferences.remember,
-      voice_replies: preferences.voiceReplies, save_details: preferences.saveDetails };
-    if (recording && voiceMode) fields.voice_mode = voiceMode;
-    const outgoing = text ? [message("me", text)] : [];
+      voice_replies: preferences.voiceReplies, save_details: preferences.saveDetails, turn_id: turnId };
+    if (recording && mode) fields.voice_mode = mode;
+    // Temporary chats have no server checkpoint, so recent turns travel with the request.
+    if (!preferences.remember) fields.history = conversationHistory(thread?.messages ?? [], sent.id);
     const updatedAt = Date.now();
-    pending.current = new Map(pending.current).set(key, { id, kind: recording ? "voice" : "text" });
-    setPendingTurns(pending.current);
+    setPendingTurn(key, { id, kind: recording ? "voice" : "text", turnId });
     setChats(previous => {
-      if (selected) return previous.map(chat => chat.id === id
-        ? { ...chat, updatedAt, messages: [...(chat.messages.length ? chat.messages : [greeting]), ...outgoing] } : chat);
-      return [...previous, { id, personaKey: key, updatedAt, messages: [greeting, ...outgoing] }];
+      if (thread) return previous.map(chat => chat.id === id ? { ...chat, updatedAt, messages: earlier
+        ? chat.messages.map(item => item.id === sent.id ? sent : item)
+        : [...(chat.messages.length ? chat.messages : [greeting]), sent] } : chat);
+      return [...previous, { id, personaKey: key, updatedAt, messages: [greeting, sent] }];
     });
 
-    function append(additions, receivedReply = false) {
-      const unread = receivedReply && (readingThread.current !== id || document.visibilityState === "hidden");
-      const updatedAt = Date.now();
-      setChats(previous => previous.map(chat => chat.id === id ? {
-        ...chat, updatedAt, unread: chat.unread || unread, messages: [...chat.messages, ...additions],
-      } : chat));
+    function updateSent(change) {
+      setChats(previous => previous.map(chat => chat.id === id ? { ...chat, updatedAt: Date.now(),
+        messages: chat.messages.map(item => item.id === sent.id ? change(item) : item) } : chat));
     }
 
-    try {
-      const response = recording ? await sendVoice(recording.blob, fields, accountId) : await sendText({ ...fields, message: text }, accountId);
-      const additions = [];
-      if (response.transcript) {
-        const transcript = message("me", response.transcript, { voice: true });
-        if (recording) sentRecordings.current.set(transcript.id, recording);
-        additions.push(transcript);
-      }
-      if (response.ai_notice) additions.push(message("system", response.ai_notice));
-      additions.push(message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis }));
-      append(additions, true);
-      return response;
-    } catch (error) {
-      append([message("system", error.message, { error: true })]);
-      return { error: error.message };
-    } finally {
-      pending.current = new Map(pending.current);
-      pending.current.delete(key);
-      setPendingTurns(pending.current);
+    function receive(response) {
+      const unread = readingThread.current !== id || document.visibilityState === "hidden";
+      setChats(previous => previous.map(chat => {
+        if (chat.id !== id) return chat;
+        const index = chat.messages.findIndex(item => item.id === sent.id);
+        const { status: _status, failure: _failure, ...delivered } = chat.messages[index] ?? sent;
+        if (response.transcript) delivered.text = response.transcript;
+        if (!response.replayed && index !== -1 && index !== chat.messages.length - 1) delivered.createdAt = Date.now();
+        const replies = [...(response.ai_notice ? [message("system", response.ai_notice)] : []),
+          message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis })];
+        return { ...chat, updatedAt: Date.now(), unread: chat.unread || unread,
+          messages: placeReply(chat.messages, sent.id, delivered, replies, { replayed: response.replayed }) };
+      }));
     }
+
+    async function attempt(signal) {
+      const request = new AbortController();
+      const stop = () => request.abort(signal.reason);
+      signal.addEventListener("abort", stop, { once: true });
+      const timer = setTimeout(() => request.abort("timeout"), CLIENT_TIMEOUT_MS);
+      try {
+        const call = recording ? sendVoice(recording.blob, fields, accountId, request.signal)
+          : sendText({ ...fields, message: sent.text }, accountId, request.signal);
+        return await abortable(call, request.signal);
+      } catch (error) {
+        throw request.signal.aborted ? abortError(request.signal.reason) : error;
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", stop);
+      }
+    }
+
+    const controller = new AbortController();
+    turnControllers.current.set(key, controller);
+    let busyAttempts = 0;
+    let networkRetried = false;
+    try {
+      for (;;) {
+        try {
+          if (isOffline()) {
+            setPendingTurn(key, { ...pending.current.get(key), waiting: true });
+            await whenOnline(controller.signal);
+            setPendingTurn(key, { ...pending.current.get(key), waiting: false });
+          }
+          const response = await attempt(controller.signal);
+          receive(response);
+          return response;
+        } catch (error) {
+          if (controller.signal.reason === "closed") return { error: "closed" };
+          const retry = !controller.signal.aborted && automaticRetry(error, { busyAttempts, networkRetried });
+          if (retry) {
+            if (retry.kind === "busy") busyAttempts += 1;
+            else networkRetried = true;
+            try { await sleep(retry.delay, controller.signal); } catch { /* stopped; reported on the next pass */ }
+            continue;
+          }
+          const failure = failureFor(controller.signal.aborted ? abortError(controller.signal.reason) : error,
+            { offline: isOffline() });
+          updateSent(item => ({ ...item, status: "failed",
+            failure: { ...failure, retryable: failure.retryable && (!item.voice || sentRecordings.current.has(item.id)) } }));
+          return { error: failure.text };
+        }
+      }
+    } finally {
+      if (turnControllers.current.get(key) === controller) turnControllers.current.delete(key);
+      setPendingTurn(key, null);
+    }
+  }
+
+  function stopWaiting() {
+    if (character) turnControllers.current.get(character.key)?.abort("cancelled");
+  }
+
+  function retryMessage(failed) {
+    const recording = sentRecordings.current.get(failed.id);
+    if (failed.voice && !recording) return;
+    run(failed.text, recording, failed.voiceMode, failed);
+  }
+
+  function discardMessage(failed) {
+    if (!selected || failed.status !== "failed") return;
+    sentRecordings.current.delete(failed.id);
+    setChats(previous => previous.map(chat => chat.id === selected.id
+      ? { ...chat, messages: chat.messages.filter(item => item.id !== failed.id) } : chat));
   }
 
   async function logout() {
@@ -302,8 +400,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}>
       {showChat ? <ChatWindow key={`${character.key}:${selection?.key === character.key ? selection.id ?? "" : ""}`}
         persona={character} messages={messages} threads={active.threads} selectedId={selected?.id}
-        busy={Boolean(pendingTurn)} responsePending={responsePending} sentRecordings={sentRecordings.current}
+        busy={Boolean(pendingTurn)} responsePending={responsePending} responseWaiting={responseWaiting} sentRecordings={sentRecordings.current}
         onSend={text => run(text)} onRecorded={(blob, seconds) => run(null, { blob, seconds })}
+        onCancel={stopWaiting} onRetry={retryMessage} onDiscard={discardMessage}
         onThread={id => setSelection({ key: character.key, id })}
         onBack={() => setMobileChatOpen(false)} onInfo={() => setDialog("companion")} mobile={mobile}
         navigate={navigate} gameSearch={gameSearch}

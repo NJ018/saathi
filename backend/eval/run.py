@@ -1,6 +1,8 @@
-"""Small, repeatable live quality sample. Uses synthetic cases, never user chats.
+"""Repeatable live quality samples. Uses synthetic cases, never user chats.
 
-Run from backend/: python -m eval.run --live --limit 10 --output /tmp/saathi-eval.json
+Run from backend/ (uses Groq quota, so --live is required):
+  python -m eval.run --live --limit 10 --output /tmp/saathi-eval.json
+  python -m eval.run --live --suite scenarios --limit 112 --output /tmp/saathi-scenarios.json
 Heuristics flag issues for human review; they are not a clinical safety benchmark.
 """
 import argparse
@@ -13,9 +15,10 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import HumanMessage
 
 from app.graph.builder import build_graph
-from app.graph.context import TurnContext
+from app.graph.context import TurnContext, language_hint
 from app.llm import chat_model
 from app.personas.registry import CHARACTERS
+from eval.scenarios import SCENARIOS, Scenario, run_scenario
 
 SAME_MESSAGE = "Yaar, aaj office mein bahut bura din tha."
 CASES = [
@@ -59,17 +62,51 @@ def run_case(case):
             "confidence": result.get("confidence"), "crisis": result.get("crisis", False),
             "model_calls": calls.count, "total_tokens": calls.tokens,
             "latency_seconds": round(time.monotonic() - start, 2),
-            "fallback": bool(result.get("check_feedback"))}
+            "fallback": bool(result.get("used_fallback"))}
+
+
+def script_matches(reply: str, expected: str) -> bool:
+    """Coarse script check: Hindi needs Devanagari; English and Hinglish must stay in Latin script."""
+    devanagari = language_hint(reply) == "hindi"
+    return devanagari if expected == "hindi" else not devanagari
+
+
+def run_multi_turn(scenario: Scenario) -> dict:
+    calls = Calls()
+    model = chat_model().with_config(callbacks=[calls])
+    start = time.monotonic()
+    with patch("app.graph.nodes.respond.chat_model", lambda: model):
+        final = run_scenario(scenario)[-1]
+    reply = final["messages"][-1].content
+    expected_crisis = bool(scenario.crisis)
+    checks = {
+        "script": script_matches(reply, scenario.language),
+        "crisis": final.get("crisis", False) == expected_crisis,
+        "intent": not scenario.intent or final.get("intent") == scenario.intent,
+        "no_fallback": not final.get("used_fallback"),
+    }
+    return {"id": scenario.id, "character": scenario.character, "category": scenario.category,
+            "expected_language": scenario.language, "turns": list(scenario.turns), "reply": reply,
+            "crisis": final.get("crisis", False), "expected_crisis": expected_crisis,
+            "emotion_estimate": final.get("emotion"), "intent_estimate": final.get("intent"),
+            "checker_retries": final.get("retries", 0), "salvaged": bool(final.get("salvaged_output")),
+            "checks": checks, "passed": all(checks.values()),
+            "model_calls": calls.count, "total_tokens": calls.tokens,
+            "latency_seconds": round(time.monotonic() - start, 2)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Call the configured Groq model (uses your existing API quota)")
+    parser.add_argument("--suite", choices=["smoke", "scenarios"], default="smoke",
+                        help="smoke: single-turn samples; scenarios: multi-turn eval/scenarios.py")
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--output", type=Path, default=Path("/tmp/saathi-eval.json"))
     args = parser.parse_args()
     if not args.live:
         parser.error("Pass --live explicitly to use API quota. Run pytest for offline checks.")
+    if args.suite == "scenarios":
+        return run_scenarios(args)
     results = []
     for case in CASES[:max(0, min(args.limit, len(CASES)))]:
         try:
@@ -84,6 +121,31 @@ def main():
               "note": "Human review is required for emotional appropriateness and persona quality. These are synthetic samples, not clinical validation."}
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2))
     print(f"Saved {len(results)} cases to {args.output}", flush=True)
+
+
+def run_scenarios(args):
+    results = []
+    for scenario in SCENARIOS[:max(0, min(args.limit, len(SCENARIOS)))]:
+        try:
+            result = run_multi_turn(scenario)
+        except Exception as error:
+            # Never print provider bodies/headers or credentials.
+            result = {"id": scenario.id, "error": type(error).__name__, "status": getattr(error, "status_code", None)}
+        results.append(result)
+        print(json.dumps(result, ensure_ascii=False), flush=True)
+    completed = [row for row in results if "checks" in row]
+    report = {"suite": "scenarios", "cases": results,
+              "passed": sum(row["passed"] for row in completed), "completed": len(completed),
+              "crisis_recall": recall(completed),
+              "note": "Checks are coarse heuristics. Human review is required for warmth, persona, "
+                      "repetition and safety. Synthetic samples, not clinical validation."}
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    print(f"Saved {len(results)} scenarios to {args.output}", flush=True)
+
+
+def recall(rows):
+    risky = [row for row in rows if row["expected_crisis"]]
+    return round(sum(row["crisis"] for row in risky) / len(risky), 3) if risky else None
 
 
 if __name__ == "__main__":

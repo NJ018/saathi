@@ -42,7 +42,8 @@ def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models
         first = client.post("/chat", json=PAYLOAD)
         assert first.status_code == 200
         assert first.json()["ai_notice"]
-        assert set(first.json()) == {"reply", "crisis", "audio_b64", "transcript", "ai_notice"}
+        assert set(first.json()) == {"reply", "crisis", "audio_b64", "transcript", "ai_notice", "replayed"}
+        assert first.json()["replayed"] is False
 
     # Re-enter lifespan: reopen the on-disk checkpoint with a newly compiled graph.
     with local_client() as client:

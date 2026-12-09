@@ -21,6 +21,7 @@
 - Reuse the shared layout, companion eligibility, API client, and voice capture code. Preserve Saathi’s warm palette, serif headings, realistic companion portraits, responsive navigation, and accessibility conventions.
 - Preserve authentication and account scoping for private data. Keep character histories separate and preserve the difference between browser history, server conversation checkpoints, and consented saved details.
 - Build new backend features as router, schema, service and repository modules using `app/api/deps.py`. Scope every private query by the signed-in account. Make schema changes only through reviewed Alembic revisions ([migrations](docs/DATABASE.md#migrations)).
+- Preserve the turn contract: every chat request carries a client `turn_id`, retries reuse it, the server replays answered turns and allows one turn per thread (`app.services.turns`), and browser messages keep their `turnId`/`status`/`failure` fields. Return complete, checked replies (no unchecked streaming).
 - Reserve budget through `app.services.usage` before any new Groq or ElevenLabs call. Never log message, transcript, diary, mood or saved-detail content.
 - Keep unfinished features visibly labelled as previews. Keep user-entered diary and mood text out of companion requests unless an explicit sharing action is implemented and authorized.
 

@@ -15,28 +15,69 @@ class TurnContext:
     hindi_address: str = "neutral"
     memory_consent: bool = False
     relevant_memories: tuple[dict, ...] = ()
+    # Temporary (uncheckpointed) chats only: recent turns supplied by the user's
+    # device as {"role": "user" | "assistant", "text": ...}. Untrusted context.
+    transcript: tuple[dict, ...] = ()
 
 
 def latest_user_text(state):
     return next((m.content for m in reversed(state.get("messages", [])) if m.type == "human"), "")
 
 
+# Roman-script Hindi words that rarely occur in English sentences. Words that are
+# also common English ("main", "sun", "to", "par", "lag") are deliberately excluded.
+HINGLISH_WORDS = re.compile(
+    r"\b(?:yaar|yar|aaj|mujhe|mujhko|mera|meri|mere|nahi|nahin|nhi|bahut|bohot|bhot|kaise|kaisa|kaisi|"
+    r"kya|kyun|kyu|bas|hai|hain|hoon|hun|karu|karun|karna|raha|rahi|rahe|tha|thi|achha|accha|acha|"
+    r"theek|thik|kuch|kabhi|abhi|zyada|jyada|thoda|pata|lagta|lagti|gaya|gayi|dost|ghar|dimaag|khushi|"
+    r"dukh|pareshan|samajh|batao|chahiye|chahta|chahti|sakta|sakti|tumhe|tumhein|aap|maine|apna|apni|"
+    r"wala|wali|kahan|kaun|phir|matlab|bilkul|haan|khana)\b", re.I)
+
+
 def language_hint(text):
     if re.search(r"[\u0900-\u097f]", text):
         return "hindi"
-    if re.search(r"\b(yaar|aaj|mujhe|mera|meri|nahi|nahin|bahut|bhot|kaise|kya|bas|hai|hoon|karu|khushi)\b", text, re.I):
+    if HINGLISH_WORDS.search(text):
         return "hinglish"
     return "english"
 
 
-def reply_language(text: str, preferred_language: str | None = None) -> str:
+def carries_little_language(text: str) -> bool:
+    """True for replies such as "ok", "hmm", "😂" or a name, which don't establish a language."""
+    return len(re.findall(r"[A-Za-z\u0900-\u097f']+", text)) <= 2
+
+
+def reply_language(text: str, preferred_language: str | None = None, previous: tuple[str, ...] | list[str] = ()) -> str:
+    """Pick the reply language: explicit request, then the message's own signal,
+    then (for brief messages) the conversation's recent language, then the profile."""
     explicit = re.search(r"\bin\s+(english|hindi|hinglish)\b|\b(english|hindi|hinglish)\s+(?:mein|me)\b|\bdevanagari\b", text, re.I)
     if explicit:
         return (explicit.group(1) or explicit.group(2) or "hindi").lower()
     indicated = language_hint(text)
     if indicated != "english":
         return indicated
+    if carries_little_language(text):
+        for earlier in reversed(previous):
+            if (hint := language_hint(earlier)) != "english":
+                return hint
+            if not carries_little_language(earlier):
+                break
     return preferred_language or indicated
+
+
+def previous_user_texts(state, context: "TurnContext | None" = None) -> list[str]:
+    """Earlier user messages in this conversation, oldest first, excluding the latest."""
+    humans = [m.content for m in state.get("messages", []) if m.type == "human" and isinstance(m.content, str)]
+    earlier = [item["text"] for item in (context.transcript if context else ()) if item.get("role") == "user"]
+    return [*earlier, *humans[:-1]]
+
+
+def previous_replies(state, context: "TurnContext | None" = None) -> list[str]:
+    """Earlier companion replies, oldest first, from the checkpoint or a temporary chat's transcript."""
+    replies = [m.content for m in state.get("messages", []) if m.type == "ai" and isinstance(m.content, str)]
+    if not replies and context:
+        replies = [item["text"] for item in context.transcript if item.get("role") == "assistant"]
+    return replies
 
 
 def explicit_intent(text):

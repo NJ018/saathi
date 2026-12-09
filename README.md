@@ -127,8 +127,9 @@ python -m pytest
 
 Tests use fake model and voice responses and temporary SQLite databases. They
 cover the API contract, safety routing, checker retries and fallback, voice
-eligibility, audio encoding, usage logging, and memory after reopening the app.
-They do not call paid APIs.
+eligibility, audio encoding, usage logging, memory after reopening the app, turn
+retries and overlap protection, and 112 multi-turn conversation scenarios. They do
+not call paid APIs.
 
 ```sh
 cd frontend
@@ -138,7 +139,8 @@ npm test
 
 For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and
-play a voice note. Restart the backend and reopen an earlier conversation.
+play a voice note. Stop the backend while a reply is pending to see the retry
+state, then restart it and press **Retry**. Restart the backend and reopen an earlier conversation.
 Recording requires microphone permission and localhost or HTTPS.
 
 See the [project status](docs/PROJECT_STATUS.md) for the audit baseline and the

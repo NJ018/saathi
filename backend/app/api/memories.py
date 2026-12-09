@@ -4,9 +4,10 @@ from sqlalchemy import delete, select, update
 
 from app.api.auth import SignedInAccount
 from app.api.deps import AccountWriteLimit
-from app.db.models import SavedMemory, utcnow
+from app.db.models import SavedMemory, User, utcnow
 from app.db.session import SessionLocal
 from app.personas.registry import get_character
+from app.services import eligibility
 
 router = APIRouter(prefix="/memories", tags=["memories"], dependencies=[AccountWriteLimit])
 
@@ -26,10 +27,18 @@ def memory_scope(persona: str) -> str:
         raise HTTPException(404, "unknown persona")
 
 
+async def ensure_eligible(db, persona: str, account_id: str) -> None:
+    # Reading or sharing Partner details follows the same 18+ rule as chatting.
+    # Deleting is always allowed so people can remove their own data.
+    eligibility.ensure_eligible(get_character(persona), await db.get(User, account_id))
+
+
 @router.get("")
 async def list_memories(persona: str, account: SignedInAccount):
+    key = persona
     persona = memory_scope(persona)
     async with SessionLocal() as db:
+        await ensure_eligible(db, key, account.id)
         await db.execute(delete(SavedMemory).where(SavedMemory.user_id == account.id, SavedMemory.expires_at <= utcnow()))
         rows = (await db.scalars(select(SavedMemory).where(
             SavedMemory.user_id == account.id, SavedMemory.persona == persona,
@@ -66,6 +75,7 @@ async def forget_memory(memory_id: str, scope: MemoryScope, account: SignedInAcc
 async def change_sharing(memory_id: str, scope: MemorySharing, account: SignedInAccount):
     persona = memory_scope(scope.persona)
     async with SessionLocal() as db:
+        await ensure_eligible(db, scope.persona, account.id)
         result = await db.execute(update(SavedMemory).where(
             SavedMemory.id == memory_id, SavedMemory.user_id == account.id,
             SavedMemory.persona == persona, SavedMemory.expires_at > utcnow(),

@@ -43,13 +43,19 @@ def explicit_candidate(user_text):
     return [{"kind": "preference" if preference else "goal" if goal else "event", "quote": quote}]
 
 
-async def retrieve(db, user_id, persona, query):
+async def retrieve(db, user_id, persona, query, exclude_personas=()):
+    """Relevant saved details for one companion: its own plus details the user shared.
+
+    `exclude_personas` removes shared details from scopes the account may not use
+    (adults-only companions for accounts without an adult profile).
+    """
     # Remove expired details, including on read, rather than passing stale events on.
     await db.execute(delete(SavedMemory).where(SavedMemory.user_id == user_id, SavedMemory.expires_at <= utcnow()))
-    rows = list((await db.scalars(select(SavedMemory).where(
-        SavedMemory.user_id == user_id, or_(SavedMemory.persona == persona, SavedMemory.is_shared),
-        SavedMemory.expires_at > utcnow(),
-    ).order_by(SavedMemory.created_at.desc()).limit(settings.memory_max_items))).all())
+    conditions = [SavedMemory.user_id == user_id, or_(SavedMemory.persona == persona, SavedMemory.is_shared),
+                  SavedMemory.expires_at > utcnow()]
+    if exclude_personas:
+        conditions.append(SavedMemory.persona.not_in(list(exclude_personas)))
+    rows = list((await db.scalars(select(SavedMemory).where(*conditions).order_by(SavedMemory.created_at.desc()).limit(settings.memory_max_items))).all())
     words = set(re.findall(r"\w{3,}", query.casefold()))
     def relevance(row):
         return len(words & set(re.findall(r"\w{3,}", row.content.casefold())))
