@@ -20,6 +20,8 @@
 - Use [frontend/](frontend/) for the React app and [backend/](backend/) for FastAPI. The separate [saathi/](saathi/) directory is an unused Vite starter.
 - Reuse the shared layout, companion eligibility, API client, and voice capture code. Preserve Saathi’s warm palette, serif headings, realistic companion portraits, responsive navigation, and accessibility conventions.
 - Preserve authentication and account scoping for private data. Keep character histories separate and preserve the difference between browser history, server conversation checkpoints, and consented saved details.
+- Build new backend features as router, schema, service and repository modules using `app/api/deps.py`. Scope every private query by the signed-in account. Make schema changes only through reviewed Alembic revisions ([migrations](docs/DATABASE.md#migrations)).
+- Reserve budget through `app.services.usage` before any new Groq or ElevenLabs call. Never log message, transcript, diary, mood or saved-detail content.
 - Keep unfinished features visibly labelled as previews. Keep user-entered diary and mood text out of companion requests unless an explicit sharing action is implemented and authorized.
 
 Run `npm test` and `npm run build` from `frontend/`. Run `python -m pytest -q` from `backend/` using its development environment. The active application has no configured lint or type-check command. See the [README](README.md) for setup and [project status](docs/PROJECT_STATUS.md) for the latest results.

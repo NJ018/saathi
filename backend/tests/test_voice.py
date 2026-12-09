@@ -34,10 +34,12 @@ def test_synthesis_joins_async_chunks_and_uses_default_voice(monkeypatch):
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(settings, "default_voice_id", "stock-voice")
     assert asyncio.run(tts.synthesize("Hello")) == b"firstsecond"
-    constructor.assert_called_once_with(api_key="test-key")
+    constructor.assert_called_once_with(api_key="test-key", timeout=settings.tts_timeout_seconds)
     convert.assert_called_once_with(
         voice_id="stock-voice", text="Hello", model_id=settings.tts_model,
         output_format="mp3_44100_128",
+        request_options={"max_retries": settings.provider_max_retries,
+                         "timeout_in_seconds": int(settings.tts_timeout_seconds)},
     )
 
 

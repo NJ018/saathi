@@ -100,13 +100,18 @@ def build_system_prompt(state, context: TurnContext | None = None):
     return "\n\n".join(parts)
 
 
+def reported_tokens(response) -> int:
+    usage = getattr(response, "usage_metadata", None)
+    total = usage.get("total_tokens") if isinstance(usage, dict) else None
+    return total if isinstance(total, int) and total > 0 else 0
+
+
 def respond(state, runtime: Runtime[TurnContext]):
     context = runtime.context or TurnContext()
     try:
         response = chat_model().bind(response_format={"type": "json_object"}).invoke(
             [SystemMessage(build_system_prompt(state, context)), *recent_messages(state)]
         )
-        turn = CompanionTurn.model_validate_json(response.content)
     except BadRequestError as error:
         body = error.body if isinstance(error.body, dict) else {}
         detail = body.get("error", body)
@@ -118,13 +123,21 @@ def respond(state, runtime: Runtime[TurnContext]):
     except (ValidationError, TypeError):
         logger.warning("Combined turn output could not be validated")
         return {"draft": "", "generation_failed": True, "memory_candidates": [], "crisis": False}
+    tokens =state.get("provider_tokens", 0) + reported_tokens(response)
+    try:
+        turn = CompanionTurn.model_validate_json(response.content)
+    except (ValidationError, TypeError):
+        logger.warning("Combined turn output could not be validated")
+        return {"draft": "", "generation_failed": True, "memory_candidates": [], "crisis": False,
+                "provider_tokens": tokens}
     result = turn.model_dump(exclude={"reply", "memories"})
     if intent := explicit_intent(latest_user_text(state)):
         result["intent"] = intent
         if intent == "venting":
             result["strategy"] = "reflection"
     memories = [m.model_dump() for m in turn.memories] if context.memory_consent and not turn.crisis else []
-    result.update(draft=turn.reply.strip(), generation_failed=False, memory_candidates=memories)
+    result.update(draft=turn.reply.strip(), generation_failed=False, memory_candidates=memories,
+                  provider_tokens=tokens)
     return result
 
 

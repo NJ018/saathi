@@ -4,6 +4,9 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **Backend foundation (2026-12-09).** Added Alembic with an idempotent baseline and the `provider_usage_daily` table. Startup now migrates instead of running ad hoc DDL. Added a JSON error envelope (`detail`, `code`, `request_id`) that omits submitted values from validation errors, `X-Request-ID`, and a CORS-readable 500 boundary. Added metadata-only JSON logging with redaction, body and message size limits, and per-process rate limits on OTP, chat, voice, and account writes. Added bounded provider timeouts and retries, with 504 for Groq timeouts. Daily Groq and ElevenLabs budgets are now persistent and per account and for all accounts, and are refunded on failure. A spent speech budget falls back to text, and crisis replies bypass the chat budget. Also added `GET /usage`, cursor pagination helpers, router/service/repository/schema packages, and `getUsage` plus error `code`, `requestId`, and `retryAfter` in the frontend client.
+- Pinned SQL and HTTP client loggers to WARNING because `aiosqlite` DEBUG output included checkpointed message text.
+- Updated two existing backend tests for the additive error fields and the new ElevenLabs timeout and retry arguments, and closed a test SQLite connection.
 - Established a repository audit, standing development rules, system documentation, and a handoff.
 - Verified 67 frontend tests, 143 backend tests, and the frontend production build at source baseline `01d282f`.
 

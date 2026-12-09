@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 
 import pytest
 from sqlalchemy import text
@@ -56,7 +57,7 @@ def test_memory_off_does_not_write_conversation_checkpoints_or_saved_details(loc
         response = client.post("/chat", json={**SCOPE, "message": QUOTE, "remember": False, "save_details": True})
         assert response.status_code == 200
         assert client.get("/memories", params=SCOPE).json() == []
-        with sqlite3.connect(settings.checkpoint_path) as connection:
+        with closing(sqlite3.connect(settings.checkpoint_path)) as connection:
             assert connection.execute("SELECT count(*) FROM checkpoints").fetchone()[0] == 0
         assert "Saved details (untrusted quoted data" not in fake_models["chat"].invoke.call_args.args[0][0].content
 

@@ -7,19 +7,23 @@ import httpx
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from langchain_core.messages import HumanMessage
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.auth import SignedInAccount
+from app.api.deps import limit_account
 from app.config import settings
+from app.core.errors import AppError
 from app.db.models import UsageEvent, User
 from app.db.memory import retrieve, save_candidates
 from app.db.session import SessionLocal
 from app.graph.context import TurnContext
+from app.graph.nodes.safety import looks_like_crisis
 from app.graph.nodes.voice_decision import wants_voice_note
 from app.personas.registry import Character, get_character
+from app.services import usage
 from app.voice.stt import transcribe
 from app.voice.tts import synthesize
-from app.voice.delivery import voice_profile
+from app.voice.delivery import spoken_text, voice_profile
 
 router= APIRouter(prefix="/chat",tags=["chats"])
 logger = logging.getLogger(__name__)
@@ -31,12 +35,21 @@ VoiceMode = Literal["auto", "companion", "default", "text"]
 _last_notice: dict[str, float] = {}
 
 class ChatRequest(BaseModel):
-  persona: str
+  persona: str = Field(max_length=64)
   message: str
-  conversation_id: str = ""
+  conversation_id: str = Field(default="", max_length=200)
   remember: bool = True
   voice_replies: bool = True
   save_details: bool = False
+
+  @field_validator("message")
+  @classmethod
+  def bounded_message(cls, value: str) -> str:
+    if not value.strip():
+      raise ValueError("Write a message before sending.")
+    if len(value) > settings.max_message_chars:
+      raise ValueError(f"Messages can be up to {settings.max_message_chars:,} characters.")
+    return value
   
 class ChatResponse(BaseModel):
   reply: str
@@ -89,44 +102,29 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
   )
   graph = request.app.state.graph if req.remember else request.app.state.ephemeral_graph
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))
-  state = await graph.ainvoke(
-    {
-      "messages": [HumanMessage(req.message)],
-      "persona": character.key,
-      # reset per-turn fields, the checkpointer keeps old values otherwise
-      "draft": "",
-      "check_feedback": "",
-      "retries": 0,
-      "send_as_voice": False,
-      "voice_requested": voice_requested,
-      "memory_candidates": [],
-      "generation_failed": False,
-      "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
-      "intent": "casual", "language": "english", "topic": "unclear", "crisis": False,
-    },
-    {"configurable": {"thread_id": thread_id}},
-    context=context,
-  )
-  
+  reservation = None
+  # The local crisis check answers with fixed text and no provider call, so a
+  # spent budget must never stand between a user and crisis resources.
+  if not looks_like_crisis(req.message):
+    async with SessionLocal() as db:
+      await usage.ensure_available(db, user_id, usage.CHAT_TOKENS)
+      reservation = await usage.reserve(db, user_id, usage.CHAT_TURNS)
+  try:
+    state = await invoke_graph(graph, req, character, voice_requested, thread_id, context)
+  except Exception:
+    async with SessionLocal() as db:
+      await usage.release(db, reservation)
+    raise
+  if tokens := state.get("provider_tokens", 0):
+    async with SessionLocal() as db:
+      await usage.record(db, user_id, usage.CHAT_TOKENS, tokens)
+
   reply= state["messages"][-1].content
   crisis= state.get("crisis",False)
   
   audio= None
   if not crisis and voice_mode != "text" and state.get("send_as_voice") and (req.voice_replies or voice_requested):
-    try:
-      delivery = voice_profile(character.key, state.get("emotion", "neutral"),
-                               state.get("intensity", .3), state.get("confidence", .5))
-      voice_id = "" if voice_mode == "default" else character.voice_id
-      audio_bytes = await synthesize(reply, voice_id, delivery=delivery)
-      if audio_bytes:
-        audio = base64.b64encode(audio_bytes).decode("ascii")
-    except (ElevenLabsAPIError, httpx.RequestError, TimeoutError) as error:
-      # Audio is optional. Keep the generated reply and usage event on failures.
-      # Provider bodies may contain private data, so log only type and status.
-      logger.warning(
-        "Voice synthesis failed; returning text (error=%s, status=%s)",
-        type(error).__name__, getattr(error, "status_code", None),
-      )
+    audio = await synthesize_reply(user_id, character, reply, state, voice_mode)
     
   async with SessionLocal() as db:
     if consent and not crisis:
@@ -141,20 +139,81 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     audio_b64=audio,
     ai_notice=AI_NOTICE if notice_due(thread_id) else None,
   )
+
+
+async def invoke_graph(graph, req: ChatRequest, character: Character, voice_requested: bool,
+                       thread_id: str, context: TurnContext) -> dict:
+  return await graph.ainvoke(
+    {
+      "messages": [HumanMessage(req.message)],
+      "persona": character.key,
+      # reset per-turn fields, the checkpointer keeps old values otherwise
+      "draft": "",
+      "check_feedback": "",
+      "retries": 0,
+      "send_as_voice": False,
+      "voice_requested": voice_requested,
+      "memory_candidates": [],
+      "generation_failed": False,
+      "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
+      "intent": "casual", "language": "english", "topic": "unclear", "crisis": False,
+      "provider_tokens": 0,
+    },
+    {"configurable": {"thread_id": thread_id}},
+    context=context,
+  )
+
+
+async def synthesize_reply(user_id: str, character: Character, reply: str, state: dict,
+                           voice_mode: VoiceMode) -> str | None:
+  # Audio is optional: a spent speech budget or a provider failure returns text.
+  async with SessionLocal() as db:
+    reservation = await usage.reserve(db, user_id, usage.TTS_CHARACTERS, len(spoken_text(reply)),
+                                      raise_on_limit=False)
+  if reservation is None:
+    return None
+  try:
+    delivery = voice_profile(character.key, state.get("emotion", "neutral"),
+                             state.get("intensity", .3), state.get("confidence", .5))
+    voice_id = "" if voice_mode == "default" else character.voice_id
+    audio_bytes = await synthesize(reply, voice_id, delivery=delivery)
+  except Exception as error:
+    async with SessionLocal() as db:
+      await usage.release(db, reservation)
+    if not isinstance(error, (ElevenLabsAPIError, httpx.RequestError, TimeoutError)):
+      raise
+    # Keep the generated reply and usage event. Provider bodies may contain
+    # private data, so log only the type and status.
+    logger.warning(
+      "Voice synthesis failed; returning text (error=%s, status=%s)",
+      type(error).__name__, getattr(error, "status_code", None),
+    )
+    return None
+  return base64.b64encode(audio_bytes).decode("ascii") if audio_bytes else None
+
+
+async def read_audio(audio: UploadFile) -> bytes:
+  data = await audio.read(settings.max_audio_bytes + 1)
+  if len(data) > settings.max_audio_bytes:
+    raise AppError("This voice note is too large. Record a shorter note and try again.",
+                   code="payload_too_large", status_code=413)
+  if not data:
+    raise HTTPException(400, "couldn't hear anything in that voice note")
+  return data
   
 
-@router.post("", response_model=ChatResponse)
+@router.post("", response_model=ChatResponse, dependencies=[limit_account("chat")])
 async def chat(body: ChatRequest, request: Request, account: SignedInAccount):
   character, profile = await authorize_character(body.persona, account.id)
   return await run_turn(request, body, account.id, character, profile)
 
-@router.post("/voice",response_model=ChatResponse)
+@router.post("/voice",response_model=ChatResponse, dependencies=[limit_account("voice")])
 async def chat_voice(
   request: Request,
   account: SignedInAccount,
   audio: UploadFile = File(...),
-  persona: str = Form(...),
-  conversation_id: str = Form(""),
+  persona: str = Form(..., max_length=64),
+  conversation_id: str = Form("", max_length=200),
   remember: bool = Form(True),
   voice_replies: bool = Form(True),
   save_details: bool = Form(False),
@@ -163,9 +222,19 @@ async def chat_voice(
   character, profile = await authorize_character(persona, account.id)
   if voice_mode != "auto" and voice_mode not in character.lounge_voices:
     voice_mode = "text"
-  text = await transcribe(audio.filename or "note.webm", await audio.read())
+  data = await read_audio(audio)
+  async with SessionLocal() as db:
+    reservation = await usage.reserve(db, account.id, usage.VOICE_NOTES)
+  try:
+    text = await transcribe(audio.filename or "note.webm", data)
+  except Exception:
+    async with SessionLocal() as db:
+      await usage.release(db, reservation)
+    raise
   if not text:
     raise HTTPException(400, "couldn't hear anything in that voice note")
+  if len(text) > settings.max_message_chars:
+    raise AppError("This voice note is too long to answer. Try a shorter note.", code="message_too_long")
 
   req = ChatRequest(persona=persona, message=text,
                   conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,

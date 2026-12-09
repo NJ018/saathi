@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field, HttpUrl, ValidationError
 from sqlalchemy import delete, select
 
 from app.config import settings
+from app.core.limits import enforce, limit_by_ip
+from app.core.logging import account_ref, bind_request
 from app.db import session as database
 from app.db.models import AuthSession, utcnow
 
@@ -68,6 +70,7 @@ async def current_account(request: Request) -> Account:
         # in a second tab. Identity always comes from the session record.
         expected = request.headers.get("x-saathi-account")
         if session and (expected is None or expected == session.user_id):
+            bind_request(account=account_ref(session.user_id))
             return Account(id=session.user_id, email=session.email)
     raise HTTPException(401, "Sign in to continue.")
 
@@ -84,7 +87,7 @@ async def supabase_auth(path: str, payload: dict) -> httpx.Response:
         raise HTTPException(503, "Email sign-in is currently unavailable.")
 
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with httpx.AsyncClient(timeout=settings.supabase_timeout_seconds) as client:
             response = await client.post(
                 f"{str(url).rstrip('/')}/auth/v1/{path}",
                 headers={"apikey": settings.supabase_publishable_key},
@@ -102,15 +105,17 @@ async def supabase_auth(path: str, payload: dict) -> httpx.Response:
     return response
 
 
-@router.post("/request-code", dependencies=[Depends(require_site_origin)])
+@router.post("/request-code", dependencies=[Depends(require_site_origin), limit_by_ip("otp_ip")])
 async def request_code(body: EmailRequest):
+    enforce("otp_email", body.email.lower())
     await supabase_auth("otp", {"email": body.email.lower(), "create_user": True})
     return {"ok": True}
 
 
-@router.post("/verify-code", dependencies=[Depends(require_site_origin)])
+@router.post("/verify-code", dependencies=[Depends(require_site_origin), limit_by_ip("verify_ip")])
 async def verify_code(body: VerifyRequest, request: Request, response: Response) -> Account:
     email = body.email.lower()
+    enforce("verify_email", email)
     upstream = await supabase_auth("verify", {"email": email, "token": body.code, "type": "email"})
     try:
         verified = VerificationResponse.model_validate_json(upstream.content).user

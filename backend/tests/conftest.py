@@ -21,6 +21,15 @@ def turn_message(reply="That sounds really hard. What has been weighing on you m
     return AIMessage(CompanionTurn(**values).model_dump_json())
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    # Rate-limit windows are process-wide; start every test with empty windows.
+    from app.core.limits import limiter
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture
 def fake_models(monkeypatch):
     from app.graph.nodes import respond

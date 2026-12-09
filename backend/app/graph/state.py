@@ -25,3 +25,5 @@ class ChatState(TypedDict,total=False):
   language: str
   memory_candidates: list[dict]
   generation_failed: bool
+  # Model tokens reported by the provider during this turn, for usage budgets.
+  provider_tokens: int

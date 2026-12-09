@@ -20,5 +20,6 @@ elevenlabs>=2.81
 
 # storage
 sqlalchemy[asyncio]>=2.1
+alembic>=1.20
 aiosqlite>=0.22
 psycopg[binary]>=0.22

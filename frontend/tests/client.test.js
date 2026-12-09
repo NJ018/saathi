@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPersonas, saveProfile, sendText, sendVoice } from '../src/api/client.js';
+import { getPersonas, getUsage, saveProfile, sendText, sendVoice } from '../src/api/client.js';
 
 test('text requests retain the character, memory, conversation, and voice preferences', async t => {
   const payload = { persona: 'aditya', message: 'Hello', remember: false, voice_replies: false, conversation_id: 'new-chat' };
@@ -39,4 +39,27 @@ test('API errors preserve useful messages and non-JSON errors remain readable', 
   await assert.rejects(getPersonas(), /Adults only/);
   mock.mock.mockImplementation(async () => new Response('Server error', { status: 500 }));
   await assert.rejects(getPersonas(), /request failed \(500\)/);
+});
+test('API errors expose the server code, request ID and retry delay', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(
+    JSON.stringify({ detail: "You've reached today's message limit.", code: 'usage_limit_reached', request_id: 'req-123' }),
+    { status: 429, headers: { 'Retry-After': '120' } },
+  ));
+  await assert.rejects(sendText({ persona: 'meera', message: 'Hi' }, 'account'), error => {
+    assert.equal(error.message, "You've reached today's message limit.");
+    assert.equal(error.status, 429);
+    assert.equal(error.code, 'usage_limit_reached');
+    assert.equal(error.requestId, 'req-123');
+    assert.equal(error.retryAfter, 120);
+    return true;
+  });
+});
+test('usage summaries are read for the signed-in account', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'http://localhost:8000/usage');
+    assert.equal(options.credentials, 'include');
+    assert.equal(options.headers.get('X-Saathi-Account'), 'account');
+    return new Response(JSON.stringify({ limits_enabled: true, meters: [] }));
+  });
+  assert.equal((await getUsage('account')).limits_enabled, true);
 });

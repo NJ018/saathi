@@ -3,11 +3,12 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select, update
 
 from app.api.auth import SignedInAccount
+from app.api.deps import AccountWriteLimit
 from app.db.models import SavedMemory, utcnow
 from app.db.session import SessionLocal
 from app.personas.registry import get_character
 
-router = APIRouter(prefix="/memories", tags=["memories"])
+router = APIRouter(prefix="/memories", tags=["memories"], dependencies=[AccountWriteLimit])
 
 
 class MemoryScope(BaseModel):

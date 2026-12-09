@@ -1,6 +1,6 @@
 # Feature inventory
 
-Status reflects source and automated checks at `01d282f`. **Working** means an application flow exists. **Browser-local** means records are specific to the signed-in account on that browser. **Preview** means the interface demonstrates behavior with sample or temporary state and labels it accordingly. Live provider credentials and production behavior are tracked in [project status](PROJECT_STATUS.md).
+Status reflects source and automated checks at `01d282f`. The 9 December backend foundation added no screens or preview conversions. Chats and Voice Lounge now show the server's message when a rate limit, daily usage limit, or size limit applies. When the daily speech budget is spent, voice replies arrive as text. Crisis replies are never blocked by budgets. **Working** means an application flow exists. **Browser-local** means records are specific to the signed-in account on that browser. **Preview** means the interface demonstrates behavior with sample or temporary state and labels it accordingly. Live provider credentials and production behavior are tracked in [project status](PROJECT_STATUS.md).
 
 | Workspace route | Verified behavior | Preview or planned scope |
 | --- | --- | --- |

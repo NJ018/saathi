@@ -1,6 +1,6 @@
 # Database and storage
 
-The schema below comes from the [SQLAlchemy models](../backend/app/db/models.py), [startup schema code](../backend/app/db/session.py), and the [temporary SQLite test fixtures](../backend/tests/conftest.py). The audit did not inspect live database contents. Deployment-specific schema state remains unverified.
+The schema below comes from the [SQLAlchemy models](../backend/app/db/models.py), the [Alembic revisions](../backend/app/db/migrations/versions/), and the [temporary SQLite test fixtures](../backend/tests/conftest.py). The audit did not inspect live database contents. Deployment-specific schema state remains unverified.
 
 ## Application database
 
@@ -10,6 +10,8 @@ The schema below comes from the [SQLAlchemy models](../backend/app/db/models.py)
 | `auth_sessions` | `token_hash` varchar(64) PK, `user_id` varchar(80), `email` varchar(254), indexed `expires_at` timestamp. Only the session token hash is stored. |
 | `usage_events` | Auto-increment integer `id` PK, indexed string `user_id`, string `persona`, integer `message_chars`, boolean `crisis`, UTC `created_at`. Completed turns write usage metadata even in temporary chats. |
 | `saved_memories` | String UUID `id` PK, indexed string `user_id`, indexed string `persona`, string `kind`, `content` varchar(200), `is_shared` boolean default false, UTC `created_at`, indexed `expires_at`. |
+| `provider_usage_daily` | Integer `id` PK, `user_id` varchar(80), `usage_date` date (UTC), `provider` varchar(32), `metric` varchar(48), bigint `quantity` default 0, `updated_at`. Unique `(user_id, usage_date, provider, metric)`; index `(usage_date, provider, metric)`. `user_id` `*` holds the all-accounts total. Counts only, never content. Rows older than `USAGE_RETENTION_DAYS` (90) are deleted at startup. |
+| `alembic_version` | Alembic's current revision. |
 
 Ownership is a logical relationship through the verified `supabase:<uuid>` account ID. Sessions can exist before a profile is created. These models have no database foreign keys or cascades. Usage and saved details store the canonical persona history key, which may be a legacy category key.
 
@@ -40,6 +42,19 @@ Ownership is a logical relationship through the verified `supabase:<uuid>` accou
 
 Browser storage is scoped by origin and, for user records, the account key. Sign-out leaves these keys in place. The app does not add its own encryption or cross-device sync to browser storage. The browser keeps sent user recordings in memory for playback during the current visit. Transcribed messages and companion audio can be saved with normal history. The anonymous prototype’s unsuffixed keys are not imported into signed-in accounts.
 
-## Upgrades and operational boundaries
+## Migrations
 
-Startup creates missing tables and adds the four user profile fields and the saved-detail sharing flag when absent. It renames `usuage_events` if `usage_events` does not already exist. Existing rows are left in place and duplicate old/new tables are not merged. There is no application migration ledger and switching database backends does not transfer data. Review and obtain approval before schema changes. Back up the app database and checkpoint store together before approved upgrades. See the [backend setup](../backend/README.md#upgrade-existing-data).
+[Alembic](../backend/app/db/migrations/) versions the application tables. LangGraph still creates and upgrades its own checkpoint tables, and Alembic ignores them.
+
+| Revision | Change |
+| --- | --- |
+| `0001_baseline` | Brings an empty database, or one written by the earlier startup DDL, to the four original tables. It renames `usuage_events` when `usage_events` is absent and adds the missing profile columns and the `is_shared` flag. Rows are left in place. If both usage tables exist, neither is merged or removed. The frozen schema lives in [baseline.py](../backend/app/db/baseline.py). |
+| `0002_provider_usage_daily` | Adds `provider_usage_daily`. Skips creation if a pre-Alembic development database already has it. |
+
+- **Startup.** With `DB_AUTO_MIGRATE=true` (the default), startup upgrades to the latest revision in one transaction. On PostgreSQL, an advisory lock prevents concurrent workers from migrating at the same time.
+- **Separate deploy step.** Set `DB_AUTO_MIGRATE=false` and run `python -m app.db.migrate` from `backend/`. Startup then refuses a schema that is not at the latest revision.
+- **New schema changes.** Change the models, then run `alembic revision --autogenerate -m "<change>" --rev-id 0003_<name>` from `backend/`. Review the generated file, add a `downgrade`, and confirm `alembic check` reports no drift. Get approval before merging a schema change (AGENTS.md rule 10). Test it on a copy of representative data.
+- **Rollback.** Back up the app database and the checkpoint store together before upgrading. On SQLite, copy `saathi.db` and `checkpoints.db`. On PostgreSQL, use `pg_dump`. The previous code (`5a648f2`) runs against an upgraded database without a downgrade because it ignores `alembic_version` and `provider_usage_daily`. `alembic downgrade 0001_baseline` drops only the usage counters. Downgrading past the baseline is refused because it would drop user data. Restore the backup instead.
+- **Verification.** Tests run both revisions on fresh and legacy SQLite databases, check that the models match the migrations, and test downgrade and refusal. A scratch copy of a local development database kept every row count after upgrading. PostgreSQL migrations are unverified against a live server.
+
+Switching database backends does not transfer data. Ownership is logical through the account ID, with no foreign keys or cascades. See the [backend setup](../backend/README.md#upgrade-existing-data).

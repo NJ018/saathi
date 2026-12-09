@@ -7,10 +7,11 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.api.auth import SignedInAccount
+from app.api.deps import AccountWriteLimit
 from app.db import session as database
 from app.db.models import User
 
-router = APIRouter(prefix="/profile", tags=["profile"])
+router = APIRouter(prefix="/profile", tags=["profile"], dependencies=[AccountWriteLimit])
 Language = Literal["english", "hindi", "hinglish"]
 Gender = Literal["woman", "man", "nonbinary", "another"]
 HindiAddress = Literal["neutral", "feminine", "masculine"]

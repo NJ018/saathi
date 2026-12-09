@@ -21,7 +21,9 @@ python -m uvicorn app.main:app --reload
 ```
 
 The API exposes `GET /health`, `GET /personas`, `GET /profile`, `PUT /profile`,
-`POST /chat`, and `POST /chat/voice`. Interactive API documentation is at
+`POST /chat`, `POST /chat/voice`, and `GET /usage` (today's usage and limits for
+the account). Errors return `{detail, code, request_id}`, and each response has an
+`X-Request-ID` header. See [response conventions](../docs/API.md#response-conventions). Interactive API documentation is at
 `http://localhost:8000/docs`. Profile, chat, and memory routes use the session
 cookie issued by `POST /auth/verify-code`. Browser writes include an `Origin`
 from `CORS_ORIGINS`.
@@ -82,6 +84,15 @@ API keys does not remove it. Check your account's available built-in voices.
 | `LATE_HOUR`, `SESSION_LIMIT` | Partner prompt reminder thresholds |
 | `MAX_CHECKER_RETRIES` | Bounded local-review retries, default 1 |
 | `AI_NOTICE_EVERY_HOURS` | Reminder interval, default 3 |
+| `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `json` (or `text`). Logs hold metadata only. |
+| `DB_AUTO_MIGRATE` | `true`: migrate at startup. `false`: run `python -m app.db.migrate` first. |
+| `MAX_REQUEST_BYTES`, `MAX_AUDIO_BYTES`, `MAX_MESSAGE_CHARS` | 1 MiB, 10 MiB, 12,000 |
+| `RATE_LIMITS_ENABLED`, `RATE_LIMIT_*` | Per-process limits such as `30/minute`, or `off` |
+| `PROVIDER_MAX_RETRIES`, `*_TIMEOUT_SECONDS` | 1 retry; 30 s for Groq, transcription and speech; 8 s for Supabase |
+| `USAGE_LIMITS_ENABLED`, `USAGE_DAILY_*`, `USAGE_GLOBAL_DAILY_*` | Daily per-account and all-account provider budgets (UTC); 0 disables one |
+
+See [.env.example](.env.example) for every limit and its default, and
+[request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.
 
 Conversation checkpoints are scoped by the verified account, character, and optional
 conversation ID and persist across restarts. FastAPI hashes session tokens before
@@ -97,9 +108,14 @@ AI notice timestamps are in process memory and reset on server restart.
 
 ## Upgrade existing data
 
-Restart the backend after upgrading. Startup adds `age`, `gender`,
+Back up the app database and checkpoint store, then restart the backend. Startup
+applies the [Alembic revisions](../docs/DATABASE.md#migrations). To migrate as a
+separate step, set `DB_AUTO_MIGRATE=false` and run `python -m app.db.migrate` from
+this directory before starting the API. Use `alembic current`, `alembic history`
+and `alembic check` to inspect the schema. The baseline revision adds `age`, `gender`,
 `preferred_language`, and `hindi_address` to `users` and a private-by-default
-`is_shared` flag to `saved_memories` on SQLite and PostgreSQL. Existing profiles,
+`is_shared` flag to `saved_memories` on SQLite and PostgreSQL when they are missing.
+Revision 0002 adds the `provider_usage_daily` counters table. Existing profiles,
 auth sessions, saved details, and usage events keep their IDs. The previous
 `is_adult` value cannot establish eligibility. Existing accounts complete
 onboarding once, with their previous display name used when available.

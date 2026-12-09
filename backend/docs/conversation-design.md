@@ -48,7 +48,10 @@ old category key remains the storage key for its default character. The other
 characters have separate keys. Memory-off turns use an
 uncheckpointed graph and do not write a transcript or emotional assessment.
 Usage logs retain only the existing user/persona, character count, time and crisis
-flag. The normal model input is capped by message count and character budget.
+flag. Daily provider counters (`provider_usage_daily`) hold only per-account
+quantities of turns, tokens, voice notes and spoken characters. Each provider call
+also has its own timeout and at most `PROVIDER_MAX_RETRIES` network retries. These
+are separate from the reviewer retry. The normal model input is capped by message count and character budget.
 The active checkpoint's message list is also bounded, but historical checkpoint
 snapshots are not a deletion mechanism and can retain earlier conversations.
 

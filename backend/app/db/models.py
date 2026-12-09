@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Integer, String, false
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Index, Integer, String, UniqueConstraint, false, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -57,3 +57,23 @@ class SavedMemory(Base):
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
+
+class ProviderUsage(Base):
+  """Daily provider usage counts per account. Holds quantities only, never content.
+
+  user_id "*" holds the total across all accounts for global budgets.
+  """
+
+  __tablename__ = "provider_usage_daily"
+  __table_args__ = (
+    UniqueConstraint("user_id", "usage_date", "provider", "metric", name="uq_provider_usage_daily_scope"),
+    Index("ix_provider_usage_daily_date_metric", "usage_date", "provider", "metric"),
+  )
+
+  id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  usage_date: Mapped[date] = mapped_column(Date)
+  provider: Mapped[str] = mapped_column(String(32))
+  metric: Mapped[str] = mapped_column(String(48))
+  quantity: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

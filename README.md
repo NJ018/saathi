@@ -96,7 +96,11 @@ browser keys. Signed-in accounts start with their own history.
   for app data as well as Auth, keep Saathi’s tables outside the public Data API.
 - Configure OTP expiry, send limits, and custom SMTP in Supabase. Apply a
   per-client rate limit to the public OTP routes at the reverse proxy or hosting
-  edge. Use a verified sender domain and keep provider credentials on the backend.
+  edge. FastAPI also applies per-process limits. Run Uvicorn with
+  `--proxy-headers --forwarded-allow-ips=<proxy address>` so they see client
+  addresses. Use a verified sender domain and keep provider credentials on the backend.
+- Set the `USAGE_GLOBAL_DAILY_*` budgets in `backend/.env` to match your Groq and
+  ElevenLabs plans. See [request and usage limits](docs/API.md#request-and-usage-limits).
 - Check `/api/health`, send a real code to Gmail, and verify that the browser
   stays signed in after reopening the site and after restarting FastAPI.
 
@@ -104,7 +108,9 @@ browser keys. Signed-in accounts start with their own history.
 
 By default, SQLite stores profiles and app data in `backend/saathi.db` and
 conversation checkpoints in `backend/checkpoints.db`. Keep both files to retain
-these records across restarts. The backend adds new columns on startup. Legacy
+these records across restarts. Startup applies versioned Alembic migrations
+to the application tables without rewriting existing rows. Back up both files
+before upgrading. See [migrations](docs/DATABASE.md#migrations). Legacy
 category chats and saved details reopen under the corresponding default
 character. Paths are relative to the backend process's working directory.
 

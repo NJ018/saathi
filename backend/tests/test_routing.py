@@ -40,4 +40,5 @@ def test_unknown_persona_returns_404(local_client):
         response = client.post("/chat", json={"persona": "unknown", "message": "Hello"})
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "unknown persona"}
+    assert response.json()["detail"] == "unknown persona"
+    assert response.json()["code"] == "not_found"

@@ -2,22 +2,36 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from groq import APIError as GroqAPIError
+from groq import APITimeoutError as GroqTimeoutError
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, memories, personas, profile
+from app.api import auth, chat, memories, personas, profile, usage
 from app.config import settings
+from app.core.errors import error_response, install_error_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import BodySizeLimitMiddleware, ErrorBoundaryMiddleware, RequestContextMiddleware
+from app.db import session as database
+from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
+from app.services import usage as usage_service
+
+configure_logging()
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
   try:
-    await init_db()
+    if settings.db_auto_migrate:
+      await init_db()
+    else:
+      await ensure_schema_current()
+    async with database.SessionLocal() as db:
+      await usage_service.prune_expired(db)
     async with AsyncExitStack() as stack:
       database_url = make_url(settings.database_url)
       if database_url.get_backend_name() == "sqlite":
@@ -39,28 +53,30 @@ async def lifespan(app: FastAPI):
       yield
   finally:
     await engine.dispose()
-    
+
 
 app= FastAPI(title="Saathi", lifespan=lifespan)
+install_error_handlers(app)
 
 
-def provider_error(provider: str, status: int | None) -> JSONResponse:
+def provider_error(provider: str, status: int | None):
   # Do not expose provider bodies: they can contain credentials or user messages.
   if status in (401, 403):
-    detail = f"{provider} authentication failed. Check its API key and account permissions."
-  elif status == 404:
-    detail = f"{provider} model or voice is unavailable. Check the backend model and voice settings."
-  elif status == 429:
-    return JSONResponse(status_code=503, content={
-      "detail": f"{provider} usage limit reached. Check your quota or try again later."
-    })
-  else:
-    detail = f"{provider} could not complete the request. Please try again later."
-  return JSONResponse(status_code=502, content={"detail": detail})
+    return error_response(502, f"{provider} authentication failed. Check its API key and account permissions.",
+                          "provider_auth_failed")
+  if status == 404:
+    return error_response(502, f"{provider} model or voice is unavailable. Check the backend model and voice settings.",
+                          "provider_unavailable")
+  if status == 429:
+    return error_response(503, f"{provider} usage limit reached. Check your quota or try again later.",
+                          "provider_quota")
+  return error_response(502, f"{provider} could not complete the request. Please try again later.", "provider_error")
 
 
 @app.exception_handler(GroqAPIError)
 async def groq_error_handler(request, error):
+  if isinstance(error, GroqTimeoutError):
+    return error_response(504, "Groq took too long to respond. Please try again.", "provider_timeout")
   return provider_error("Groq", getattr(error, "status_code", None))
 
 
@@ -68,27 +84,38 @@ async def groq_error_handler(request, error):
 async def elevenlabs_error_handler(request, error):
   return provider_error("ElevenLabs", error.status_code)
 
+
+# add_middleware wraps the existing stack, so the first one added runs innermost.
+app.add_middleware(BodySizeLimitMiddleware)
+app.add_middleware(ErrorBoundaryMiddleware)
 app.add_middleware(
   CORSMiddleware,
   allow_origins= settings.cors_origins,
   allow_credentials=True,
   allow_methods=["*"],
-  allow_headers=["*"]
+  allow_headers=["*"],
+  expose_headers=["X-Request-ID", "Retry-After"],
 )
+
+PRIVATE_PREFIXES = {"auth", "chat", "memories", "profile", "usage"}
+
 
 @app.middleware("http")
 async def prevent_private_response_caching(request, call_next):
   response = await call_next(request)
-  if request.url.path.split("/")[1] in {"auth", "chat", "memories", "profile"}:
+  if request.url.path.split("/")[1] in PRIVATE_PREFIXES:
     response.headers["Cache-Control"] = "no-store"
   return response
 
+
+app.add_middleware(RequestContextMiddleware)
 
 app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(personas.router)
 app.include_router(memories.router)
 app.include_router(profile.router)
+app.include_router(usage.router)
 
 @app.get("/health")
 def health():

@@ -1,5 +1,11 @@
-from pydantic import Field
+import re
+from typing import Literal
+
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+RATE_RULE = re.compile(r"^(?:off|\d+/(?:second|minute|hour|day))$")
+
 
 class Settings(BaseSettings):
   model_config= SettingsConfigDict(env_file=".env", extra="ignore")
@@ -35,6 +41,56 @@ class Settings(BaseSettings):
   memory_ttl_days: int = Field(default=90, ge=1, le=365)
   ai_notice_every_hours: int= 3
   helpline: str= "Tele-MANAS at 14416 (free, 24/7, Hindi and other languages)"
-  
-  
+
+  # Logging. JSON lines suit hosted log collectors; text is easier to read locally.
+  log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+  log_format: Literal["json", "text"] = "json"
+
+  # Schema migrations. When false, run `python -m app.db.migrate` before starting.
+  db_auto_migrate: bool = True
+
+  # Request size limits.
+  max_request_bytes: int = Field(default=1_048_576, ge=16_384, le=16_777_216)
+  max_audio_bytes: int = Field(default=10_485_760, ge=65_536, le=26_214_400)
+  max_message_chars: int = Field(default=12_000, ge=500, le=32_000)
+
+  # Per-process request rate limits: "<count>/<second|minute|hour|day>" or "off".
+  rate_limits_enabled: bool = True
+  rate_limit_otp_ip: str = "30/hour"
+  rate_limit_otp_email: str = "5/hour"
+  rate_limit_verify_ip: str = "60/hour"
+  rate_limit_verify_email: str = "10/hour"
+  rate_limit_chat: str = "30/minute"
+  rate_limit_voice: str = "12/minute"
+  rate_limit_writes: str = "120/minute"
+
+  # Provider timeouts (seconds) and bounded retries for each provider call.
+  provider_max_retries: int = Field(default=1, ge=0, le=3)
+  groq_timeout_seconds: float = Field(default=30, ge=1, le=120)
+  stt_timeout_seconds: float = Field(default=30, ge=1, le=120)
+  tts_timeout_seconds: float = Field(default=30, ge=1, le=120)
+  supabase_timeout_seconds: float = Field(default=8, ge=1, le=30)
+
+  # Daily provider budgets in UTC days. 0 disables an individual limit.
+  usage_limits_enabled: bool = True
+  usage_daily_chat_turns: int = Field(default=200, ge=0)
+  usage_daily_chat_tokens: int = Field(default=0, ge=0)
+  usage_daily_voice_notes: int = Field(default=50, ge=0)
+  usage_daily_tts_characters: int = Field(default=5_000, ge=0)
+  usage_global_daily_chat_turns: int = Field(default=2_000, ge=0)
+  usage_global_daily_chat_tokens: int = Field(default=0, ge=0)
+  usage_global_daily_voice_notes: int = Field(default=500, ge=0)
+  usage_global_daily_tts_characters: int = Field(default=50_000, ge=0)
+  usage_retention_days: int = Field(default=90, ge=7, le=730)
+
+  @field_validator("rate_limit_otp_ip", "rate_limit_otp_email", "rate_limit_verify_ip",
+                   "rate_limit_verify_email", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes")
+  @classmethod
+  def validate_rate_rule(cls, value: str) -> str:
+    value = value.strip().lower()
+    if not RATE_RULE.match(value):
+      raise ValueError('use "<count>/<second|minute|hour|day>" or "off"')
+    return value
+
+
 settings= Settings()

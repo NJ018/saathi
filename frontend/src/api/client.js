@@ -9,7 +9,13 @@ async function request(path, { accountId, ...options } = {}) {
     if (response.status === 401 && accountId) window.dispatchEvent(new Event(SESSION_CHANGED));
     const body = await response.json().catch(() => ({}));
     const message = typeof body.detail === "string" ? body.detail : `request failed (${response.status})`;
-    throw Object.assign(new Error(message), { status: response.status });
+    const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+    throw Object.assign(new Error(message), {
+      status: response.status,
+      code: typeof body.code === "string" ? body.code : null,
+      requestId: body.request_id ?? response.headers.get("X-Request-ID"),
+      retryAfter: Number.isFinite(retryAfter) ? retryAfter : null,
+    });
   }
   return response.json();
 }
@@ -77,4 +83,8 @@ export function forgetMemory(accountId, persona, memoryId) {
 
 export function setMemorySharing(accountId, persona, memoryId, shared) {
   return request(`/memories/${encodeURIComponent(memoryId)}/sharing`, jsonRequest("PUT", { persona, shared }, accountId));
+}
+
+export function getUsage(accountId, signal) {
+  return request("/usage", { accountId, signal });
 }
