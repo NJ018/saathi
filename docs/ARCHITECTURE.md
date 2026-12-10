@@ -1,6 +1,6 @@
 # Saathi architecture
 
-This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo) and continuous integration on 10 December 2026. See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
+This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026. See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
 
 ## Repository map
 
@@ -12,7 +12,7 @@ This describes the checked-in implementation at source baseline `01d282f` on 8 D
 | [frontend/public/images/](../frontend/public/images/) | Realistic companion portraits and illustrations for Home, games, and relaxation. |
 | [backend/app/](../backend/app/) | Python 3.13+ FastAPI service. Routers, Pydantic contracts, async SQLAlchemy storage, LangGraph, persona registry, and voice adapters. |
 | [backend/app/core/](../backend/app/core/) | Cross-cutting: error envelope, structured logging, rate limiter, ASGI middleware, and keyset pagination. |
-| [app/api/deps.py](../backend/app/api/deps.py), [app/schemas/](../backend/app/schemas/), [app/services/](../backend/app/services/), [app/repositories/](../backend/app/repositories/) | Layers for new features: shared route dependencies, response models, logic, and queries. Services: daily usage budgets, turn coordination (`turns`), companion eligibility, and in-process metrics. |
+| [app/api/deps.py](../backend/app/api/deps.py), [app/schemas/](../backend/app/schemas/), [app/services/](../backend/app/services/), [app/repositories/](../backend/app/repositories/) | Layers for new features: shared route dependencies, response models, logic, and queries. Services: daily usage budgets, turn coordination (`turns`), companion eligibility, games, who speaks in a shared conversation (`group_talk`), and in-process metrics. |
 | [backend/app/games/](../backend/app/games/) | Pure game engines (no I/O, no model calls): the engine protocol, Tic-Tac-Toe with Minimax, [Ludo](../backend/app/games/ludo/), companion play styles, and template reactions. |
 | [backend/app/db/migrations/](../backend/app/db/migrations/) | Alembic environment and revisions for application tables. `python -m app.db.migrate` applies them. |
 | [backend/tests/](../backend/tests/), [frontend/tests/](../frontend/tests/) | Pytest and Node test runner suites. The frontend uses React Testing Library and jsdom. Neither suite needs credentials or a network. |

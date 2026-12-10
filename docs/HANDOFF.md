@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 10 December 2026.** Code baseline: `cafea1a` on `main`, pushed to `origin/main`. Both CI checks [passed on GitHub](https://github.com/NJ018/saathi/actions/runs/48593002381) for that commit. `main` isn't protected yet. Shared table talk is finished and tested but **not committed**. Nothing is half-built.
+**Last updated 11 December 2026.** Code baseline: `3f3b1b3` on `main`, pushed to `origin/main`. Both CI checks [passed on GitHub](https://github.com/NJ018/saathi/actions/runs/48608198984) for that commit. `main` isn't protected yet. Nothing is half-built. The main gap is that shared table talk has never been tried with Groq.
 
 ## Start here
 
@@ -24,15 +24,15 @@
 | `ea651cc` | Continuous integration on GitHub Actions, and backend tests that can't reach real services. |
 | `d0fbb7a` | Table talk allows 50 messages a match, and the app no longer shows the count. |
 | `cafea1a` | A simpler Ludo screen: only table talk in the sidebar, and tokens chosen on the board. |
-| Not committed | Companions at a Ludo table hear and answer each other. No migration. |
+| `3f3b1b3` | Companions at a Ludo table hear and answer each other. No migration. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..cafea1a` gives the list, without what isn't committed. The parts to know:
+`git diff --name-status 5a648f2..3f3b1b3` gives the full list. The parts to know, newest first:
 
-**Shared table talk** (not committed). How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#shared-table-talk).
+**Shared table talk** (`3f3b1b3`). How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#shared-table-talk).
 
 - Backend, new: [group_talk.py](../backend/app/services/group_talk.py) (who speaks), [graph/group.py](../backend/app/graph/group.py) (prompt and review), `test_group_talk.py` and `test_table_talk.py`. Modified: [api/games.py](../backend/app/api/games.py) (`shared_table_chat`), [api/chat.py](../backend/app/api/chat.py) (`complete_turn` also returns the graph's state), `context.py`, `respond.py`, `checker.py`, [turns.py](../backend/app/services/turns.py) (`RecentAnswers`), the games schema and service, `config.py` and `.env.example`.
 - Frontend, new: [tableTalk.js](../frontend/src/lib/games/tableTalk.js) and its test. Modified: [LudoMatch.jsx](../frontend/src/components/games/ludo/LudoMatch.jsx), [TableTalk.jsx](../frontend/src/components/games/TableTalk.jsx), `ludo.css`, `fakeGames.js` and `interactions.test.js`.
@@ -90,7 +90,7 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 - Clients send only the intended move. Match writes use an optimistic `version` (409 returns the latest match), and `request_id`/`action_id` make retries safe.
 - The match screen never cancels a game request it has sent. StrictMode remounts screens in development, so any effect that sends a request must survive an immediate unmount and remount.
 - Only completed matches count in statistics. Table chat isn't stored.
-- In shared table talk, take who is at the table from the saved match, never from the client, and give each reply its own model call, persona, review and budget. Don't let it read or write private chats, checkpoints or saved details.
+- In shared table talk, take who is at the table from the saved match, never from the client, and give each reply its own model call, persona, review and budget. Don't let it read or write private chats, checkpoints or saved details. Keep `group_talk.py` free of game code so Group Chats can use it.
 - Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything. Timing lives only in `ludoPace.js`.
 - Replies arrive complete, not streamed. Visible chat history stays in the browser. Turn retries rely on checkpoint message IDs, with no new table.
 
@@ -98,7 +98,7 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 
 No known failing behavior in the code. Open issues:
 
-1. **Local data.** The backend on port 8000 was moved to `backend/saathi.db` and `backend/checkpoints.db` on 10 December, and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
+1. **Local data.** The backend on port 8000 uses `backend/saathi.db` and `backend/checkpoints.db` (moved there on 10 December, confirmed on 11 December), and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
 2. **Python versions drift.** `requirements.txt` sets minimum versions only, so CI installs newer packages than `backend/.venv` has (17 differed on 10 December, and both pass). A new release could fail CI with no change here. [CI limitations](CI.md#known-limitations)
 3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
@@ -107,28 +107,38 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 10 December with shared table talk, on macOS. GitHub's run is for `cafea1a`, before it:
+Run on 11 December at `3f3b1b3`, on macOS with Python 3.13.9 and Node 24.21:
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Frontend tests | `npm test` in `frontend/` | 189 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
 | Backend tests | `python -m pytest -q` in `backend/` | 832 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48593002381) | Passed in 1 min 18 s |
-| Migrations | `alembic check` on a copy of `backend/saathi.db` | At 0003, no drift (not rerun; no models have changed since) |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48608198984) | Passed in 1 min 15 s |
+| Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
 - There is no lint or type-check configuration.
 - The frontend test `fetch` rejects cancelled requests like a browser does. Keep it that way: ignoring cancellation hid the opening-move bug.
 - After each `find` or `waitFor`, the interaction tests let React finish its queued effects (`asyncWrapper`). Without that they failed about once in 25 runs on a busy machine.
 - In the running local app (Vite and Uvicorn), matches have been played to a win and a loss. Matches the companion opened after the fix were completed, and table-chat turns were answered in both games. Nobody has reviewed the table-chat replies for quality.
-- Shared table talk was run in headless Chrome against the real API with a scripted model in place of Groq: recipients, one reply after another, a false claim of absence put right, rolling while companions answer, leaving mid-answer, and 390, 1,100 and 1,440 px.
+- Shared table talk was run in headless Chrome on 10 December against the real API with a scripted model in place of Groq: recipients, one reply after another, a false claim of absence put right, rolling while companions answer, leaving mid-answer, and 390, 1,100 and 1,440 px.
 - Ludo was also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
+
+## Open question
+
+**The Partner 18+ rule.** Removing the app's age limit came up on 10 December. Nothing was changed. This rule is the only age limit, and profiles accept any age from 1, so removing it alone would give children a romantic companion. Two alternatives are waiting for the project owner's answer:
+
+- Make Kiara and Aditya close friends, with new prompts and labels, so no age rule is needed. Keep their IDs and history keys so existing chats still open. Adults lose the romantic style.
+- Keep Partner for adults, but make age optional at sign-up and ask for it only when someone wants a Partner companion.
+
+The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the registry's `adults_only` flag, [respond.py](../backend/app/graph/nodes/respond.py), `App.jsx`, [state.js](../frontend/src/lib/state.js), `Profile.jsx` and `SettingsPanels.jsx`. Age also sets how Saathi speaks to children and teenagers.
 
 ## Pending tasks
 
+- **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
-- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound. Table talk with three companions, with Groq: whether they stay in character, know who is there, answer each other sensibly and reply quickly enough.
+- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound.
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
@@ -136,9 +146,11 @@ Run on 10 December with shared table talk, on macOS. GitHub's run is for `cafea1
 
 ## Recommended next steps
 
-1. [Protect `main`](CI.md#protecting-main).
-2. Finish the manual game checks and fix anything they turn up.
-3. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game).
-4. If deployment comes first, start with the PostgreSQL check.
+1. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+2. Get an answer to the [open question](#open-question).
+3. [Protect `main`](CI.md#protecting-main).
+4. Finish the manual game checks.
+5. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+6. If deployment comes first, start with the PostgreSQL check.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.
