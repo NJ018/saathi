@@ -67,6 +67,12 @@
 .game-preview-section ul button:hover { background: var(--game-paper); }
 .game-preview-section ul img { flex: 0 0 auto; border-radius: 8px; object-fit: cover; }
 .game-preview-section ul span { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.play-history-row { display: flex; align-items: center; }
+.game-preview-section ul .play-history-delete { flex: 0 0 38px; justify-content: center; height: 38px; padding: 0; color: #7d6380; }
+.game-preview-section ul .play-history-delete:hover { color: #8c3f51; }
+.play-history-more { min-height: 36px; margin-top: 6px; font-size: 12px; }
+.button.game-delete { background: #f4dfe4; color: #8c3f51; }
+.game-delete-error { color: #8c3f51; }
 .game-preview-section li strong { font-size: 12px; }
 .game-preview-section li small { color: #725d72; font-size: 11px; line-height: 1.28; }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boardWithout, cellLabel, companionReply, conflictNotice, gameFailure, headline, levelLabel, markerOf, percent,
   playSearch, resultText, summaryStatus, talkHistory } from '../src/lib/games/tictactoe.js';
-import { changeMatch, companionMove, createMatch, getMatches, playMove } from '../src/api/client.js';
+import { changeMatch, companionMove, createMatch, deleteMatch, getMatches, playMove } from '../src/api/client.js';
 
 const participants = [{ seat: 0, kind: 'human', companion: null, marker: 'O' }, { seat: 1, kind: 'companion', companion: 'meera', marker: 'X' }];
 const match = (fields = {}) => ({ status: 'active', turn: 'human', participants, moves: [], ...fields });
@@ -90,9 +90,12 @@ test('game requests send only the intended move, with the account header', async
   await companionMove('acct', 'm1', 3);
   await changeMatch('acct', 'm1', 'pause');
   await getMatches('acct', 'saved', { game: 'tic-tac-toe' });
+  await getMatches('acct', 'recent', { cursor: 'next page' });
+  await deleteMatch('acct', 'm1');
   assert.deepEqual(calls.map(call => [call.method, call.url.replace('http://localhost:8000', '')]), [
     ['POST', '/games/matches'], ['POST', '/games/matches/m%2F1/moves'], ['POST', '/games/matches/m1/companion-move'],
-    ['POST', '/games/matches/m1/pause'], ['GET', '/games/matches?view=saved&limit=5&game=tic-tac-toe']]);
+    ['POST', '/games/matches/m1/pause'], ['GET', '/games/matches?view=saved&limit=5&game=tic-tac-toe'],
+    ['GET', '/games/matches?view=recent&limit=5&cursor=next+page'], ['DELETE', '/games/matches/m1']]);
   assert.deepEqual(calls[1].body, { action: { cell: 4 }, version: 2, action_id: 'act-12345' });
   assert.deepEqual(calls[2].body, { version: 3 });
   assert.ok(calls.every(call => call.account === 'acct'));

@@ -4,15 +4,17 @@ import { gameById, games, playerCountLabel } from "../../lib/games";
 import { gameFailure } from "../../lib/games/tictactoe";
 import { Icon, Portrait } from "../Ui";
 import CompanionPicker from "./CompanionPicker";
+import DeleteMatch from "./DeleteMatch";
 import GameCard from "./GameCard";
 import GameLayout from "./GameLayout";
 import MatchPreview from "./MatchPreview";
-import PlayHistory, { PlayRecord } from "./PlayHistory";
-import LudoPreview from "./ludo/LudoPreview";
-import TicTacToeMatch from "./tictactoe/TicTacToeMatch";
+import MatchRoom from "./MatchRoom";
+import PlayHistory, { PlayRecords } from "./PlayHistory";
 
 const featured = gameById.get("ludo");
-const PLAYABLE = "tic-tac-toe";
+const playable = games.filter(game => game.playable).map(game => game.id);
+const PAGE = 5;
+const MOST = 100;   // the largest page the API serves
 const recommended = { id: "recommended-games", title: "Recommended games", icon: "star", tone: "lilac",
   examples: [["would-you-rather", "A light conversation starter", 2], ["word-games", "A quick round with words", 2]] };
 
@@ -35,6 +37,8 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   const [preview, setPreview] = useState(null);
   const [library, setLibrary] = useState({ status: "loading" });
   const [libraryLoad, setLibraryLoad] = useState(0);
+  const [removing, setRemoving] = useState(null);   // the match being confirmed for deletion
+  const [notice, setNotice] = useState("");
   const [catalogue, setCatalogue] = useState(null);
   const [catalogueError, setCatalogueError] = useState("");
   const [catalogueLoad, setCatalogueLoad] = useState(0);
@@ -42,8 +46,10 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   const page = useRef(null);
   const wasMatch = useRef(false);
   const libraryPosition = useRef(0);
+  const librarySignal = useRef(null);
+  const wanted = useRef({ saved: PAGE, recent: PAGE });   // a longer list stays that long when it reloads
+  const returnTo = useRef(null);
   const showingMatch = Boolean(preview || matchId);
-  const ticTacToe = catalogue?.find(game => game.key === PLAYABLE) ?? null;
 
   useLayoutEffect(() => {
     if (showingMatch !== wasMatch.current) {
@@ -66,15 +72,49 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
     if (matchId) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
+    librarySignal.current = signal;
+    const list = view => getMatches(accountId, view, { limit: wanted.current[view], signal });
     setLibrary(current => ({ ...current, status: "loading" }));
-    Promise.all([getGameStats(accountId, PLAYABLE, signal), getMatches(accountId, "saved", { game: PLAYABLE, signal }),
-      getMatches(accountId, "recent", { game: PLAYABLE, signal })]).then(([stats, saved, recent]) => {
-      setLibrary({ status: "ready", stats, saved: saved.items, recent: recent.items });
+    Promise.all([Promise.all(playable.map(game => getGameStats(accountId, game, signal))),
+      list("saved"), list("recent")]).then(([stats, saved, recent]) => {
+      setLibrary({ status: "ready", stats, saved: saved.items, recent: recent.items,
+        next: { saved: saved.next_cursor, recent: recent.next_cursor } });
     }).catch(failure => {
       if (failure.name !== "AbortError") setLibrary({ status: "error", error: gameFailure(failure) });
     });
     return () => controller.abort();
   }, [accountId, matchId, libraryLoad]);
+
+  useEffect(() => {
+    if (removing) return;
+    returnTo.current?.focus();
+    returnTo.current = null;
+  }, [removing]);
+
+  // A reload of the library aborts this too, since its cursor belongs to the old list.
+  async function showMore(view) {
+    const signal = librarySignal.current;
+    const page = await getMatches(accountId, view, { limit: PAGE, cursor: library.next[view], signal });
+    signal.throwIfAborted();
+    wanted.current[view] = Math.min(MOST, wanted.current[view] + PAGE);
+    setLibrary(current => ({ ...current, [view]: [...current[view], ...page.items],
+      next: { ...current.next, [view]: page.next_cursor } }));
+  }
+
+  function askToDelete(match, opener) {
+    returnTo.current = opener;
+    setNotice("");
+    setRemoving(match);
+  }
+
+  function deleted() {
+    const { id, kind, list } = removing;
+    returnTo.current = document.getElementById(list);
+    setRemoving(null);
+    setNotice("Match deleted.");
+    setLibrary(current => ({ ...current, [kind]: current[kind]?.filter(item => item.id !== id) }));
+    setLibraryLoad(value => value + 1);
+  }
 
   function remember() {
     if (!showingMatch) libraryPosition.current = page.current.scrollTop;
@@ -109,17 +149,15 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
 
   let content;
   if (matchId) {
-    content = <TicTacToeMatch key={matchId} accountId={accountId} matchId={matchId}
+    content = <MatchRoom key={matchId} accountId={accountId} matchId={matchId}
       initial={opened.current?.id === matchId ? opened.current : null} companions={companions}
-      levels={ticTacToe?.levels} profileName={profileName} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}/>;
+      catalogue={catalogue} profileName={profileName} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}/>;
   } else if (preview) {
-    content = preview.game.id === "ludo"
-      ? <LudoPreview key={preview.keys.join(":")} match={preview} companions={companions} profileName={profileName}
-        setupOpen={Boolean(setup)} onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>
-      : <MatchPreview match={preview} companions={companions} profileName={profileName}
-        onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>;
+    content = <MatchPreview match={preview} companions={companions} profileName={profileName}
+      onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>;
   } else {
     content = <>
+      <p className="sr-only" role="status">{notice}</p>
       <header className="play-heading">
         <div><h1>Play Together</h1><p>Unwind with a game and a companion of your choice.</p></div>
         <span className="game-tag">More games in preview</span>
@@ -131,7 +169,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       <section className="game-feature game-tone-peach" aria-labelledby="featured-game">
         <div className="game-feature-copy">
           <span className="game-feature-label"><Icon name="star" size={15}/>Featured game</span>
-          <div className="ludo-preview-title"><h2 id="featured-game">Ludo with companions</h2><span className="game-tag">Preview</span></div>
+          <h2 id="featured-game">Ludo with companions</h2>
           <p>Roll the dice, race your pieces home, and share a little friendly rivalry.</p>
           <div className="game-feature-actions">
             <button className="button primary game-primary" onClick={() => openPicker(featured)}><Icon name="gamepad" size={19}/>Play Now</button>
@@ -140,23 +178,24 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
         </div>
         <div className="game-feature-art"><img src={featured.image} alt="" fetchPriority="high"/></div>
       </section>
-      <PlayRecord library={library} companions={companions} onRetry={() => setLibraryLoad(value => value + 1)}/>
+      <PlayRecords games={playable} library={library} companions={companions} onRetry={() => setLibraryLoad(value => value + 1)}/>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Tic-Tac-Toe is ready to play. The others open a setup preview.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Ludo and Tic-Tac-Toe are ready to play. The others open a setup preview.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <div className="game-preview-sections">
-        <PlayHistory kind="recent" library={{ ...library, levels: ticTacToe?.levels }} companions={companions} onOpen={openMatch}/>
+        <PlayHistory kind="recent" library={library} catalogue={catalogue} companions={companions} onOpen={openMatch} onMore={showMore} onDelete={askToDelete}/>
         <Recommended onPlay={openPicker}/>
-        <PlayHistory kind="saved" library={{ ...library, levels: ticTacToe?.levels }} companions={companions} onOpen={openMatch}/>
+        <PlayHistory kind="saved" library={library} catalogue={catalogue} companions={companions} onOpen={openMatch} onMore={showMore} onDelete={askToDelete}/>
       </div>
     </>;
   }
 
   return <GameLayout pageRef={page}>
     {content}
+    {removing && <DeleteMatch accountId={accountId} match={removing} onClose={() => setRemoving(null)} onDeleted={deleted}/>}
     {setup && <CompanionPicker setup={setup} companions={companions} loading={loading} error={error} onRetry={onRetry}
-      onClose={() => setSetup(null)} onPreview={showPreview} catalogue={ticTacToe} catalogueError={catalogueError}
+      onClose={() => setSetup(null)} onPreview={showPreview} catalogue={catalogue?.find(game => game.key === setup.game.id) ?? null} catalogueError={catalogueError}
       onRetryCatalogue={() => { setCatalogueError(""); setCatalogueLoad(value => value + 1); }} onStart={startMatch}/>}
   </GameLayout>;
 }

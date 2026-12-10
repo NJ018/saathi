@@ -1,6 +1,6 @@
 # Saathi architecture
 
-This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening and the Play Together game foundation (Tic-Tac-Toe) on 10 December 2026. See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
+This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening and the Play Together games (Tic-Tac-Toe, then Ludo) on 10 December 2026. See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
 
 ## Repository map
 
@@ -13,7 +13,7 @@ This describes the checked-in implementation at source baseline `01d282f` on 8 D
 | [backend/app/](../backend/app/) | Python 3.13+ FastAPI service. Routers, Pydantic contracts, async SQLAlchemy storage, LangGraph, persona registry, and voice adapters. |
 | [backend/app/core/](../backend/app/core/) | Cross-cutting: error envelope, structured logging, rate limiter, ASGI middleware, and keyset pagination. |
 | [app/api/deps.py](../backend/app/api/deps.py), [app/schemas/](../backend/app/schemas/), [app/services/](../backend/app/services/), [app/repositories/](../backend/app/repositories/) | Layers for new features: shared route dependencies, response models, logic, and queries. Services: daily usage budgets, turn coordination (`turns`), companion eligibility, and in-process metrics. |
-| [backend/app/games/](../backend/app/games/) | Pure game engines (no I/O, no model calls): the engine protocol, Tic-Tac-Toe with Minimax, companion play styles, and template reactions. |
+| [backend/app/games/](../backend/app/games/) | Pure game engines (no I/O, no model calls): the engine protocol, Tic-Tac-Toe with Minimax, [Ludo](../backend/app/games/ludo/), companion play styles, and template reactions. |
 | [backend/app/db/migrations/](../backend/app/db/migrations/) | Alembic environment and revisions for application tables. `python -m app.db.migrate` applies them. |
 | [backend/tests/](../backend/tests/), [frontend/tests/](../frontend/tests/) | Pytest and Node test runner suites. The frontend uses React Testing Library and jsdom. |
 | [backend/eval/](../backend/eval/) | 112 synthetic multi-turn scenarios across the nine characters (run offline by pytest) and an opt-in live runner. Provider-backed evaluation is outside the regular tests. |
@@ -67,18 +67,86 @@ Source references for this flow are [chat routes](../backend/app/api/chat.py), [
 
 ## Play Together games
 
-Tic-Tac-Toe is the first real game. The other eight catalogue entries, including Ludo, are still labelled previews.
+Tic-Tac-Toe and Ludo are real games. The other seven catalogue entries are labelled previews.
 
 - **Layers.** [api/games.py](../backend/app/api/games.py) → [services/games.py](../backend/app/services/games.py) (lifecycle, integrity, reactions, statistics) → [repositories/games.py](../backend/app/repositories/games.py) → the `game_*` tables. Engines in [app/games/](../backend/app/games/) are pure functions over a JSON state, so they can be tested exhaustively without a database.
-- **Engine contract.** [base.py](../backend/app/games/base.py) defines `GameEngine`: `new_state`, `validate_state`, `seat_to_move`, `legal_moves`, `parse_move`, `play` (returns the new state plus facts such as `blocked`, `threat`, `fork` and `win`), `outcome`, `choose_move(state, seat, level, style, rng)`, `view`, `describe` and `describe_move`. The service never inspects a board itself.
+- **Engine contract.** [base.py](../backend/app/games/base.py) defines `GameEngine`: `new_state`, `validate_state`, `seat_to_move`, `legal_moves`, `parse_move`, `play` (returns the new state plus facts such as `blocked`, `threat`, `fork` and `win`), `outcome`, `choose_move(state, seat, level, style, rng)`, `view`, `describe` and `describe_move`. The service never inspects a board itself. `TableEngine` in the same file adds optional methods for dice games with two to four seats (`start`, `level_for`, `with_chance`, `describe_event`, `reaction`). The service uses them only when an engine sets `stepwise = True`; Tic-Tac-Toe implements none of them.
 - **Tic-Tac-Toe.** [tictactoe.py](../backend/app/games/tictactoe.py) stores a nine-character board. The seat that starts plays X. Minimax is written from scratch and memoized (5,477 positions). It scores a win as `10 - filled squares` and a loss as the negative, so it prefers quicker wins and slower losses. Beginner plays at random. Easy always takes a win, blocks half the time and otherwise prefers good squares. Medium searches, but on 25% of turns it picks a random weaker move when one exists. Hard always plays a best move; tests play every reachable game and show it never loses. Randomness comes from an injected `random.Random`.
 - **Companions.** [personalities.py](../backend/app/games/personalities.py) gives each character a style (attacking, corners, centre, edges or balanced) drawn from their persona description. A style only weights moves the level already allows. On Hard it chooses between equally optimal moves, so the result never changes.
-- **Reactions.** [reactions.py](../backend/app/games/reactions.py) holds 486 local lines: 12 events × 9 characters × English, Hinglish and Hindi. The service maps engine facts to one event per turn, avoids the last 12 lines used and skips minor events right after another reaction. No model call.
-- **Integrity.** Clients send the square, the match `version` and an `action_id`. The server validates eligibility, status and turn, applies the move and the companion's reply in one transaction, and stores the outcome. `version` is SQLAlchemy's optimistic lock: a stale or concurrent write gets 409 with the latest match in `match`. A repeated `action_id` (move) or `request_id` (create, restart) returns the earlier result with `replayed: true`. Pause, resume and abandon are no-ops when already in that state.
-- **Table chat.** `POST /games/matches/{id}/chat` reuses `chat.run_turn` with `remember=false`, text-only replies and a read-only description of the board from `engine.describe`. The prompt says the engine alone makes moves and decides results. It goes through the usual chat rate limit, daily budget and review, plus a per-match allowance reserved atomically and released on failure.
-- **Frontend.** [PlayTogether](../frontend/src/components/games/PlayTogether.jsx) loads the catalogue, record and match lists. The match is addressed as `?match=<id>` (with the optional `companion` parameter), so links and reloads restore it. [TicTacToeMatch](../frontend/src/components/games/tictactoe/TicTacToeMatch.jsx) shows only what the server returned. It holds the companion's reply back for 650 ms to show "thinking" (skipped with reduced motion), reuses the same request body when retrying, and asks for the companion's move when the companion starts or the page reopens on its turn.
+- **Reactions.** [reactions.py](../backend/app/games/reactions.py) holds 486 local lines: 12 events × 9 characters × English, Hinglish and Hindi. The service maps engine facts to one event per turn, avoids the last 12 lines used and skips minor events right after another reaction. Ludo adds 432 lines (13 events × 9 characters × 3 languages) in [ludo/commentary.py](../backend/app/games/ludo/commentary.py) and reuses the shared start, win, loss, rematch and leaving lines. No model call.
+- **Integrity.** Clients send the square, the match `version` and an `action_id`. The server validates eligibility, status and turn, applies everything the request does in one transaction, and stores the outcome. In Tic-Tac-Toe that is the move and the companion's reply. In Ludo a roll, a token move and the companions' turns are separate requests. `version` is SQLAlchemy's optimistic lock: a stale or concurrent write gets 409 with the latest match in `match`. A repeated `action_id` (move) or `request_id` (create, restart) returns the earlier result with `replayed: true`. Pause, resume and abandon are no-ops when already in that state.
+- **Table chat.** `POST /games/matches/{id}/chat` reuses `chat.run_turn` with `remember=false`, text-only replies and a read-only description of the board from `engine.describe`. In Ludo the user picks which companion at the table to talk to. The prompt says the engine alone makes moves and decides results. It goes through the usual chat rate limit, daily budget and review, plus a per-match allowance reserved atomically and released on failure.
+- **Frontend.** [PlayTogether](../frontend/src/components/games/PlayTogether.jsx) loads the catalogue, record and match lists. The match is addressed as `?match=<id>` (with the optional `companion` parameter), so links and reloads restore it. [MatchRoom](../frontend/src/components/games/MatchRoom.jsx) loads the match and opens the right game's screen. [TicTacToeMatch](../frontend/src/components/games/tictactoe/TicTacToeMatch.jsx) shows only what the server returned. It holds the companion's reply back for 650 ms to show "thinking" (skipped with reduced motion), reuses the same request body when retrying, and asks for the companion's move when the companion starts or the page reopens on its turn. It doesn't cancel requests it has sent: StrictMode remounts each new screen in development, and cancelling would lose the companion's opening move.
 
-**Adding a game.** Implement `GameEngine` in `app/games/<game>.py`, register it in `app/games/__init__.py` with tests like `test_games_engine.py`, map its facts to reaction events and lines, and add an action schema if moves aren't `{"cell"}`. The tables, endpoints, statistics and integrity rules are shared. On the frontend, mark the catalogue entry `playable` and add a match component beside `tictactoe/`. A new state shape needs no migration because `state` is JSON with its own `schema` number.
+### Ludo
+
+[app/games/ludo/](../backend/app/games/ludo/) is pure Python: `board` (squares and paths), `state` (the saved position and its validation), `rules` (legal moves, captures, turns, ranking), `dice`, `strategies` (companion choices), `commentary` (reactions) and `engine` (the `TableEngine` that ties them together).
+
+**Rules, version 1.**
+
+1. A six brings a token out of the yard onto its starting square.
+2. Tokens move clockwise and need the exact number to reach home.
+3. Landing on an opponent on an ordinary shared square sends that token back to its yard. The four starting squares, four starred squares and the home lanes are safe.
+4. A player's own tokens can't share an ordinary square. Safe squares and home lanes hold any number. Tokens pass each other freely; there are no blockades.
+5. A six, a capture or a token reaching home earns one more roll. Several at once still earn one.
+6. A third six in a row doesn't count and ends the turn.
+7. With nothing to move, the turn passes by itself, unless the roll was a first or second six.
+8. A player with all four tokens home takes the next place and stops playing. The match goes on until one player is left, who takes last place. First place counts as a win and any other place as a loss.
+
+The user is always seat 0 and picks a colour. Two players sit opposite each other; with three or four, seats follow clockwise (red, green, blue, yellow).
+
+**Positions.** A token is one number: -1 in the yard, 0 on its start, 1–50 on the 52-square track, 51–55 in its home lane, 56 home. The frontend maps these to the 15×15 drawing in [ludoBoard.js](../frontend/src/lib/games/ludoBoard.js), and tests on both sides check the same fixed squares.
+
+**Turn states.** Match status (active, paused, completed, abandoned) is shared by all games. Inside an active match, Ludo's `phase` is one of:
+
+| Phase | Accepted action | What follows |
+| --- | --- | --- |
+| `roll` | The player to act rolls. | `move` if a token can use the die. `roll` for the same player after a six with no move. Otherwise `roll` for the next player. |
+| `move` | The same player picks a legal token. | `roll` for the same player after a six, capture or token home. Otherwise `roll` for the next player, or `over` when only one player is left. |
+| `over` | None. | The match is completed. |
+
+**Dice.** Every roll, the user's or a companion's, is `secrets.randbelow(6) + 1`, made while handling the request and saved in the same transaction as the step. Nothing is rolled ahead of time, and no level or style can affect it. A repeated `action_id` returns the saved roll. If two tabs roll at once, one roll is saved and the other tab gets 409 with that roll.
+
+**Companion turns.** `POST /companion-move` plays companions until it is the user's turn or 24 steps are saved. Nothing runs between requests, so a closed browser or a restart leaves the match waiting and the next request carries on. The client has no say in what companions roll or move.
+
+**How companions choose.** Each legal token gets a score in "steps", and the highest wins:
+
+- squares moved, or 10 for leaving the yard
+- plus the value of each captured token (its progress + 8)
+- plus 12 for reaching home, and 3.5 for an extra roll a six hadn't already earned
+- Medium and Hard: plus 4 for reaching a safe square or minus 2 for leaving one, minus what capture risk would cost
+- Hard only: plus half the expected captures next turn, plus half the average best gain over the next six possible rolls
+
+| Level | Random moves | What it sees |
+| --- | --- | --- |
+| Beginner | Always | Legal moves only |
+| Easy | 45% | What the move itself gains |
+| Medium | 10% | Also safe squares and direct capture risk to the moved token |
+| Hard | Never | Also risk to all its tokens (including a six followed by a hit), threats and one roll ahead |
+
+A style multiplies parts of the score. Weights not listed are 1, or 0 for leader, spread and whim. `leader` (up to 4 steps) favours the token nearest home, `spread` favours the one furthest back, and `whim` adds that many steps of random wobble below Hard.
+
+| Companion | Style | Weights |
+| --- | --- | --- |
+| Aarav | hunter | capture 1.7, threat 1.6, risk 0.65 |
+| Meera | playful | release 1.2, spread 0.5, whim 3 |
+| Arjun Bhaiya | rival | capture 1.4, threat 1.4, risk 0.85, leader 0.3 |
+| Ananya Didi | protector | safety 1.7, risk 1.5 |
+| Papa | finisher | finish 1.5, leader 1, safety 1.2, risk 1.1 |
+| Maa | guardian | safety 2.2, risk 1.9, capture 0.6, threat 0.5 |
+| Kabir | steady | safety 1.2, risk 1.25 |
+| Aditya | opportunist | capture 1.3, finish 1.4, release 1.2, risk 0.8 |
+| Kiara | adventurer | release 1.5, spread 1.5, risk 0.75, whim 1.5 |
+
+The work is fixed and small: at most 4 tokens × 6 rolls × 4 replies per choice. Levels are per companion and can differ at one table.
+
+**Reactions.** At most one line per request. Captures involving the user and finishing places always get one. Smaller moments wait until the table has been quiet.
+
+**Screen.** [LudoMatch](../frontend/src/components/games/ludo/LudoMatch.jsx) treats the server's match as the only state. Animation replays steps the server has already saved and always settles on the server's position, so skipping or interrupting it changes nothing. Reduced motion skips the animation.
+
+### Adding a game
+
+Implement `GameEngine` in `app/games/<game>.py` (or a package, like `ludo/`), register it in `app/games/__init__.py` with tests like `test_games_engine.py`, map its facts to reaction events and lines, and add an action schema to `MoveIn`. Dice games or games with more than two seats also implement `TableEngine`. The tables, endpoints, statistics and integrity rules are shared. On the frontend, mark the catalogue entry `playable`, add a match component beside `tictactoe/` and `ludo/`, and open it from `MatchRoom`. A new state shape needs no migration because `state` is JSON with its own `schema` number.
 
 ## Persona and history identity
 

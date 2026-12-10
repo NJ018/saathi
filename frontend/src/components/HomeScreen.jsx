@@ -164,10 +164,10 @@ export default function HomeScreen({ profile, accountId, rows, loading, error, o
       <div className="home-finish-row home-section">
         <section className="home-feature" aria-labelledby="home-feature-title">
           <div className="home-feature-copy">
-            <p className="home-kicker">Featured activity <span className="preview-label">Preview</span></p>
+            <p className="home-kicker">Featured activity</p>
             <h2 id="home-feature-title">Ludo with companions</h2>
             <p>A familiar board game with colourful pieces and a little friendly rivalry.</p>
-            <ScreenLink to="play-together" navigate={navigate} className="home-text-link">See the Ludo preview <Icon name="arrow" size={16}/></ScreenLink>
+            <ScreenLink to="play-together" navigate={navigate} className="home-text-link">Play Ludo <Icon name="arrow" size={16}/></ScreenLink>
           </div>
           <img src={`${homeImages}/ludo.jpg`} alt="" loading="lazy" decoding="async"/>
         </section>

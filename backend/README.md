@@ -115,7 +115,8 @@ Back up the app database and checkpoint store, then restart the backend. Startup
 applies the [Alembic revisions](../docs/DATABASE.md#migrations). To migrate as a
 separate step, set `DB_AUTO_MIGRATE=false` and run `python -m app.db.migrate` from
 this directory before starting the API. Use `alembic current`, `alembic history`
-and `alembic check` to inspect the schema. The baseline revision adds `age`, `gender`,
+and `alembic check` to inspect the schema. `alembic check` creates an empty
+`alembic_version` table if the database has none. The baseline revision adds `age`, `gender`,
 `preferred_language`, and `hindi_address` to `users` and a private-by-default
 `is_shared` flag to `saved_memories` on SQLite and PostgreSQL when they are missing.
 Revision 0002 adds the `provider_usage_daily` counters table. Revision 0003 adds

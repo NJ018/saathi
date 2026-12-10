@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import settings
 from app.schemas.chat import HISTORY_ITEMS, TURN_ID_PATTERN, HistoryTurn
@@ -35,23 +35,51 @@ class GameOut(BaseModel):
     levels: list[LevelOut]
     default_level: str
     first_player: list[FirstPlayer]
+    # Colours the user can choose from, where the game has them.
+    colours: list[str] = []
+
+
+class OpponentIn(GameRequest):
+    companion: str = Field(min_length=1, max_length=64)
+    # Defaults to the match's difficulty.
+    difficulty: str | None = Field(default=None, min_length=1, max_length=16)
 
 
 class MatchCreate(GameRequest):
     game: str = Field(pattern=GAME_KEY_PATTERN)
-    companion: str = Field(min_length=1, max_length=64)
+    # One companion, or `opponents` for games with more seats.
+    companion: str | None = Field(default=None, min_length=1, max_length=64)
+    opponents: list[OpponentIn] | None = Field(default=None, min_length=1, max_length=3)
     difficulty: str = Field(min_length=1, max_length=16)
+    colour: str | None = Field(default=None, min_length=1, max_length=16)
     first: FirstPlayer = "human"
     # Client-generated. Repeating a request with the same id returns the match it created.
     request_id: str = Field(pattern=REQUEST_ID_PATTERN)
+
+    @model_validator(mode="after")
+    def names_the_companions_once(self):
+        if (self.companion is None) == (self.opponents is None):
+            raise ValueError("Choose a companion, or a list of opponents.")
+        return self
 
 
 class TicTacToeAction(GameRequest):
     cell: int = Field(ge=0, le=8, strict=True)
 
 
+class RollAction(GameRequest):
+    """Ask the server to roll. The value always comes from the server."""
+
+    type: Literal["roll"]
+
+
+class TokenAction(GameRequest):
+    type: Literal["move"]
+    token: int = Field(ge=0, le=3, strict=True)
+
+
 class MoveIn(GameRequest):
-    action: TicTacToeAction
+    action: TicTacToeAction | RollAction | TokenAction
     # The match version the client saw. A stale version is refused with the latest match.
     version: int = Field(ge=1)
     # Client-generated. Retrying a move with the same id never plays it twice.
@@ -79,7 +107,8 @@ class ParticipantOut(BaseModel):
 class MoveOut(BaseModel):
     seq: int
     actor: Actor
-    action: dict[str, Any]    # Tic-Tac-Toe: {"cell": 0-8}
+    seat: int
+    action: dict[str, Any]    # Tic-Tac-Toe: {"cell": 0-8}. Ludo: what a roll or a token move did.
     created_at: datetime
 
 
@@ -88,6 +117,7 @@ class ReactionOut(BaseModel):
     text: str
     language: str
     version: int
+    companion: str | None = None    # who says it
 
 
 class ChatAllowance(BaseModel):
@@ -105,6 +135,7 @@ class MatchOut(BaseModel):
     version: int
     participants: list[ParticipantOut]
     # The engine's public view. Tic-Tac-Toe: {"board": [9 × "X" | "O" | null]}, row by row.
+    # Ludo: colours, tokens, turn, phase, dice, legal_tokens, ranking and stats per seat.
     position: dict[str, Any]
     turn: Actor | None
     # The user's legal moves now (empty unless it is the user's turn in an active match).
@@ -112,6 +143,7 @@ class MatchOut(BaseModel):
     outcome: Outcome | None
     winner: Actor | None
     winning_cells: list[int] | None
+    # Every move, or the latest ones in long games such as Ludo. `seq` never repeats.
     moves: list[MoveOut]
     reaction: ReactionOut | None
     chat: ChatAllowance
@@ -127,6 +159,7 @@ class MatchSummary(BaseModel):
     id: str
     game: str
     companion: str
+    companions: list[str]
     difficulty: str
     status: Status
     outcome: Outcome | None
@@ -168,6 +201,8 @@ class StatsOut(BaseModel):
 
 class GameChatIn(GameRequest):
     message: str
+    # Which companion at the table to talk to. Defaults to the first.
+    companion: str | None = Field(default=None, min_length=1, max_length=64)
     turn_id: str = Field(default="", pattern=TURN_ID_PATTERN)
     # Earlier table-chat turns from the user's device. Untrusted context; never stored.
     history: list[HistoryTurn] = Field(default_factory=list, max_length=HISTORY_ITEMS)

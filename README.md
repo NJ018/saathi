@@ -129,8 +129,8 @@ Tests use fake model and voice responses and temporary SQLite databases. They
 cover the API contract, safety routing, checker retries and fallback, voice
 eligibility, audio encoding, usage logging, memory after reopening the app, turn
 retries and overlap protection, 112 multi-turn conversation scenarios, and the
-Tic-Tac-Toe engine (every reachable game against Hard), match API and reactions.
-They do not call paid APIs.
+Tic-Tac-Toe (every reachable game against Hard) and Ludo engines, match API and
+reactions. They do not call paid APIs.
 
 ```sh
 cd frontend
@@ -142,8 +142,8 @@ For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and
 play a voice note. Stop the backend while a reply is pending to see the retry
 state, then restart it and press **Retry**. Restart the backend and reopen an earlier conversation.
-In **Play Together**, play Tic-Tac-Toe to a result, pause a match, reload, and
-resume it from **Saved matches**.
+In **Play Together**, play Tic-Tac-Toe and Ludo to a result, pause a match,
+reload, and resume it from **Saved matches**.
 Recording requires microphone permission and localhost or HTTPS.
 
 See the [project status](docs/PROJECT_STATUS.md) for the audit baseline and the
@@ -151,13 +151,13 @@ See the [project status](docs/PROJECT_STATUS.md) for the audit baseline and the
 
 ## Play Together
 
-Tic-Tac-Toe is playable against any eligible companion at four difficulty
-levels. The server runs the rules and the computer opponent with a local
-Minimax engine, saves every match, and keeps a record of completed games.
-Moves and companion reactions make no paid API calls. Messages the user sends
-in table chat go to the companion model and count toward the daily chat limit
-(`GAMES_CHAT_PER_MATCH`, default 20 per match). The other games remain labelled
-previews. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
+Tic-Tac-Toe is playable against any eligible companion, and Ludo against one to
+three of them, at four difficulty levels. The server runs the rules, rolls
+Ludo's dice and plays the companions with local engines, saves every match, and
+keeps a record of completed games. Gameplay and reactions make no paid API calls.
+Messages the user sends in table chat go to the companion model and count toward
+the daily chat limit (`GAMES_CHAT_PER_MATCH`, default 20 per match). The other
+games remain labelled previews. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
 [game API](docs/API.md#game-contracts).
 
 ## Conversation quality and memory

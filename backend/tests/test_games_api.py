@@ -1,5 +1,6 @@
 """Play Together API: matches, moves, integrity, lifecycle, history, statistics and table chat."""
 import asyncio
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from random import Random
 from uuid import uuid4
@@ -7,7 +8,10 @@ from uuid import uuid4
 import httpx
 import pytest
 from groq import APIStatusError
+from sqlalchemy import func, select
 
+from app.db import session
+from app.db.models import GameMatch, GameMove, GameParticipant
 from app.games.tictactoe import best_moves
 from app.repositories import games as repository
 from app.services import games as service
@@ -411,6 +415,95 @@ def test_statistics_come_from_completed_matches(local_client):
         {"difficulty": "hard", "played": 2, "wins": 0, "losses": 1, "draws": 1}]
     assert stats["favourite_companion"] == "aarav"
     assert unknown.status_code == 404
+
+
+# --- Deleting matches --------------------------------------------------------------
+
+def stored_rows(client, match_id):
+    """(matches, seats, moves) in the database for a match."""
+    async def count():
+        async with session.SessionLocal() as db:
+            return [await db.scalar(select(func.count()).select_from(table).where(column == match_id))
+                    for table, column in ((GameMatch, GameMatch.id), (GameParticipant, GameParticipant.match_id),
+                                          (GameMove, GameMove.match_id))]
+    return client.portal.call(count)
+
+
+def test_deleting_a_match_removes_it_from_history_and_the_record(local_client):
+    with local_client() as client:
+        gone, kept = win(client), loss(client, "maa")
+        before = stored_rows(client, gone["id"])
+        deleted = client.delete(f"/games/matches/{gone['id']}")
+        again = client.delete(f"/games/matches/{gone['id']}")
+        read = client.get(f"/games/matches/{gone['id']}")
+        recent = client.get("/games/matches?view=recent").json()["items"]
+        stats = client.get("/games/stats").json()
+        after, others = stored_rows(client, gone["id"]), stored_rows(client, kept["id"])
+    assert before == [1, 2, 5] and after == [0, 0, 0]
+    assert (deleted.status_code, deleted.json()) == (200, {"ok": True})
+    assert again.status_code == read.status_code == 404
+    assert [item["id"] for item in recent] == [kept["id"]] and others[0] == 1 and others[1] == 2
+    assert (stats["completed"], stats["wins"], stats["losses"], stats["favourite_companion"]) == (1, 0, 1, "maa")
+
+
+@pytest.mark.parametrize("status", ["active", "pause", "abandon"])
+def test_unfinished_and_abandoned_matches_can_be_deleted(local_client, status):
+    with local_client() as client:
+        match = create(client)
+        if status != "active":
+            client.post(f"/games/matches/{match['id']}/{status}")
+        assert client.delete(f"/games/matches/{match['id']}").status_code == 200
+        lists = [client.get(f"/games/matches?view={view}").json()["items"] for view in ("saved", "recent")]
+        stats = client.get("/games/stats").json()
+        blocked = move(client, match, 4)
+    assert lists == [[], []] and (stats["in_progress"], stats["abandoned"]) == (0, 0)
+    assert blocked.status_code == 404
+
+
+def test_only_the_owner_can_delete_a_match(local_client):
+    with local_client("owner") as client:
+        match = create(client)
+        foreign = client.delete(f"/games/matches/{match['id']}", headers={"Origin": "https://elsewhere.example"})
+    with local_client("intruder") as client:
+        intruder = client.delete(f"/games/matches/{match['id']}")
+    with local_client(user_id=None) as client:
+        signed_out = client.delete(f"/games/matches/{match['id']}")
+    with local_client("owner") as client:
+        assert stored_rows(client, match["id"]) == [1, 2, 0]
+    assert (foreign.status_code, intruder.status_code, signed_out.status_code) == (403, 404, 401)
+
+
+def test_a_move_saved_during_a_delete_leaves_nothing_behind(local_client, monkeypatch):
+    loaded, removed = threading.Event(), threading.Event()
+    original = repository.moves
+
+    async def hold(db, match_id):
+        rows = await original(db, match_id)
+        loaded.set()
+        await asyncio.to_thread(removed.wait, 5)
+        return rows
+
+    with local_client() as client, ThreadPoolExecutor(1) as pool:
+        match = create(client)
+        monkeypatch.setattr(repository, "moves", hold)
+        late = pool.submit(move, client, match, 4)
+        assert loaded.wait(5)
+        deleted = client.delete(f"/games/matches/{match['id']}")
+        removed.set()
+        assert (deleted.status_code, late.result().status_code) == (200, 404)
+        assert stored_rows(client, match["id"]) == [0, 0, 0]
+
+
+def test_paging_continues_after_a_listed_match_is_deleted(local_client):
+    with local_client() as client:
+        ids = [create(client)["id"] for _ in range(5)][::-1]
+        first = client.get("/games/matches?view=saved&limit=2").json()
+        assert [item["id"] for item in first["items"]] == ids[:2]
+        # The last match on the page is the one the cursor points at.
+        assert client.delete(f"/games/matches/{ids[1]}").status_code == 200
+        second = client.get(f"/games/matches?view=saved&limit=2&cursor={first['next_cursor']}").json()
+        third = client.get(f"/games/matches?view=saved&limit=2&cursor={second['next_cursor']}").json()
+    assert [item["id"] for item in second["items"] + third["items"]] == ids[2:] and third["next_cursor"] is None
 
 
 # --- Reactions and model use --------------------------------------------------------

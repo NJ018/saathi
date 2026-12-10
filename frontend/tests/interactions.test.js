@@ -1109,7 +1109,7 @@ test('Home routes its feature previews and active voice-note card through the ex
   assert.equal(window.location.pathname, '/my-diary');
   assert.ok(screen.getByRole('heading', { name: 'My Diary' }));
   visit('Home');
-  fireEvent.click(screen.getByRole('link', { name: 'See the Ludo preview' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Play Ludo' }));
   assert.equal(window.location.pathname, '/play-together');
   assert.ok(screen.getByRole('heading', { name: 'Ludo with companions' }));
   visit('Home');
@@ -1197,7 +1197,7 @@ test('Play Together lists all nine illustrated games, labels previews and shows 
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), name !== 'Tic-Tac-Toe');
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Tic-Tac-Toe'].includes(name));
   }
   assert.ok(catalogue.getByText('2 or 4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
@@ -1208,39 +1208,11 @@ test('Play Together lists all nine illustrated games, labels previews and shows 
     assert.ok(await section.findByText(empty));
     assert.equal(section.queryByText('Sample data', { exact: true }), null);
   }
-  const record = within(screen.getByRole('region', { name: 'Your Tic-Tac-Toe record' }));
-  assert.ok(record.getByText(/No finished matches yet/));
-  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats']);
+  for (const name of ['Your Ludo record', 'Your Tic-Tac-Toe record']) {
+    assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished matches yet/));
+  }
+  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
-  assert.equal(requests.length, 0);
-});
-
-test('featured Ludo requires exactly the selected number of eligible companions and previews the real lineup', async () => {
-  window.history.replaceState(null, '', '/play-together');
-  render(React.createElement(App));
-  fireEvent.click(await screen.findByRole('button', { name: 'Play Now' }));
-  const setup = within(await screen.findByRole('dialog', { name: 'Set up Ludo' }));
-  await setup.findByRole('radio', { name: 'Aarav' });
-  assert.equal(setup.getByRole('button', { name: 'Preview match' }).disabled, true);
-  fireEvent.click(setup.getByRole('radio', { name: '4 players' }));
-  for (const name of ['Aarav', 'Meera', 'Maa']) fireEvent.click(setup.getByRole('checkbox', { name }));
-  assert.ok(setup.getByText('3 of 3 companions selected'));
-  assert.equal(setup.getByRole('checkbox', { name: 'Kabir' }).disabled, true);
-  assert.equal(setup.getByRole('button', { name: 'Preview match' }).disabled, false);
-  fireEvent.click(setup.getByRole('button', { name: 'Preview match' }));
-  assert.ok(screen.getByText('Match preview', { exact: true }));
-  const lineup = within(screen.getByRole('region', { name: 'At your table' }));
-  assert.deepEqual(lineup.getAllByRole('listitem').map(item => item.querySelector('strong').textContent), ['Dev', 'Aarav', 'Meera', 'Maa']);
-  fireEvent.click(screen.getByRole('button', { name: 'Change setup' }));
-  const edit = within(screen.getByRole('dialog', { name: 'Set up Ludo' }));
-  fireEvent.click(edit.getByRole('radio', { name: '2 players' }));
-  assert.equal(edit.getByRole('radio', { name: 'Aarav' }).checked, true);
-  assert.equal(edit.getByRole('radio', { name: 'Meera' }).checked, false);
-  fireEvent.click(edit.getByRole('radio', { name: 'Meera' }));
-  fireEvent.click(edit.getByRole('button', { name: 'Preview match' }));
-  assert.deepEqual(within(screen.getByRole('region', { name: 'At your table' })).getAllByRole('listitem').map(item => item.querySelector('strong').textContent), ['Dev', 'Meera']);
-  fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
-  assert.ok(screen.getByRole('heading', { name: 'All games' }));
   assert.equal(requests.length, 0);
 });
 
@@ -1253,47 +1225,6 @@ test('the Carrom preview offers singles and doubles without a three-player mode'
   assert.equal(setup.getByRole('radio', { name: '4 players' }).checked, true);
   assert.equal(setup.queryByRole('radio', { name: '3 players' }), null);
   assert.equal(setup.getByRole('button', { name: 'Preview match' }).disabled, true);
-});
-
-test('Ludo previews rolls, moves, companion reactions, pause, sound and a sample result', async () => {
-  window.history.replaceState(null, '', '/play-together?companion=aarav');
-  render(React.createElement(App));
-  await screen.findByText('Game ideas with', { exact: false });
-  fireEvent.click(screen.getByRole('button', { name: 'Play Now' }));
-  const setup = within(await screen.findByRole('dialog', { name: 'Set up Ludo' }));
-  assert.equal(setup.getByRole('radio', { name: 'Aarav' }).checked, true);
-  fireEvent.click(setup.getByRole('button', { name: 'Preview match' }));
-  const board = within(screen.getByRole('group', { name: '15 by 15 Ludo board' }));
-  assert.ok(screen.getByText('Match preview'));
-  assert.ok(screen.getByText('Ready to roll'));
-  assert.ok(screen.getByRole('region', { name: 'At your table' }).querySelector('.table-seat[aria-current]').textContent.includes('Dev'));
-  fireEvent.click(screen.getByRole('button', { name: 'Pause', exact: true }));
-  const paused = within(screen.getByRole('dialog', { name: 'Preview paused' }));
-  fireEvent.click(paused.getByRole('button', { name: 'Resume preview' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Roll preview' }));
-  assert.ok(screen.getByText('Rolling the dice…'));
-  assert.ok(await screen.findByText('Sample roll: 3'));
-  assert.equal(board.getByRole('button', { name: "Move Dev's red token" }).disabled, false);
-  fireEvent.click(board.getByRole('button', { name: "Move Dev's red token" }));
-  assert.ok(screen.getByText('Aarav’s turn'));
-  assert.ok(board.queryByRole('button', { name: "Move Dev's red token" }) === null);
-  fireEvent.click(screen.getByRole('button', { name: 'Nice move' }));
-  const log = within(screen.getByRole('log', { name: 'Companion commentary' }));
-  assert.ok(log.getByText('👏 Nice move'));
-  assert.ok(log.getByText('I’ll take the applause. That piece needed a little encouragement.'));
-  fireEvent.click(screen.getByRole('button', { name: 'Sound and voice settings' }));
-  const settings = within(screen.getByRole('dialog', { name: 'Sound and voice' }));
-  assert.equal(settings.getByRole('switch', { name: /Game sounds/ }).checked, false);
-  assert.equal(settings.getByRole('switch', { name: /Read companion commentary/ }).checked, false);
-  fireEvent.click(settings.getByRole('button', { name: 'Done', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Preview result' }));
-  const result = within(screen.getByRole('dialog', { name: 'Game result preview' }));
-  assert.ok(result.getByText('Sample winner'));
-  assert.ok(result.getByText('Aarav'));
-  fireEvent.click(result.getByRole('button', { name: 'Restart preview' }));
-  assert.ok(screen.getByText('Ready to roll'));
-  assert.equal(log.queryByText('👏 Nice move'), null);
-  assert.equal(requests.length, 0);
 });
 
 async function startTicTacToe({ level = 'Beginner', first = 'You first', companion } = {}) {
@@ -1440,6 +1371,93 @@ test('saved matches resume from the library', async () => {
   assert.ok(screen.getByText('Hard', { selector: '.game-tag' }));
 });
 
+// Finished Tic-Tac-Toe matches, newest last.
+function finishedMatches(count, outcome = 'win') {
+  return Array.from({ length: count }, () => Object.assign(games.create({ companion: 'aarav', difficulty: 'easy', first: 'human' }),
+    { status: 'completed', outcome }));
+}
+
+async function openLibrary(section) {
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  return within(await screen.findByRole('region', { name: section }));
+}
+
+test('match history loads page by page and stays open after visiting a match', async () => {
+  finishedMatches(12);
+  games.create({ companion: 'meera', difficulty: 'hard', first: 'human' });
+  const recent = await openLibrary('Recently played');
+  const rows = () => recent.queryAllByRole('button', { name: /^Open Tic-Tac-Toe/ });
+  const more = () => recent.queryByRole('button', { name: 'Show more recently played' });
+  await waitFor(() => assert.equal(rows().length, 5));
+  assert.ok(!screen.queryByRole('button', { name: 'Show more saved matches' }));
+  fireEvent.click(more());
+  await waitFor(() => assert.equal(rows().length, 10));
+  assert.ok(document.activeElement === rows()[5]);
+
+  games.state.failures.push({ path: '/matches', status: 503 });
+  fireEvent.click(more());
+  assert.ok(await recent.findByText('Couldn’t load more matches. Try again.'));
+  assert.equal(rows().length, 10);
+  fireEvent.click(more());
+  await waitFor(() => assert.equal(rows().length, 12));
+  assert.ok(!more());
+  assert.ok(!recent.queryByRole('alert'));
+  assert.ok(document.activeElement === rows()[10]);
+
+  fireEvent.click(rows()[11]);
+  await screen.findByRole('group', { name: 'Tic-Tac-Toe board, 3 by 3' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
+  const again = within(await screen.findByRole('region', { name: 'Recently played' }));
+  await waitFor(() => assert.equal(again.getAllByRole('button', { name: /^Open Tic-Tac-Toe/ }).length, 12));
+});
+
+test('deleting a match asks first, then takes it out of the list and the record', async () => {
+  finishedMatches(1, 'loss');
+  finishedMatches(1, 'win');
+  const recent = await openLibrary('Recently played');
+  const record = within(screen.getByRole('region', { name: 'Your Tic-Tac-Toe record' }));
+  await waitFor(() => assert.equal(record.getByText('Played').nextSibling.textContent, '2'));
+  const remove = () => recent.getAllByRole('button', { name: 'Delete Tic-Tac-Toe with Aarav' })[1];
+  const deletes = () => games.state.calls.filter(call => call.method === 'DELETE');
+
+  fireEvent.click(remove());
+  let dialog = within(screen.getByRole('dialog', { name: 'Delete this match?' }));
+  assert.ok(dialog.getByText(/Aarav won · Easy/));
+  assert.ok(dialog.getByText(/no longer counts in your record. This can’t be undone\./));
+  fireEvent.click(dialog.getByRole('button', { name: 'Keep it' }));
+  assert.equal(screen.queryByRole('dialog'), null);
+  assert.ok(document.activeElement === remove());
+  assert.equal(deletes().length, 0);
+
+  games.state.failures.push({ path: '/match-1', status: 503 });
+  fireEvent.click(remove());
+  dialog = within(screen.getByRole('dialog', { name: 'Delete this match?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete match' }));
+  assert.ok(await dialog.findByText('Saathi couldn’t delete this match just now. Try again.'));
+  assert.equal(recent.getAllByRole('listitem').length, 2);
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete match' }));
+  await waitFor(() => assert.equal(recent.getAllByRole('listitem').length, 1));
+  assert.equal(screen.queryByRole('dialog'), null);
+  assert.ok(screen.getByText('Match deleted.'));
+  assert.ok(document.activeElement === recent.getByRole('heading', { name: 'Recently played' }));
+  await waitFor(() => assert.equal(record.getByText('Lost').nextSibling.textContent, '0'));
+  assert.equal(record.getByText('Win rate').nextSibling.textContent, '100%');
+  assert.deepEqual(deletes().map(call => [call.path, call.account]), Array(2).fill(['/matches/match-1', testAccount.id]));
+});
+
+test('deleting a match that is already gone clears it from the list', async () => {
+  games.create({ companion: 'meera', difficulty: 'hard', first: 'human' });
+  const saved = await openLibrary('Saved matches');
+  fireEvent.click(await saved.findByRole('button', { name: 'Delete Tic-Tac-Toe with Meera' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Delete this match?' }));
+  assert.ok(dialog.getByText(/You won’t be able to resume it\./));
+  games.state.matches.clear();
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete match' }));
+  assert.ok(await saved.findByText('Matches you pause or leave unfinished appear here.'));
+  assert.equal(screen.queryByRole('dialog'), null);
+});
+
 test('a failed move is retried with the same action, and a stale board is replaced by the latest one', async () => {
   systemReduceMotion = true;
   window.history.replaceState(null, '', '/play-together');
@@ -1560,6 +1578,405 @@ test('starting a match that fails keeps the setup open and retries with the same
   assert.equal(creates.length, 2);
   assert.equal(creates[0].body.request_id, creates[1].body.request_id);
   assert.equal(creates[1].body.difficulty, 'medium');
+});
+
+// --- Ludo ---
+
+const yardRow = () => Array(4).fill(-1);
+const ludoPage = () => document.querySelector('.ludo-page');
+const boardGroup = () => screen.getByRole('group', { name: 'Ludo board' });
+const diceStatus = () => document.querySelector('.game-dice-status')?.textContent;
+const tokenAt = name => document.querySelector(`[data-token="${name}"]`);
+const matchButton = name => within(screen.getByRole('group', { name: 'Match controls' })).getByRole('button', { name });
+
+async function openLudoSetup() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Play Ludo' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Ludo' }));
+  await setup.findByRole('radio', { name: 'Medium' });
+  return setup;
+}
+
+async function openLudo(match) {
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  const view = render(React.createElement(App));
+  await screen.findByRole('group', { name: 'Ludo board' });
+  return view;
+}
+
+function ludoMatch(fields = {}, opponents = [{ companion: 'aarav' }]) {
+  const match = games.createLudo({ opponents, difficulty: 'medium', colour: 'red', first: 'human' });
+  Object.assign(match.table, fields);
+  return match;
+}
+
+test('featured Ludo needs exactly the chosen number of eligible companions and starts a saved table', async () => {
+  systemReduceMotion = true;
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play Now' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Ludo' }));
+  await setup.findByRole('radio', { name: 'Aarav' });
+  await setup.findByRole('radio', { name: 'Medium' });
+  const start = () => setup.getByRole('button', { name: /Start match/ });
+  assert.equal(start().disabled, true);
+  assert.equal(setup.queryByRole('switch', { name: /Set a level for each companion/ }), null);
+  fireEvent.click(setup.getByRole('radio', { name: '4 players' }));
+  for (const name of ['Aarav', 'Meera', 'Maa']) fireEvent.click(setup.getByRole('checkbox', { name }));
+  assert.ok(setup.getByText('3 of 3 companions selected'));
+  assert.equal(setup.getByRole('checkbox', { name: 'Kabir' }).disabled, true);
+  fireEvent.click(setup.getByRole('radio', { name: '3 players' }));
+  assert.ok(setup.getByText('2 of 2 companions selected'));
+  assert.equal(setup.getByRole('checkbox', { name: 'Maa' }).checked, false);
+  fireEvent.click(setup.getByRole('radio', { name: 'Easy' }));
+  fireEvent.click(setup.getByRole('radio', { name: 'Green' }));
+  fireEvent.click(setup.getByRole('switch', { name: /Set a level for each companion/ }));
+  fireEvent.change(setup.getByRole('combobox', { name: 'Meera’s level' }), { target: { value: 'hard' } });
+  fireEvent.click(start());
+
+  await screen.findByRole('group', { name: 'Ludo board' });
+  const [create] = games.state.calls.filter(call => call.method === 'POST');
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'ludo', difficulty: 'easy', colour: 'green', first: 'human',
+    opponents: [{ companion: 'aarav', difficulty: 'easy' }, { companion: 'meera', difficulty: 'hard' }], request_id: undefined });
+  assert.equal(window.location.search, '?match=match-1');
+  assert.ok(screen.getByText('Mixed', { selector: '.game-tag' }));
+  const seats = [...document.querySelectorAll('.table-seat:not(.table-seat-empty)')].map(seat => seat.textContent);
+  assert.equal(seats.length, 3);
+  assert.ok(seats.some(text => /Dev.*green · You.*0 of 4 home/.test(text)));
+  assert.ok(seats.some(text => /Meera.*yellow.*0 of 4 home · Hard/.test(text)));
+  assert.equal(document.querySelector('.ludo-yard-empty').classList.contains('ludo-red'), true);
+  assert.equal(document.querySelectorAll('.ludo-token').length, 12);
+  assert.equal(requests.length, 0);
+});
+
+test('a two-player table sends one companion at the match’s own level', async () => {
+  systemReduceMotion = true;
+  window.history.replaceState(null, '', '/play-together?companion=aarav');
+  render(React.createElement(App));
+  const setup = await openLudoSetup();
+  assert.equal(setup.getByRole('radio', { name: 'Aarav' }).checked, true);
+  games.state.failures.push('network');
+  fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
+  assert.ok(await setup.findByText('Couldn’t reach Saathi. Check your connection and try again.'));
+  fireEvent.click(setup.getByRole('button', { name: /Try again/ }));
+  await screen.findByRole('group', { name: 'Ludo board' });
+  const [failed, created] = games.state.calls.filter(call => call.method === 'POST' && call.path === '/matches');
+  assert.deepEqual(created.body.opponents, [{ companion: 'aarav' }]);
+  assert.equal(created.body.request_id, failed.body.request_id);
+  assert.deepEqual(games.state.matches.get('match-1').table.colours, ['red', 'blue']);
+});
+
+test('rolling, choosing a token and companions’ turns follow the server', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch());
+  assert.equal(diceStatus(), 'Your turn');
+  assert.ok(ludoPage().querySelector('.table-seat[aria-current]').textContent.includes('Dev'));
+  assert.equal(within(boardGroup()).queryAllByRole('button').length, 0, 'no token can move before a roll');
+
+  games.state.dice = [6, 3, 4];
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  await waitFor(() => assert.equal(diceStatus(), 'You rolled a 6'));
+  assert.equal(document.querySelector('.game-die').dataset.face, '6');
+  assert.equal(within(boardGroup()).getAllByRole('button').length, 4);
+  // Four tokens in the yard are one choice in the list, and any of them can be tapped on the board.
+  const choices = within(screen.getByRole('group', { name: 'Tokens you can move' }));
+  assert.deepEqual(choices.getAllByRole('button').map(button => button.getAttribute('aria-label')), ['Token 1, comes out of the yard']);
+  assert.ok(document.querySelector('.ludo-destination.ludo-red'));
+  assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
+  fireEvent.click(within(boardGroup()).getByRole('button', { name: 'Move token 3, comes out of the yard' }));
+  await waitFor(() => assert.equal(diceStatus(), 'Roll again'));
+  assert.equal(tokenAt('red:2').disabled, true);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  await waitFor(() => assert.equal(diceStatus(), 'You rolled a 3'));
+  fireEvent.click(screen.getByRole('button', { name: 'Token 3, lands 53 from home' }));
+  // Aarav rolls a 4 and has nothing to move, so the turn comes straight back.
+  await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  const log = [...document.querySelectorAll('.game-log li')].map(line => line.textContent);
+  assert.deepEqual(log, ['You rolled a 6', 'You brought a token out and roll again', 'You rolled a 3', 'You moved 3', 'Aarav rolled a 4 and couldn’t move']);
+  assert.deepEqual(games.state.matches.get('match-1').table.tokens[0], [-1, -1, 3, -1]);
+
+  const bodies = gameCalls('/moves').map(call => call.body);
+  assert.deepEqual(bodies.map(body => body.action), [{ type: 'roll' }, { type: 'move', token: 2 }, { type: 'roll' }, { type: 'move', token: 2 }]);
+  for (const body of bodies) assert.deepEqual(Object.keys(body).sort(), ['action', 'action_id', 'version']);
+  assert.equal(new Set(bodies.map(body => body.action_id)).size, 4);
+  assert.deepEqual(gameCalls('/companion-move').map(call => Object.keys(call.body)), [['version']]);
+  assert.equal(requests.length, 0);
+});
+
+test('the die rolls only until the server answers, controls wait, and tokens walk to where they landed', async () => {
+  await openLudo(ludoMatch({ tokens: [[2, -1, -1, -1], yardRow()] }));
+  let release;
+  games.state.hold = { path: '/moves', promise: new Promise(resolve => { release = resolve; }) };
+  games.state.dice = [4];
+  const rollButton = screen.getByRole('button', { name: 'Roll dice' });
+  fireEvent.click(rollButton);
+  fireEvent.click(rollButton);
+  await waitFor(() => assert.equal(diceStatus(), 'Rolling the dice…'));
+  assert.ok(document.querySelector('.game-die-rolling'));
+  assert.equal(rollButton.disabled, true);
+  assert.equal(matchButton('Pause').disabled, true);
+  games.state.hold = null;
+  release();
+  await screen.findByRole('button', { name: 'Token 1, lands 50 from home' }, { timeout: 3000 });
+  assert.equal(diceStatus(), 'You rolled a 4');
+  assert.equal(document.querySelector('.game-die-rolling'), null);
+  assert.equal(gameCalls('/moves').length, 1, 'a double click rolls once');
+
+  const start = tokenAt('red:0').style.left;
+  fireEvent.click(tokenAt('red:0'));
+  const places = new Set();
+  await waitFor(() => {
+    places.add(tokenAt('red:0').style.cssText);
+    assert.equal(diceStatus(), 'You moved 4');
+  }, { timeout: 3000, interval: 20 });
+  assert.ok(places.size >= 3, `the token walks square by square, saw ${places.size}`);
+  assert.notEqual(tokenAt('red:0').style.left, start);
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 4000 });
+});
+
+test('a table whose earlier steps aren’t on record still animates', async () => {
+  await openLudo(ludoMatch({ tokens: [[2, -1, -1, -1], yardRow()], phase: 'move', dice: 4 }));
+  fireEvent.click(tokenAt('red:0'));
+  await waitFor(() => assert.ok(document.querySelector('.ludo-token-hopping')), { interval: 10 });
+  assert.equal(diceStatus(), 'Your turn');
+  await waitFor(() => assert.equal(diceStatus(), 'You moved 4'), { timeout: 3000 });
+});
+
+test('skipping the animation settles on the server’s position straight away', async () => {
+  games.state.dice = [2, 6, 5];
+  await openLudo(ludoMatch());
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip animation' }));
+  await waitFor(() => assert.match(diceStatus(), /Aarav is rolling…|Aarav rolled/));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip animation' }));
+  assert.equal(diceStatus(), 'Your turn');
+  // Aarav's six, token out and five were all committed by one request.
+  assert.deepEqual(games.state.matches.get('match-1').table.tokens[1], [5, -1, -1, -1]);
+  assert.equal(tokenAt('blue:0').style.cssText.includes('left'), true);
+  assert.equal(gameCalls('/companion-move').length, 1);
+});
+
+test('a capture sends the token back, reacts once and earns another roll', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [3];
+  games.state.ludoReactions = [{}, { event: 'ludo_captured', speaker: 'aarav' }];
+  await openLudo(ludoMatch({ tokens: [[1, -1, -1, -1], [30, -1, -1, -1]] }));
+  const home = tokenAt('blue:1').style.cssText;
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Token 1, captures a token' }));
+  await waitFor(() => assert.equal(diceStatus(), 'Roll again'));
+  assert.ok(screen.getByText('You moved 3, captured Aarav’s token and roll again'));
+  assert.notEqual(tokenAt('blue:0').style.cssText, home, 'each yard token has its own place');
+  const log = within(screen.getByRole('log', { name: 'Table talk with Aarav' }));
+  assert.equal((await log.findAllByText('aarav: ludo_captured')).length, 1);
+  assert.equal(gameCalls('/chat').length, 0);
+});
+
+test('a finished match shows every place, counts once in the record and can be replayed', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [1];
+  await openLudo(ludoMatch({ tokens: [[56, 56, 56, 55], [10, -1, -1, -1]], stats: [{ rolls: 40, sixes: 1, captures: 2, lost: 0 }, { rolls: 39, sixes: 7, captures: 0, lost: 2 }] }));
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Token 4, gets home' }));
+  assert.ok(await screen.findByRole('heading', { name: 'You won!' }));
+  const places = within(screen.getByRole('list', { name: 'Final places' })).getAllByRole('listitem').map(item => item.textContent);
+  assert.deepEqual(places, ['1stDev (you)1 six · 2 captured · 0 lost', '2ndAarav7 sixes · 0 captured · 2 lost']);
+  assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
+  assert.equal(screen.queryByRole('button', { name: 'Pause' }), null);
+  assert.equal(gameCalls('/companion-move').length, 0);
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
+  const record = within(await screen.findByRole('region', { name: 'Your Ludo record' }));
+  await waitFor(() => assert.equal(record.getByText('Won').nextSibling.textContent, '1'));
+  assert.equal(record.queryByText('Drawn'), null);
+  assert.ok(within(screen.getByRole('region', { name: 'Your Tic-Tac-Toe record' })).getByText(/No finished matches yet/));
+  const recent = within(screen.getByRole('region', { name: 'Recently played' }));
+  fireEvent.click(recent.getByRole('button', { name: 'Open Ludo with Aarav, You won' }));
+  await screen.findByRole('heading', { name: 'You won!' });
+  fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+  await waitFor(() => assert.equal(window.location.search, '?match=match-2'));
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  assert.equal(gameCalls('/match-2/companion-move').length, 1, 'the companion opens the rematch');
+});
+
+test('a losing place is shown with who came first', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ tokens: [[56, 56, 56, 55], Array(4).fill(56), [56, 56, 56, 50], [4, -1, -1, -1]], ranking: [1] },
+    [{ companion: 'aarav' }, { companion: 'meera' }, { companion: 'maa' }]);
+  games.state.dice = [1, 6];
+  await openLudo(match);
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Token 4, gets home' }));
+  assert.ok(await screen.findByRole('heading', { name: 'You came 2nd' }));
+  const places = within(screen.getByRole('list', { name: 'Final places' })).getAllByRole('listitem').map(item => item.querySelector('strong').textContent);
+  assert.deepEqual(places, ['Aarav', 'Dev (you)', 'Meera', 'Maa']);
+});
+
+test('after finishing, the user can watch or skip to the result, a bounded request at a time', async () => {
+  games.state.companionSteps = 3;
+  const match = ludoMatch({ tokens: [[56, 56, 56, 55], [56, 56, 56, 40], [56, 56, 56, 20]] }, [{ companion: 'aarav' }, { companion: 'maa' }]);
+  games.state.dice = [1];
+  await openLudo(match);
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Token 4, gets home' }, { timeout: 3000 }));
+  const skip = await screen.findByRole('button', { name: 'Skip to the result' });
+  assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
+  fireEvent.click(skip);
+  assert.ok(await screen.findByRole('heading', { name: 'You won!' }, { timeout: 8000 }));
+  assert.equal(match.table.ranking[0], 0);
+  const versions = gameCalls('/companion-move').map(call => call.body.version);
+  assert.ok(versions.length > 3);
+  assert.equal(new Set(versions).size, versions.length, 'each version is asked for once');
+});
+
+test('a refresh after a committed roll shows that roll, and an interrupted companion turn carries on', async () => {
+  systemReduceMotion = true;
+  const waiting = ludoMatch({ phase: 'move', dice: 5, tokens: [[4, 20, -1, -1], yardRow()] });
+  const { unmount } = await openLudo(waiting);
+  assert.equal(diceStatus(), 'You rolled a 5');
+  assert.equal(document.querySelector('.game-die').dataset.face, '5');
+  assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
+  assert.deepEqual(within(screen.getByRole('group', { name: 'Tokens you can move' })).getAllByRole('button').map(button => button.textContent),
+    ['Token 1lands 47 from home', 'Token 2lands 31 from home']);
+  assert.equal(gameCalls('/moves').length, 0);
+  unmount();
+
+  const halfway = ludoMatch({ turn: 1, phase: 'move', dice: 6 });
+  games.state.dice = [2];
+  await openLudo(halfway);
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  assert.deepEqual(gameCalls('/companion-move').map(call => call.path), [`/matches/${halfway.id}/companion-move`]);
+  assert.deepEqual(halfway.table.tokens[1], [2, -1, -1, -1]);
+});
+
+test('a companion opens a Ludo match and a rematch under StrictMode, asking once each', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ turn: 1 });
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  render(React.createElement(React.StrictMode, null, React.createElement(App)));
+  await screen.findByRole('group', { name: 'Ludo board' });
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  fireEvent.click(matchButton('Restart'));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Start over?' })).getByRole('button', { name: 'Start over' }));
+  await waitFor(() => assert.equal(window.location.search, '?match=match-2'));
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  assert.deepEqual(gameCalls('/companion-move').map(call => call.path), ['/matches/match-1/companion-move', '/matches/match-2/companion-move']);
+  assert.equal(games.state.matches.get('match-1').status, 'abandoned');
+});
+
+test('a failed roll is retried with the same action, and a stale table is replaced by the latest one', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ tokens: [[4, -1, -1, -1], yardRow()] });
+  await openLudo(match);
+  games.state.dice = [3, 1];
+  games.state.failures.push('network');
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  const alert = within(await screen.findByRole('alert'));
+  assert.ok(alert.getByText('Couldn’t reach Saathi. Check your connection and try again.'));
+  assert.equal(diceStatus(), 'Your turn');
+  fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => assert.equal(diceStatus(), 'You rolled a 3'));
+  const [failed, retried] = gameCalls('/moves');
+  assert.equal(failed.body.action_id, retried.body.action_id);
+  assert.equal(screen.queryByRole('alert'), null);
+
+  // Another tab moves this token and plays on.
+  Object.assign(match.table, { tokens: [[7, -1, -1, -1], [0, -1, -1, -1]], phase: 'roll', dice: null });
+  match.version += 2;
+  fireEvent.click(screen.getByRole('button', { name: 'Token 1, lands 49 from home' }));
+  assert.ok(await screen.findByText('This match changed in another tab or window. Here’s the latest board.'));
+  assert.equal(diceStatus(), 'Your turn');
+  assert.deepEqual(match.table.tokens[0], [7, -1, -1, -1], 'the stale move was not applied');
+});
+
+test('a companion turn that fails waits for Try again', async () => {
+  systemReduceMotion = true;
+  games.state.failures.push({ path: '/companion-move', status: 503 });
+  await openLudo(ludoMatch({ turn: 1 }));
+  const alert = within(await screen.findByRole('alert'));
+  assert.equal(diceStatus(), 'Aarav’s turn');
+  assert.equal(gameCalls('/companion-move').length, 1);
+  fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  assert.equal(gameCalls('/companion-move').length, 2);
+});
+
+test('Ludo pauses with the die kept, stops companions, and ends without a result', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ phase: 'move', dice: 2, tokens: [[4, 9, -1, -1], yardRow()] });
+  const { unmount } = await openLudo(match);
+  fireEvent.click(matchButton('Pause'));
+  await waitFor(() => assert.equal(diceStatus(), 'Paused'));
+  assert.equal(within(boardGroup()).queryAllByRole('button').length, 0);
+  fireEvent.click(matchButton('Resume'));
+  await waitFor(() => assert.equal(diceStatus(), 'You rolled a 2'));
+  assert.ok(screen.getByRole('button', { name: 'Token 2, lands 45 from home' }));
+  unmount();
+
+  match.table.turn = 1;
+  match.status = 'paused';
+  await openLudo(match);
+  assert.equal(gameCalls('/companion-move').length, 0, 'a paused table plays nothing');
+  fireEvent.click(matchButton('End match'));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'End this match?' })).getByRole('button', { name: 'Keep playing' }));
+  assert.equal(gameCalls('/abandon').length, 0);
+  fireEvent.click(matchButton('End match'));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'End this match?' })).getByRole('button', { name: 'End match' }));
+  assert.ok(await screen.findByText('Match ended early'));
+  assert.equal(gameCalls('/companion-move').length, 0);
+});
+
+test('a saved Ludo table resumes from the library with everyone’s names', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({}, [{ companion: 'aarav' }, { companion: 'maa' }]);
+  match.status = 'paused';
+  games.create({ companion: 'meera', difficulty: 'hard', first: 'human' });
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  const saved = within(await screen.findByRole('region', { name: 'Saved matches' }));
+  assert.ok(await saved.findByRole('button', { name: 'Resume Tic-Tac-Toe with Meera, In progress' }));
+  fireEvent.click(saved.getByRole('button', { name: 'Resume Ludo with Aarav and Maa, Paused' }));
+  await screen.findByRole('group', { name: 'Ludo board' });
+  assert.equal(window.location.search, '?match=match-1');
+  assert.ok(screen.getByText(/With Aarav and Maa\./));
+});
+
+test('table talk at a full table goes to one companion, with only that companion’s side of the talk', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [2];
+  games.state.ludoReactions = [{}, { event: 'ludo_six', speaker: 'maa' }];
+  await openLudo(ludoMatch({}, [{ companion: 'aarav' }, { companion: 'maa' }]));
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  const talk = within(screen.getByRole('region', { name: 'Table talk' }));
+  const reaction = await talk.findByText('maa: ludo_six');
+  assert.ok(within(reaction.closest('.game-table-message')).getByText('Maa'));
+  assert.equal(talk.getByRole('radio', { name: 'Aarav' }).checked, true);
+  fireEvent.click(talk.getByRole('radio', { name: 'Maa' }));
+  games.state.chatReplies.push('Keep going, beta.');
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message Maa' }), { target: { value: 'Nice six!' } });
+  fireEvent.click(talk.getByRole('button', { name: 'Send' }));
+  assert.ok(await talk.findByText('Keep going, beta.'));
+  assert.ok(talk.getByText('You to Maa'));
+  fireEvent.click(talk.getByRole('radio', { name: 'Aarav' }));
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Worried yet?' } });
+  fireEvent.click(talk.getByRole('button', { name: 'Send' }));
+  await talk.findByText('Good luck with your next move!');
+  const [toMaa, toAarav] = gameCalls('/chat').map(call => call.body);
+  assert.deepEqual([toMaa.companion, toMaa.message, toMaa.history.map(item => item.text)], ['maa', 'Nice six!', ['maa: ludo_six']]);
+  assert.deepEqual([toAarav.companion, toAarav.history.map(item => item.text)], ['aarav', ['aarav: match_started']]);
+  assert.equal(requests.length, 0);
+});
+
+test('sound settings start off and belong to the table', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch());
+  fireEvent.click(screen.getByRole('button', { name: 'Sound and voice settings' }));
+  const settings = within(screen.getByRole('dialog', { name: 'Sound and voice' }));
+  assert.equal(settings.getByRole('switch', { name: /Game sounds/ }).checked, false);
+  assert.equal(settings.getByRole('switch', { name: /Read companion reactions/ }).checked, false);
+  fireEvent.click(settings.getByRole('button', { name: 'Done', exact: true }));
+  assert.equal(screen.queryByRole('dialog', { name: 'Sound and voice' }), null);
 });
 
 async function recordLoungeNote() {

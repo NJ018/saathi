@@ -23,6 +23,8 @@ export function TableSeats({ colours, players, active }) {
         <div className="table-seat-name">
           <strong>{player?.name ?? "Open seat"}</strong>
           <span><i/>{colour}{player?.key === "you" && " · You"}</span>
+          {player?.note && <small>{player.note}</small>}
+          {player?.whereabouts && <span className="sr-only">{player.whereabouts}</span>}
         </div>
         {hasTurn && <span className="table-turn-tag">{player.key === "you" ? "Your turn" : "On turn"}</span>}
       </li>;

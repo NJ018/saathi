@@ -2,19 +2,29 @@
 
 The engine (app.games) is the only source of rules and computer moves. This
 module owns ownership checks, persistence, versions, idempotency, companion
-reactions and statistics, and works with any engine whose matches have one human
-seat (0) and one companion seat (1).
+reactions and statistics. The user always has seat 0 and companions the seats
+after it: one in Tic-Tac-Toe, up to three in Ludo.
+
+Two shapes of turn. In Tic-Tac-Toe the user's move and the companion's reply are
+one request. In a stepwise game (Ludo) the user's roll and token move are
+separate requests, and companions advance through companion_move, at most
+COMPANION_STEPS stored steps at a time. Nothing runs between requests, so a
+closed browser or a restarted server only leaves the match waiting for the next
+request. Dice are rolled here, on the server, and saved with the step that used
+them.
 
 Integrity:
 - Every change goes through the ORM version column (GameMatch.version), so an
   update based on a stale read changes nothing and is reported as a conflict.
-- The user's move and the companion's reply are saved in one transaction.
+- Everything one request does (a move and its reply, or several companion steps)
+  is saved in one transaction.
 - A repeated action_id (a retried move) or request_id (a repeated create or
   restart) returns the stored result instead of applying it again; unique keys
   stop concurrent duplicates.
 - Statuses move only along TRANSITIONS. Completed and abandoned matches are final.
 """
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from random import Random
@@ -30,8 +40,9 @@ from app.core.logging import log_event
 from app.core.pagination import PageParams
 from app.db.models import GameMatch, GameMove, GameParticipant, User, utcnow
 from app.games import GAMES, reactions
-from app.games.base import GameEngine, IllegalMove, Played
-from app.games.personalities import personality
+from app.games.base import GameEngine, IllegalMove, Outcome, Played, TableEngine, is_stepwise
+from app.games.ludo import dice
+from app.games.personalities import style_for
 from app.personas.registry import CHARACTERS, Character
 from app.repositories import games as repository
 from app.schemas.common import Page
@@ -47,17 +58,29 @@ ACTIVE, PAUSED, COMPLETED, ABANDONED = "active", "paused", "completed", "abandon
 UNFINISHED, FINISHED = (ACTIVE, PAUSED), (COMPLETED, ABANDONED)
 TRANSITIONS = {ACTIVE: {PAUSED, COMPLETED, ABANDONED}, PAUSED: {ACTIVE, ABANDONED}, COMPLETED: set(), ABANDONED: set()}
 DEFAULT_LEVEL = "medium"
+MIXED = "mixed"             # stored difficulty when companions at one table differ
+COMPANION_STEPS = 24        # most steps (rolls and token moves) one companion_move request plays
 EVENT_NOTES = {
     "companion_block": "you just blocked a line the user was about to complete",
     "companion_threat": "you can complete a line on your next turn",
     "interesting_move": "the user just set up two ways to win",
     "human_block": "the user just blocked your line",
+    "ludo_captured": "the user just captured one of your tokens",
+    "ludo_capture_user": "you just captured one of the user's tokens",
+    "ludo_token_home": "one of your tokens just got home",
+    "ludo_user_home": "one of the user's tokens just got home",
+    "ludo_user_finished": "the user just brought all four tokens home",
 }
 
 
 def new_rng() -> Random:
     """Randomness for computer moves and reaction lines. Tests replace it with a seeded one."""
     return Random()
+
+
+def roll_die() -> int:
+    """The die for every seat at the table. Tests replace it with scripted rolls."""
+    return dice.roll()
 
 
 @dataclass
@@ -67,11 +90,22 @@ class MatchRecord:
     moves: list[GameMove]
 
     @property
+    def companions(self) -> dict[int, str]:
+        return {seat.seat: seat.companion for seat in self.seats if seat.kind == "companion"}
+
+    @property
     def companion(self) -> str:
-        return next(seat.companion for seat in self.seats if seat.kind == "companion")
+        """The first companion, who speaks for the table when no one in particular should."""
+        return next(iter(self.companions.values()))
 
     def marker(self, kind: str) -> str:
         return next(seat.marker for seat in self.seats if seat.kind == kind)
+
+
+@dataclass(frozen=True)
+class Opponent:
+    companion: str
+    level: str
 
 
 class MatchConflict(ConflictError):
@@ -93,7 +127,7 @@ def describe_game(engine: GameEngine) -> GameOut:
                    levels=[LevelOut(key=level.key, label=level.label, description=level.description)
                            for level in engine.levels.values()],
                    default_level=DEFAULT_LEVEL if DEFAULT_LEVEL in engine.levels else next(iter(engine.levels)),
-                   first_player=["human", "companion", "random"])
+                   first_player=["human", "companion", "random"], colours=list(getattr(engine, "colours", ())))
 
 
 def ensure_level(engine: GameEngine, level: str) -> str:
@@ -108,6 +142,14 @@ async def authorize(db: AsyncSession, user_id: str, companion: str) -> tuple[Cha
     profile = await db.get(User, user_id)
     eligibility.ensure_eligible(character, profile)
     return character, profile
+
+
+async def authorize_table(db: AsyncSession, user_id: str, companions: Iterable[str]) -> User | None:
+    """The account's profile, once every companion at the table has been checked."""
+    profile = None
+    for companion in companions:
+        _, profile = await authorize(db, user_id, companion)
+    return profile
 
 
 def language_of(profile: User | None) -> str:
@@ -129,6 +171,9 @@ async def load(db: AsyncSession, user_id: str, match_id: str) -> MatchRecord:
         # The same answer whether the match is missing or belongs to someone else.
         raise NotFoundError("Match not found.")
     seats = (await repository.participants(db, [match.id]))[match.id]
+    engine = GAMES.get(match.game)
+    if engine is not None and is_stepwise(engine):
+        return MatchRecord(match, seats, await repository.latest_moves(db, match.id, engine.event_window))
     return MatchRecord(match, seats, await repository.moves(db, match.id))
 
 
@@ -139,7 +184,8 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
     seat = None if match.status in FINISHED else engine.seat_to_move(match.state)
     last = (match.commentary or {}).get("last")
     return MatchOut(
-        id=match.id, game=match.game, companion=record.companion, companion_style=personality(record.companion).style,
+        id=match.id, game=match.game, companion=record.companion,
+        companion_style=style_for(record.companion, match.game),
         difficulty=match.difficulty, status=match.status, version=match.version,
         participants=[ParticipantOut(seat=item.seat, kind=item.kind, companion=item.companion, marker=item.marker)
                       for item in record.seats],
@@ -147,8 +193,8 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
         legal_moves=engine.legal_moves(match.state) if match.status == ACTIVE and seat == HUMAN else [],
         outcome=match.outcome, winner=actor(outcome.winner),
         winning_cells=list(outcome.line) if outcome.line else None,
-        moves=[MoveOut(seq=move.seq, actor=actor(move.seat), action=move.action, created_at=as_utc(move.created_at))
-               for move in record.moves],
+        moves=[MoveOut(seq=move.seq, actor=actor(move.seat), seat=move.seat, action=move.action,
+                       created_at=as_utc(move.created_at)) for move in record.moves],
         reaction=ReactionOut(**last) if last else None,
         chat=ChatAllowance(enabled=settings.games_chat_enabled,
                            remaining=max(0, settings.games_chat_per_match - match.chat_turns)),
@@ -158,8 +204,9 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
 
 
 def summary(match: GameMatch, seats: list[GameParticipant]) -> MatchSummary:
+    companions = [seat.companion for seat in seats if seat.kind == "companion"]
     return MatchSummary(
-        id=match.id, game=match.game, companion=next(seat.companion for seat in seats if seat.kind == "companion"),
+        id=match.id, game=match.game, companion=companions[0], companions=companions,
         difficulty=match.difficulty, status=match.status, outcome=match.outcome,
         position=GAMES[match.game].view(match.state), created_at=as_utc(match.created_at),
         updated_at=as_utc(match.updated_at), completed_at=as_utc(match.completed_at),
@@ -181,21 +228,45 @@ def ensure_playable(record: MatchRecord, version: int) -> None:
         raise conflict(record)
 
 
-def build_match(db: AsyncSession, user_id: str, engine: GameEngine, companion: str, difficulty: str, first: int,
-                request_id: str, language: str, rng: Random, previous: MatchRecord | None = None) -> MatchRecord:
+def seat_opponents(engine: GameEngine, choices: list[tuple[str, str]]) -> list[Opponent]:
+    """Check the table's size, the levels and that nobody is seated twice. `choices` are (companion, level)."""
+    if len(choices) + 1 not in engine.player_counts:
+        raise AppError("This game can't be played with that many companions.", code="invalid_players", status_code=422)
+    table = [Opponent(eligibility.find_character(companion).key, ensure_level(engine, level))
+             for companion, level in choices]
+    if len({opponent.companion for opponent in table}) != len(table):
+        raise AppError("Choose a different companion for each seat.", code="duplicate_companion", status_code=422)
+    return table
+
+
+def ensure_colour(engine: GameEngine, colour: str | None) -> str | None:
+    if colour is not None and colour not in getattr(engine, "colours", ()):
+        raise AppError("Choose one of the listed colours.", code="invalid_colour", status_code=422)
+    return colour
+
+
+def build_match(db: AsyncSession, user_id: str, engine: GameEngine, table: list[Opponent], first: int,
+                request_id: str, language: str, rng: Random, colour: str | None = None,
+                previous: MatchRecord | None = None) -> MatchRecord:
     """Add a new active match to the session (not yet committed)."""
     now = utcnow()
-    state = engine.new_state(first)
+    levels = [opponent.level for opponent in table]
+    if is_stepwise(engine):
+        state = engine.start(first, colour=colour or engine.colours[0], levels=(None, *levels))
+    else:
+        state = engine.new_state(first)
+    difficulty = levels[0] if len(set(levels)) == 1 else MIXED
     earlier = {"recent": list((previous.match.commentary or {}).get("recent", []))} if previous else {}
-    _, commentary = reactions.react(companion, "rematch" if previous else "match_started", language, earlier, 1, rng)
+    commentary = speak(table[0].companion, "rematch" if previous else "match_started", language, earlier, 1, rng)
     match = GameMatch(id=str(uuid4()), user_id=user_id, game=engine.key, difficulty=difficulty, status=ACTIVE,
                       outcome=None, state=state, commentary=commentary, request_id=request_id,
                       previous_match_id=previous.match.id if previous else None, chat_turns=0,
                       created_at=now, updated_at=now)
     seats = [GameParticipant(match_id=match.id, seat=HUMAN, kind="human", companion=None,
                              marker=engine.marker(state, HUMAN)),
-             GameParticipant(match_id=match.id, seat=COMPANION, kind="companion", companion=companion,
-                             marker=engine.marker(state, COMPANION))]
+             *(GameParticipant(match_id=match.id, seat=seat, kind="companion", companion=opponent.companion,
+                               marker=engine.marker(state, seat))
+               for seat, opponent in enumerate(table, start=COMPANION))]
     db.add(match)
     db.add_all(seats)
     return MatchRecord(match, seats, [])
@@ -206,14 +277,14 @@ async def replay_request(db: AsyncSession, user_id: str, request_id: str) -> Mat
     return to_view(await load(db, user_id, existing.id), replayed=True) if existing else None
 
 
-def first_seat(choice: str, rng: Random, previous_first: int | None = None) -> int:
+def first_seat(choice: str, rng: Random, previous_first: int | None = None, seats: int = 2) -> int:
     if choice == "human":
         return HUMAN
     if choice == "companion":
         return COMPANION
-    if choice == "alternate" and previous_first in (HUMAN, COMPANION):
-        return 1 - previous_first
-    return rng.choice((HUMAN, COMPANION))
+    if choice == "alternate" and previous_first in range(seats):
+        return (previous_first + 1) % seats
+    return rng.choice(range(seats))
 
 
 async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> MatchOut:
@@ -221,10 +292,13 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     ensure_level(engine, body.difficulty)
     if replay := await replay_request(db, user_id, body.request_id):
         return replay
-    character, profile = await authorize(db, user_id, body.companion)
+    choices = ([(body.companion, body.difficulty)] if body.opponents is None else
+               [(opponent.companion, opponent.difficulty or body.difficulty) for opponent in body.opponents])
+    table, colour = seat_opponents(engine, choices), ensure_colour(engine, body.colour)
+    profile = await authorize_table(db, user_id, [opponent.companion for opponent in table])
     rng = new_rng()
-    record = build_match(db, user_id, engine, character.key, body.difficulty, first_seat(body.first, rng),
-                         body.request_id, language_of(profile), rng)
+    record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
+                         body.request_id, language_of(profile), rng, colour)
     try:
         await db.commit()
     except IntegrityError:
@@ -233,15 +307,50 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
         if replay := await replay_request(db, user_id, body.request_id):
             return replay
         raise
-    log_event(logger, "game_match_created", game=engine.key, difficulty=body.difficulty, companion=character.key)
+    log_event(logger, "game_match_created", game=engine.key, difficulty=record.match.difficulty,
+              companion=record.companion, companions=len(table))
     return to_view(record)
 
 
 def companion_reply(engine: GameEngine, record: MatchRecord, state: dict, rng: Random) -> Played | None:
     if engine.outcome(state).finished or engine.seat_to_move(state) != COMPANION:
         return None
-    move = engine.choose_move(state, COMPANION, record.match.difficulty, personality(record.companion).style, rng)
+    move = engine.choose_move(state, COMPANION, record.match.difficulty, style_for(record.companion, engine.key), rng)
     return engine.play(state, COMPANION, move)
+
+
+def advance_companions(engine: TableEngine, record: MatchRecord, rng: Random) -> list[Played]:
+    """Play companions' rolls and token moves until it is the user's turn, the match ends,
+    or COMPANION_STEPS is reached. Each step starts from the state the one before it left."""
+    state, steps, companions = record.match.state, [], record.companions
+    while len(steps) < COMPANION_STEPS and (seat := engine.seat_to_move(state)) in companions:
+        chosen = engine.choose_move(state, seat, engine.level_for(state, seat),
+                                    style_for(companions[seat], engine.key), rng)
+        steps.append(engine.play(state, seat, engine.with_chance(state, seat, chosen, roll_die)))
+        state = steps[-1].state
+    return steps
+
+
+def speak(character: str, event: str | None, language: str, commentary: dict, version: int, rng: Random) -> dict:
+    """The match's commentary after `character` reacts to `event`, if they do."""
+    reaction, commentary = reactions.react(character, event, language, commentary, version, rng)
+    if reaction:
+        commentary["last"]["companion"] = character
+    return commentary
+
+
+def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, language: str, version: int,
+            rng: Random) -> dict:
+    """The match's commentary after these steps, with at most one new reaction."""
+    commentary = record.match.commentary or {}
+    engine = GAMES[record.match.game]
+    if is_stepwise(engine):
+        speaker, event = engine.reaction(steps, record.companions, outcome, commentary, version, rng)
+        return speak(speaker or record.companion, event, language, commentary, version, rng)
+    human = next((step for step in steps if step.seat == HUMAN), None)
+    companion = next((step for step in steps if step.seat == COMPANION), None)
+    event = reactions.move_event(human, companion, actor(outcome.winner), outcome.finished)
+    return speak(record.companion, event, language, commentary, version, rng)
 
 
 async def resolve_conflict(db: AsyncSession, user_id: str, match_id: str, action_id: str | None) -> MatchOut:
@@ -260,18 +369,16 @@ async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[P
     state = played[-1][0].state
     outcome = engine.outcome(state)
     version = match.version + 1
-    human = next((item for item, _ in played if item.seat == HUMAN), None)
-    companion = next((item for item, _ in played if item.seat == COMPANION), None)
-    event = reactions.move_event(human, companion, actor(outcome.winner), outcome.finished)
-    _, commentary = reactions.react(record.companion, event, language, match.commentary or {}, version, rng)
+    commentary = comment(record, [item for item, _ in played], outcome, language, version, rng)
     now = utcnow()
     match.state, match.commentary, match.updated_at = state, commentary, now
     if outcome.finished:
         match.status, match.completed_at = COMPLETED, now
         match.outcome = "draw" if outcome.winner is None else "win" if outcome.winner == HUMAN else "loss"
     seq = record.moves[-1].seq if record.moves else 0
-    new_moves = [GameMove(match_id=match.id, seq=seq + index, seat=item.seat, action=engine.action_for(item.move),
-                          action_id=key, created_at=now) for index, (item, key) in enumerate(played, start=1)]
+    new_moves = [GameMove(match_id=match.id, seq=seq + index, seat=item.seat,
+                          action=item.event or engine.action_for(item.move), action_id=key, created_at=now)
+                 for index, (item, key) in enumerate(played, start=1)]
     db.add_all(new_moves)
     try:
         await db.commit()
@@ -281,42 +388,56 @@ async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[P
     record.moves.extend(new_moves)
     if outcome.finished:
         log_event(logger, "game_match_completed", game=match.game, difficulty=match.difficulty,
-                  outcome=match.outcome, moves=len(record.moves))
+                  outcome=match.outcome, moves=record.moves[-1].seq)
     return to_view(record)
 
 
 async def play_move(db: AsyncSession, user_id: str, match_id: str, body: MoveIn) -> MatchOut:
-    """Apply the user's move and, if the game goes on, the companion's reply, atomically."""
+    """Apply the user's move. Outside stepwise games the companion's reply is applied with it."""
     record = await load(db, user_id, match_id)
     if any(move.action_id == body.action_id for move in record.moves):
         return to_view(record, replayed=True)
-    _, profile = await authorize(db, user_id, record.companion)
+    profile = await authorize_table(db, user_id, record.companions.values())
     ensure_playable(record, body.version)
     engine = engine_for(record.match.game)
     try:
-        human = engine.play(record.match.state, HUMAN, engine.parse_move(body.action.model_dump()))
+        move = engine.parse_move(body.action.model_dump())
+    except IllegalMove as error:
+        # A move that belongs to a different game.
+        raise AppError(error.detail, code=error.code, status_code=422) from None
+    try:
+        if is_stepwise(engine):
+            move = engine.with_chance(record.match.state, HUMAN, move, roll_die)
+        human = engine.play(record.match.state, HUMAN, move)
     except IllegalMove as error:
         raise MatchConflict(error.detail, error.code, to_view(record)) from None
     rng = new_rng()
-    reply = companion_reply(engine, record, human.state, rng)
+    reply = None if is_stepwise(engine) else companion_reply(engine, record, human.state, rng)
     played = [(human, body.action_id)] + ([(reply, None)] if reply else [])
     return await save_moves(db, record, played, language_of(profile), rng, action_id=body.action_id)
 
 
 async def companion_move(db: AsyncSession, user_id: str, match_id: str, version: int) -> MatchOut:
-    """Let the companion move when it is its turn, such as when it opens the game."""
+    """Let companions play when it is their turn: an opening move, or Ludo turns until the user's.
+
+    The request only asks for progress. Dice and moves are chosen here, and a repeat
+    with an older version returns the match without playing anything."""
     record = await load(db, user_id, match_id)
     if version < record.match.version:
         # Already advanced, by an earlier attempt or another tab.
         return to_view(record, replayed=True)
-    _, profile = await authorize(db, user_id, record.companion)
+    profile = await authorize_table(db, user_id, record.companions.values())
     ensure_playable(record, version)
     engine = engine_for(record.match.game)
     rng = new_rng()
-    reply = companion_reply(engine, record, record.match.state, rng)
-    if reply is None:
+    if is_stepwise(engine):
+        steps = advance_companions(engine, record, rng)
+    else:
+        reply = companion_reply(engine, record, record.match.state, rng)
+        steps = [reply] if reply else []
+    if not steps:
         raise MatchConflict("It's your turn.", "not_companion_turn", to_view(record))
-    return await save_moves(db, record, [(reply, None)], language_of(profile), rng)
+    return await save_moves(db, record, [(step, None) for step in steps], language_of(profile), rng)
 
 
 async def change_status(db: AsyncSession, user_id: str, match_id: str, target: str) -> MatchOut:
@@ -328,13 +449,13 @@ async def change_status(db: AsyncSession, user_id: str, match_id: str, target: s
     if target not in TRANSITIONS[match.status]:
         raise MatchConflict("This match has ended.", "match_finished", to_view(record))
     if target == ACTIVE:
-        # Resuming continues play, so the companion must still be available to this account.
-        _, profile = await authorize(db, user_id, record.companion)
+        # Resuming continues play, so every companion must still be available to this account.
+        profile = await authorize_table(db, user_id, record.companions.values())
     else:
         profile = await db.get(User, user_id)
     if target == ABANDONED:
-        _, match.commentary = reactions.react(record.companion, "abandoned", language_of(profile),
-                                              match.commentary or {}, match.version + 1, new_rng())
+        match.commentary = speak(record.companion, "abandoned", language_of(profile), match.commentary or {},
+                                 match.version + 1, new_rng())
     match.status, match.updated_at = target, utcnow()
     try:
         await db.commit()
@@ -344,21 +465,31 @@ async def change_status(db: AsyncSession, user_id: str, match_id: str, target: s
     return to_view(record)
 
 
+async def delete_match(db: AsyncSession, user_id: str, match_id: str) -> None:
+    """Remove a match for good, whatever its status. It leaves history and statistics."""
+    if not await repository.delete_match(db, user_id, match_id):
+        raise NotFoundError("Match not found.")
+    await db.commit()
+    log_event(logger, "game_match_deleted")
+
+
 async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn) -> MatchOut:
-    """Start a fresh match with the same companion. An unfinished old match is marked abandoned,
-    so earlier results are never rewritten."""
+    """Start a fresh match with the same companions, levels and colours. An unfinished old match is
+    marked abandoned, so earlier results are never rewritten."""
     if replay := await replay_request(db, user_id, body.request_id):
         return replay
     old = await load(db, user_id, match_id)
     engine = engine_for(old.match.game)
-    difficulty = ensure_level(engine, body.difficulty or old.match.difficulty)
-    character, profile = await authorize(db, user_id, old.companion)
+    old_level = engine.level_for if is_stepwise(engine) else lambda _state, _seat: old.match.difficulty
+    table = seat_opponents(engine, [(companion, body.difficulty or old_level(old.match.state, seat))
+                                    for seat, companion in old.companions.items()])
+    profile = await authorize_table(db, user_id, old.companions.values())
     rng = new_rng()
-    first = first_seat(body.first, rng, old.match.state.get("first"))
+    first = first_seat(body.first, rng, old.match.state.get("first"), len(old.seats))
     if old.match.status in UNFINISHED:
         old.match.status, old.match.updated_at = ABANDONED, utcnow()
-    record = build_match(db, user_id, engine, character.key, difficulty, first, body.request_id,
-                         language_of(profile), rng, previous=old)
+    record = build_match(db, user_id, engine, table, first, body.request_id, language_of(profile), rng,
+                         old.marker("human") if is_stepwise(engine) else None, previous=old)
     try:
         await db.commit()
     except (StaleDataError, IntegrityError):
@@ -366,8 +497,8 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
         if replay := await replay_request(db, user_id, body.request_id):
             return replay
         raise conflict(await load(db, user_id, match_id)) from None
-    log_event(logger, "game_match_created", game=engine.key, difficulty=difficulty, companion=character.key,
-              rematch=True)
+    log_event(logger, "game_match_created", game=engine.key, difficulty=record.match.difficulty,
+              companion=record.companion, companions=len(table), rematch=True)
     return to_view(record)
 
 
@@ -381,28 +512,33 @@ async def list_matches(db: AsyncSession, user_id: str, view: str, game: str | No
     return Page[MatchSummary](items=[summary(row, seats[row.id]) for row in rows], next_cursor=next_cursor)
 
 
+def add_result(bucket: RecordCounts, outcome: str | None, count: int) -> None:
+    bucket.played += count
+    if outcome == "win":
+        bucket.wins += count
+    elif outcome == "loss":
+        bucket.losses += count
+    else:
+        bucket.draws += count
+
+
 async def statistics(db: AsyncSession, user_id: str, game: str) -> StatsOut:
-    """Results from completed matches only. Abandoned matches are counted separately, never as losses."""
+    """Results from completed matches only. Abandoned matches are counted separately, never as losses.
+    In games that rank everyone, first place is a win and any other place a loss."""
     engine = engine_for(game)
     totals, companions, levels = RecordCounts(), {}, {}
     abandoned = in_progress = 0
-    for difficulty, companion, status, outcome, count in await repository.result_counts(db, user_id, game):
+    for difficulty, status, outcome, count in await repository.match_counts(db, user_id, game):
         if status == ABANDONED:
             abandoned += count
-            continue
-        if status != COMPLETED:
+        elif status != COMPLETED:
             in_progress += count
-            continue
-        buckets = (totals, companions.setdefault(companion, CompanionRecord(companion=companion)),
-                   levels.setdefault(difficulty, DifficultyRecord(difficulty=difficulty)))
-        for bucket in buckets:
-            bucket.played += count
-            if outcome == "win":
-                bucket.wins += count
-            elif outcome == "loss":
-                bucket.losses += count
-            else:
-                bucket.draws += count
+        else:
+            add_result(totals, outcome, count)
+            add_result(levels.setdefault(difficulty, DifficultyRecord(difficulty=difficulty)), outcome, count)
+    for companion, status, outcome, count in await repository.companion_counts(db, user_id, game):
+        if status == COMPLETED:
+            add_result(companions.setdefault(companion, CompanionRecord(companion=companion)), outcome, count)
     order = {key: index for index, key in enumerate(CHARACTERS)}
     by_companion = sorted(companions.values(), key=lambda item: (-item.played, order.get(item.companion, 99)))
     level_order = {key: index for index, key in enumerate(engine.levels)}
@@ -419,24 +555,36 @@ def game_context(record: MatchRecord, character: Character) -> str:
     match = record.match
     engine = GAMES[match.game]
     outcome = engine.outcome(match.state)
-    seat = engine.seat_to_move(match.state)
+    turn = engine.seat_to_move(match.state)
+    mine = next(seat for seat, key in record.companions.items() if key == character.key)
+    others = {seat: CHARACTERS[key].name for seat, key in record.companions.items() if seat != mine}
+
+    def who(seat: int) -> str:
+        return "you" if seat == mine else "the user" if seat == HUMAN else others[seat]
+
     if match.status == COMPLETED:
-        status = "finished, " + ("a draw" if outcome.winner is None else "the user won" if outcome.winner == HUMAN
-                                 else "you won")
+        status = "finished, " + ("a draw" if outcome.winner is None else f"{who(outcome.winner)} won")
     elif match.status == ABANDONED:
         status = "ended early"
     elif match.status == PAUSED:
         status = "paused"
     else:
-        status = "in progress, " + ("your turn" if seat == COMPANION else "the user's turn")
-    moves = "; ".join(f"{'you' if move.seat == COMPANION else 'the user'} took "
-                      f"{engine.describe_move(engine.parse_move(move.action))}" for move in record.moves[-4:])
+        status = "in progress, " + ("your turn" if turn == mine else f"{who(turn)}'s turn")
+    stepwise = is_stepwise(engine)
+    level = engine.level_for(match.state, mine) if stepwise else match.difficulty
+    moves = "; ".join(f"{who(move.seat)} " + (engine.describe_event(move.action) if stepwise else
+                                              f"took {engine.describe_move(engine.parse_move(move.action))}")
+                      for move in record.moves[-4:])
     last = (match.commentary or {}).get("last") or {}
-    parts = [f"Game: {engine.name} against the user, difficulty {engine.levels[match.difficulty].label}.",
-             f"You are {character.name} and play {record.marker('companion')}; the user plays {record.marker('human')}.",
+    marks = {seat.seat: seat.marker for seat in record.seats}
+    rivals = " and ".join(["the user", *others.values()])
+    plays = "".join(f", {name} plays {marks[seat]}" for seat, name in others.items())
+    parts = [f"Game: {engine.name} against {rivals}, difficulty {engine.levels[level].label}.",
+             f"You are {character.name} and play {marks[mine]}; the user plays {marks[HUMAN]}{plays}.",
              engine.describe(match.state) + ".", f"Status: {status}.",
              f"Recent moves: {moves or 'none yet'}."]
-    if note := EVENT_NOTES.get(last.get("event")):
+    note = EVENT_NOTES.get(last.get("event"))
+    if note and last.get("companion", character.key) == character.key:
         parts.append(f"Latest event: {note}.")
     return " ".join(parts)
 

@@ -11,6 +11,8 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   const [picks, setPicks] = useState(setup.keys);
   const [level, setLevel] = useState(null);
   const [first, setFirst] = useState("human");
+  const [colour, setColour] = useState(null);
+  const [ownLevels, setOwnLevels] = useState(null);   // { companion: level } once levels are set one by one
   // A new id for each distinct choice; resubmitting the same choice after a failure reuses it,
   // so the server creates the match at most once.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -18,10 +20,14 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   const [startError, setStartError] = useState("");
   const difficulty = level ?? catalogue?.default_level ?? null;
   const seats = players - 1;
+  // Games with more than two seats send a list of opponents; two-seat games send one companion.
+  const table = game.players.some(count => count > 2);
+  const chosenColour = colour ?? catalogue?.colours?.[0];
   const eligible = new Set(companions.map(companion => companion.key));
   const selected = picks.filter(key => eligible.has(key));
 
   function changePlayers(count) {
+    changed();
     setPlayers(count);
     setPicks(selected.slice(0, count - 1));
   }
@@ -49,7 +55,11 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
     setStarting(true);
     setStartError("");
     try {
-      await onStart({ game: game.id, companion: selected[0], difficulty, first, request_id: requestId });
+      const lineup = table
+        ? { opponents: selected.map(key => ({ companion: key, ...(seats > 1 && ownLevels && { difficulty: ownLevels[key] ?? difficulty }) })),
+          colour: chosenColour }
+        : { companion: selected[0] };
+      await onStart({ game: game.id, ...lineup, difficulty, first, request_id: requestId });
     } catch (failure) {
       const text = gameFailure(failure);
       if (text) setStartError(text);
@@ -109,7 +119,30 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
               <span><strong>{option.label}</strong><small id={`game-level-${option.key}`}>{option.description}</small></span>
             </label>)}
           </div>}
+          {catalogue && seats > 1 && <label className="preference-toggle game-own-levels">
+            <span><strong>Set a level for each companion</strong></span>
+            <input type="checkbox" role="switch" checked={Boolean(ownLevels)} onChange={event => { changed(); setOwnLevels(event.target.checked ? {} : null); }}/><i aria-hidden="true"/>
+          </label>}
+          {catalogue && seats > 1 && ownLevels && <ul className="game-level-list">
+            {companions.filter(companion => selected.includes(companion.key)).map(companion => <li key={companion.key}>
+              <label><span>{companion.name}</span>
+                <select value={ownLevels[companion.key] ?? difficulty} aria-label={`${companion.name}’s level`}
+                  onChange={event => { changed(); setOwnLevels({ ...ownLevels, [companion.key]: event.target.value }); }}>
+                  {catalogue.levels.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+                </select></label>
+            </li>)}
+          </ul>}
         </fieldset>
+        {chosenColour && <fieldset className="game-picker-count">
+          <legend>Your colour</legend>
+          <div className="game-count-options">
+            {catalogue.colours.map(option => <label key={option}>
+              <input className="sr-only" type="radio" name="game-colour" value={option} checked={chosenColour === option}
+                onChange={() => { changed(); setColour(option); }}/>
+              <span className={`game-colour ludo-${option}`}><i/>{option[0].toUpperCase() + option.slice(1)}</span>
+            </label>)}
+          </div>
+        </fieldset>}
         <fieldset className="game-picker-count">
           <legend>Who goes first</legend>
           <div className="game-count-options">

@@ -391,6 +391,16 @@ LINES: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
 }
 
 
+# Lines other games add for their own events, such as app.games.ludo.commentary.
+GAME_LINES: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {}
+
+
+def register(game_lines: dict[str, dict[str, dict[str, tuple[str, ...]]]], major: set[str]) -> None:
+    for character, events in game_lines.items():
+        GAME_LINES.setdefault(character, {}).update(events)
+    MAJOR.update(major)
+
+
 def move_event(human: Played | None, companion: Played | None, winner: str | None, finished: bool) -> str | None:
     """The single most meaningful event in one request's moves, from proven facts only."""
     if finished:
@@ -415,7 +425,8 @@ def move_event(human: Played | None, companion: Played | None, winner: str | Non
 def choose_line(character: str, event: str, language: str | None, recent: list[str], rng: Random) -> Reaction | None:
     """Pick a line for the event in the user's language, avoiding recently used lines."""
     language = language if language in LANGUAGES else "english"
-    options = LINES.get(character, {}).get(event, {}).get(language)
+    bank = LINES.get(character, {}).get(event) or GAME_LINES.get(character, {}).get(event) or {}
+    options = bank.get(language)
     if not options:
         return None
     ids = [f"{character}.{event}.{language}.{index}" for index in range(len(options))]

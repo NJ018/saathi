@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { gameById } from "../../lib/games";
+import { joinNames, ludoSummary } from "../../lib/games/ludo";
 import { levelLabel, percent, summaryStatus } from "../../lib/games/tictactoe";
+import { formatChatTimestamp } from "../../lib/state";
 import { Icon } from "../Ui";
 
 const SECTIONS = {
@@ -15,54 +18,105 @@ function MiniBoard({ board }) {
   </span>;
 }
 
+// Each game's record, or one error for all of them since they load together.
+export function PlayRecords({ games, library, companions, onRetry }) {
+  return <div className="play-records">
+    {library.status === "error"
+      ? <section className="play-record" aria-label="Your records">
+        <p role="alert">{library.error} <button className="text-button" onClick={onRetry}>Try again</button></p></section>
+      : games.map((id, index) => <PlayRecord key={id} game={gameById.get(id)} stats={library.stats?.[index]}
+        loading={library.status === "loading"} companions={companions}/>)}
+  </div>;
+}
+
 // Counts come from the server and include only completed matches; abandoned ones are shown separately.
-export function PlayRecord({ library, companions, onRetry }) {
-  const { status, stats } = library;
+function PlayRecord({ game, stats, loading, companions }) {
   const favourite = companions.find(companion => companion.key === stats?.favourite_companion);
-  return <section className="play-record" aria-labelledby="play-record-title" aria-busy={status === "loading"}>
+  const ranked = game.id === "ludo";
+  const titleId = `play-record-${game.id}`;
+  return <section className="play-record" aria-labelledby={titleId} aria-busy={loading}>
     <div className="play-record-heading">
       <span className="game-section-icon"><Icon name="trophy" size={20}/></span>
-      <h2 id="play-record-title">Your Tic-Tac-Toe record</h2>
+      <h2 id={titleId}>Your {game.name} record</h2>
     </div>
-    {status === "loading" && !stats && <p role="status">Loading your games…</p>}
-    {status === "error" && <p role="alert">{library.error} <button className="text-button" onClick={onRetry}>Try again</button></p>}
-    {stats && status !== "error" && (stats.completed
+    {!stats && <p role="status">Loading your games…</p>}
+    {stats && (stats.completed
       ? <>
         <dl className="play-record-stats">
           <div><dt>Played</dt><dd>{stats.completed}</dd></div>
           <div><dt>Won</dt><dd>{stats.wins}</dd></div>
           <div><dt>Lost</dt><dd>{stats.losses}</dd></div>
-          <div><dt>Drawn</dt><dd>{stats.draws}</dd></div>
+          {!ranked && <div><dt>Drawn</dt><dd>{stats.draws}</dd></div>}
           <div><dt>Win rate</dt><dd>{percent(stats.win_rate)}</dd></div>
         </dl>
         <p className="play-record-note">
+          {ranked && "First place counts as a win. "}
           {favourite && <>Most played with <strong>{favourite.name}</strong>. </>}
           {stats.abandoned > 0 && `${stats.abandoned} ended early and ${stats.abandoned === 1 ? "isn’t" : "aren’t"} counted.`}
         </p>
       </>
-      : <p className="play-record-note">No finished matches yet. Your wins, losses and draws will show here after your first game.</p>)}
+      : <p className="play-record-note">No finished matches yet. Your {ranked ? "wins and losses" : "wins, losses and draws"} will show here after your first game.</p>)}
   </section>;
 }
 
-export default function PlayHistory({ kind, library, companions, onOpen }) {
+function afterDeleting(kind, item) {
+  if (kind === "saved") return "You won’t be able to resume it.";
+  return item.status === "completed" ? "It leaves your history and no longer counts in your record." : "It leaves your history.";
+}
+
+export default function PlayHistory({ kind, library, catalogue, companions, onOpen, onMore, onDelete }) {
+  const [more, setMore] = useState({ busy: false, error: "" });
+  const list = useRef(null);
+  const focusFrom = useRef(null);
   const section = SECTIONS[kind];
   const items = library[kind] ?? [];
-  const game = gameById.get("tic-tac-toe");
+
+  // Show more goes away with the last page, so focus moves to the first match it added.
+  useEffect(() => {
+    if (focusFrom.current == null || items.length <= focusFrom.current) return;
+    list.current.children[focusFrom.current].querySelector("button").focus();
+    focusFrom.current = null;
+  }, [items.length]);
+
+  async function showMore() {
+    if (more.busy) return;
+    focusFrom.current = items.length;
+    setMore({ busy: true, error: "" });
+    try {
+      await onMore(kind);
+      setMore({ busy: false, error: "" });
+    } catch (failure) {
+      focusFrom.current = null;
+      setMore({ busy: false, error: failure.name === "AbortError" ? "" : "Couldn’t load more matches. Try again." });
+    }
+  }
+
+  const nameOf = key => companions.find(companion => companion.key === key)?.name ?? "A companion";
   return <section className={`game-preview-section game-tone-${section.tone}`} aria-labelledby={section.id} aria-busy={library.status === "loading"}>
     <header><span className="game-section-icon"><Icon name={section.icon} size={20}/></span></header>
-    <h2 id={section.id}>{section.title}</h2>
+    <h2 id={section.id} tabIndex={-1}>{section.title}</h2>
     {library.status === "loading" && !items.length && <p className="play-history-empty">Loading…</p>}
     {library.status === "error" && <p className="play-history-empty">Couldn’t load these matches.</p>}
     {library.status === "ready" && !items.length && <p className="play-history-empty">{section.empty}</p>}
-    {items.length > 0 && <ul>{items.map(item => {
-      const name = companions.find(companion => companion.key === item.companion)?.name ?? "A companion";
-      const status = summaryStatus(item, name);
-      const label = kind === "saved" ? `Resume ${game.name} with ${name}, ${status}` : `Open ${game.name} with ${name}, ${status}`;
-      return <li key={item.id}><button onClick={() => onOpen(item.id)} aria-label={label}>
-        <MiniBoard board={item.position.board}/>
-        <span><strong>{game.name} with {name}</strong><small>{status} · {levelLabel(library.levels, item.difficulty)}</small></span>
+    {items.length > 0 && <ul ref={list}>{items.map(item => {
+      const game = gameById.get(item.game);
+      const ludo = item.game === "ludo";
+      const name = ludo ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
+      const status = ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
+      const levels = catalogue?.find(entry => entry.key === item.game)?.levels;
+      const title = `${game.name} with ${name}`;
+      const detail = `${status} · ${levelLabel(levels, item.difficulty)} · ${formatChatTimestamp(item.updated_at, { dayOnly: true })}`;
+      const label = kind === "saved" ? `Resume ${title}, ${status}` : `Open ${title}, ${status}`;
+      return <li className="play-history-row" key={item.id}><button onClick={() => onOpen(item.id)} aria-label={label}>
+        {ludo ? <span className="ludo-mini" aria-hidden="true"/> : <MiniBoard board={item.position.board}/>}
+        <span><strong>{title}</strong><small id={`match-${item.id}`}>{detail}</small></span>
         <Icon name="arrow" size={15}/>
-      </button></li>;
+      </button><button className="play-history-delete" aria-label={`Delete ${title}`} aria-describedby={`match-${item.id}`}
+        onClick={event => onDelete({ id: item.id, kind, name: title, detail, consequence: afterDeleting(kind, item), list: section.id }, event.currentTarget)}>
+        <Icon name="trash" size={16}/></button></li>;
     })}</ul>}
+    {library.next?.[kind] && <button className="text-button play-history-more" aria-label={`Show more ${section.title.toLowerCase()}`}
+      aria-disabled={more.busy} onClick={showMore}>{more.busy ? "Loading…" : "Show more"}</button>}
+    {more.error && <p className="play-history-empty" role="alert">{more.error}</p>}
   </section>;
 }

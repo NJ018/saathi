@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { changeMatch, companionMove, getMatch, playMove, restartMatch, sendTableChat } from "../../../api/client";
+import { changeMatch, companionMove, playMove, restartMatch, sendTableChat } from "../../../api/client";
 import { boardWithout, companionReply, conflictNotice, gameFailure, headline, levelLabel, markerOf, resultText,
   talkHistory, THINKING_MS } from "../../../lib/games/tictactoe";
 import Dialog from "../../Dialog";
 import { Icon, Portrait } from "../../Ui";
 import GameTable from "../GameTable";
-import TableTalk from "./TableTalk";
+import TableTalk from "../TableTalk";
 import TicTacToeBoard from "./TicTacToeBoard";
 
 function prefersReducedMotion() {
@@ -14,10 +14,8 @@ function prefersReducedMotion() {
 
 // The server's match is the only game state. `staged` only delays showing the
 // companion's reply for a moment; it never changes what the server returned.
-export default function TicTacToeMatch({ accountId, matchId, initial, companions, levels, profileName, onExit, onOpenMatch }) {
-  const [match, setMatch] = useState(initial?.id === matchId ? initial : null);
-  const [loadError, setLoadError] = useState("");
-  const [reload, setReload] = useState(0);
+export default function TicTacToeMatch({ accountId, initial, companions, levels, profileName, onExit, onOpenMatch }) {
+  const [match, setMatch] = useState(initial);
   const [pending, setPending] = useState(null);
   const [staged, setStaged] = useState(null);
   const [notice, setNotice] = useState("");
@@ -29,7 +27,7 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
   const revealTimer = useRef(null);
   const shownReaction = useRef(0);
   const companionTurnAsked = useRef(0);
-  const companion = companions.find(item => item.key === match?.companion);
+  const companion = companions.find(item => item.key === match.companion);
   const name = companion?.name ?? "Your companion";
 
   // Moves already sent are left to finish: the server saves them either way, and cancelling
@@ -42,35 +40,22 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
     };
   }, []);
 
-  useEffect(() => {
-    if (match?.id === matchId) return undefined;
-    const controller = new AbortController();
-    setLoadError("");
-    getMatch(accountId, matchId, controller.signal).then(next => {
-      if (live.current) setMatch(next);
-    }).catch(error => {
-      if (live.current && error.name !== "AbortError") setLoadError(gameFailure(error));
-    });
-    return () => controller.abort();
-    // Loaded once per id (or on "Try again"); after that the match changes only through requests on this page.
-  }, [accountId, matchId, reload]);
-
   // Show each new reaction once, after any staged reply has appeared.
-  const reaction = match?.reaction;
+  const reaction = match.reaction;
   useEffect(() => {
     if (!reaction || staged || reaction.version <= shownReaction.current) return;
     shownReaction.current = reaction.version;
     setTalk(entries => [...entries, { id: `reaction-${match.id}-${reaction.version}`, from: "companion", text: reaction.text }]);
-  }, [reaction, staged, match?.id]);
+  }, [reaction, staged, match.id]);
 
   // When it is the companion's turn (it opens, or the page reopened mid-turn), ask the server to move.
   useEffect(() => {
-    if (!match || pending || failure || match.status !== "active" || match.turn !== "companion") return;
+    if (pending || failure || match.status !== "active" || match.turn !== "companion") return;
     if (companionTurnAsked.current === match.version) return;
     companionTurnAsked.current = match.version;
     const version = match.version;
     run("companion", () => companionMove(accountId, match.id, version));
-  }, [match?.version, match?.status, match?.turn, pending, failure]);
+  }, [match.version, match.status, match.turn, pending, failure]);
 
   function adopt(next, before, animate) {
     if (!live.current) return;
@@ -113,7 +98,7 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
   }
 
   function play(cell) {
-    if (!match || pending || staged || match.status !== "active" || match.turn !== "human"
+    if (pending || staged || match.status !== "active" || match.turn !== "human"
       || !match.legal_moves.includes(cell)) return;
     // A retry resends the same action_id, so the server applies the move only once.
     const body = { action: { cell }, version: match.version, action_id: crypto.randomUUID() };
@@ -146,7 +131,7 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
   }
 
   async function say(text, retryOf) {
-    if (!match || chatting) return;
+    if (chatting) return;
     const entry = retryOf ?? { id: crypto.randomUUID(), from: "you", text, turnId: crypto.randomUUID() };
     const history = talkHistory(talk.filter(item => item.id !== entry.id));
     setTalk(entries => retryOf
@@ -168,16 +153,6 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
     } finally {
       if (live.current) setChatting(false);
     }
-  }
-
-  if (!match) {
-    return <div className="ttt-page">
-      <button className="game-back text-button" onClick={onExit}><Icon name="back" size={17}/>Back to games</button>
-      {loadError
-        ? <div className="ttt-load" role="alert"><p>{loadError}</p>
-          <button className="button soft" onClick={() => setReload(value => value + 1)}>Try again</button></div>
-        : <p className="ttt-load" role="status">Loading your match…</p>}
-    </div>;
   }
 
   const busy = Boolean(pending || staged);

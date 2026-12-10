@@ -1,7 +1,7 @@
 const imageBase = `${import.meta.env?.BASE_URL ?? "/"}images`;
 
 export const games = [
-  { id: "ludo", name: "Ludo", description: "Race your pieces home with a little luck and friendly rivalry.", players: [2, 3, 4], tone: "peach", image: `${imageBase}/home/ludo.jpg` },
+  { id: "ludo", name: "Ludo", description: "Race your pieces home with a little luck and friendly rivalry.", players: [2, 3, 4], tone: "peach", image: `${imageBase}/home/ludo.jpg`, playable: true },
   { id: "chess", name: "Chess", description: "Think a few moves ahead in a quiet game of strategy.", players: [2], tone: "lilac" },
   { id: "tic-tac-toe", name: "Tic-Tac-Toe", description: "A quick round of Xs, Os, and trying for three in a row.", players: [2], tone: "rose", playable: true },
   { id: "carrom", name: "Carrom", description: "Line up the striker and send coins into the corner pockets.", players: [2, 4], tone: "sage" },

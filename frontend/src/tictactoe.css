@@ -67,7 +67,8 @@
 .play-record-stats dt { color: #7a627c; font-size: 11px; }
 .play-record-stats dd { margin: 2px 0 0; color: #4d3552; font: 600 22px/1.1 var(--serif); }
 .play-history-empty { margin-top: 8px; color: #725d72; font-size: 12px; line-height: 1.35; }
-.ttt-mini { display: grid; flex: 0 0 39px; grid-template-columns: repeat(3, 1fr); gap: 1px; width: 39px; height: 39px; padding: 2px; border-radius: 8px; background: #e6d4e2; }
+/* Scoped to outrank the history list's own span rule, which stretches it */
+.game-preview-section ul .ttt-mini { display: grid; flex: 0 0 39px; grid-template-columns: repeat(3, 1fr); gap: 1px; width: 39px; height: 39px; padding: 2px; border-radius: 8px; background: #e6d4e2; }
 .ttt-mini i { display: grid; place-items: center; border-radius: 2px; background: #fffaf5; font: 700 8px/1 var(--serif); font-style: normal; }
 .ttt-mini .ttt-mark-x { color: #8a55a6; }
 .ttt-mini .ttt-mark-o { color: #c0606c; }

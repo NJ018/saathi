@@ -6,6 +6,7 @@ state they are given, so the service layer can persist, version and replay them.
 Seats are numbered from 0. Which seat is the human and which is a companion is
 decided by the service layer, not by the engine.
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from random import Random
 from typing import Any, Protocol
@@ -34,6 +35,7 @@ class Outcome:
     finished: bool
     winner: int | None = None              # seat, or None for a draw or an unfinished game
     line: tuple[int, ...] | None = None    # winning cells, where the game has them
+    ranking: tuple[int, ...] = ()          # seats in finishing order, where the game ranks everyone
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,9 @@ class Played:
     move: Any
     seat: int
     facts: frozenset[str]
+    # The stored, client-facing record of the move, for games where the move alone
+    # doesn't say what happened (dice, captures). None means engine.action_for(move).
+    event: dict | None = None
 
 
 class GameEngine(Protocol):
@@ -90,3 +95,37 @@ class GameEngine(Protocol):
 
     def describe_move(self, move: Any) -> str:
         """A few words naming a move, such as "the centre"."""
+
+
+class TableEngine(GameEngine, Protocol):
+    """Optional extras for dice games with two to four seats, such as Ludo.
+
+    The service uses these only when `stepwise` is true: a turn is then several
+    stored steps (roll, then move) and companions play through POST
+    /companion-move instead of inside the user's own move. Two-player engines
+    such as Tic-Tac-Toe don't implement any of this.
+    """
+
+    stepwise: bool
+    colours: tuple[str, ...]
+    event_window: int       # how many of the latest moves a response carries
+
+    def start(self, first_seat: int, *, colour: str, levels: tuple[str | None, ...]) -> dict:
+        """A fresh position. Seat 0 plays `colour`; `levels` has one entry per seat (None for the user)."""
+
+    def level_for(self, state: dict, seat: int) -> str | None:
+        """The difficulty of the companion in `seat`."""
+
+    def with_chance(self, state: dict, seat: int, move: Any, roll_die: Callable[[], int]) -> Any:
+        """Roll for a move that needs a die, if `seat` may roll now. Other moves are returned unchanged."""
+
+    def describe_event(self, event: dict) -> str:
+        """A few words for a stored step, such as "rolled a 4"."""
+
+    def reaction(self, steps: list[Played], companions: dict[int, str], outcome: Outcome, commentary: dict,
+                 version: int, rng: Random) -> tuple[str | None, str | None]:
+        """(character, event) for the one moment in `steps` worth a line, or (None, None)."""
+
+
+def is_stepwise(engine: GameEngine) -> bool:
+    return getattr(engine, "stepwise", False)

@@ -4,24 +4,36 @@ const pips = {
   1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
 };
 
-export default function GameDice({ face, phase, player, onRoll, onMove, onResult }) {
-  const rolling = phase === "rolling";
+// Shows a die the server has rolled. `rolling` only animates it while the result is on its way.
+export default function GameDice({ face, rolling, colour, turn, title, detail, children }) {
   const visibleFace = face ?? 1;
-  return <section className={`game-dice-panel ludo-${player.colour}`} aria-labelledby="game-dice-title">
-    <div className="game-panel-heading"><h2 id="game-dice-title">The roll</h2><span className="table-current-color"><i/>{player.key === "you" ? "Your turn" : `${player.name}’s turn`}</span></div>
+  return <section className={`game-dice-panel ludo-${colour}`} aria-labelledby="game-dice-title">
+    <div className="game-panel-heading"><h2 id="game-dice-title">The roll</h2><span className="table-current-color"><i/>{turn}</span></div>
     <div className="game-dice-main">
       <div className="game-die-stage" aria-hidden="true"><div className={`game-die${rolling ? " game-die-rolling" : ""}`} data-face={visibleFace}>
         {Array.from({ length: 9 }, (_, index) => <i className={pips[visibleFace].includes(index) ? "game-pip game-pip-visible" : "game-pip"} key={index}/>)}
       </div></div>
-      <div className="game-dice-detail">
-        <p className="game-dice-status" role="status">{rolling ? "Rolling the dice…" : phase === "move" ? `Sample roll: ${face}` : phase === "complete" ? "Demo moves complete" : "Ready to roll"}</p>
-        <p>{phase === "move" ? "Select the highlighted token to see it move." : phase === "complete" ? "You can open a sample result from this table." : "Each roll reveals a scripted move."}</p>
+      <div className="game-dice-detail" role="status">
+        <p className="game-dice-status">{title}</p>
+        {detail && <p>{detail}</p>}
       </div>
     </div>
-    <div className="game-dice-actions">
-      {phase === "move" ? <button className="button primary game-primary" onClick={onMove}>Move token <Icon name="arrow" size={16}/></button> :
-        <button className="button primary game-primary" onClick={onRoll} disabled={phase !== "ready"}>Roll preview</button>}
-      <button className="text-button" onClick={onResult}>Preview result</button>
-    </div>
+    {children}
+  </section>;
+}
+
+export function GameNotices({ notice, failure, busy }) {
+  return <>
+    {notice && <p className="ttt-notice">{notice}</p>}
+    {failure && <div className="ttt-failure" role="alert"><p>{failure.text}</p>
+      <button className="text-button" onClick={failure.retry} disabled={busy}>Try again</button></div>}
+  </>;
+}
+
+export function GameLog({ lines }) {
+  if (!lines.length) return null;
+  return <section className="game-log" aria-labelledby="game-log-title">
+    <h2 id="game-log-title"><Icon name="clock" size={13}/>Recent moves</h2>
+    <ul>{lines.map(line => <li key={line.seq}>{line.text}</li>)}</ul>
   </section>;
 }

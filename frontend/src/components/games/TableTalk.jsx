@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Icon, Portrait } from "../../Ui";
+import { Icon, Portrait } from "../Ui";
 
 // Reactions come from the server's local templates (free). Messages the user sends
 // go to the companion model only when sent, and stay on this page.
-export default function TableTalk({ name, image, entries, chat, sending, onSend, onRetry }) {
+// With several companions, `cast` lists them and `name` is the one being written to.
+export default function TableTalk({ name, image, cast = [], onSpeakTo, entries, chat, sending, onSend, onRetry }) {
   const [draft, setDraft] = useState("");
   const log = useRef(null);
   const remaining = chat?.remaining ?? 0;
+  const table = cast.length > 1;
+
+  function speaker(entry) {
+    return cast.find(companion => companion.key === entry.companion) ?? { name, image };
+  }
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -25,14 +31,14 @@ export default function TableTalk({ name, image, entries, chat, sending, onSend,
       <h2 id="ttt-talk-title">Table talk</h2>
       {chat?.enabled && <span className="game-tag">{remaining} {remaining === 1 ? "message" : "messages"} left</span>}
     </div>
-    <div ref={log} className="game-conversation-log" role="log" aria-label={`Table talk with ${name}`} tabIndex={0}>
-      {!entries.length && <p className="ttt-talk-empty">{name} reacts here when something happens in the game.</p>}
+    <div ref={log} className="game-conversation-log" role="log" aria-label={table ? "Table talk" : `Table talk with ${name}`} tabIndex={0}>
+      {!entries.length && <p className="ttt-talk-empty">{table ? "Your companions react" : `${name} reacts`} here when something happens in the game.</p>}
       {entries.map(entry => entry.from === "notice"
         ? <p className="ttt-talk-notice" key={entry.id}>{entry.text}</p>
         : <div key={entry.id} className={`game-table-message${entry.from === "you" ? " game-table-message-you" : ""}${entry.crisis ? " ttt-talk-crisis" : ""}`}>
-          {entry.from === "you" ? <span className="table-message-avatar"><Icon name="user" size={15}/></span> : <Portrait image={image}/>}
+          {entry.from === "you" ? <span className="table-message-avatar"><Icon name="user" size={15}/></span> : <Portrait image={speaker(entry).image}/>}
           <div>
-            <strong>{entry.from === "you" ? "You" : name}</strong>
+            <strong>{entry.from !== "you" ? speaker(entry).name : table ? `You to ${speaker(entry).name}` : "You"}</strong>
             <p>{entry.text}</p>
             {entry.status === "failed" && <p className="ttt-talk-failed" role="alert">{entry.error}{" "}
               <button type="button" className="text-button" disabled={sending} onClick={() => onRetry(entry)}>Retry</button></p>}
@@ -40,6 +46,14 @@ export default function TableTalk({ name, image, entries, chat, sending, onSend,
         </div>)}
       {sending && <p className="ttt-talk-typing" role="status">{name} is typing…</p>}
     </div>
+    {chat?.enabled && table && <fieldset className="table-talk-cast" disabled={sending}>
+      <legend className="sr-only">Who to write to</legend>
+      {cast.map(companion => <label key={companion.key}>
+        <input className="sr-only" type="radio" name="table-talk-to" value={companion.key} checked={companion.name === name}
+          onChange={() => onSpeakTo(companion.key)}/>
+        <span><Portrait image={companion.image}/>{companion.name}</span>
+      </label>)}
+    </fieldset>}
     {chat?.enabled
       ? <form className="ttt-talk-form" onSubmit={submit}>
         <input aria-label={`Message ${name}`} value={draft} maxLength={1000} disabled={!remaining}

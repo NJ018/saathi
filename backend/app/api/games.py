@@ -4,7 +4,8 @@ The server is the authority: clients send the move they intend, never boards,
 winners, computer moves or scores. Matches belong to the signed-in account; a
 match ID from another account answers 404. Moves and reactions make no model
 calls. Only POST /games/matches/{id}/chat reaches the companion model, and it
-goes through the usual chat checks and daily usage budget.
+goes through the usual chat checks and daily usage budget. In dice games the
+client asks for a roll and the server rolls.
 """
 from typing import Annotated, Literal
 
@@ -18,7 +19,7 @@ from app.core.errors import AppError
 from app.core.pagination import PageQuery
 from app.games import GAMES
 from app.schemas.chat import ChatRequest
-from app.schemas.common import Page
+from app.schemas.common import Ok, Page
 from app.schemas.games import (GAME_KEY_PATTERN, GameChatIn, GameChatOut, GameOut, MatchCreate, MatchOut,
                                MatchSummary, MoveIn, RestartIn, StatsOut, VersionIn)
 from app.services import games, turns
@@ -55,6 +56,12 @@ async def create_match(body: MatchCreate, account: SignedInAccount, db: DbSessio
 @router.get("/matches/{match_id}", response_model=MatchOut)
 async def read_match(match_id: MatchId, account: SignedInAccount, db: DbSession) -> MatchOut:
     return games.to_view(await games.load(db, account.id, match_id))
+
+
+@router.delete("/matches/{match_id}", response_model=Ok)
+async def delete_match(match_id: MatchId, account: SignedInAccount, db: DbSession) -> Ok:
+    await games.delete_match(db, account.id, match_id)
+    return Ok()
 
 
 @router.post("/matches/{match_id}/moves", response_model=MatchOut)
@@ -95,7 +102,9 @@ async def table_chat(match_id: MatchId, body: GameChatIn, request: Request, acco
     if not settings.games_chat_enabled or settings.games_chat_per_match == 0:
         raise AppError("Chat during games is turned off.", code="game_chat_disabled", status_code=403)
     record = await games.load(db, account.id, match_id)
-    character, profile = await games.authorize(db, account.id, record.companion)
+    character, profile = await games.authorize(db, account.id, body.companion or record.companion)
+    if character.key not in record.companions.values():
+        raise AppError("That companion isn't at this table.", code="not_at_table", status_code=422)
     context = games.game_context(record, character)
     thread_id = f"{account.id}:game:{record.match.id}"
     recorder = chat.TurnRecorder("game", character.history_key)

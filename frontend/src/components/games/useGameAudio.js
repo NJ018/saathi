@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export default function usePreviewAudio() {
+export default function useGameAudio() {
   const [sound, setSound] = useState(false);
   const [voice, setVoice] = useState(false);
   const [localVoice, setLocalVoice] = useState(null);
@@ -46,7 +46,7 @@ export default function usePreviewAudio() {
       tone.stop(start + 0.16);
       tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
     } catch {
-      // The visual preview works even if the device rejects audio playback.
+      // The game works without sound if the device rejects audio playback.
     }
   }
 

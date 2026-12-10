@@ -1,64 +1,111 @@
 # Development handoff
 
-**Last updated 10 December 2026.** Working tree on top of `5a4d501` (conversation hardening), uncommitted. It adds the Play Together game foundation and a complete Tic-Tac-Toe: pure engines, Minimax, saved matches, `/games` endpoints, local reactions, optional table chat, and the match screen with real history and statistics. It includes one approved schema change, Alembic revision `0003_game_matches`. No other preview was converted, and chat history stays in the browser.
+**Last updated 10 December 2026.** Code baseline: `fe7a9f2` on `main`, pushed to `origin/main`. Playable Ludo, match deletion and history paging are finished and tested on top of it but **not committed**: the working tree holds that code and all the documentation edits. Nothing is half-built.
 
 ## Start here
 
-1. Read [AGENTS.md](../AGENTS.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md), then check `git status --short --branch` and the latest commit. This file records the last verified baseline.
-2. Use `frontend/` and `backend/` for feature work. Find the relevant route and data flow in [ARCHITECTURE.md](ARCHITECTURE.md) or [API.md](API.md). Check [FEATURES.md](FEATURES.md) before assuming a screen is fully implemented.
-3. Keep real environment values and user records out of inspection output. Review [DATABASE.md](DATABASE.md) before changing browser keys, account scoping, persona history identity, or data retention.
-4. Read the root [local setup](../README.md#run-locally). At the audit, existing processes were listening on ports 5173 and 8000. Recheck listeners as needed. Backend startup applies Alembic migrations (`DB_AUTO_MIGRATE`), so use disposable stores for schema experiments. The next start against `backend/saathi.db` will add `alembic_version`, `provider_usage_daily` and the three game tables. A rehearsal on a copy kept every row before revision 0003 existed; back up before starting.
-5. For a new backend feature, follow the layout in [API conventions](API.md#response-conventions). Add the schema change as a reviewed Alembic revision ([workflow](DATABASE.md#migrations)) and get approval first. Reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
+1. Read [AGENTS.md](../AGENTS.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md), then run `git status --short --branch` and `git log -5 --oneline`.
+2. Use `frontend/` and `backend/`. Find the route or data flow in [ARCHITECTURE.md](ARCHITECTURE.md) or [API.md](API.md), and check [FEATURES.md](FEATURES.md) before assuming a screen is real.
+3. Read [DATABASE.md](DATABASE.md) before changing browser keys, account scoping, history keys or retention. Keep environment values and user records out of inspection output.
+4. **Check which database the local backend is using** (see [unresolved issues](#known-bugs-and-unresolved-issues)). Starting the backend applies pending migrations, so use a scratch `DATABASE_URL` and `CHECKPOINT_PATH` for schema experiments.
+5. For a new backend feature, follow the [layout](API.md#response-conventions). Get approval before adding an Alembic revision ([workflow](DATABASE.md#migrations)), and reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
 
-## Play Together and Tic-Tac-Toe (10 December)
+## Completed this session
 
-- **Engines.** [app/games/](../backend/app/games/): [base.py](../backend/app/games/base.py) (the `GameEngine` protocol and `IllegalMove`), [tictactoe.py](../backend/app/games/tictactoe.py) (rules, facts, Minimax, levels and styles), [personalities.py](../backend/app/games/personalities.py), and [reactions.py](../backend/app/games/reactions.py). No I/O, no model calls. Add a game by following the steps in [architecture](ARCHITECTURE.md#play-together-games).
-- **Backend.** [api/games.py](../backend/app/api/games.py), [schemas/games.py](../backend/app/schemas/games.py) (request bodies refuse extra fields), [services/games.py](../backend/app/services/games.py) (lifecycle, conflicts, idempotency, reactions, statistics, chat allowance), [repositories/games.py](../backend/app/repositories/games.py), three models in [models.py](../backend/app/db/models.py), and [0003_game_matches.py](../backend/app/db/migrations/versions/0003_game_matches.py). Small shared changes: `AppError(extra=…)` adds top-level body fields (used for `match` in 409s), `chat.run_turn(game_context=…)` and `TurnContext.game` add the read-only board to the prompt, and `games` is in `PRIVATE_PREFIXES` (no-store).
-- **Frontend.** [PlayTogether](../frontend/src/components/games/PlayTogether.jsx) (catalogue, record and lists; match by `?match=<id>`), [PlayHistory](../frontend/src/components/games/PlayHistory.jsx), [CompanionPicker](../frontend/src/components/games/CompanionPicker.jsx) (difficulty and who starts for `playable` games), [tictactoe/](../frontend/src/components/games/tictactoe/) (match, board, table talk), [lib/games/tictactoe.js](../frontend/src/lib/games/tictactoe.js), [tictactoe.css](../frontend/src/tictactoe.css), and the game calls in [client.js](../frontend/src/api/client.js). Tests use [fakeGames.js](../frontend/tests/fakeGames.js), an in-memory `/games` server whose companion always takes the lowest open square.
-- **Configuration.** `GAMES_CHAT_ENABLED` (true) and `GAMES_CHAT_PER_MATCH` (20; 0 turns table chat off). See [.env.example](../backend/.env.example).
-- **Manual checks still to do.** In a browser with both servers running: start a match from each entry point (game card, chat shortcut), play to a win, a loss on Hard and a draw; pause, reload the page, and resume from "Saved matches"; open the same match in two tabs and move in both (expect the "changed in another tab" notice); restart and end a match; stop the backend mid-move and use **Try again**; send a table-chat message with a real Groq key; switch to dark mode and to a narrow mobile width; use only the keyboard (Tab to the board, arrow keys, Enter); turn on reduced motion and check that the reply appears without the pause.
+| Commit | Work |
+| --- | --- |
+| `1ace40a` | Backend foundation: Alembic (revisions 0001 and 0002), error envelope and request IDs, metadata-only logging, size and rate limits, provider timeouts, persistent daily budgets, `GET /usage`. |
+| `5a4d501` | Conversation hardening: `turn_id` retries with server replay, one turn per thread, Retry/Remove/Stop waiting in Chats, temporary-chat context, multi-turn prompt context, 18+ rule on Partner saved details, turn metrics, 112 evaluation scenarios. |
+| `43dcfc9` | Play Together game foundation and playable Tic-Tac-Toe: engine, Minimax opponent, saved matches (revision 0003), `/games` API, local reactions, optional table chat, real record and history. |
+| `fe7a9f2` | Fix: the companion never made the opening move in a new match or rematch. |
+| Not committed | Playable Ludo for the user and one to three companions, replacing the scripted preview. No migration. |
+| Not committed | Deleting matches, paging through match history, and the Tic-Tac-Toe thumbnail fix. No migration. |
 
-## Conversation hardening (10 December, committed as `5a4d501`)
+The [changelog](CHANGELOG.md) has the detail.
 
-- **Backend.** [chat.py](../backend/app/api/chat.py) takes the thread guard, replays a repeated `turn_id`, then runs the turn and records metrics. New modules: [schemas/chat.py](../backend/app/schemas/chat.py) (`turn_id`, `history`, `replayed`), [services/turns.py](../backend/app/services/turns.py), [services/eligibility.py](../backend/app/services/eligibility.py), [services/metrics.py](../backend/app/services/metrics.py), and [api/internal.py](../backend/app/api/internal.py). Graph changes are in [context.py](../backend/app/graph/context.py) (language continuity, transcript helpers), [respond.py](../backend/app/graph/nodes/respond.py) (salvage parsing, prompt context, trail), [checker.py](../backend/app/graph/nodes/checker.py), and [safety.py](../backend/app/graph/nodes/safety.py) (crisis metadata tag). [memories.py](../backend/app/api/memories.py) and [db/memory.py](../backend/app/db/memory.py) enforce the Partner rule.
-- **Frontend.** `run()` in [App.jsx](../frontend/src/App.jsx) owns turn IDs, attempts, automatic retries, cancellation, and reply placement. Pure rules live in [lib/turns.js](../frontend/src/lib/turns.js). [ChatWindow](../frontend/src/components/ChatWindow.jsx) adds Stop waiting and the slow note; [MessageBubble](../frontend/src/components/MessageBubble.jsx) shows sending and failed states with Retry and Remove. The typing row stays the only `role="status"` element in the message log, and its label stays "{name} is typing…" because tests depend on both.
-- **Evaluation.** [eval/scenarios.py](../backend/eval/scenarios.py) holds 112 scenarios. [test_eval_scenarios.py](../backend/tests/test_eval_scenarios.py) runs them offline with a scripted model that follows the prompt's language direction.
-- **Configuration.** Optional `METRICS_TOKEN` enables `GET /internal/metrics`. Optional `COST_GROQ_INPUT_PER_MILLION`, `COST_GROQ_OUTPUT_PER_MILLION`, `COST_GROQ_PER_VOICE_NOTE`, and `COST_ELEVENLABS_PER_THOUSAND_CHARACTERS` enable cost estimates. See [.env.example](../backend/.env.example). No other new settings.
+## Files created or modified
+
+`git diff --name-status 5a648f2..fe7a9f2` gives the committed list and `git status --short` the Ludo work. The parts to know:
+
+**Ludo** (not committed). Rules, levels and styles are in [ARCHITECTURE.md](ARCHITECTURE.md#ludo).
+
+- Backend, new: [app/games/ludo/](../backend/app/games/ludo/), `test_ludo_engine.py`, `test_ludo_api.py` and `test_ludo_commentary.py`. Modified: [base.py](../backend/app/games/base.py) (`TableEngine`), [personalities.py](../backend/app/games/personalities.py), [reactions.py](../backend/app/games/reactions.py), and the games schema, service, repository and router.
+- Frontend, new: [ludo/LudoMatch.jsx](../frontend/src/components/games/ludo/LudoMatch.jsx), [LudoResult.jsx](../frontend/src/components/games/ludo/LudoResult.jsx), [MatchRoom.jsx](../frontend/src/components/games/MatchRoom.jsx) (loads a match and opens its game), [GameSoundSettings.jsx](../frontend/src/components/games/GameSoundSettings.jsx), [lib/games/ludo.js](../frontend/src/lib/games/ludo.js), `ludo.test.js` and `fakeLudo.js`. Moved up from `tictactoe/`: [TableTalk.jsx](../frontend/src/components/games/TableTalk.jsx). Renamed: `usePreviewAudio.js` to [useGameAudio.js](../frontend/src/components/games/useGameAudio.js).
+- Frontend, deleted (used only by the scripted preview): `LudoPreview.jsx`, `GamePreviewDialogs.jsx`, `GameConversation.jsx`, `ludoPreview.js` and `ludo-preview.test.js`.
+- Match history: [PlayHistory.jsx](../frontend/src/components/games/PlayHistory.jsx) (rows, **Show more**), [DeleteMatch.jsx](../frontend/src/components/games/DeleteMatch.jsx) (confirmation, new) and [PlayTogether.jsx](../frontend/src/components/games/PlayTogether.jsx), which owns the lists.
+- The `.ludo-preview-heading` and `.ludo-preview-title` CSS classes stay because Tic-Tac-Toe uses them.
+
+**Games** (`43dcfc9`, `fe7a9f2`)
+
+- Engines, new: [app/games/](../backend/app/games/) has [base.py](../backend/app/games/base.py) (the `GameEngine` protocol), [tictactoe.py](../backend/app/games/tictactoe.py), [personalities.py](../backend/app/games/personalities.py) and [reactions.py](../backend/app/games/reactions.py).
+- Backend, new: [api/games.py](../backend/app/api/games.py), [schemas/games.py](../backend/app/schemas/games.py), [services/games.py](../backend/app/services/games.py), [repositories/games.py](../backend/app/repositories/games.py) and [0003_game_matches.py](../backend/app/db/migrations/versions/0003_game_matches.py).
+- Backend, modified: [models.py](../backend/app/db/models.py); [errors.py](../backend/app/core/errors.py) (`AppError(extra=…)` adds body fields, used for `match` in 409s); [chat.py](../backend/app/api/chat.py), [context.py](../backend/app/graph/context.py) and [respond.py](../backend/app/graph/nodes/respond.py) (read-only game context in the prompt); [config.py](../backend/app/config.py); [main.py](../backend/app/main.py).
+- Frontend, new: [tictactoe/](../frontend/src/components/games/tictactoe/) (match, board, table talk), [PlayHistory](../frontend/src/components/games/PlayHistory.jsx), [lib/games/tictactoe.js](../frontend/src/lib/games/tictactoe.js) and [tictactoe.css](../frontend/src/tictactoe.css).
+- Frontend, modified: [PlayTogether](../frontend/src/components/games/PlayTogether.jsx), [CompanionPicker](../frontend/src/components/games/CompanionPicker.jsx), [GameCard](../frontend/src/components/games/GameCard.jsx), [App.jsx](../frontend/src/App.jsx), [client.js](../frontend/src/api/client.js), [lib/games.js](../frontend/src/lib/games.js), [main.jsx](../frontend/src/main.jsx), and the chat shortcut's label in [ChatWindow](../frontend/src/components/ChatWindow.jsx) and [CompanionPanel](../frontend/src/components/CompanionPanel.jsx).
+- Tests, new: `test_games_engine.py`, `test_games_reactions.py`, `test_games_api.py`, [tictactoe.test.js](../frontend/tests/tictactoe.test.js), and [fakeGames.js](../frontend/tests/fakeGames.js), an in-memory `/games` server whose companion always takes the lowest open square.
+
+**Conversation hardening** (`5a4d501`)
+
+- Backend, new: [schemas/chat.py](../backend/app/schemas/chat.py), [services/turns.py](../backend/app/services/turns.py), [eligibility.py](../backend/app/services/eligibility.py), [metrics.py](../backend/app/services/metrics.py), [api/internal.py](../backend/app/api/internal.py) and [eval/scenarios.py](../backend/eval/scenarios.py). Modified: [chat.py](../backend/app/api/chat.py), [memories.py](../backend/app/api/memories.py), [db/memory.py](../backend/app/db/memory.py) and the graph's context, respond, checker and safety modules.
+- Frontend: `run()` in [App.jsx](../frontend/src/App.jsx) owns turn IDs, retries and cancellation. Its rules are in the new [lib/turns.js](../frontend/src/lib/turns.js). [ChatWindow](../frontend/src/components/ChatWindow.jsx) and [MessageBubble](../frontend/src/components/MessageBubble.jsx) show the states. Tests depend on the typing row being the message log's only `role="status"` element, labelled "{name} is typing…".
+
+**Backend foundation** (`1ace40a`)
+
+- New: [app/core/](../backend/app/core/), [deps.py](../backend/app/api/deps.py), [api/usage.py](../backend/app/api/usage.py), [services/usage.py](../backend/app/services/usage.py), [repositories/usage.py](../backend/app/repositories/usage.py), [migrate.py](../backend/app/db/migrate.py), [baseline.py](../backend/app/db/baseline.py), [migrations/](../backend/app/db/migrations/) and `test_foundation.py`.
+
+## Important decisions
+
+Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
+
+- Engines own rules, computer moves and results. Models never touch game state, and normal play makes no provider call.
+- Clients send only the intended move. Match writes use an optimistic `version` (409 returns the latest match), and `request_id`/`action_id` make retries safe.
+- The match screen never cancels a game request it has sent. StrictMode remounts screens in development, so any effect that sends a request must survive an immediate unmount and remount.
+- Only completed matches count in statistics. Table chat isn't stored.
+- Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything.
+- Replies arrive complete, not streamed. Visible chat history stays in the browser. Turn retries rely on checkpoint message IDs, with no new table.
+
+## Known bugs and unresolved issues
+
+No known failing behavior in the code. Open issues:
+
+1. **Local data.** The backend on port 8000 was moved to `backend/saathi.db` and `backend/checkpoints.db` on 10 December, and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
+2. **Keep tests away from the real database.** Use the `local_client` fixture, which points the app at a temporary one. An early draft of a Ludo test appears to have started the app without it and migrated `backend/saathi.db`; no rows changed, and the current suite never opens that file.
+3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance.
+4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
+5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
+6. **Unverified.** PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), live Groq replies in Ludo table chat, Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, deployment, and the live multi-turn evaluation.
 
 ## Validation baseline
 
-- From `frontend/`, run `npm test` and `npm run build`. The 10 December run after the game work passed 105 tests and a production build (built to a temporary directory, leaving the tracked `dist/` alone).
-- From `backend/` with the development dependencies available, run `python -m pytest -q`. The 10 December run after the game work passed 430 tests with temporary SQLite and mocked providers, also with `-W error`. The game tests make no model calls; the table-chat tests use a fake model. A Uvicorn smoke on a scratch database checked startup, `/health`, `/internal/metrics` with and without the token, and unauthenticated `/chat`. `backend/.venv` has no pytest. Either run `python -m pip install -r requirements-dev.txt` or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -q`. Alembic 1.20.1 was installed into the venv from the uv cache.
-- For UI changes, verify desktop navigation, mobile list-to-chat and back, and signed-in deep links. For chat/auth changes, include account switches, legacy persona threads, partner eligibility, microphone cleanup, remember on/off, retries (same `turn_id`, no duplicate messages), Stop waiting, and reloads during a pending reply. Add tests for affected contracts when current coverage would miss a regression.
-- Provider credentials, email delivery, live browsers/microphones, and deployed PostgreSQL were outside this test pass. The active packages have no separate lint or type-check scripts.
+Run on 10 December with the uncommitted work in place (`fe7a9f2` alone: 105 and 430):
 
-## Open gaps and next work
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend tests | `npm test` in `frontend/` | 130 passed |
+| Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
+| Backend tests | `python -m pytest -q` in `backend/` | 656 passed, with `-W error` |
+| Migrations | `alembic check` on a copy of `backend/saathi.db` | At 0003, no drift |
 
-- **Game follow-ups.**
-  - Review and commit the working tree. Run the manual checks above; no real browser, Uvicorn process or live Groq call was used for the game work.
-  - Known limits: matches have no expiry or delete endpoint, and account deletion will need to include them. The library shows the 5 newest saved and recent matches without a "show more" (the API pages with `cursor`). Table chat lives in page state and is lost on reload. Reactions are text only. The table-chat thread guard is per process, like chat; moves are safe across workers through the optimistic lock.
-  - Next game: Ludo, as a new engine on the same tables and endpoints (its seats, dice and the existing preview board). Get the rules and the random-dice policy agreed first.
-- **Conversation hardening follow-ups.**
-  - The live multi-turn evaluation (`python -m eval.run --live --suite scenarios --limit 112`) has not been run. It uses Groq quota, so run it with the project owner's approval and review the replies by hand.
-  - Known limits: the turn guard and metrics are per process. Replays return text only, without audio. A replay needs the answered message to still be among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the server finishes the turn, and the next message's context includes a reply the user didn't see until they press Retry. A failed turn's message stays in the checkpoint until it is retried. **Remove** only clears it from the browser.
-  - A shared lock (or a turn-receipt table, which needs schema approval) would remove the per-process and trimmed-history limits.
-  - Show `GET /usage` in the UI if limits are tightened.
-- **Foundation follow-ups** (committed in `1ace40a`).
-  - Verify `python -m app.db.migrate` and the advisory lock against a disposable PostgreSQL database.
-  - Set the global `USAGE_GLOBAL_*` budgets from the real provider plans.
-  - Run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>` behind a proxy.
-- **Known limits of the foundation.**
-  - Rate-limit windows are per process.
-  - A rare race can briefly exceed the token budget by one turn, because tokens are known only after the call.
-  - Voice notes count when transcribed, even if the following turn is rejected.
-  - AI notice timestamps are still process-local.
-  - The existing `/memories` list keeps its array shape without pagination.
-- **Preview conversion order.** Each preview needs an approved table design before it is built. Suggested order: Diary sync (privacy model first), then mood history, then explicit memory moments and editing, then more game engines on the new game tables (Ludo first), then group chats (multi-agent cost depends on the usage budgets).
+- `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
+- There is no lint, type-check or CI configuration.
+- The frontend test `fetch` rejects cancelled requests like a browser does. Keep it that way: ignoring cancellation hid the opening-move bug.
+- In the running local app (Vite and Uvicorn), matches have been played to a win and a loss. Matches the companion opened after the fix were completed, and table-chat turns were answered. Nobody has reviewed the table-chat replies for quality.
+- Ludo was also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
 
-- Keep browser-local chat history for the current release. Revisit cloud sync as the user base grows. The browser quota can limit saved voice history, and the chat screen already reports failed saves. [Storage decision](DECISIONS.md)
-- If deployment is next, verify OTP delivery and session restoration at the target HTTPS origin. Check text and voice using authorized test accounts and confirm provider error behavior. Verify the PostgreSQL startup path against a disposable database before using it for real data.
-- If privacy or data management is next, define the lifecycle for checkpoints, app records, and browser data separately. Decide what account-wide delete or export means before implementing it. Check behavior for previously saved Partner details when a profile changes eligibility.
-- If a new feature is next, take the requested item from [FEATURES.md](FEATURES.md). Keep its preview labels until the underlying behavior is verified. Ludo currently uses a deterministic demo sequence. Its dice and move rules belong in a new engine under `backend/app/games/`, following Tic-Tac-Toe.
-- Unfinished operational items include edge or shared (multi-worker) rate limiting, browser end-to-end coverage, and retention for checkpoint snapshots. Per-process rate limits and persistent daily provider budgets now exist. The notice cooldown is process-local and resets on restart. The audit did not find a failing regression in the existing suites.
+## Pending tasks
 
-Update this handoff after significant work. Record the source commit or working-tree state, what changed, actual validation, known bugs or unfinished tasks, and the next useful step. Update the other affected documents at the same time.
+- **Commit.** Review and commit the Ludo, match history and documentation work.
+- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; restart and end; reduced motion; a screen reader; Safari and Firefox; sound; a few table-chat messages to different companions.
+- **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
+- **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
+- **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
+- **Previews still to build.** The other seven games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
+
+## Recommended next steps
+
+1. Commit the uncommitted work.
+2. Finish the manual game checks and fix anything they turn up.
+3. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game).
+4. If deployment comes first, start with the PostgreSQL check.
+
+Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.

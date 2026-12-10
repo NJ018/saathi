@@ -100,9 +100,10 @@ export function getGameStats(accountId, game, signal) {
   return request(`/games/stats?game=${encodeURIComponent(game)}`, { accountId, signal });
 }
 
-export function getMatches(accountId, view, { game, limit = 5, signal } = {}) {
+export function getMatches(accountId, view, { game, limit = 5, cursor, signal } = {}) {
   const query = new URLSearchParams({ view, limit: String(limit) });
   if (game) query.set("game", game);
+  if (cursor) query.set("cursor", cursor);
   return request(`/games/matches?${query}`, { accountId, signal });
 }
 
@@ -112,6 +113,10 @@ export function createMatch(accountId, body, signal) {
 
 export function getMatch(accountId, matchId, signal) {
   return request(`/games/matches/${encodeURIComponent(matchId)}`, { accountId, signal });
+}
+
+export function deleteMatch(accountId, matchId, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}`, { method: "DELETE", accountId, signal });
 }
 
 export function playMove(accountId, matchId, body, signal) {
