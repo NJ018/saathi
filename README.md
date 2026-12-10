@@ -122,6 +122,7 @@ configuration and the existing-table upgrade behavior.
 ```sh
 cd backend
 source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
@@ -130,13 +131,17 @@ cover the API contract, safety routing, checker retries and fallback, voice
 eligibility, audio encoding, usage logging, memory after reopening the app, turn
 retries and overlap protection, 112 multi-turn conversation scenarios, and the
 Tic-Tac-Toe (every reachable game against Hard) and Ludo engines, match API and
-reactions. They do not call paid APIs.
+reactions. They do not call paid APIs: credentials in `backend/.env` are ignored,
+and a test that tries to use the network fails.
 
 ```sh
 cd frontend
 npm run build
 npm test
 ```
+
+GitHub Actions runs the same checks on every pull request into `main` and every
+push to it. See [continuous integration](docs/CI.md).
 
 For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and

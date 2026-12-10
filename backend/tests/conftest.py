@@ -1,3 +1,5 @@
+import os
+import socket
 import sys
 from contextlib import contextmanager
 from datetime import timedelta
@@ -10,6 +12,34 @@ import pytest
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+# Environment variables beat backend/.env, so a developer's real keys and databases stay out of the
+# tests. The database path can't be opened: a test that forgets `local_client` fails.
+NO_DATABASE = str(Path(__file__).with_name("use-the-local_client-fixture") / "none.db")
+os.environ.update(GROQ_API_KEY="", ELEVENLABS_API_KEY="", SUPABASE_URL="", SUPABASE_PUBLISHABLE_KEY="",
+                  METRICS_TOKEN="", DATABASE_URL=f"sqlite+aiosqlite:///{NO_DATABASE}", CHECKPOINT_PATH=NO_DATABASE)
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Fail any test that tries to leave this machine, even if the app handles the error."""
+    attempts = []
+
+    def guard(real):
+        def call(*args, **kwargs):
+            # getaddrinfo(host, port) or socket.connect((host, port)); a Unix socket's address is a string.
+            target = args[1] if args and isinstance(args[0], socket.socket) else args
+            host = target[0] if isinstance(target, tuple) else None
+            if host not in (None, "", "localhost", "127.0.0.1", "::1"):
+                attempts.append(host)
+                raise OSError("tests can't use the network")
+            return real(*args, **kwargs)
+        return call
+
+    for owner, name in ((socket, "getaddrinfo"), (socket.socket, "connect"), (socket.socket, "connect_ex")):
+        monkeypatch.setattr(owner, name, guard(getattr(owner, name)))
+    yield attempts
+    assert not attempts, f"this test tried to reach {attempts[0]}"
 
 
 def turn_message(reply="That sounds really hard. What has been weighing on you most?", **updates):

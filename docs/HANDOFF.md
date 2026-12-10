@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 10 December 2026.** Code baseline: `475f74c` on `main`, pushed to `origin/main`. Individual Ludo dice and paced companion turns are finished and tested on top of it but **not committed**: the working tree holds that code and its documentation. Nothing is half-built.
+**Last updated 10 December 2026.** Code baseline: `1eba474` on `main`, pushed to `origin/main`. Continuous integration is written and rehearsed locally on top of it but **not committed**, so it has never run on GitHub. Nothing is half-built.
 
 ## Start here
 
@@ -19,15 +19,20 @@
 | `43dcfc9` | Play Together game foundation and playable Tic-Tac-Toe: engine, Minimax opponent, saved matches (revision 0003), `/games` API, local reactions, optional table chat, real record and history. |
 | `fe7a9f2` | Fix: the companion never made the opening move in a new match or rematch. |
 | `475f74c` | Playable Ludo for the user and one to three companions, replacing the scripted preview. Deleting matches, paging through match history, and the Tic-Tac-Toe thumbnail fix. No migration. |
-| Not committed | A die for each Ludo player, companions' turns shown one at a time at their own pace, a speed setting, and reactions timed to the move. No migration. |
+| `1eba474` | A die for each Ludo player, companions' turns shown one at a time at their own pace, a speed setting, and reactions timed to the move. No migration. |
+| Not committed | Continuous integration on GitHub Actions, and backend tests that can't reach real services. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..475f74c` gives the committed list and `git status --short` the dice and pacing work. The parts to know:
+`git diff --name-status 5a648f2..1eba474` gives the committed list and `git status --short` the CI work. The parts to know:
 
-**Ludo dice and pacing** (not committed). How it fits together is in [ARCHITECTURE.md](ARCHITECTURE.md#ludo), under "Turn playback".
+**Continuous integration** (not committed). Everything is in [CI.md](CI.md).
+
+- New: [ci.yml](../.github/workflows/ci.yml), [CI.md](CI.md) and [test_isolation.py](../backend/tests/test_isolation.py). Modified: [conftest.py](../backend/tests/conftest.py), [interactions.test.js](../frontend/tests/interactions.test.js) and documentation. No application code changed.
+
+**Ludo dice and pacing** (`1eba474`). How it fits together is in [ARCHITECTURE.md](ARCHITECTURE.md#ludo), under "Turn playback".
 
 - Frontend, new: [ludoPace.js](../frontend/src/lib/games/ludoPace.js) (all timing), [ludoPlayback.js](../frontend/src/lib/games/ludoPlayback.js) (saved steps to frames), [turnPlayer.js](../frontend/src/lib/games/turnPlayer.js) and [useTurnPlayer.js](../frontend/src/components/games/ludo/useTurnPlayer.js).
 - Frontend, modified: `LudoMatch.jsx`, `LudoBoard.jsx`, [GameDice.jsx](../frontend/src/components/games/GameDice.jsx) (now one player's die), [GameTable.jsx](../frontend/src/components/games/GameTable.jsx) (`renderDie`), `lib/games/ludo.js`, `lib/state.js` (`gameSpeed`), `App.jsx`, `PlayTogether.jsx`, `ludo.css` and `appearance.css`.
@@ -76,7 +81,7 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 No known failing behavior in the code. Open issues:
 
 1. **Local data.** The backend on port 8000 was moved to `backend/saathi.db` and `backend/checkpoints.db` on 10 December, and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
-2. **Keep tests away from the real database.** Use the `local_client` fixture, which points the app at a temporary one. An early draft of a Ludo test appears to have started the app without it and migrated `backend/saathi.db`; no rows changed, and the current suite never opens that file.
+2. **Python versions drift.** `requirements.txt` sets minimum versions only, so CI installs newer packages than `backend/.venv` has (17 differed on 10 December, and both pass). A new release could fail CI with no change here. [CI limitations](CI.md#known-limitations)
 3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
 5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
@@ -84,24 +89,26 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 10 December with the uncommitted work in place (`475f74c` alone: 130 and 656):
+Run on 10 December with the uncommitted work in place (`1eba474` alone: 170 and 665), in a clean clone with fresh dependencies on a case-sensitive disk:
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Frontend tests | `npm test` in `frontend/` | 170 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
-| Backend tests | `python -m pytest -q` in `backend/` | 665 passed, with `-W error` |
+| Backend tests | `python -m pytest -q` in `backend/` | 672 passed |
+| Workflow | Its own steps, run locally | Passed. Not yet run on GitHub |
 | Migrations | `alembic check` on a copy of `backend/saathi.db` | At 0003, no drift |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
-- There is no lint, type-check or CI configuration.
+- There is no lint or type-check configuration.
 - The frontend test `fetch` rejects cancelled requests like a browser does. Keep it that way: ignoring cancellation hid the opening-move bug.
+- After each `find` or `waitFor`, the interaction tests let React finish its queued effects (`asyncWrapper`). Without that they failed about once in 25 runs on a busy machine.
 - In the running local app (Vite and Uvicorn), matches have been played to a win and a loss. Matches the companion opened after the fix were completed, and table-chat turns were answered. Nobody has reviewed the table-chat replies for quality.
 - Ludo was also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
 
 ## Pending tasks
 
-- **Commit.** Review and commit the Ludo dice and pacing work.
+- **CI.** Review, commit and push the CI work, confirm both checks pass on GitHub, then [protect `main`](CI.md#protecting-main).
 - **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound; a few table-chat messages to different companions.
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
@@ -110,7 +117,7 @@ Run on 10 December with the uncommitted work in place (`475f74c` alone: 130 and 
 
 ## Recommended next steps
 
-1. Commit the uncommitted work.
+1. Commit and push the CI work, check its first run, and protect `main`.
 2. Finish the manual game checks and fix anything they turn up.
 3. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game).
 4. If deployment comes first, start with the PostgreSQL check.

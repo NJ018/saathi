@@ -18,7 +18,18 @@ window.scrollTo = () => {};
 HTMLElement.prototype.scrollIntoView = () => {};
 HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
 HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-const { act, render, screen, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react');
+const { act, configure, getConfig, render, screen, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react');
+// For slow machines. React runs effects, such as moving focus or saving, a little after the update that a
+// `find` or `waitFor` was waiting for, so let it finish what it has queued before the test goes on.
+const { asyncWrapper } = getConfig();
+configure({
+  asyncUtilTimeout: 5000,
+  asyncWrapper: callback => asyncWrapper(async () => {
+    const result = await callback();
+    for (let turn = 0; turn < 10; turn += 1) await new Promise(setImmediate);
+    return result;
+  }),
+});
 let server;
 let App;
 let VoiceRecorder;
@@ -1995,6 +2006,13 @@ function watch(look) {
   return { seen, stop() { observer.disconnect(); return seen; } };
 }
 
+// Keeps companions from moving until the test is watching, however long the page takes to open.
+function holdCompanions() {
+  let release;
+  games.state.hold = { path: '/companion-move', promise: new Promise(resolve => { release = resolve; }) };
+  return () => { games.state.hold = null; release(); };
+}
+
 for (const colour of ['red', 'green', 'blue', 'yellow']) {
   for (const cast of [['aarav'], ['aarav', 'maa'], ['aarav', 'maa', 'meera']]) {
     test(`at a table for ${cast.length + 1} with the user on ${colour}, everyone has a die in their own corner`, async () => {
@@ -2049,8 +2067,10 @@ test('companions’ turns saved together are shown one player, one roll and one 
   ludoPace(0.1);
   games.state.dice = [6, 3, 2];
   const match = ludoMatch({ turn: 1 }, trio);
+  const letThemPlay = holdCompanions();
   await openLudo(match);
   const { stop } = watch(() => [seatNames().join('+'), diceStatus(), faceOf('green'), faceOf('blue')]);
+  letThemPlay();
   await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 5000 });
   const seen = stop();
   const story = seen.map(([who, status]) => `${who}: ${status}`).filter((line, index, all) => line !== all[index - 1]);
@@ -2085,8 +2105,10 @@ test('the user’s die waits until companions’ turns have been shown, or skipp
 test('a companion is shown thinking only when they have a choice of tokens', async () => {
   ludoPace(0.15);
   games.state.dice = [3, 2];
+  const letThemPlay = holdCompanions();
   await openLudo(ludoMatch({ tokens: [yardRow(), [2, 20, -1, -1], yardRow()], turn: 1 }, trio));
   const { stop } = watch(diceStatus);
+  letThemPlay();
   await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 4000 });
   const seen = stop();
   assert.deepEqual(seen.slice(seen.indexOf('Aarav rolled a 3')).slice(0, 4), ['Aarav rolled a 3', 'Aarav is choosing a token…', 'Aarav rolled a 3', 'Aarav moved 3']);
@@ -2096,12 +2118,14 @@ test('a companion is shown thinking only when they have a choice of tokens', asy
 test('a captured token goes back to its yard after the one that took it lands', async () => {
   ludoPace(0.2);
   games.state.dice = [3, 1];
+  const letThemPlay = holdCompanions();
   // Aarav plays blue, so 23 on his path and 49 on the user's are the same square.
   await openLudo(ludoMatch({ tokens: [[49, -1, -1, -1], [20, -1, -1, -1]], turn: 1 }));
   const place = key => tokenAt(key).style.cssText.match(/[\d.]+(?=%)/g).map(Number);
   // Tokens sharing a square sit a little apart, so this is "within one square", a fifteenth of the board.
   const together = (a, b) => a.every((at, axis) => Math.abs(at - b[axis]) < 100 / 15);
   const { stop } = watch(() => [place('blue:0'), place('red:0'), tokenAt('red:0').className.includes('captured')]);
+  letThemPlay();
   await waitFor(() => assert.equal(faceOf('blue'), '1'), { timeout: 5000 });
   const seen = stop();
   const sentHome = seen.findIndex(([, , captured]) => captured);
@@ -2200,9 +2224,11 @@ test('a companion’s line appears with the step it is about, and the table keep
   ludoPace(0.5);
   games.state.dice = [6, 3, 2];
   games.state.ludoReactions = [{ event: 'ludo_six', speaker: 'aarav', seq: 1 }];
+  const letThemPlay = holdCompanions();
   await openLudo(ludoMatch({ turn: 1 }, trio));
   const talk = within(screen.getByRole('region', { name: 'Table talk' }));
   const { stop } = watch(() => [diceStatus(), Boolean(talk.queryByText('aarav: ludo_six'))]);
+  letThemPlay();
   await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
   fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Come on, Aarav' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
@@ -2219,18 +2245,31 @@ test('a companion’s line appears with the step it is about, and the table keep
 
 test('the speed is kept on this device and changes only how long things take', async () => {
   games.state.dice = [2, 3];
-  const match = ludoMatch({ turn: 1 });
+  const match = ludoMatch();
   const { unmount } = await openLudo(match);
   const speed = () => screen.getByRole('combobox', { name: 'Speed' });
   assert.equal(speed().value, 'normal');
   const calls = games.state.calls.length;
   fireEvent.change(speed(), { target: { value: 'fast' } });
   assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).gameSpeed, 'fast');
-  const started = Date.now();
-  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 3000 });
-  assert.ok(Date.now() - started < 1900, 'a turn that takes about two seconds at Normal');
   assert.equal(games.state.calls.length, calls, 'nothing is sent about speed');
-  assert.deepEqual(games.state.matches.get('match-1').moves.map(move => move.action.value), [2]);
+
+  // The durations asked for, rather than the time taken, which depends on how busy the machine is.
+  const { stop } = watch(() => [diceStatus(), parseInt(document.querySelector('.ludo-board-frame').style.getPropertyValue('--step'), 10)]);
+  const { setTimeout: later } = globalThis;
+  const waits = [];
+  globalThis.setTimeout = (done, ms, ...rest) => { waits.push(ms); return later(done, ms, ...rest); };
+  try {
+    fireEvent.click(dieOf('red'));
+    await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+    await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  } finally {
+    globalThis.setTimeout = later;
+  }
+  const [, rolling] = stop().find(([status]) => status === 'Aarav is rolling…');
+  assert.ok(rolling < 600, `rolling takes at least 600 ms at Normal, and took ${rolling}`);
+  assert.ok(waits.includes(rolling), 'the turn moves on when its animation ends');
+  assert.deepEqual(match.moves.map(move => move.action.value), [2, 3], 'the dice are the same');
   unmount();
   await openLudo(match);
   assert.equal(speed().value, 'fast');
@@ -2243,9 +2282,11 @@ test('with reduced motion companions still take turns, with nothing spinning or 
   games.state.dice = [6, 3, 2];
   window.history.replaceState(null, '', `/play-together?match=${ludoMatch({ turn: 1 }, trio).id}`);
   ludoPace(0.1);
+  const letThemPlay = holdCompanions();
   render(React.createElement(App));
   await screen.findByRole('group', { name: 'Ludo board' });
   const { stop } = watch(() => [seatNames().join('+'), diceStatus(), Boolean(document.querySelector('.game-die-rolling, .ludo-token-hopping, .ludo-token-captured'))]);
+  letThemPlay();
   await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 4000 });
   const seen = stop();
   assert.ok(seen.every(([, , motion]) => !motion));
