@@ -26,19 +26,18 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
   const [talk, setTalk] = useState([]);
   const [chatting, setChatting] = useState(false);
   const live = useRef(true);
-  const controllers = useRef(new Set());
   const revealTimer = useRef(null);
   const shownReaction = useRef(0);
   const companionTurnAsked = useRef(0);
   const companion = companions.find(item => item.key === match?.companion);
   const name = companion?.name ?? "Your companion";
 
+  // Moves already sent are left to finish: the server saves them either way, and cancelling
+  // here would lose the companion's opening move when StrictMode remounts the screen.
   useEffect(() => {
     live.current = true;
-    const active = controllers.current;
     return () => {
       live.current = false;
-      for (const controller of active) controller.abort();
       clearTimeout(revealTimer.current);
     };
   }, []);
@@ -70,18 +69,8 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
     if (companionTurnAsked.current === match.version) return;
     companionTurnAsked.current = match.version;
     const version = match.version;
-    run("companion", signal => companionMove(accountId, match.id, version, signal));
+    run("companion", () => companionMove(accountId, match.id, version));
   }, [match?.version, match?.status, match?.turn, pending, failure]);
-
-  async function call(request) {
-    const controller = new AbortController();
-    controllers.current.add(controller);
-    try {
-      return await request(controller.signal);
-    } finally {
-      controllers.current.delete(controller);
-    }
-  }
 
   function adopt(next, before, animate) {
     if (!live.current) return;
@@ -97,7 +86,7 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
   }
 
   function fail(error, retry, before) {
-    if (!live.current || error?.name === "AbortError") return;
+    if (!live.current) return;
     if (error.match) {
       adopt(error.match, before, false);
       setNotice(conflictNotice(error));
@@ -113,7 +102,7 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
       setFailure(null);
       setNotice("");
       try {
-        adopt(await call(request), before, animate);
+        adopt(await request(), before, animate);
       } catch (error) {
         fail(error, attempt, before);
       } finally {
@@ -128,12 +117,12 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
       || !match.legal_moves.includes(cell)) return;
     // A retry resends the same action_id, so the server applies the move only once.
     const body = { action: { cell }, version: match.version, action_id: crypto.randomUUID() };
-    run("move", signal => playMove(accountId, match.id, body, signal), { cell });
+    run("move", () => playMove(accountId, match.id, body), { cell });
   }
 
   function setStatus(action) {
     setConfirm(null);
-    run(action, signal => changeMatch(accountId, match.id, action, signal), { animate: false });
+    run(action, () => changeMatch(accountId, match.id, action), { animate: false });
   }
 
   function restart() {
@@ -145,7 +134,7 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
       setFailure(null);
       setNotice("");
       try {
-        const next = await call(signal => restartMatch(accountId, before.id, body, signal));
+        const next = await restartMatch(accountId, before.id, body);
         if (live.current) onOpenMatch(next.id, next, { replace: true });
       } catch (error) {
         fail(error, attempt, before);
@@ -165,15 +154,15 @@ export default function TicTacToeMatch({ accountId, matchId, initial, companions
       : [...entries, { ...entry, status: "sending" }]);
     setChatting(true);
     try {
-      const reply = await call(signal => sendTableChat(accountId, match.id,
-        { message: entry.text, turn_id: entry.turnId, history }, signal));
+      const reply = await sendTableChat(accountId, match.id,
+        { message: entry.text, turn_id: entry.turnId, history });
       if (!live.current) return;
       setTalk(entries => [...entries.map(item => item.id === entry.id ? { ...item, status: undefined } : item),
         ...(reply.ai_notice ? [{ id: crypto.randomUUID(), from: "notice", text: reply.ai_notice }] : []),
         { id: crypto.randomUUID(), from: "companion", text: reply.reply, crisis: reply.crisis }]);
       setMatch(current => current && { ...current, chat: { ...current.chat, remaining: reply.remaining } });
     } catch (error) {
-      if (!live.current || error?.name === "AbortError") return;
+      if (!live.current) return;
       setTalk(entries => entries.map(item => item.id === entry.id
         ? { ...item, status: "failed", error: gameFailure(error) } : item));
     } finally {

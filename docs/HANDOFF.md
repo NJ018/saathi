@@ -27,7 +27,7 @@
 
 ## Validation baseline
 
-- From `frontend/`, run `npm test` and `npm run build`. The 10 December run after the game work passed 104 tests and a production build (built to a temporary directory, leaving the tracked `dist/` alone).
+- From `frontend/`, run `npm test` and `npm run build`. The 10 December run after the game work passed 105 tests and a production build (built to a temporary directory, leaving the tracked `dist/` alone).
 - From `backend/` with the development dependencies available, run `python -m pytest -q`. The 10 December run after the game work passed 430 tests with temporary SQLite and mocked providers, also with `-W error`. The game tests make no model calls; the table-chat tests use a fake model. A Uvicorn smoke on a scratch database checked startup, `/health`, `/internal/metrics` with and without the token, and unauthenticated `/chat`. `backend/.venv` has no pytest. Either run `python -m pip install -r requirements-dev.txt` or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -q`. Alembic 1.20.1 was installed into the venv from the uv cache.
 - For UI changes, verify desktop navigation, mobile list-to-chat and back, and signed-in deep links. For chat/auth changes, include account switches, legacy persona threads, partner eligibility, microphone cleanup, remember on/off, retries (same `turn_id`, no duplicate messages), Stop waiting, and reloads during a pending reply. Add tests for affected contracts when current coverage would miss a regression.
 - Provider credentials, email delivery, live browsers/microphones, and deployed PostgreSQL were outside this test pass. The active packages have no separate lint or type-check scripts.

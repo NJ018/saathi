@@ -110,7 +110,11 @@ before(async () => {
       if (failedMemoryScopes.has(persona)) return new Response('{"detail":"Temporarily unavailable"}', { status: 503 });
       return new Response(JSON.stringify(savedDetails.filter(inScope)));
     }
+    // Like a browser, a cancelled request is rejected (and never sent if cancelled straight away).
+    await null;
+    options?.signal?.throwIfAborted();
     const game = await games.handle(url, options);
+    options?.signal?.throwIfAborted();
     if (game) return game;
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
@@ -1399,6 +1403,25 @@ test('a companion who starts opens the match, and a paused match is restored fro
   await waitFor(() => assert.ok(screen.getByText('Your turn (O)')));
   assert.equal(restored.getByRole('button', { name: 'Bottom right, empty' }).getAttribute('aria-disabled'), 'false');
   assert.equal(gameCalls('/companion-move').length, 1);
+});
+
+test('a companion who starts opens a new match and a rematch under StrictMode', async () => {
+  systemReduceMotion = true;
+  window.history.replaceState(null, '', '/play-together?companion=aarav');
+  render(React.createElement(React.StrictMode, null, React.createElement(App)));
+  await startTicTacToe({ first: 'Aarav first' });
+  await screen.findByRole('button', { name: 'Top left, X' });
+  async function restart(id) {
+    fireEvent.click(within(screen.getByRole('group', { name: 'Match controls' })).getByRole('button', { name: 'Restart' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Start over?' })).getByRole('button', { name: 'Start over' }));
+    await waitFor(() => assert.equal(window.location.search, `?companion=aarav&match=${id}`));
+  }
+  await restart('match-2');
+  assert.ok(await screen.findByText('Your turn (X)'));
+  await restart('match-3');
+  await screen.findByRole('button', { name: 'Top left, X' });
+  assert.ok(screen.getByText('Your turn (O)'));
+  assert.deepEqual(gameCalls('/companion-move').map(call => call.path), ['/matches/match-1/companion-move', '/matches/match-3/companion-move']);
 });
 
 test('saved matches resume from the library', async () => {

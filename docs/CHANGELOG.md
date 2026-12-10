@@ -4,6 +4,8 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **Fixed: the companion never opened a Tic-Tac-Toe match (2026-12-10).** In development, React StrictMode remounts each new match screen. The remount cancelled the companion's opening request, and the once-per-version guard blocked a second one. The match screen no longer cancels requests it has sent. The interaction tests' `fetch` now rejects cancelled requests as a browser does; ignoring cancellation had hidden the bug.
+
 - **Play Together game foundation and Tic-Tac-Toe (2026-12-10).** Added a reusable engine protocol, a from-scratch memoized Minimax, four difficulty levels (Hard verified unbeatable), companion play styles and 486 local reactions in English, Hinglish and Hindi. Added Alembic revision `0003_game_matches` (three tables) and `/games` endpoints for the catalogue, matches, moves, the companion's move, pause, resume, abandon, restart, history, statistics and optional table chat. Matches use optimistic locking (409 with the latest match), `request_id`/`action_id` idempotency and server-side validation; request bodies with extra fields are refused. The frontend replaces the sample "Recently played" and "Saved matches" lists with real data, adds the record card, the match screen and difficulty and first-player setup, and labels the remaining games as previews. The chat shortcut now reads "Play games with {name}". New settings `GAMES_CHAT_ENABLED` and `GAMES_CHAT_PER_MATCH`. `AppError` accepts extra body fields, and `chat.run_turn` accepts read-only game context.
 - Updated the Play Together interaction tests for the real history sections, and the migration tests for the new head revision.
 

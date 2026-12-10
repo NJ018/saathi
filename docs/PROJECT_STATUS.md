@@ -16,7 +16,7 @@ Audited 8 December 2026 against `main` at source commit `01d282f`. Updated 9 Dec
 
 | Check | Result |
 | --- | --- |
-| Frontend `npm test` | 104 passed on 10 December after the game work (86 before, plus 9 Tic-Tac-Toe helper and client tests and 9 game interaction tests against an in-memory fake `/games` server). |
+| Frontend `npm test` | 105 passed on 10 December after the game work (86 before, plus 9 Tic-Tac-Toe helper and client tests and 10 game interaction tests against an in-memory fake `/games` server). |
 | Frontend `npm run build` | Passed with output in a temporary directory. |
 | Backend `python -m pytest -p no:cacheprovider -q` | 430 passed on 10 December after the game work, also with `-W error`: 328 before, plus 54 engine and Minimax tests (including every reachable game against Hard, for both starting players), 18 reaction tests and 30 API tests. Earlier: 328 passed on 10 December (168 before, plus 32 turn and isolation tests, 113 scenario tests, and 15 reviewer, language, and parser tests), also with `-W error`. pytest is missing from `backend/.venv`, so the suite ran through `uv run --with pytest` without changing the venv. |
 | Conversation scenarios | 112 synthetic multi-turn scenarios across all nine characters (58 English, 33 Hinglish, 21 Hindi; 5 fixed-pattern and 6 model-flagged crisis cases; 15 drafts the reviewer must reject and 3 natural replies it must keep) pass offline with a scripted model. The live run (`python -m eval.run --live --suite scenarios`) was not executed. |
