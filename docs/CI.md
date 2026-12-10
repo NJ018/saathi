@@ -8,12 +8,13 @@
 | --- | --- | --- | --- |
 | **Frontend Tests and Build** | `npm ci`, `npm test`, `npm run build` in `frontend/` | Node.js 24 | 10 minutes |
 | **Backend Tests** | `python -m pip install -r requirements-dev.txt`, `python -m pip check`, `python -m pytest -q` in `backend/` | Python from [.python-version](../backend/.python-version) (3.13) | 15 minutes |
+| **Chess Engine** | Installs Stockfish with [install_stockfish.sh](../backend/scripts/install_stockfish.sh), then `python -m pytest -q tests/smoke_chess.py` in `backend/` | The same Python | 10 minutes |
 
 - **When.** Pull requests into `main`, pushes to `main`, and **Run workflow** on the Actions tab.
-- **Jobs are independent.** Each reports its own result, and any failing step fails its job.
+- **Jobs are independent.** Each reports its own result, and any failing step fails its job. Chess Engine was added on 11 December 2026 and hasn't run on GitHub yet. It downloads Stockfish from GitHub and checks its SHA-256, so don't make it a required check: a failed download isn't a fault in the code. Backend Tests covers Chess without Stockfish.
 - **Superseded runs.** A new push to a pull request cancels the run it replaces. A run on `main` is left to finish, though only the newest one waits behind it.
 - **Caches.** npm's is keyed on `package-lock.json`, pip's on `requirements*.txt`. They are separate, and a pull request can't write to the one `main` uses.
-- **Versions.** Both jobs use `ubuntu-24.04`. Node 24 is the LTS used in development; `jsdom` needs 22.22, 24.15, 26 or newer. The backend needs Python 3.13.
+- **Versions.** All jobs use `ubuntu-24.04`. Node 24 is the LTS used in development; `jsdom` needs 22.22, 24.15, 26 or newer. The backend needs Python 3.13.
 - **Not covered.** [saathi/](../saathi/) is an unused starter. The live evaluation (`python -m eval.run --live`) uses paid quota and is never run here; its 112 offline scenarios are part of the backend tests.
 
 ## Security and isolation
@@ -45,7 +46,7 @@ Never skip or loosen a test to make a check pass.
 
 ## Protecting main
 
-Not set up yet. GitHub only offers checks it has seen, and it has now seen both.
+Not set up yet. GitHub only offers checks it has seen, and it has now seen the two to require.
 
 **Before turning this on:** it stops direct pushes to `main`, including the owner's. Every change then goes through a pull request.
 

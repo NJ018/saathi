@@ -108,7 +108,7 @@ export default function PlayHistory({ kind, library, catalogue, companions, onOp
       const detail = `${status} · ${levelLabel(levels, item.difficulty)} · ${formatChatTimestamp(item.updated_at, { dayOnly: true })}`;
       const label = kind === "saved" ? `Resume ${title}, ${status}` : `Open ${title}, ${status}`;
       return <li className="play-history-row" key={item.id}><button onClick={() => onOpen(item.id)} aria-label={label}>
-        {ludo ? <span className="ludo-mini" aria-hidden="true"/> : <MiniBoard board={item.position.board}/>}
+        {item.position.board ? <MiniBoard board={item.position.board}/> : <span className={`${item.game}-mini`} aria-hidden="true"/>}
         <span><strong>{title}</strong><small id={`match-${item.id}`}>{detail}</small></span>
         <Icon name="arrow" size={15}/>
       </button><button className="play-history-delete" aria-label={`Delete ${title}`} aria-describedby={`match-${item.id}`}

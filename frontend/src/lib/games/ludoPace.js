@@ -33,7 +33,7 @@ export const SPEEDS = {
   fast: { label: "Fast", pauses: 0.4, motion: 0.6 },
 };
 
-const MOTION = new Set(["roll", "hop", "capture", "home"]);
+const MOTION = new Set(["roll", "hop", "capture", "home", "slide"]);   // "slide" is a chess piece
 
 // How long a frame of playback lasts at the chosen speed.
 export function frameTime(frame, speed) {

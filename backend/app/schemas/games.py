@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import settings
+from app.games.chess.rules import UCI_PATTERN
 from app.schemas.chat import TURN_ID_PATTERN, HistoryTurn
 
 TABLE_LINES = 48
@@ -79,8 +80,30 @@ class TokenAction(GameRequest):
     token: int = Field(ge=0, le=3, strict=True)
 
 
+class ChessMoveAction(GameRequest):
+    """From one square to another, such as e2e4, with the new piece if a pawn promotes (e7e8q)."""
+
+    uci: str = Field(pattern=UCI_PATTERN)
+
+
+class ResignAction(GameRequest):
+    type: Literal["resign"]
+
+
+class OfferDrawAction(GameRequest):
+    type: Literal["offer_draw"]
+
+
+class ClaimDrawAction(GameRequest):
+    """Claim a draw the rules allow, in this position or by announcing the move that brings it about."""
+
+    type: Literal["claim_draw"]
+    uci: str | None = Field(default=None, pattern=UCI_PATTERN)
+
+
 class MoveIn(GameRequest):
-    action: TicTacToeAction | RollAction | TokenAction
+    action: (TicTacToeAction | RollAction | TokenAction | ChessMoveAction | ResignAction | OfferDrawAction
+             | ClaimDrawAction)
     # The match version the client saw. A stale version is refused with the latest match.
     version: int = Field(ge=1)
     # Client-generated. Retrying a move with the same id never plays it twice.
@@ -109,7 +132,7 @@ class MoveOut(BaseModel):
     seq: int
     actor: Actor
     seat: int
-    action: dict[str, Any]    # Tic-Tac-Toe: {"cell": 0-8}. Ludo: what a roll or a token move did.
+    action: dict[str, Any]    # Tic-Tac-Toe: {"cell": 0-8}. Ludo, Chess: what happened.
     created_at: datetime
 
 
@@ -138,6 +161,7 @@ class MatchOut(BaseModel):
     participants: list[ParticipantOut]
     # The engine's public view. Tic-Tac-Toe: {"board": [9 × "X" | "O" | null]}, row by row.
     # Ludo: colours, tokens, turn, phase, dice, legal_tokens, ranking and stats per seat.
+    # Chess: fen, turn, check, san, captured, claim, draw_offer and how the game ended.
     position: dict[str, Any]
     turn: Actor | None
     # The user's legal moves now (empty unless it is the user's turn in an active match).
@@ -145,7 +169,7 @@ class MatchOut(BaseModel):
     outcome: Outcome | None
     winner: Actor | None
     winning_cells: list[int] | None
-    # Every move, or the latest ones in long games such as Ludo. `seq` never repeats.
+    # Every move, or the latest ones in long games such as Ludo and Chess. `seq` never repeats.
     moves: list[MoveOut]
     reaction: ReactionOut | None
     chat: ChatAllowance
@@ -169,6 +193,11 @@ class MatchSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
     completed_at: datetime | None
+
+
+class PgnOut(BaseModel):
+    filename: str
+    pgn: str
 
 
 class RecordCounts(BaseModel):

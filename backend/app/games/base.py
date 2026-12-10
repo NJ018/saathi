@@ -127,5 +127,34 @@ class TableEngine(GameEngine, Protocol):
         """(character, event, index in `steps`) for the one moment worth a line, or (None, None, None)."""
 
 
+class ThinkingEngine(GameEngine, Protocol):
+    """Optional extras for games where choosing the companion's move takes real time, such as Chess.
+
+    The service uses these only when `thinks` is true. The user's move is then saved by itself and
+    the companion plays through POST /companion-move: the service asks `search_for` what to look
+    into, has that done while no database transaction is open, and gives the answer to `choose`.
+    """
+
+    thinks: bool
+    event_window: int
+
+    def search_for(self, state: dict, seat: int, level: str) -> Any | None:
+        """What to look into before `seat` moves, or None when there is nothing to decide."""
+
+    def choose(self, state: dict, seat: int, level: str, style: str, candidates: list, rng: Random) -> Any: ...
+
+    def preview(self, state: dict) -> dict:
+        """The position as a list of matches shows it."""
+
+    def describe_event(self, event: dict) -> str: ...
+
+    def reaction(self, steps: list[Played], companions: dict[int, str], outcome: Outcome, commentary: dict,
+                 version: int, rng: Random) -> tuple[str | None, str | None, int | None]: ...
+
+
 def is_stepwise(engine: GameEngine) -> bool:
     return getattr(engine, "stepwise", False)
+
+
+def is_thinking(engine: GameEngine) -> bool:
+    return getattr(engine, "thinks", False)

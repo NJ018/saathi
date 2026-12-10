@@ -107,7 +107,7 @@ def test_seats_go_clockwise_and_two_players_sit_opposite(colour):
 
 
 def test_the_registry_exposes_ludo_beside_tic_tac_toe():
-    assert list(GAMES) == ["tic-tac-toe", "ludo"]
+    assert list(GAMES) == ["tic-tac-toe", "ludo", "chess"]
     assert LUDO.player_counts == (2, 3, 4) and list(LUDO.levels) == list(GAMES["tic-tac-toe"].levels)
     assert is_stepwise(LUDO) and not is_stepwise(GAMES["tic-tac-toe"])
 

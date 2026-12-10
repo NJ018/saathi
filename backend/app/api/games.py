@@ -5,7 +5,8 @@ winners, computer moves or scores. Matches belong to the signed-in account; a
 match ID from another account answers 404. Moves and reactions make no model
 calls. Only POST /games/matches/{id}/chat reaches the companion model, and it
 goes through the usual chat checks and daily usage budget. In dice games the
-client asks for a roll and the server rolls.
+client asks for a roll and the server rolls. In Chess, companion-move waits for
+Stockfish (app.services.stockfish), which runs on this machine and costs nothing.
 """
 import asyncio
 from typing import Annotated, Literal
@@ -24,7 +25,7 @@ from app.personas.registry import CHARACTERS
 from app.schemas.chat import HISTORY_ITEMS, ChatRequest
 from app.schemas.common import Ok, Page
 from app.schemas.games import (GAME_KEY_PATTERN, GameChatIn, GameChatOut, GameOut, MatchCreate, MatchOut,
-                               MatchSummary, MoveIn, RestartIn, StatsOut, TableReply, VersionIn)
+                               MatchSummary, MoveIn, PgnOut, RestartIn, StatsOut, TableReply, VersionIn)
 from app.services import eligibility, games, group_talk, turns
 
 router = APIRouter(prefix="/games", tags=["games"], dependencies=[AccountWriteLimit])
@@ -60,6 +61,12 @@ async def create_match(body: MatchCreate, account: SignedInAccount, db: DbSessio
 @router.get("/matches/{match_id}", response_model=MatchOut)
 async def read_match(match_id: MatchId, account: SignedInAccount, db: DbSession) -> MatchOut:
     return games.to_view(await games.load(db, account.id, match_id))
+
+
+@router.get("/matches/{match_id}/pgn", response_model=PgnOut)
+async def read_pgn(match_id: MatchId, account: SignedInAccount, db: DbSession) -> PgnOut:
+    """A chess match as a PGN file."""
+    return await games.read_pgn(db, account.id, match_id)
 
 
 @router.delete("/matches/{match_id}", response_model=Ok)

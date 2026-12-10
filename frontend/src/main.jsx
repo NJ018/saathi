@@ -8,6 +8,7 @@ import "./chat.css";
 import "./games.css";
 import "./ludo.css";
 import "./tictactoe.css";
+import "./chess.css";
 import "./voice-lounge.css";
 import "./group-chats.css";
 import "./diary.css";

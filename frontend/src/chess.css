@@ -1,0 +1,79 @@
+/* Chess. The page, seats and turn line are Ludo's (ludo.css); this adds the board and its pieces. */
+/* --board-size keeps the board and both players' cards in view together on a short window. */
+.chess-page { --board-size: min(100%, 532px, max(330px, 100dvh - 235px)); --chess-light: #fbf1e7; --chess-dark: #cfadc4; --chess-ink: #6b4a63; --chess-mark: #8a55a6; }
+.chess-seat-white { --seat-colour: #cf9f86; --seat-deep: #7d4f43; --seat-wash: #fbeee6; }
+.chess-seat-black { --seat-colour: #8a6694; --seat-deep: #523159; --seat-wash: #f0e5f2; }
+.chess-seats { grid-template-columns: minmax(0, 1fr); }
+.chess-page :is(.chess-seats, .ludo-turn, .chess-board-frame, .chess-moves, .chess-result) { width: var(--board-size); margin-inline: auto; }
+.chess-seat-white .table-seat-name i { background: #fffaf2; box-shadow: 0 0 0 1px #9c7763; }
+.chess-seat-black .table-seat-name i { background: #4d3251; }
+.chess-taken { display: flex; align-items: center; justify-content: flex-end; gap: 7px; min-width: 0; color: var(--seat-deep); }
+.chess-taken span { display: flex; flex-wrap: wrap; justify-content: flex-end; padding-left: 8px; }
+.chess-taken .chess-piece { width: 20px; height: 20px; margin-left: -7px; }
+.chess-taken b { font-size: 13px; }
+
+.chess-board { position: relative; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); aspect-ratio: 1; overflow: hidden; border: 1px solid #a88a9d; border-radius: 7px; isolation: isolate; user-select: none; -webkit-user-select: none; }
+.chess-square { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; cursor: default; touch-action: manipulation; }
+.chess-light { background: var(--chess-light); }
+.chess-dark { background: var(--chess-dark); }
+.chess-movable, .chess-target, .chess-capture { cursor: pointer; }
+.chess-last { background: color-mix(in srgb, #e8bd5c 52%, var(--square)); }
+.chess-light { --square: var(--chess-light); }
+.chess-dark { --square: var(--chess-dark); }
+.chess-selected, .chess-picked { background: color-mix(in srgb, #e8a75c 62%, var(--square)); }
+.chess-checked { background: radial-gradient(circle, #d94f5c 18%, color-mix(in srgb, #d94f5c 58%, var(--square)) 62%, var(--square)); }
+/* Where the chosen piece may go: a dot, or a ring around a piece it can take. Above the pieces. */
+.chess-target::after { position: absolute; inset: 35%; border-radius: 50%; background: color-mix(in srgb, var(--chess-mark) 62%, transparent); content: ""; }
+.chess-capture::after { position: absolute; inset: 4%; border: max(3px, .42vw) solid color-mix(in srgb, var(--chess-mark) 72%, transparent); border-radius: 50%; content: ""; }
+.chess-target:hover::after, .chess-capture:hover::after { background: color-mix(in srgb, var(--chess-mark) 34%, transparent); inset: 4%; }
+.chess-square:focus-visible { z-index: 1; outline: 3px solid #6f3f88; outline-offset: -3px; }
+.chess-rank, .chess-file { position: absolute; color: var(--chess-ink); font-size: clamp(8px, 1.1vw, 11px); font-weight: 700; line-height: 1; opacity: .8; }
+.chess-rank { top: 4%; left: 5%; }
+.chess-file { right: 5%; bottom: 4%; }
+
+/* Pieces sit in a layer over the squares, so a move is one transform. */
+.chess-men { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.chess-man { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 12.5%; height: 12.5%; transform: translate(calc(var(--col) * 100% + var(--x, 0px)), calc(var(--row) * 100% + var(--y, 0px))); transition: transform var(--slide, .2s) cubic-bezier(.3, .1, .25, 1); }
+.chess-man .chess-piece { width: 90%; height: 90%; filter: drop-shadow(0 1.5px 1px #3a20383d); transition: transform .16s ease; }
+.chess-man-picked { z-index: 2; }
+.chess-man-picked .chess-piece { transform: translateY(-7%) scale(1.1); }
+.chess-man-dragged { z-index: 3; transition: none; }
+.chess-man-dragged .chess-piece { transform: scale(1.12); }
+.chess-man-leaving { animation: chess-taken var(--slide, .2s) ease-in forwards; }
+@keyframes chess-taken { 45% { opacity: 1; } to { opacity: 0; } }
+.chess-piece { display: block; overflow: visible; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.chess-piece-white { --piece: #fffaf2; --piece-line: #6b4a55; --piece-detail: #9a7682; }
+.chess-piece-black { --piece: #5c3d60; --piece-line: #331f38; --piece-detail: #cdb0d2; }
+.chess-piece :is(path, circle, rect) { fill: var(--piece); stroke: var(--piece-line); }
+.chess-piece .chess-line { fill: none; stroke: var(--piece-detail); stroke-width: 1.3; }
+.chess-piece .chess-cross { fill: none; stroke: var(--piece-line); stroke-width: 2.4; }
+.chess-piece-black .chess-cross { stroke: var(--piece); }
+.chess-piece .chess-eye { fill: var(--piece-detail); stroke: none; }
+
+.chess-moves { display: flex; gap: 12px; min-height: 27px; margin-block: 0; padding: 5px 9px; overflow-x: auto; border-radius: 9px; background: #fffaf7; color: #5b3e64; font-size: 12px; line-height: 1.4; list-style: none; white-space: nowrap; scrollbar-width: none; }
+.chess-moves::-webkit-scrollbar { display: none; }
+.chess-moves span { color: #8b7089; }
+.chess-moves li:last-child { font-weight: 700; }
+.chess-moves li.chess-moves-empty { color: #7a627c; font-weight: 400; }
+.chess-result { grid-template-columns: minmax(0, 1fr); }
+.chess-promote { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.chess-promote .button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 12px; text-transform: capitalize; }
+.chess-promote .chess-piece { width: 46px; height: 46px; }
+.chess-claim { display: grid; gap: 5px; margin: 12px 0; color: #5a4160; font-size: 13px; }
+.chess-claim select { min-height: 38px; padding: 5px 9px; border: 1px solid #e5d7cf; border-radius: 10px; background: #fffaf6; color: inherit; font-size: 13px; }
+.game-preview-section ul .chess-mini { display: block; flex: 0 0 39px; width: 39px; height: 39px; border: 3px solid #fff8f2; border-radius: 9px; background: repeating-conic-gradient(#cfadc4 0 25%, #fbf1e7 0 50%) 0 0 / 50% 50%; box-shadow: 0 0 0 1px #e6d4e2; }
+
+@container play (max-width: 490px) {
+  .chess-promote { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chess-taken .chess-piece { width: 16px; height: 16px; margin-left: -6px; }
+}
+/* With less motion there's no fade, so a taken piece just goes. */
+@media (prefers-reduced-motion: reduce) { .chess-man-leaving { opacity: 0; } }
+
+:root[data-theme="dark"] .chess-page { --chess-light: #e6d7d6; --chess-dark: #a585a3; --chess-ink: #4c3250; }
+:root[data-theme="dark"] .chess-moves { background: var(--night-wash); color: var(--night-text); }
+:root[data-theme="dark"] :is(.chess-moves span, .chess-moves .chess-moves-empty, .chess-claim) { color: var(--night-muted); }
+:root[data-theme="dark"] .chess-seat-black .table-seat-name i { box-shadow: 0 0 0 1px #b79fbd; }
+:root[data-theme="dark"] .chess-taken { color: var(--night-text); }
+:root[data-theme="dark"] .chess-claim select { border-color: var(--night-line); background: var(--night-field); color: var(--night-text); }
+:root[data-theme="dark"] .chess-mini { border-color: var(--night-wash); }

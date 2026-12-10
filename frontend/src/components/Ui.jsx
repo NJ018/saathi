@@ -8,6 +8,7 @@ const paths = {
   bookmark: <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z"/>,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>,
   restart: <><path d="M4 10a8 8 0 1 1 1.2 7M4 4v6h6"/></>,
+  flag: <path d="M5 22V3m0 1c5-3 8 3 14 0v11c-6 3-9-3-14 0"/>,
   trophy: <><path d="M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a3 3 0 0 0 4 3m8-5h4v2a3 3 0 0 1-4 3m-4 2v6m-4 3h8m-7-3h6"/></>,
   sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></>,
   wind: <><path d="M3 8h12a2 2 0 1 0-2-2M2 12h17a2 2 0 1 1-2 2M4 16h8a2 2 0 1 1-2 2"/></>,

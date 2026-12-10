@@ -181,7 +181,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       </section>
       <PlayRecords games={playable} library={library} companions={companions} onRetry={() => setLibraryLoad(value => value + 1)}/>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Ludo and Tic-Tac-Toe are ready to play. The others open a setup preview.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Ludo, Chess and Tic-Tac-Toe are ready to play. The others open a setup preview.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <div className="game-preview-sections">

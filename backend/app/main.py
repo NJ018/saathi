@@ -18,7 +18,7 @@ from app.db import session as database
 from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
-from app.services import usage as usage_service
+from app.services import stockfish, usage as usage_service
 
 configure_logging()
 
@@ -50,8 +50,10 @@ async def lifespan(app: FastAPI):
       await saver.setup()
       app.state.graph= build_graph(checkpointer=saver)
       app.state.ephemeral_graph = build_graph()
+      stockfish.check_installed()
       yield
   finally:
+    await stockfish.pool.close()
     await engine.dispose()
 
 

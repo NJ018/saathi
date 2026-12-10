@@ -137,6 +137,10 @@ export function restartMatch(accountId, matchId, body, signal) {
   return request(`/games/matches/${encodeURIComponent(matchId)}/restart`, { ...jsonRequest("POST", body, accountId), signal });
 }
 
+export function getPgn(accountId, matchId, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/pgn`, { accountId, signal });
+}
+
 export function sendTableChat(accountId, matchId, body, signal) {
   return request(`/games/matches/${encodeURIComponent(matchId)}/chat`, { ...jsonRequest("POST", body, accountId), signal });
 }

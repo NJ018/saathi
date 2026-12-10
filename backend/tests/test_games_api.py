@@ -86,7 +86,7 @@ def test_catalogue_describes_tic_tac_toe(local_client):
     with local_client() as client:
         catalogue = client.get("/games")
         single = client.get("/games/tic-tac-toe")
-        missing = client.get("/games/chess")
+        missing = client.get("/games/carrom")
     assert catalogue.status_code == 200 and single.status_code == 200
     game = catalogue.json()[0]
     assert game == single.json()
@@ -125,7 +125,7 @@ def test_creating_a_match_and_repeating_the_request(local_client):
 
 @pytest.mark.parametrize("body, status, code", [
     ({"companion": "nobody"}, 404, "not_found"),
-    ({"game": "chess"}, 404, "not_found"),
+    ({"game": "carrom"}, 404, "not_found"),
     ({"difficulty": "impossible"}, 422, "invalid_difficulty"),
     ({"request_id": "short"}, 422, "validation_error"),
     ({"first": "both"}, 422, "validation_error"),
@@ -383,7 +383,7 @@ def test_saved_and_recent_lists_are_separate_and_paginated(local_client):
         first = client.get("/games/matches?view=saved&limit=2").json()
         second = client.get(f"/games/matches?view=saved&limit=2&cursor={first['next_cursor']}").json()
         recent = client.get("/games/matches?view=recent&game=tic-tac-toe").json()
-        unknown = client.get("/games/matches?game=chess")
+        unknown = client.get("/games/matches?game=carrom")
     saved_ids = [item["id"] for item in first["items"] + second["items"]]
     assert sorted(saved_ids) == sorted(match["id"] for match in unfinished) and second["next_cursor"] is None
     assert [item["id"] for item in recent["items"]] == [finished["id"]]
@@ -401,7 +401,7 @@ def test_statistics_come_from_completed_matches(local_client):
         client.post(f"/games/matches/{abandoned['id']}/abandon")
         create(client, "maa", "medium")
         stats = client.get("/games/stats?game=tic-tac-toe").json()
-        unknown = client.get("/games/stats?game=chess")
+        unknown = client.get("/games/stats?game=carrom")
     assert empty == {"game": "tic-tac-toe", "completed": 0, "wins": 0, "losses": 0, "draws": 0, "win_rate": None,
                      "abandoned": 0, "in_progress": 0, "by_companion": [], "by_difficulty": [],
                      "favourite_companion": None}

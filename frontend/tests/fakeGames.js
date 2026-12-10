@@ -1,6 +1,7 @@
 // An in-memory stand-in for the /games API, shaped like the FastAPI responses.
 // In Tic-Tac-Toe the companion always takes the lowest open square, and Ludo's dice come from
-// `state.dice`, so tests can script whole games.
+// `state.dice`, so tests can script whole games. Chess follows a script named by `state.chess`.
+import { CHESS, chessView, humanAction, newGame, playNext } from './fakeChess.js';
 import { legalTokens, LUDO, moveToken, newTable, rollDie } from './fakeLudo.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -11,7 +12,7 @@ export const LEVELS = [
   { key: 'hard', label: 'Hard', description: 'Never loses.' },
 ];
 const CATALOGUE = [{ key: 'tic-tac-toe', name: 'Tic-Tac-Toe', player_counts: [2], levels: LEVELS, default_level: 'medium',
-  first_player: ['human', 'companion', 'random'] }, { ...LUDO, levels: LEVELS }];
+  first_player: ['human', 'companion', 'random'] }, { ...LUDO, levels: LEVELS }, CHESS];
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -34,6 +35,9 @@ export function createGameServer() {
     dice: [],         // Ludo rolls for every seat in turn, then 1s
     companionSteps: 24,
     ludoReactions: [], // { event, speaker, seq } shown after each following Ludo request
+    chess: 'mate',    // which of chessGames.json a new match plays
+    drawAgreed: false,
+    chessReactions: [], // { event, seq } shown after each following Chess request
     hold: null,       // { path, promise } delays a matching request
   };
   let created = 0;
@@ -66,12 +70,14 @@ export function createGameServer() {
       winner: table.phase === 'over' ? actorOf(table.ranking[0]) : null, winning_cells: null };
   }
 
+  const views = { chess: chessView, ludo: ludoView, 'tic-tac-toe': ticTacToeView };
+
   function view(match) {
     const finished = match.status === 'completed' || match.status === 'abandoned';
     return {
       id: match.id, game: match.game, companion: match.companion, companion_style: 'balanced',
       difficulty: match.difficulty, status: match.status, version: match.version, participants: match.participants,
-      ...(match.game === 'ludo' ? ludoView(match, finished) : ticTacToeView(match, finished)),
+      ...views[match.game](match, finished),
       outcome: match.outcome, moves: match.moves.slice(-40), reaction: match.reaction,
       chat: { enabled: state.chatEnabled, remaining: Math.max(0, state.chatLimit - match.chatTurns) },
       previous_match_id: match.previous ?? null, created_at: match.created, updated_at: match.updated,
@@ -138,6 +144,28 @@ export function createGameServer() {
     react(match, previous ? 'rematch' : 'match_started');
     state.matches.set(id, match);
     return match;
+  }
+
+  function createChess({ companion, difficulty, first, previous, script = state.chess, ply = 0 }) {
+    const started = now();
+    const human = first === 'companion' ? 'black' : 'white';
+    const match = {
+      id: nextId(), game: 'chess', companion, difficulty, status: 'active', version: 1, board: newGame(script, human, ply), moves: [], chatTurns: 0,
+      participants: [{ seat: 0, kind: 'human', companion: null, marker: human },
+        { seat: 1, kind: 'companion', companion, marker: human === 'white' ? 'black' : 'white' }],
+      outcome: null, previous, created: started, updated: started, actions: new Map(),
+    };
+    react(match, previous ? 'rematch' : 'match_started');
+    state.matches.set(match.id, match);
+    return match;
+  }
+
+  function chessStep(match, seat, { action, outcome }) {
+    match.moves.push({ seq: match.moves.length + 1, actor: actorOf(seat), seat, action, created_at: now() });
+    bump(match);
+    if (outcome) Object.assign(match, { status: 'completed', outcome, completedAt: now() });
+    const { event, seq } = outcome ? { event: `chess_${outcome}` } : state.chessReactions.shift() ?? {};
+    if (event) react(match, event, match.companion, seq);
   }
 
   // Apply one Ludo step to the saved match, as the server does.
@@ -220,7 +248,7 @@ export function createGameServer() {
     if (path === '/matches' && method === 'POST') {
       const existing = [...state.matches.values()].find(match => match.request === body.request_id);
       if (existing) return json({ ...view(existing), replayed: true }, 201);
-      const match = body.game === 'ludo' ? createLudo(body) : create(body);
+      const match = body.game === 'ludo' ? createLudo(body) : body.game === 'chess' ? createChess(body) : create(body);
       match.request = body.request_id;
       // As on the server, a companion who starts moves through POST /companion-move.
       return json(view(match), 201);
@@ -253,6 +281,14 @@ export function createGameServer() {
         ludoReaction(match);
         return json(view(match));
       }
+      if (match.game === 'chess') {
+        if (body.action.type !== 'resign' && view(match).turn !== 'human') return conflict(match, 'not_your_turn', 'It isn’t your turn.');
+        const done = humanAction(match.board, body.action, state.drawAgreed);
+        if (!done) return conflict(match, 'illegal_move', 'That move isn’t legal here.');
+        chessStep(match, 0, done);
+        match.actions.set(body.action_id, true);
+        return json(view(match));
+      }
       if (match.board[body.action.cell]) return conflict(match, 'cell_taken', 'That square is taken.');
       place(match, body.action.cell, 'human');
       const human = match.moves.filter(move => move.actor === 'human').length === 1 ? 'human_first_move' : null;
@@ -277,6 +313,10 @@ export function createGameServer() {
         ludoReaction(match);
         return json(view(match));
       }
+      if (match.game === 'chess') {
+        chessStep(match, 1, playNext(match.board));
+        return json(view(match));
+      }
       companionTurn(match);
       bump(match);
       react(match, 'companion_first_move');
@@ -292,6 +332,7 @@ export function createGameServer() {
       if (action === 'abandon') react(match, 'abandoned');
       return json(view(match));
     }
+    if (action === 'pgn') return json({ filename: 'saathi-chess-2026-12-01.pgn', pgn: '[Event "Casual game"]\n\n1. e4 e5 *' });
     if (action === 'restart') {
       const existing = [...state.matches.values()].find(item => item.request === body.request_id);
       if (existing) return json({ ...view(existing), replayed: true }, 201);
@@ -302,6 +343,12 @@ export function createGameServer() {
       if (match.game === 'ludo') {
         const next = createLudo({ opponents: match.participants.slice(1).map(({ companion, seat }) => ({ companion, difficulty: match.table.levels[seat] })),
           difficulty: match.difficulty, colour: match.participants[0].marker, first: 'companion', previous: match.id });
+        next.request = body.request_id;
+        return json(view(next), 201);
+      }
+      if (match.game === 'chess') {
+        const next = createChess({ companion: match.companion, difficulty: match.difficulty,
+          first: match.participants[0].marker === 'white' ? 'companion' : 'human', previous: match.id });
         next.request = body.request_id;
         return json(view(next), 201);
       }
@@ -325,5 +372,5 @@ export function createGameServer() {
     return json({ detail: 'Not found' }, 404);
   }
 
-  return { state, handle, create, createLudo, place, view };
+  return { state, handle, create, createChess, createLudo, place, view };
 }

@@ -46,7 +46,7 @@ def test_registry_exposes_tic_tac_toe():
     assert GAMES["tic-tac-toe"].player_counts == (2,)
     assert list(GAMES["tic-tac-toe"].levels) == ["beginner", "easy", "medium", "hard"]
     with pytest.raises(KeyError):
-        get_engine("chess")
+        get_engine("carrom")
 
 
 @pytest.mark.parametrize("line", LINES)

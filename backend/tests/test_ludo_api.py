@@ -111,7 +111,7 @@ def finish(client, match):
 def test_catalogue_lists_ludo_after_tic_tac_toe(local_client):
     with local_client() as client:
         catalogue = client.get("/games").json()
-    assert [game["key"] for game in catalogue] == ["tic-tac-toe", "ludo"]
+    assert [game["key"] for game in catalogue] == ["tic-tac-toe", "ludo", "chess"]
     assert catalogue[0]["colours"] == []
     assert catalogue[1]["player_counts"] == [2, 3, 4]
     assert catalogue[1]["colours"] == ["red", "green", "blue", "yellow"]

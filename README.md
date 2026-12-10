@@ -16,6 +16,7 @@ and [handoff](docs/HANDOFF.md) at the start of development.
 
 - [Architecture](docs/ARCHITECTURE.md) and [feature inventory](docs/FEATURES.md)
 - [Database and storage](docs/DATABASE.md) and [API and integrations](docs/API.md)
+- [Chess](docs/CHESS.md): the engine, levels, rules and licences
 - [Decision records](docs/DECISIONS.md) and [development changelog](docs/CHANGELOG.md)
 
 ## Run locally
@@ -41,6 +42,9 @@ Then start the API from `backend/`.
 ```sh
 python -m uvicorn app.main:app --reload
 ```
+
+To play Chess, also run `bash scripts/install_stockfish.sh` once from `backend/`. It
+downloads [Stockfish](docs/CHESS.md#install-stockfish); nothing else needs it.
 
 Start the frontend in another terminal:
 
@@ -130,9 +134,10 @@ Tests use fake model and voice responses and temporary SQLite databases. They
 cover the API contract, safety routing, checker retries and fallback, voice
 eligibility, audio encoding, usage logging, memory after reopening the app, turn
 retries and overlap protection, 112 multi-turn conversation scenarios, and the
-Tic-Tac-Toe (every reachable game against Hard) and Ludo engines, match API and
-reactions. They do not call paid APIs: credentials in `backend/.env` are ignored,
-and a test that tries to use the network fails.
+Tic-Tac-Toe (every reachable game against Hard), Ludo and Chess engines, match API
+and reactions. They do not call paid APIs: credentials in `backend/.env` are ignored,
+and a test that tries to use the network fails. Chess is tested with a stand-in for
+Stockfish; `python -m pytest tests/smoke_chess.py` tries the real one.
 
 ```sh
 cd frontend
@@ -147,7 +152,7 @@ For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and
 play a voice note. Stop the backend while a reply is pending to see the retry
 state, then restart it and press **Retry**. Restart the backend and reopen an earlier conversation.
-In **Play Together**, play Tic-Tac-Toe and Ludo to a result, pause a match,
+In **Play Together**, play Tic-Tac-Toe, Ludo and Chess to a result, pause a match,
 reload, and resume it from **Saved matches**.
 Recording requires microphone permission and localhost or HTTPS.
 
@@ -156,10 +161,10 @@ See the [project status](docs/PROJECT_STATUS.md) for the audit baseline and the
 
 ## Play Together
 
-Tic-Tac-Toe is playable against any eligible companion, and Ludo against one to
-three of them, at four difficulty levels. The server runs the rules, rolls
-Ludo's dice and plays the companions with local engines, saves every match, and
-keeps a record of completed games. Gameplay and reactions make no paid API calls.
+Tic-Tac-Toe and Chess are playable against any eligible companion, and Ludo against
+one to three of them, at four difficulty levels. The server runs the rules, rolls
+Ludo's dice and plays the companions with local engines ([Stockfish](docs/CHESS.md)
+in Chess), saves every match, and keeps a record of completed games. Gameplay and reactions make no paid API calls.
 Messages the user sends in table chat go to the companion model and count toward
 the daily chat limit (`GAMES_CHAT_PER_MATCH`, default 50 per match). Companions at
 the same Ludo table hear each other, and each reply counts once. The other games
@@ -182,3 +187,9 @@ private, or forget individual details. Conversation history stays scoped to its
 character. Memory-off turns use a graph without checkpoints. See the
 [architecture review](backend/docs/conversation-design.md) and
 [backend configuration](backend/README.md) for retention, consent and limits.
+
+## Licence
+
+Saathi is licensed under the [GNU General Public License, version 3](LICENSE),
+because its Chess game uses python-chess. Stockfish, installed separately, has the
+same licence. See [what that means](docs/CHESS.md#licences).

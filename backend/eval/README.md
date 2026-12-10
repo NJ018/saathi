@@ -1,6 +1,6 @@
 # Evaluation
 
-Two synthetic suites, never built from user chats.
+Two synthetic conversation suites, never built from user chats, and a measure of Chess levels.
 
 ## Multi-turn scenarios
 
@@ -42,6 +42,21 @@ venting, Hindi celebration, advice, casual conversation, a supplied saved event,
 an indirect-crisis sample (`--limit 15` runs all cases).
 
 Neither suite is clinical validation.
+
+## Chess levels
+
+[`chess_levels.py`](chess_levels.py) plays the Chess levels against each other and
+against Stockfish held to a set rating. It needs [Stockfish](../../docs/CHESS.md#install-stockfish)
+and nothing else: no keys, no network, no cost.
+
+```sh
+python -m eval.chess_levels --games 20
+python -m eval.chess_levels --games 20 --only "hard v"
+```
+
+Everything takes several hours, nearly all of it Expert, so use `--only`. Ratings read off the results
+are rough. Run it after changing `LEVELS` in `app/games/chess/strategies.py`, and
+update the [table](../../docs/CHESS.md#levels).
 
 ## Planned
 

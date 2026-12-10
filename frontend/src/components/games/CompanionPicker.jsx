@@ -68,6 +68,10 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   }
 
   const chosen = companions.find(companion => companion.key === selected[0]);
+  // In chess White goes first, so choosing a colour settles who does.
+  const opening = game.id === "chess"
+    ? { legend: "Your colour", options: [["human", "White"], ["companion", "Black"], ["random", "Random"]] }
+    : { legend: "Who goes first", options: [["human", "You first"], ["companion", `${chosen?.name ?? "Companion"} first`], ["random", "Random"]] };
   const ready = selected.length === seats && (!game.playable || Boolean(difficulty)) && !starting;
 
   return <Dialog title={`Set up ${game.name}`} onClose={onClose} className="game-picker">
@@ -144,9 +148,9 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
           </div>
         </fieldset>}
         <fieldset className="game-picker-count">
-          <legend>Who goes first</legend>
+          <legend>{opening.legend}</legend>
           <div className="game-count-options">
-            {[["human", "You first"], ["companion", `${chosen?.name ?? "Companion"} first`], ["random", "Random"]].map(([value, label]) => <label key={value}>
+            {opening.options.map(([value, label]) => <label key={value}>
               <input className="sr-only" type="radio" name="game-first" value={value} checked={first === value}
                 onChange={() => { changed(); setFirst(value); }}/>
               <span>{label}</span>

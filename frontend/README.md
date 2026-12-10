@@ -4,7 +4,7 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** uses the companion catalog for game setup. **Mood Insights**
+**Play Together** has three real games and six labelled previews. **Mood Insights**
 and **Relax Together** show labelled previews.
 
 **Relax Together** supports eight activity previews across five illustrated
@@ -59,7 +59,7 @@ The chat header and composer stay in view while messages scroll. If you scroll
 back to read earlier messages, incoming replies leave you in place. Use
 **Jump to latest** to return. On desktop, **Enter** sends a message and
 **Shift+Enter** adds a line. The companion info panel shows the selected
-character's profile. **Play** opens that character's game previews.
+character's profile. **Play** opens game setup with that character.
 
 ```sh
 npm install
@@ -149,21 +149,15 @@ subject listed below.
 
 ## Play Together
 
-**Play Now** opens the featured Ludo setup. Each game card follows the same flow.
-Choose a supported total player count and fill the remaining seats with eligible
-companions. Opening Play from a chat preselects that companion. **Preview match**
-shows the lineup for the current visit, and **Change setup** lets you edit it.
-Recently played, recommended games, and saved matches show sample entries that
-open setup previews. The screen uses the existing companion catalog.
+Tic-Tac-Toe, Ludo and Chess are real games, played against the server. Choose who
+to play with, the difficulty and who goes first, and the match opens at
+`?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
+companion. The other six cards only preview the setup.
 
-The Ludo lineup opens a 15-by-15 table preview. **Roll preview** shows a scripted
-dice value and highlights a sample move. Select the highlighted token or
-**Move token** to demonstrate the animation and pass the turn. **Preview result**
-shows an example outcome for the current lineup. Board geometry and the staged
-turn sequence live in separate modules so a game engine can supply snapshots
-later. Table chat uses local scripted lines. Optional sounds play through
-Web Audio, and spoken commentary uses an installed English device voice when
-available.
+Each game has a folder in `src/components/games/` and shares the setup dialog,
+table talk, history and sounds there. Rules and companions' moves come from the
+API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
+[Chess](../docs/CHESS.md).
 
 ### Game artwork
 

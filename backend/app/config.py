@@ -95,6 +95,16 @@ class Settings(BaseSettings):
   games_talk_context_chars: int = Field(default=4_000, ge=500, le=12_000)
   games_talk_reply_tokens: int = Field(default=900, ge=512, le=4096)
 
+  # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
+  chess_engine_path: str = ""
+  chess_engine_processes: int = Field(default=1, ge=1, le=8)         # searches running at once
+  chess_engine_threads: int = Field(default=1, ge=1, le=16)          # more than 1 makes moves unrepeatable
+  chess_engine_hash_mb: int = Field(default=16, ge=1, le=1024)
+  chess_engine_max_nodes: int = Field(default=1_000_000, ge=1_000)   # caps every difficulty level
+  chess_engine_move_seconds: float = Field(default=3, ge=0.1, le=30)
+  chess_engine_start_seconds: float = Field(default=10, ge=1, le=60)
+  chess_engine_wait_seconds: float = Field(default=10, ge=0.1, le=60)  # in line behind other searches
+
   # Operator metrics at GET /internal/metrics with "Authorization: Bearer <token>".
   # Empty disables the endpoint (404). Use a long random value.
   metrics_token: str = ""

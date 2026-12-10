@@ -20,6 +20,9 @@ Then run:
 python -m uvicorn app.main:app --reload
 ```
 
+Playing Chess also needs Stockfish, a free program that `bash scripts/install_stockfish.sh`
+downloads into `.engines/`. Everything else works without it. See [Chess](../docs/CHESS.md#install-stockfish).
+
 The API exposes `GET /health`, `GET /personas`, `GET /profile`, `PUT /profile`,
 `POST /chat`, `POST /chat/voice`, and `GET /usage` (today's usage and limits for
 the account). Errors return `{detail, code, request_id}`, and each response has an
@@ -95,6 +98,7 @@ API keys does not remove it. Check your account's available built-in voices.
 | `GAMES_CHAT_ENABLED`, `GAMES_CHAT_PER_MATCH` | Optional table chat during games: `true`, 50 messages per match (0–200; 0 turns it off). Gameplay itself never calls a model. |
 | `GAMES_TALK_MAX_REPLIES`, `GAMES_TALK_FOLLOW_UPS`, `GAMES_TALK_COOLDOWN` | Table chat with two or more companions: at most 3 replies to a message, 1 of them unasked, with 1 message between unasked replies. Each reply is one model call. |
 | `GAMES_TALK_EXTRA_SECONDS`, `GAMES_TALK_CONTEXT_CHARS`, `GAMES_TALK_REPLY_TOKENS` | 10 s for the replies after the first, 4,000 characters of earlier talk, 900 tokens a reply |
+| `CHESS_ENGINE_*` | Where Stockfish is and how much CPU, memory and time it may use. [Chess settings](../docs/CHESS.md#settings) |
 
 See [.env.example](.env.example) for every limit and its default, and
 [request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.

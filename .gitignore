@@ -7,6 +7,9 @@ __pycache__/
 *.db-shm
 *.db-wal
 
+# Stockfish for Chess, downloaded per machine (docs/CHESS.md)
+backend/.engines/
+
 node_modules/
 dist/
 

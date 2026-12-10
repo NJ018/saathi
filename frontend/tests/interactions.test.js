@@ -1171,7 +1171,7 @@ test('the Play Together query does not select a companion outside the user’s e
   fireEvent.click(screen.getByRole('button', { name: 'Play Chess' }));
   const setup = within(await screen.findByRole('dialog', { name: 'Set up Chess' }));
   await setup.findByRole('radio', { name: 'Meera' });
-  assert.equal(setup.getAllByRole('radio').length, 8);
+  assert.equal(within(setup.getByRole('group', { name: 'Choose a companion' })).getAllByRole('radio').length, 7);
   assert.equal(setup.queryByRole('radio', { name: 'Kiara' }), null);
   assert.equal(setup.queryByRole('radio', { name: 'Aditya' }), null);
 });
@@ -1210,7 +1210,7 @@ test('Play Together lists all nine illustrated games, labels previews and shows 
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Tic-Tac-Toe'].includes(name));
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe'].includes(name));
   }
   assert.ok(catalogue.getByText('2 or 4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
@@ -1221,10 +1221,10 @@ test('Play Together lists all nine illustrated games, labels previews and shows 
     assert.ok(await section.findByText(empty));
     assert.equal(section.queryByText('Sample data', { exact: true }), null);
   }
-  for (const name of ['Your Ludo record', 'Your Tic-Tac-Toe record']) {
+  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record']) {
     assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished matches yet/));
   }
-  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats']);
+  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
   assert.equal(requests.length, 0);
 });
@@ -2896,4 +2896,490 @@ test('a Voice Lounge note that failed is re-sent with the same turn and replaces
   assert.equal(requests[1].turn_id, requests[0].turn_id);
   const voiceNotes = storedMessages().filter(item => item.voice);
   assert.deepEqual(voiceNotes.map(item => [item.text, item.status]), [['My recorded thought', undefined]]);
+});
+
+// --- Chess ---
+
+const square = name => document.querySelector(`[data-square="${name}"]`);
+const pieceOn = name => document.querySelector(`.chess-man:not(.chess-man-leaving)[data-man$=" ${name}"]`)?.dataset.man.slice(0, -3) ?? null;
+const movesListed = () => [...document.querySelectorAll('.chess-moves li')].map(row => row.textContent);
+const marked = kind => [...document.querySelectorAll(`.chess-square.chess-${kind}`)].map(node => node.dataset.square).sort();
+const cardOf = name => [...document.querySelectorAll('.table-seat')].find(seat => seat.querySelector('strong').textContent === name);
+const yourTurn = () => waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+const dialogButton = (dialog, name) => within(screen.getByRole('dialog', { name: dialog })).getByRole('button', { name });
+
+function chessMatch(fields = {}) {
+  return games.createChess({ companion: 'aarav', difficulty: 'medium', first: 'human', ...fields });
+}
+
+// As for Ludo, tests that aren't about animation ask for reduced motion and get its pauses shortened.
+async function openChess(match) {
+  if (systemReduceMotion) ludoPace(0.02);
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  const view = render(React.createElement(App));
+  await screen.findByRole('group', { name: /^Chess board/ });
+  return view;
+}
+
+function playPiece(from, to) {
+  fireEvent.click(square(from));
+  fireEvent.click(square(to));
+}
+
+// A promise and the function that settles it, for holding a request back.
+function gate() {
+  let release;
+  const promise = new Promise(resolve => { release = resolve; });
+  return { promise, release };
+}
+
+test('choosing Black in chess setup starts a saved match that the companion opens', async () => {
+  systemReduceMotion = true;
+  ludoPace(0.02);
+  window.history.replaceState(null, '', '/play-together?companion=aarav');
+  render(React.createElement(React.StrictMode, null, React.createElement(App)));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play Chess' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Chess' }));
+  assert.equal((await setup.findByRole('radio', { name: 'Medium' })).checked, true);
+  assert.deepEqual(within(setup.getByRole('group', { name: 'Difficulty' })).getAllByRole('radio').map(level => level.value), ['easy', 'medium', 'hard', 'expert']);
+  assert.equal(setup.queryByRole('group', { name: 'Who goes first' }), null);
+  const colour = within(setup.getByRole('group', { name: 'Your colour' }));
+  assert.deepEqual(colour.getAllByRole('radio').map(option => option.checked), [true, false, false]);
+  fireEvent.click(setup.getByRole('radio', { name: 'Expert' }));
+  fireEvent.click(colour.getByRole('radio', { name: 'Black' }));
+  fireEvent.click(setup.getByRole('button', { name: 'Start match' }));
+
+  await screen.findByRole('group', { name: 'Chess board, with black at the bottom' });
+  const [create] = games.state.calls.filter(call => call.method === 'POST' && call.path === '/matches');
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'chess', companion: 'aarav', difficulty: 'expert', first: 'companion', request_id: undefined });
+  await yourTurn();
+  assert.deepEqual(gameCalls('/companion-move').map(call => call.body), [{ version: 1 }], 'asked once, even under StrictMode');
+  assert.equal(pieceOn('e4'), 'white pawn');
+  assert.deepEqual(movesListed(), ['1. e4']);
+  assert.equal(document.querySelector('.chess-square').dataset.square, 'h1', 'turned round for Black');
+  assert.ok(screen.getByText('Expert', { selector: '.game-tag' }));
+  assert.equal(requests.length, 0);
+});
+
+test('a chess game is played by tapping squares, and only the move is sent', async () => {
+  systemReduceMotion = true;
+  await openChess(chessMatch());
+  assert.equal(diceStatus(), 'Your turn');
+  assert.equal(document.querySelectorAll('.chess-man').length, 32);
+  assert.ok(screen.getByText('You have the white pieces.'));
+
+  fireEvent.click(square('e7'));
+  assert.deepEqual(marked('selected'), [], 'the companion’s pieces can’t be picked up');
+  fireEvent.click(square('e2'));
+  assert.deepEqual(marked('selected'), ['e2']);
+  assert.deepEqual(marked('target'), ['e3', 'e4']);
+  assert.equal(screen.getByRole('button', { name: 'e4, empty, can move here' }).getAttribute('aria-disabled'), 'false');
+  fireEvent.click(square('e2'));
+  assert.deepEqual(marked('selected'), [], 'tapping again puts it down');
+  fireEvent.click(square('e2'));
+  fireEvent.click(square('e5'));
+  assert.deepEqual([marked('selected'), gameCalls('/moves').length], [[], 0]);
+
+  playPiece('e2', 'e4');
+  assert.equal(pieceOn('e4'), 'white pawn', 'shown before the server answers');
+  assert.equal(diceStatus(), 'Aarav is plotting something…');
+  await yourTurn();
+  assert.equal(pieceOn('e5'), 'black pawn');
+  assert.deepEqual(marked('last'), ['e5', 'e7']);
+  assert.ok(cardOf('Dev').getAttribute('aria-current'));
+  playPiece('f1', 'c4');
+  await waitFor(() => assert.deepEqual(movesListed(), ['1. e4 e5', '2. Bc4 Nc6']));
+  await yourTurn();
+  playPiece('d1', 'h5');
+  await waitFor(() => assert.equal(pieceOn('f6'), 'black knight'));
+  await yourTurn();
+  fireEvent.click(square('h5'));
+  assert.ok(marked('capture').includes('f7'));
+  fireEvent.click(square('f7'));
+  assert.ok(await screen.findByRole('heading', { name: 'You won!' }));
+  assert.ok(screen.getByText('Checkmate in 4 moves. Nicely played.'));
+  assert.equal(pieceOn('f7'), 'white queen');
+  assert.ok(cardOf('Dev').textContent.includes('+1'));
+  assert.ok(within(cardOf('Dev')).getByRole('img', { name: 'Taken: pawn' }));
+  assert.deepEqual(marked('checked'), ['e8']);
+  assert.ok(await screen.findByText('aarav: chess_win'));
+
+  const sent = gameCalls('/moves').map(call => call.body);
+  assert.deepEqual(sent.map(body => body.action), ['e2e4', 'f1c4', 'd1h5', 'h5f7'].map(uci => ({ uci })));
+  for (const body of sent) assert.deepEqual(Object.keys(body).sort(), ['action', 'action_id', 'version']);
+  assert.equal(gameCalls('/companion-move').length, 3);
+  fireEvent.click(square('f7'));
+  assert.deepEqual(marked('selected'), []);
+  assert.equal(screen.queryByRole('button', { name: 'Resign' }), null);
+  assert.equal(requests.length, 0);
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
+  const record = within(await screen.findByRole('region', { name: 'Your Chess record' }));
+  await waitFor(() => assert.equal(record.getByText('Won').nextSibling.textContent, '1'));
+  assert.equal(record.getByText('Drawn').nextSibling.textContent, '0');
+  assert.ok(within(screen.getByRole('region', { name: 'Recently played' })).getByRole('button', { name: 'Open Chess with Aarav, You won' }));
+});
+
+test('the chess board works from the keyboard', async () => {
+  systemReduceMotion = true;
+  await openChess(chessMatch());
+  const focusable = [...document.querySelectorAll('.chess-square')].filter(node => node.tabIndex === 0);
+  assert.deepEqual(focusable.map(node => node.dataset.square), ['e1'], 'one stop for the whole board');
+  act(() => focusable[0].focus());
+  const press = key => fireEvent.keyDown(document.activeElement, { key });
+  press('ArrowDown');
+  assert.equal(document.activeElement.dataset.square, 'e1', 'stays on the board');
+  press('ArrowUp');
+  assert.equal(document.activeElement.dataset.square, 'e2');
+  assert.equal(document.activeElement.tabIndex, 0);
+  fireEvent.click(document.activeElement);
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'e2, white pawn, selected');
+  press('Escape');
+  assert.deepEqual(marked('selected'), []);
+  fireEvent.click(document.activeElement);
+  press('ArrowUp');
+  press('ArrowUp');
+  press('ArrowRight');
+  press('ArrowLeft');
+  fireEvent.click(document.activeElement);
+  await yourTurn();
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ uci: 'e2e4' }]);
+  assert.equal(document.activeElement.dataset.square, 'e4', 'focus stays where the move was made');
+  assert.equal(screen.getByRole('status').textContent, 'Aarav moved the pawn to e5. Your turn. ');
+});
+
+test('a chess piece can be dragged, and an illegal drop goes back', async () => {
+  systemReduceMotion = true;
+  await openChess(chessMatch());
+  const board = document.querySelector('.chess-board');
+  board.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 800 });
+  const point = name => ({ clientX: 'abcdefgh'.indexOf(name[0]) * 100 + 50, clientY: (8 - name[1]) * 100 + 50, button: 0, pointerType: 'mouse', bubbles: true });
+  function drag(from, to, pointerType = 'mouse') {
+    const pointer = (type, where, buttons) => fireEvent(square(from), Object.assign(new window.MouseEvent(type, { ...point(where), buttons }), { pointerType, pointerId: 1 }));
+    pointer('pointerdown', from, 1);
+    pointer('pointermove', to, 1);
+    const dragging = document.querySelector('.chess-man-dragged')?.dataset.man ?? null;
+    pointer('pointerup', to, 0);
+    return dragging;
+  }
+  assert.equal(drag('e2', 'e6'), 'white pawn e2');
+  assert.equal(pieceOn('e2'), 'white pawn');
+  assert.equal(document.querySelector('.chess-man-dragged'), null);
+  assert.equal(drag('e7', 'e5'), null, 'not the companion’s piece');
+  assert.equal(drag('e2', 'e4', 'touch'), null, 'a finger scrolls instead');
+  assert.equal(gameCalls('/moves').length, 0);
+  assert.equal(drag('e2', 'e4'), 'white pawn e2');
+  assert.equal(pieceOn('e4'), 'white pawn');
+  await yourTurn();
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ uci: 'e2e4' }]);
+});
+
+test('en passant, castling and promotion each show on the board', async () => {
+  systemReduceMotion = true;
+  await openChess(chessMatch({ script: 'endgame' }));
+  fireEvent.click(square('e5'));
+  assert.deepEqual(marked('capture'), ['d6'], 'taken in passing, onto an empty square');
+  fireEvent.click(square('d6'));
+  assert.equal(pieceOn('d5'), null);
+  assert.equal(pieceOn('d6'), 'white pawn');
+  await yourTurn();
+  playPiece('e1', 'g1');
+  assert.deepEqual([pieceOn('g1'), pieceOn('f1'), pieceOn('h1')], ['white king', 'white rook', null]);
+  await yourTurn();
+
+  playPiece('a7', 'a8');
+  assert.equal(gameCalls('/moves').length, 2, 'waits for a choice');
+  assert.deepEqual(within(screen.getByRole('dialog', { name: 'Choose a piece' })).getAllByRole('button').map(button => button.textContent), ['', 'queen', 'rook', 'bishop', 'knight']);
+  fireEvent.click(dialogButton('Choose a piece', 'Close dialog'));
+  assert.equal(pieceOn('a7'), 'white pawn', 'changing your mind leaves the pawn where it was');
+  playPiece('a7', 'a8');
+  fireEvent.click(dialogButton('Choose a piece', 'queen'));
+  assert.equal(screen.queryByRole('dialog', { name: 'Choose a piece' }), null);
+  assert.equal(pieceOn('a8'), 'white queen');
+  await yourTurn();
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action.uci), ['e5d6', 'e1g1', 'a7a8q']);
+});
+
+test('a companion’s chess move is thought about, lifted and slid into place', async () => {
+  ludoPace(0.12);
+  const held = gate();
+  games.state.hold = { path: '/companion-move', promise: held.promise };
+  games.state.chessReactions = [{}, { event: 'chess_took', seq: 2 }];
+  const match = chessMatch({ script: 'lost' });
+  await openChess(match);
+  playPiece('f2', 'f3');
+  await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+  assert.equal(diceStatus(), 'Aarav is plotting something…');
+  assert.ok(cardOf('Aarav').getAttribute('aria-current'));
+  assert.equal(cardOf('Dev').getAttribute('aria-current'), null);
+  fireEvent.click(square('e2'));
+  assert.deepEqual(marked('selected'), [], 'nothing can be moved out of turn');
+
+  games.state.hold = null;
+  held.release();
+  await waitFor(() => assert.ok(screen.getByRole('button', { name: 'Skip animation' })));
+  assert.equal(pieceOn('e7'), 'black pawn', 'the move isn’t shown while it’s being thought about');
+  assert.deepEqual(movesListed(), ['1. f3']);
+  assert.equal(screen.queryByText('aarav: chess_took'), null);
+  await waitFor(() => assert.ok(document.querySelector('.chess-man-picked')));
+  assert.equal(document.querySelector('.chess-man-picked').dataset.man, 'black pawn e7');
+  const id = document.querySelector('.chess-man-picked');
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav moved the pawn to e5.'));
+  assert.equal(id.dataset.man, 'black pawn e5', 'the same element moves, so it slides');
+  assert.ok(await screen.findByText('aarav: chess_took'));
+  await yourTurn();
+  assert.equal(screen.queryByRole('button', { name: 'Skip animation' }), null);
+});
+
+test('a companion’s checkmate isn’t given away before it’s played', async () => {
+  ludoPace(0.12);
+  await openChess(chessMatch({ script: 'lost', ply: 2 }));
+  playPiece('g2', 'g4');
+  await screen.findByRole('button', { name: 'Skip animation' });
+  assert.equal(diceStatus(), 'Aarav is plotting something…');
+  assert.equal(matchButton('Resign').disabled, true, 'still there, though the saved match is over');
+  assert.equal(screen.queryByRole('heading', { name: 'Aarav won' }), null);
+  assert.deepEqual(movesListed(), ['1. f3 e5', '2. g4']);
+  assert.ok(await screen.findByRole('heading', { name: 'Aarav won' }));
+  assert.equal(pieceOn('h4'), 'black queen');
+  assert.deepEqual(marked('checked'), ['e1']);
+  assert.ok(await screen.findByText('aarav: chess_loss'));
+  assert.equal(screen.queryByRole('button', { name: 'Resign' }), null);
+});
+
+test('skipping or pausing a companion’s chess move loses nothing', async () => {
+  const match = chessMatch();
+  await openChess(match);
+  playPiece('e2', 'e4');
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip animation' }));
+  assert.equal(diceStatus(), 'Your turn');
+  assert.equal(pieceOn('e5'), 'black pawn');
+
+  playPiece('f1', 'c4');
+  await screen.findByRole('button', { name: 'Skip animation' });
+  fireEvent.click(matchButton('Pause'));
+  await waitFor(() => assert.equal(diceStatus(), 'Paused'));
+  assert.equal(match.status, 'paused');
+  assert.equal(pieceOn('b8'), 'black knight', 'held part way');
+  fireEvent.click(matchButton('Resume'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip animation' }));
+  assert.equal(pieceOn('c6'), 'black knight');
+  assert.equal(gameCalls('/companion-move').length, 2);
+});
+
+test('a match paused while the companion thinks keeps its board, and resuming asks again', async () => {
+  systemReduceMotion = true;
+  const held = gate();
+  games.state.hold = { path: '/companion-move', promise: held.promise };
+  const match = chessMatch();
+  await openChess(match);
+  playPiece('e2', 'e4');
+  await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+  fireEvent.click(matchButton('Pause'));
+  await waitFor(() => assert.equal(diceStatus(), 'Paused'));
+  games.state.hold = null;
+  held.release();
+  await waitFor(() => assert.equal(match.status, 'paused'));
+  assert.equal(match.moves.length, 1, 'the late answer changes nothing');
+  assert.equal(screen.queryByRole('alert'), null);
+  fireEvent.click(matchButton('Resume'));
+  await yourTurn();
+  assert.equal(pieceOn('e5'), 'black pawn');
+  assert.deepEqual(gameCalls('/companion-move').map(call => call.body.version), [2, 4]);
+});
+
+test('a chess engine that can’t answer is explained and can be asked again', async () => {
+  systemReduceMotion = true;
+  const detail = 'Your companion can’t think of a move right now. Your game is saved, so try again in a moment.';
+  games.state.failures.push({ path: '/companion-move', status: 503, body: { detail, code: 'chess_engine_unavailable' } });
+  await openChess(chessMatch());
+  playPiece('e2', 'e4');
+  const alert = within(await screen.findByRole('alert'));
+  assert.ok(alert.getByText(detail));
+  assert.equal(diceStatus(), 'Aarav’s turn');
+  assert.equal(pieceOn('e4'), 'white pawn');
+  assert.equal(gameCalls('/companion-move').length, 1);
+  fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
+  await yourTurn();
+  assert.equal(screen.queryByRole('alert'), null);
+  assert.equal(pieceOn('e5'), 'black pawn');
+});
+
+test('a chess move that fails goes back, retries once, and gives way to a newer board', async () => {
+  systemReduceMotion = true;
+  const match = chessMatch();
+  await openChess(match);
+  games.state.failures.push({ path: '/moves', network: true });
+  playPiece('e2', 'e4');
+  const alert = within(await screen.findByRole('alert'));
+  assert.equal(pieceOn('e2'), 'white pawn', 'nothing on the board is made up');
+  fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => assert.equal(pieceOn('e5'), 'black pawn'));
+  await yourTurn();
+  const [failed, retried] = gameCalls('/moves').map(call => call.body);
+  assert.equal(failed.action_id, retried.action_id);
+
+  match.version += 1;      // another tab
+  playPiece('f1', 'c4');
+  assert.ok(await screen.findByText('This match changed in another tab or window. Here’s the latest board.'));
+  assert.equal(pieceOn('f1'), 'white bishop');
+  assert.equal(match.moves.length, 2, 'the stale move was not applied');
+});
+
+test('resigning asks first, works while the companion thinks, and counts as a loss', async () => {
+  systemReduceMotion = true;
+  const held = gate();
+  games.state.hold = { path: '/companion-move', promise: held.promise };
+  const match = chessMatch();
+  await openChess(match);
+  playPiece('e2', 'e4');
+  await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+  fireEvent.click(matchButton('Resign'));
+  fireEvent.click(dialogButton('Resign this game?', 'Keep playing'));
+  assert.equal(gameCalls('/moves').length, 1);
+  match.version += 1;      // the companion's move landed just before
+  fireEvent.click(matchButton('Resign'));
+  assert.ok(screen.getByText('It counts as a win for Aarav. To stop without a result, choose End match instead.'));
+  fireEvent.click(dialogButton('Resign this game?', 'Resign'));
+  assert.ok(await screen.findByRole('heading', { name: 'Aarav won' }));
+  assert.ok(screen.getByText('You resigned. There’s always another game.'));
+  held.release();
+  assert.equal(match.outcome, 'loss');
+  assert.deepEqual(gameCalls('/moves').slice(1).map(call => [call.body.action.type, call.body.version]), [['resign', 2], ['resign', 3]]);
+  await waitFor(() => assert.equal(screen.queryByRole('alert'), null));
+  assert.equal(matchButton('Sound and voice settings').disabled, false);
+});
+
+test('a draw is offered once, and the companion’s answer is shown', async () => {
+  systemReduceMotion = true;
+  const match = chessMatch({ ply: 2 });
+  await openChess(match);
+  fireEvent.click(screen.getByRole('button', { name: 'Offer draw' }));
+  fireEvent.click(dialogButton('Offer a draw?', 'Offer draw'));
+  assert.ok(await screen.findByText('Aarav would rather play on.', { selector: '.ludo-turn-status p' }));
+  assert.equal(diceStatus(), 'Your turn');
+  assert.equal(screen.queryByRole('button', { name: 'Offer draw' }), null, 'not again straight away');
+  assert.equal(match.status, 'active');
+
+  cleanup();
+  games.state.drawAgreed = true;
+  await openChess(chessMatch({ ply: 2 }));
+  fireEvent.click(screen.getByRole('button', { name: 'Offer draw' }));
+  fireEvent.click(dialogButton('Offer a draw?', 'Offer draw'));
+  assert.ok(await screen.findByRole('heading', { name: 'It’s a draw' }));
+  assert.ok(screen.getByText('You both agreed to call it even.'));
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ type: 'offer_draw' }, { type: 'offer_draw' }]);
+});
+
+test('a repeated position can be claimed as a draw, now or by announcing the move', async () => {
+  systemReduceMotion = true;
+  await openChess(chessMatch({ script: 'repeat', ply: 8 }));
+  assert.ok(screen.getByText('You can claim a draw.'));
+  assert.equal(screen.queryByRole('button', { name: 'Offer draw' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Claim draw' }));
+  fireEvent.click(dialogButton('Claim a draw?', 'Claim draw'));
+  assert.ok(await screen.findByText('The same position came up three times.'));
+
+  cleanup();
+  await openChess(chessMatch({ script: 'repeat', first: 'companion', ply: 7 }));
+  fireEvent.click(screen.getByRole('button', { name: 'Claim draw' }));
+  assert.equal(within(screen.getByRole('dialog', { name: 'Claim a draw?' })).getByRole('combobox', { name: 'Move' }).value, 'f6g8');
+  fireEvent.click(dialogButton('Claim a draw?', 'Claim draw'));
+  assert.ok(await screen.findByRole('heading', { name: 'It’s a draw' }));
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ type: 'claim_draw' }, { type: 'claim_draw', uci: 'f6g8' }]);
+});
+
+test('a chess match survives a reload, ends without a result, and restarts with colours swapped', async () => {
+  systemReduceMotion = true;
+  const match = chessMatch({ companion: 'meera' });
+  const { unmount } = await openChess(match);
+  playPiece('e2', 'e4');
+  await yourTurn();
+  unmount();
+  await openChess(match);
+  assert.deepEqual(movesListed(), ['1. e4 e5']);
+  assert.equal(diceStatus(), 'Your turn');
+  fireEvent.click(matchButton('End match'));
+  fireEvent.click(dialogButton('End this match?', 'End match'));
+  assert.ok(await screen.findByRole('heading', { name: 'Match ended early' }));
+  assert.equal(match.outcome, null);
+  fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+  await screen.findByRole('group', { name: 'Chess board, with black at the bottom' });
+  await yourTurn();
+  assert.equal(window.location.search, '?match=match-2');
+  assert.equal(pieceOn('e4'), 'white pawn', 'Meera opens this time');
+
+  fireEvent.click(matchButton('Restart'));
+  assert.ok(screen.getByText(/a new one starts with Meera\. You’ll have the white pieces\./));
+  fireEvent.click(dialogButton('Start over?', 'Keep playing'));
+  assert.equal(games.state.matches.size, 2);
+});
+
+test('a page reopened on the companion’s chess turn asks for its move, and a paused one waits', async () => {
+  systemReduceMotion = true;
+  const match = chessMatch({ ply: 1 });
+  match.status = 'paused';
+  const { unmount } = await openChess(match);
+  assert.equal(diceStatus(), 'Paused');
+  assert.equal(gameCalls('/companion-move').length, 0);
+  unmount();
+  match.status = 'active';
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  const saved = within(await screen.findByRole('region', { name: 'Saved matches' }));
+  const resume = await saved.findByRole('button', { name: 'Resume Chess with Aarav, In progress' });
+  assert.ok(resume.querySelector('.chess-mini'));
+  fireEvent.click(resume);
+  await yourTurn();
+  assert.deepEqual(movesListed(), ['1. e4 e5']);
+  assert.equal(gameCalls('/companion-move').length, 1);
+});
+
+test('a finished chess game can be saved as a PGN file', async () => {
+  systemReduceMotion = true;
+  let saved;
+  const { createObjectURL, revokeObjectURL } = URL;
+  Object.assign(URL, { createObjectURL: blob => { saved = blob; return 'blob:chess'; }, revokeObjectURL() {} });
+  const click = window.HTMLAnchorElement.prototype.click;
+  let link;
+  window.HTMLAnchorElement.prototype.click = function () { link = this; };
+  try {
+    await openChess(chessMatch({ ply: 2 }));
+    fireEvent.click(matchButton('Resign'));
+    fireEvent.click(dialogButton('Resign this game?', 'Resign'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save game (PGN)' }));
+    await waitFor(() => assert.ok(link));
+    assert.equal(link.download, 'saathi-chess-2026-12-01.pgn');
+    assert.match(await saved.text(), /1\. e4 e5/);
+    assert.equal(requests.length, 0);
+  } finally {
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    window.HTMLAnchorElement.prototype.click = click;
+  }
+});
+
+test('chess table talk goes to the one companion and stays off the board', async () => {
+  systemReduceMotion = true;
+  games.state.chatReplies = ['I was hoping you’d miss that.'];
+  await openChess(chessMatch());
+  assert.equal(document.querySelectorAll('.game-conversation').length, 1);
+  assert.equal(document.querySelector('.game-table-controls'), null, 'table talk is the only panel beside the board');
+  assert.equal(screen.queryByRole('group', { name: 'Who to write to' }), null);
+  write('Did you see that coming?');
+  assert.ok(await screen.findByText('I was hoping you’d miss that.'));
+  const [chat] = gameCalls('/chat');
+  assert.deepEqual(Object.keys(chat.body).sort(), ['history', 'message', 'turn_id']);
+  assert.deepEqual(chat.body.history, [{ role: 'assistant', text: 'aarav: match_started' }]);
+  assert.equal(diceStatus(), 'Your turn');
+  playPiece('e2', 'e4');
+  await yourTurn();
+  assert.deepEqual(said().map(([who]) => who), ['Aarav', 'You', 'Aarav']);
+
+  games.state.failures.push({ path: '/chat', network: true });
+  write('One more thing');
+  const failed = within((await screen.findByText(/Couldn’t reach Saathi/)).closest('.game-table-message'));
+  fireEvent.click(failed.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => assert.equal(said().length, 5));
+  const turns = gameCalls('/chat').slice(1).map(call => call.body.turn_id);
+  assert.equal(turns[0], turns[1]);
 });

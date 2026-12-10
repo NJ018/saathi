@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 11 December 2026.** Code baseline: `3f3b1b3` on `main`, pushed to `origin/main`. Both CI checks [passed on GitHub](https://github.com/NJ018/saathi/actions/runs/48608198984) for that commit. `main` isn't protected yet. Nothing is half-built. The main gap is that shared table talk has never been tried with Groq.
+**Last updated 11 December 2026.** Code baseline: `8ac19ed` on `main`, pushed to `origin/main`, where both CI checks [passed](https://github.com/NJ018/saathi/actions/runs/48633643664). **Chess is finished but not committed.** `main` isn't protected yet. The main gaps are that nobody has played Chess by hand, and that shared table talk has never been tried with Groq.
 
 ## Start here
 
@@ -25,12 +25,21 @@
 | `d0fbb7a` | Table talk allows 50 messages a match, and the app no longer shows the count. |
 | `cafea1a` | A simpler Ludo screen: only table talk in the sidebar, and tokens chosen on the board. |
 | `3f3b1b3` | Companions at a Ludo table hear and answer each other. No migration. |
+| Not committed | Playable Chess with python-chess and Stockfish, a GPL-3.0 licence, and a third CI job. No migration. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..3f3b1b3` gives the full list. The parts to know, newest first:
+`git diff --name-status 5a648f2..3f3b1b3` gives the full list up to that commit, and `git status` the Chess files. The parts to know, newest first:
+
+**Chess** (not committed). Everything is in [CHESS.md](CHESS.md).
+
+- Backend, new: [app/games/chess/](../backend/app/games/chess/), [services/stockfish.py](../backend/app/services/stockfish.py), [install_stockfish.sh](../backend/scripts/install_stockfish.sh), [eval/chess_levels.py](../backend/eval/chess_levels.py), four `test_chess_*.py` files, `test_stockfish.py` and [smoke_chess.py](../backend/tests/smoke_chess.py). Modified: `base.py` (`ThinkingEngine`), `personalities.py`, the games router, schema and service (`think_and_move`, `read_pgn`), `config.py`, `main.py`, `requirements.txt`, `pyproject.toml`, `uv.lock`, `conftest.py`, and the game tests that listed every game.
+- Frontend, new: [components/games/chess/](../frontend/src/components/games/chess/), [chess.js](../frontend/src/lib/games/chess.js), [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js), [useTableTalk.js](../frontend/src/components/games/useTableTalk.js), `chess.css`, `chess.test.js`, `fakeChess.js` and `chessGames.json` (example games that the backend tests check too). Modified: `client.js`, `Ui.jsx`, `CompanionPicker.jsx`, `MatchRoom.jsx`, `PlayHistory.jsx`, `PlayTogether.jsx`, `useTurnPlayer.js` (takes a timing function), `lib/games.js`, `ludoPace.js`, `tictactoe.js` (engine error messages), `main.jsx`, `fakeGames.js` and `interactions.test.js`.
+- Three interaction tests expected Chess to be a preview, and now expect a game.
+- Repository: [LICENSE](../LICENSE), `.gitignore` (`backend/.engines/`), and the "Chess Engine" job in [ci.yml](../.github/workflows/ci.yml).
+- Tic-Tac-Toe keeps its own table talk code. Moving it to `useTableTalk` would remove a copy, but changes a working game.
 
 **Shared table talk** (`3f3b1b3`). How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#shared-table-talk).
 
@@ -92,6 +101,8 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 - Only completed matches count in statistics. Table chat isn't stored.
 - In shared table talk, take who is at the table from the saved match, never from the client, and give each reply its own model call, persona, review and budget. Don't let it read or write private chats, checkpoints or saved details. Keep `group_talk.py` free of game code so Group Chats can use it.
 - Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything. Timing lives only in `ludoPace.js`.
+- Chess moves come from Stockfish through `services/stockfish.py`, outside any database transaction, and are saved only if the match hasn't changed. If it fails, return the 503. Never play a substitute move.
+- Saathi is GPL-3.0 because the backend imports python-chess. Check that a new dependency's licence is compatible.
 - Replies arrive complete, not streamed. Visible chat history stays in the browser. Turn retries rely on checkpoint message IDs, with no new table.
 
 ## Known bugs and unresolved issues
@@ -100,22 +111,23 @@ No known failing behavior in the code. Open issues:
 
 1. **Local data.** The backend on port 8000 uses `backend/saathi.db` and `backend/checkpoints.db` (moved there on 10 December, confirmed on 11 December), and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
 2. **Python versions drift.** `requirements.txt` sets minimum versions only, so CI installs newer packages than `backend/.venv` has (17 differed on 10 December, and both pass). A new release could fail CI with no change here. [CI limitations](CI.md#known-limitations)
-3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
+3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). Chess is untimed, has [other limits](CHESS.md#known-limits), and by default answers about one Expert move a second. In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
 5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
-6. **Unverified.** PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), the quality of live table-chat replies (shared table talk has never been run against Groq), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, deployment, and the live multi-turn evaluation.
+6. **Unverified.** Chess on Linux and the CI job that runs it there, PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), the quality of live table-chat replies (shared table talk has never been run against Groq), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, deployment, and the live multi-turn evaluation.
 
 ## Validation baseline
 
-Run on 11 December at `3f3b1b3`, on macOS with Python 3.13.9 and Node 24.21:
+Run on 11 December with the Chess changes on top of `8ac19ed`, on macOS with Python 3.13.9 and Node 24.21:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 189 passed |
+| Frontend tests | `npm test` in `frontend/` | 220 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
-| Backend tests | `python -m pytest -q` in `backend/` | 832 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48608198984) | Passed in 1 min 15 s |
-| Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift |
+| Backend tests | `python -m pytest -q` in `backend/` | 1,161 passed |
+| Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48633643664), at `8ac19ed` | Passed in 1 min 25 s, without Chess |
+| Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Chess adds none. |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
 - There is no lint or type-check configuration.
@@ -123,7 +135,7 @@ Run on 11 December at `3f3b1b3`, on macOS with Python 3.13.9 and Node 24.21:
 - After each `find` or `waitFor`, the interaction tests let React finish its queued effects (`asyncWrapper`). Without that they failed about once in 25 runs on a busy machine.
 - In the running local app (Vite and Uvicorn), matches have been played to a win and a loss. Matches the companion opened after the fix were completed, and table-chat turns were answered in both games. Nobody has reviewed the table-chat replies for quality.
 - Shared table talk was run in headless Chrome on 10 December against the real API with a scripted model in place of Groq: recipients, one reply after another, a false claim of absence put right, rolling while companions answer, leaving mid-answer, and 390, 1,100 and 1,440 px.
-- Ludo was also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
+- Ludo and Chess were also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
 
 ## Open question
 
@@ -136,21 +148,24 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Pending tasks
 
+- **Commit Chess, then check CI.** "Chess Engine" will run for the first time, and it is the first time Chess runs on Linux.
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
-- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound.
+- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound. Chess: a whole game at each level (are they the right strength, and does each companion feel different?); dragging on a real phone; a draw offer and a claim; sound; a few table talk messages, which use quota; Safari and Firefox.
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
-- **Previews still to build.** The other seven games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
+- **Previews still to build.** The other six games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
 
 ## Recommended next steps
 
-1. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
-2. Get an answer to the [open question](#open-question).
-3. [Protect `main`](CI.md#protecting-main).
-4. Finish the manual game checks.
-5. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
-6. If deployment comes first, start with the PostgreSQL check.
+1. Commit Chess, push, and check all three CI jobs.
+2. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
+3. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+4. Get an answer to the [open question](#open-question).
+5. [Protect `main`](CI.md#protecting-main).
+6. Finish the manual game checks.
+7. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+8. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.

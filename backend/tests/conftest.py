@@ -13,11 +13,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# Environment variables beat backend/.env, so a developer's real keys and databases stay out of the
-# tests. The database path can't be opened: a test that forgets `local_client` fails.
+# Environment variables beat backend/.env, so a developer's real keys, databases and chess engine stay
+# out of the tests. The database path can't be opened: a test that forgets `local_client` fails.
 NO_DATABASE = str(Path(__file__).with_name("use-the-local_client-fixture") / "none.db")
 os.environ.update(GROQ_API_KEY="", ELEVENLABS_API_KEY="", SUPABASE_URL="", SUPABASE_PUBLISHABLE_KEY="",
-                  METRICS_TOKEN="", DATABASE_URL=f"sqlite+aiosqlite:///{NO_DATABASE}", CHECKPOINT_PATH=NO_DATABASE)
+                  METRICS_TOKEN="", DATABASE_URL=f"sqlite+aiosqlite:///{NO_DATABASE}", CHECKPOINT_PATH=NO_DATABASE,
+                  CHESS_ENGINE_PATH="not-installed")
 
 
 @pytest.fixture(autouse=True)
