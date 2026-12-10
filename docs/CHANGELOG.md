@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Table talk allowance (2026-12-10, not yet committed).** A match now allows 50 messages instead of 20 (`GAMES_CHAT_PER_MATCH`), and the app no longer shows how many are left or mentions the daily limit. Once they are used up, the message box says to start a new match. The API is unchanged.
+- **Table talk allowance (2026-12-10, `d0fbb7a`).** A match now allows 50 messages instead of 20 (`GAMES_CHAT_PER_MATCH`), and the app no longer shows how many are left or mentions the daily limit. Once they are used up, the message box says to start a new match. The API is unchanged.
 - **Continuous integration (2026-12-10, `ea651cc`).** Added a GitHub Actions workflow that runs the frontend tests and build, and the backend tests, as two separate checks on pull requests into `main`, pushes to `main`, and by hand. It uses no secrets, a read-only token and actions pinned to commits. Backend tests now ignore credentials and databases from `backend/.env` and fail if they try to use the network. [CI guide](CI.md)
 - **Fixed: frontend tests that sometimes failed on a busy machine (2026-12-10, `ea651cc`).** At least nine interaction tests could run their next line before React had finished the last update. They now wait for it. Tests that record a companion's turn start recording before it begins, and the Ludo speed test checks the durations requested rather than the clock.
 

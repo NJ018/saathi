@@ -1,6 +1,6 @@
 # Continuous integration
 
-[ci.yml](../.github/workflows/ci.yml) checks every change to `main` on GitHub Actions. It tests and builds; it doesn't deploy.
+[ci.yml](../.github/workflows/ci.yml) checks every change to `main` on GitHub Actions. It tests and builds; it doesn't deploy. Its [first run](https://github.com/NJ018/saathi/actions/runs/48578106749) passed on 10 December 2026.
 
 ## What runs
 
@@ -45,20 +45,19 @@ Never skip or loosen a test to make a check pass.
 
 ## Protecting main
 
-Not set up yet. It needs one finished run first, because GitHub only offers checks it has seen.
+Not set up yet. GitHub only offers checks it has seen, and it has now seen both.
 
 **Before turning this on:** it stops direct pushes to `main`, including the owner's. Every change then goes through a pull request.
 
-1. Push the workflow, and confirm both jobs pass on the **Actions** tab.
-2. Go to **Settings → Rules → Rulesets → New ruleset → New branch ruleset**.
-3. Name it `Protect main`, set **Enforcement status** to **Active**, and leave the bypass list empty.
-4. Under **Target branches**, add **Include default branch**.
-5. Select these rules:
+1. Go to **Settings → Rules → Rulesets → New ruleset → New branch ruleset**.
+2. Name it `Protect main`, set **Enforcement status** to **Active**, and leave the bypass list empty.
+3. Under **Target branches**, add **Include default branch**.
+4. Select these rules:
    - **Restrict deletions**
    - **Require a pull request before merging**, with required approvals at **0**. GitHub doesn't let you approve your own pull request, so 1 would block a sole maintainer. Raise it when someone else joins.
    - **Require status checks to pass**, with **Require branches to be up to date before merging**. Add `Frontend Tests and Build` and `Backend Tests`, choosing **GitHub Actions** as the source.
    - **Block force pushes**
-6. Select **Create**, then open a pull request with a failing test and confirm it can't be merged.
+5. Select **Create**, then open a pull request with a failing test and confirm it can't be merged.
 
 Two more settings are worth changing under **Settings → Actions → General**: set workflow permissions to **Read repository contents**, and require actions to be pinned to a full-length commit SHA.
 
@@ -66,7 +65,7 @@ The job names are the required checks. Renaming a job, or adding a `paths` filte
 
 ## Cost
 
-Nothing at present: standard runners are free for public repositories. If the repository becomes private, runs draw on the account's included Actions allowance, at an estimated three to five minutes each ([billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). Tests call no paid provider either way.
+Nothing at present: standard runners are free for public repositories. If the repository becomes private, runs draw on the account's included Actions allowance, at about three minutes each: the first run's jobs took 54 seconds and 1 minute 14 seconds, and GitHub rounds each job up to a whole minute ([billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). Tests call no paid provider either way.
 
 ## Known limitations
 
