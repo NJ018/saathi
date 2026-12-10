@@ -1,6 +1,6 @@
 # Project status
 
-Audited 8 December 2026 against `main` at source commit `01d282f`. Updated 10 December 2026 at `1eba474`, after the backend foundation (`1ace40a`), conversation hardening (`5a4d501`), the Play Together game foundation with Tic-Tac-Toe (`43dcfc9`), its opening-move fix (`fe7a9f2`), playable Ludo with match deletion and history paging (`475f74c`), and individual Ludo dice with paced companion turns (`1eba474`). All are on `origin/main`. Continuous integration was added on top the same day and is not yet committed.
+Audited 8 December 2026 against `main` at source commit `01d282f`. Updated 10 December 2026 at `ea651cc`, after the backend foundation (`1ace40a`), conversation hardening (`5a4d501`), the Play Together game foundation with Tic-Tac-Toe (`43dcfc9`), its opening-move fix (`fe7a9f2`), playable Ludo with match deletion and history paging (`475f74c`), and individual Ludo dice with paced companion turns (`1eba474`). All are on `origin/main`. Continuous integration (`ea651cc`) was committed the same day and is not yet pushed.
 
 ## Verified in source
 
@@ -16,7 +16,7 @@ Audited 8 December 2026 against `main` at source commit `01d282f`. Updated 10 De
 
 | Check | Result |
 | --- | --- |
-| Frontend `npm test` | 170 passed on 10 December (130 at `475f74c`). Game tests run against an in-memory fake `/games` server and cover opening matches under React StrictMode, retries, conflicts, pause and resume. Ludo tests also cover dice for every colour and table size, the order companions' turns are shown in, skipping, pausing, leaving and restarting mid-turn, late answers, speed and reduced motion. No Tic-Tac-Toe test changed. |
+| Frontend `npm test` | 171 passed on 10 December (130 at `475f74c`). Game tests run against an in-memory fake `/games` server and cover opening matches under React StrictMode, retries, conflicts, pause and resume. Ludo tests also cover dice for every colour and table size, the order companions' turns are shown in, skipping, pausing, leaving and restarting mid-turn, late answers, speed and reduced motion. No Tic-Tac-Toe test changed. |
 | Frontend `npm run build` | Passed, with output in a temporary directory (JavaScript 467 kB, 137 kB gzipped). |
 | Backend `python -m pytest -p no:cacheprovider -q` | 672 passed on 10 December (665 at `1eba474`, plus 7 that check the tests can't reach real services). Tic-Tac-Toe has 54 engine and Minimax tests (including every reachable game against Hard, for both starting players), 18 reaction tests and 37 API tests. Ludo has 137 rules, dice and strategy tests, 55 API, concurrency and recovery tests, and 36 reaction tests. pytest is missing from `backend/.venv`, so the suite ran through `uv run --with pytest` without changing the venv. |
 | Conversation scenarios | 112 synthetic multi-turn scenarios across all nine characters (58 English, 33 Hinglish, 21 Hindi; 5 fixed-pattern and 6 model-flagged crisis cases; 15 drafts the reviewer must reject and 3 natural replies it must keep) pass offline with a scripted model. The live run (`python -m eval.run --live --suite scenarios`) was not executed. |

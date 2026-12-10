@@ -161,7 +161,7 @@ three of them, at four difficulty levels. The server runs the rules, rolls
 Ludo's dice and plays the companions with local engines, saves every match, and
 keeps a record of completed games. Gameplay and reactions make no paid API calls.
 Messages the user sends in table chat go to the companion model and count toward
-the daily chat limit (`GAMES_CHAT_PER_MATCH`, default 20 per match). The other
+the daily chat limit (`GAMES_CHAT_PER_MATCH`, default 50 per match). The other
 games remain labelled previews. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
 [game API](docs/API.md#game-contracts).
 

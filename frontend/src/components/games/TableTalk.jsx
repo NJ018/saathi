@@ -29,7 +29,6 @@ export default function TableTalk({ name, image, cast = [], onSpeakTo, entries, 
   return <section className="game-conversation ttt-talk" aria-labelledby="ttt-talk-title">
     <div className="game-panel-heading">
       <h2 id="ttt-talk-title">Table talk</h2>
-      {chat?.enabled && <span className="game-tag">{remaining} {remaining === 1 ? "message" : "messages"} left</span>}
     </div>
     <div ref={log} className="game-conversation-log" role="log" aria-label={table ? "Table talk" : `Table talk with ${name}`} tabIndex={0}>
       {!entries.length && <p className="ttt-talk-empty">{table ? "Your companions react" : `${name} reacts`} here when something happens in the game.</p>}
@@ -57,11 +56,11 @@ export default function TableTalk({ name, image, cast = [], onSpeakTo, entries, 
     {chat?.enabled
       ? <form className="ttt-talk-form" onSubmit={submit}>
         <input aria-label={`Message ${name}`} value={draft} maxLength={1000} disabled={!remaining}
-          placeholder={remaining ? `Say something to ${name}` : "No messages left in this match"}
+          placeholder={remaining ? `Say something to ${name}` : "Start a new match to keep chatting"}
           onChange={event => setDraft(event.target.value)}/>
         <button className="button primary game-primary" type="submit" disabled={sending || !draft.trim() || !remaining}>Send</button>
       </form>
       : <p className="ttt-talk-note">Chat during games is turned off.</p>}
-    {chat?.enabled && <p className="ttt-talk-note">Reactions are free. Messages you send count toward today’s chat limit and aren’t saved.</p>}
+    {chat?.enabled && <p className="ttt-talk-note">Messages you send here aren’t saved.</p>}
   </section>;
 }

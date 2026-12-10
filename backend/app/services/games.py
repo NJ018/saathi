@@ -603,7 +603,7 @@ async def reserve_chat_turn(db: AsyncSession, user_id: str, match_id: str) -> in
     used = await repository.reserve_chat_turn(db, user_id, match_id, limit)
     if used is None:
         await db.rollback()
-        raise RateLimitedError(60, "You've used this match's chat messages. Start a new match to chat more.",
+        raise RateLimitedError(60, "Start a new match to keep chatting.",
                                code="game_chat_limit")
     await db.commit()
     return max(0, limit - used)

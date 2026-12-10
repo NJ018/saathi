@@ -30,7 +30,7 @@ export function createGameServer() {
     failures: [],     // queued { path?, status, body } or 'network' answers, used once each
     chatReplies: [],
     chatEnabled: true,
-    chatLimit: 20,
+    chatLimit: 50,
     dice: [],         // Ludo rolls for every seat in turn, then 1s
     companionSteps: 24,
     ludoReactions: [], // { event, speaker, seq } shown after each following Ludo request
@@ -313,7 +313,7 @@ export function createGameServer() {
     }
     if (action === 'chat') {
       if (!state.chatEnabled) return json({ detail: 'Chat during games is turned off.', code: 'game_chat_disabled' }, 403);
-      if (match.chatTurns >= state.chatLimit) return json({ detail: 'That’s all the chat for this match.', code: 'game_chat_limit' }, 429);
+      if (match.chatTurns >= state.chatLimit) return json({ detail: 'Start a new match to keep chatting.', code: 'game_chat_limit' }, 429);
       match.chatTurns += 1;
       const reply = state.chatReplies.shift() ?? 'Good luck with your next move!';
       return json({ reply, crisis: false, ai_notice: null, remaining: Math.max(0, state.chatLimit - match.chatTurns) });

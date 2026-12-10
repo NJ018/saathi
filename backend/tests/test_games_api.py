@@ -117,7 +117,7 @@ def test_creating_a_match_and_repeating_the_request(local_client):
     assert match["participants"] == [{"seat": 0, "kind": "human", "companion": None, "marker": "X"},
                                      {"seat": 1, "kind": "companion", "companion": "aarav", "marker": "O"}]
     assert match["reaction"]["event"] == "match_started" and match["reaction"]["version"] == 1
-    assert match["chat"] == {"enabled": True, "remaining": 20}
+    assert match["chat"] == {"enabled": True, "remaining": 50}
     assert match["moves"] == [] and match["outcome"] is None and match["replayed"] is False
     assert again["id"] == match["id"] and again["replayed"] is True
     assert [item["id"] for item in listed] == [match["id"]]
@@ -546,11 +546,11 @@ def test_table_chat_uses_read_only_game_context(local_client, fake_models):
         after = client.get(f"/games/matches/{match['id']}").json()
     assert reply.status_code == 200, reply.text
     body = reply.json()
-    assert body["reply"] and body["remaining"] == 19 and body["ai_notice"]
+    assert body["reply"] and body["remaining"] == 49 and body["ai_notice"]
     prompt = str(fake_models["chat"].invoke.call_args)
     assert "Read-only game state" in prompt and "Board rows, top to bottom: O · · / · X · / · · ·" in prompt
     assert "the user took the centre" in prompt and "Alright, game face on." in prompt
-    assert after["version"] == match["version"] and after["chat"]["remaining"] == 19
+    assert after["version"] == match["version"] and after["chat"]["remaining"] == 49
 
 
 def test_table_chat_limits_failures_and_switch(local_client, fake_models, monkeypatch):
@@ -573,6 +573,7 @@ def test_table_chat_limits_failures_and_switch(local_client, fake_models, monkey
     assert after_failure["version"] == match["version"]
     assert first.status_code == 200 and first.json()["remaining"] == 0
     assert spent.status_code == 429 and spent.json()["code"] == "game_chat_limit"
+    assert "limit" not in spent.json()["detail"], "the app shows this text to the user"
     assert still_playable.status_code == 200
     assert disabled.status_code == 403 and disabled.json()["code"] == "game_chat_disabled"
     assert blank.status_code in (403, 422)

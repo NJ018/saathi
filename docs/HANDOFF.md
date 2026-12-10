@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 10 December 2026.** Code baseline: `1eba474` on `main`, pushed to `origin/main`. Continuous integration is written and rehearsed locally on top of it but **not committed**, so it has never run on GitHub. Nothing is half-built.
+**Last updated 10 December 2026.** Code baseline: `ea651cc` on `main`, which adds continuous integration and is **not pushed**, so CI has never run on GitHub. A small table talk change is uncommitted on top of it. Nothing is half-built.
 
 ## Start here
 
@@ -20,15 +20,16 @@
 | `fe7a9f2` | Fix: the companion never made the opening move in a new match or rematch. |
 | `475f74c` | Playable Ludo for the user and one to three companions, replacing the scripted preview. Deleting matches, paging through match history, and the Tic-Tac-Toe thumbnail fix. No migration. |
 | `1eba474` | A die for each Ludo player, companions' turns shown one at a time at their own pace, a speed setting, and reactions timed to the move. No migration. |
-| Not committed | Continuous integration on GitHub Actions, and backend tests that can't reach real services. |
+| `ea651cc` | Continuous integration on GitHub Actions, and backend tests that can't reach real services. |
+| Not committed | Table talk allows 50 messages a match, and the app no longer shows the count. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..1eba474` gives the committed list and `git status --short` the CI work. The parts to know:
+`git diff --name-status 5a648f2..ea651cc` gives the committed list and `git status --short` the table talk change. The parts to know:
 
-**Continuous integration** (not committed). Everything is in [CI.md](CI.md).
+**Continuous integration** (`ea651cc`, not pushed). Everything is in [CI.md](CI.md).
 
 - New: [ci.yml](../.github/workflows/ci.yml), [CI.md](CI.md) and [test_isolation.py](../backend/tests/test_isolation.py). Modified: [conftest.py](../backend/tests/conftest.py), [interactions.test.js](../frontend/tests/interactions.test.js) and documentation. No application code changed.
 
@@ -89,11 +90,11 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 10 December with the uncommitted work in place (`1eba474` alone: 170 and 665), in a clean clone with fresh dependencies on a case-sensitive disk:
+Run on 10 December with the uncommitted work in place. `ea651cc` alone (170 and 672) was also run in a clean clone with fresh dependencies on a case-sensitive disk:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 170 passed |
+| Frontend tests | `npm test` in `frontend/` | 171 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
 | Backend tests | `python -m pytest -q` in `backend/` | 672 passed |
 | Workflow | Its own steps, run locally | Passed. Not yet run on GitHub |
@@ -108,7 +109,7 @@ Run on 10 December with the uncommitted work in place (`1eba474` alone: 170 and 
 
 ## Pending tasks
 
-- **CI.** Review, commit and push the CI work, confirm both checks pass on GitHub, then [protect `main`](CI.md#protecting-main).
+- **CI.** Push `ea651cc`, confirm both checks pass on GitHub, then [protect `main`](CI.md#protecting-main).
 - **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound; a few table-chat messages to different companions.
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
@@ -117,7 +118,7 @@ Run on 10 December with the uncommitted work in place (`1eba474` alone: 170 and 
 
 ## Recommended next steps
 
-1. Commit and push the CI work, check its first run, and protect `main`.
+1. Commit the table talk change, push, check CI's first run, and protect `main`.
 2. Finish the manual game checks and fix anything they turn up.
 3. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game).
 4. If deployment comes first, start with the PostgreSQL check.

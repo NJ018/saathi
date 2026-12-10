@@ -1539,28 +1539,42 @@ test('table talk reaches the companion only when the user sends a message', asyn
   await board.findByRole('button', { name: 'Top left, O' });
   assert.equal(gameCalls('/chat').length, 0);
   const talk = within(screen.getByRole('region', { name: 'Table talk' }));
-  assert.ok(talk.getByText('20 messages left'));
   games.state.chatReplies.push('That centre move was bold!');
   fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Your move, friend' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
   assert.ok(await talk.findByText('That centre move was bold!'));
-  assert.ok(talk.getByText('19 messages left'));
   const [first] = gameCalls('/chat');
   assert.equal(first.body.message, 'Your move, friend');
   assert.match(first.body.turn_id, /^[A-Za-z0-9_-]{8,64}$/);
   assert.ok(first.body.history.every(item => ['user', 'assistant'].includes(item.role)));
   assert.equal(first.body.board, undefined);
 
-  games.state.failures.push({ path: '/chat', status: 429, body: { detail: 'That’s all the chat for this match.', code: 'game_chat_limit' } });
+  games.state.failures.push({ path: '/chat', status: 429, body: { detail: 'Start a new match to keep chatting.', code: 'game_chat_limit' } });
   fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'One more?' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
-  assert.ok(await talk.findByText('That’s all the chat for this match.'));
+  assert.ok(await talk.findByText('Start a new match to keep chatting.'));
   fireEvent.click(talk.getByRole('button', { name: 'Retry' }));
   assert.ok(await talk.findByText('Good luck with your next move!'));
   const [, failed, retried] = gameCalls('/chat');
   assert.equal(failed.body.turn_id, retried.body.turn_id);
   assert.equal(talk.getAllByText('One more?').length, 1);
   assert.equal(requests.length, 0);
+});
+
+test('table talk never mentions a message limit, and closes politely when it is reached', async () => {
+  systemReduceMotion = true;
+  games.state.chatLimit = 1;
+  await openLudo(ludoMatch());
+  const talk = within(screen.getByRole('region', { name: 'Table talk' }));
+  const nothingAboutLimits = () => assert.doesNotMatch(screen.getByRole('region', { name: 'Table talk' }).textContent, /limit|messages? left|remaining|\d/i);
+  nothingAboutLimits();
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Good game!' } });
+  fireEvent.click(talk.getByRole('button', { name: 'Send' }));
+  await talk.findByText('Good luck with your next move!');
+  nothingAboutLimits();
+  const box = talk.getByRole('textbox', { name: 'Message Aarav' });
+  assert.ok(box.disabled);
+  assert.equal(box.placeholder, 'Start a new match to keep chatting');
 });
 
 test('a match that is missing or belongs to another account shows a retryable error', async () => {
