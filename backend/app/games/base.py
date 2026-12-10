@@ -123,8 +123,8 @@ class TableEngine(GameEngine, Protocol):
         """A few words for a stored step, such as "rolled a 4"."""
 
     def reaction(self, steps: list[Played], companions: dict[int, str], outcome: Outcome, commentary: dict,
-                 version: int, rng: Random) -> tuple[str | None, str | None]:
-        """(character, event) for the one moment in `steps` worth a line, or (None, None)."""
+                 version: int, rng: Random) -> tuple[str | None, str | None, int | None]:
+        """(character, event, index in `steps`) for the one moment worth a line, or (None, None, None)."""
 
 
 def is_stepwise(engine: GameEngine) -> bool:

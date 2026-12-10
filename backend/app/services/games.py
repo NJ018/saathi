@@ -331,12 +331,19 @@ def advance_companions(engine: TableEngine, record: MatchRecord, rng: Random) ->
     return steps
 
 
-def speak(character: str, event: str | None, language: str, commentary: dict, version: int, rng: Random) -> dict:
-    """The match's commentary after `character` reacts to `event`, if they do."""
+def speak(character: str, event: str | None, language: str, commentary: dict, version: int, rng: Random,
+          seq: int | None = None) -> dict:
+    """The match's commentary after `character` reacts to `event`, if they do. `seq` is the move it's about."""
     reaction, commentary = reactions.react(character, event, language, commentary, version, rng)
     if reaction:
         commentary["last"]["companion"] = character
+        if seq is not None:
+            commentary["last"]["seq"] = seq
     return commentary
+
+
+def last_seq(record: MatchRecord) -> int:
+    return record.moves[-1].seq if record.moves else 0
 
 
 def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, language: str, version: int,
@@ -345,8 +352,9 @@ def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, language
     commentary = record.match.commentary or {}
     engine = GAMES[record.match.game]
     if is_stepwise(engine):
-        speaker, event = engine.reaction(steps, record.companions, outcome, commentary, version, rng)
-        return speak(speaker or record.companion, event, language, commentary, version, rng)
+        speaker, event, index = engine.reaction(steps, record.companions, outcome, commentary, version, rng)
+        seq = None if index is None else last_seq(record) + 1 + index
+        return speak(speaker or record.companion, event, language, commentary, version, rng, seq)
     human = next((step for step in steps if step.seat == HUMAN), None)
     companion = next((step for step in steps if step.seat == COMPANION), None)
     event = reactions.move_event(human, companion, actor(outcome.winner), outcome.finished)
@@ -375,7 +383,7 @@ async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[P
     if outcome.finished:
         match.status, match.completed_at = COMPLETED, now
         match.outcome = "draw" if outcome.winner is None else "win" if outcome.winner == HUMAN else "loss"
-    seq = record.moves[-1].seq if record.moves else 0
+    seq = last_seq(record)
     new_moves = [GameMove(match_id=match.id, seq=seq + index, seat=item.seat,
                           action=item.event or engine.action_for(item.move), action_id=key, created_at=now)
                  for index, (item, key) in enumerate(played, start=1)]

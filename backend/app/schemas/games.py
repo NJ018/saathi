@@ -118,6 +118,7 @@ class ReactionOut(BaseModel):
     language: str
     version: int
     companion: str | None = None    # who says it
+    seq: int | None = None    # the move it's about, in games that replay several moves at once
 
 
 class ChatAllowance(BaseModel):

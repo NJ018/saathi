@@ -2,22 +2,39 @@
 
 `choose` picks at most one moment per request from facts the rules proved.
 Captures of or by the user and finishing places always get a line; smaller
-moments wait until the table has been quiet for a while, so nobody chatters.
-Start, rematch, winning, losing and leaving reuse the shared lines in
-app.games.reactions. The same writing rules apply here: no gendered verbs for
-the user, and each companion's own verbs follow that character.
+moments wait until the table has been quiet for a while, and nobody makes the
+same small remark twice running. It also says which step the line is about, so
+the screen can show it at that point. Start, rematch, winning, losing and
+leaving reuse the shared lines in app.games.reactions. The same writing rules
+apply here: no gendered verbs for the user, and each companion's own verbs
+follow that character.
 """
 from random import Random
 
 from app.games.base import Outcome, Played
+from app.games.ludo.board import is_safe, square
+from app.games.ludo.strategies import hit_chance
 from app.games.reactions import lines, register
 
 ALWAYS = {"ludo_capture_user", "ludo_captured", "ludo_user_finished", "ludo_finished", "ludo_rival_finished"}
-NOTABLE = {"ludo_token_home", "ludo_user_home", "ludo_capture_rival"}
-MINOR = {"ludo_six", "ludo_release", "ludo_safe", "ludo_extra_turn", "ludo_missed_home"}
+NOTABLE = {"ludo_token_home", "ludo_user_home", "ludo_capture_rival", "ludo_rival_captured"}
+MINOR = {"ludo_six", "ludo_release", "ludo_safe", "ludo_extra_turn", "ludo_missed_home", "ludo_user_stuck",
+         "ludo_user_risky"}
 EVENTS = tuple(sorted(ALWAYS | NOTABLE | MINOR))
 # Requests since the last line before these may speak. A user turn is about three requests.
 NOTABLE_GAP, MINOR_GAP, MINOR_CHANCE = 2, 5, 0.5
+# Other lines a companion must wait for before making the same smaller remark again.
+REPEAT_GAP = 2
+
+
+def hunters(step: Played, companions: dict[int, str]) -> list[str]:
+    """Companions still playing whose next roll could capture the token the user just moved."""
+    state, landing = step.state, step.event["to"]
+    colour = state["colours"][step.seat]
+    if is_safe(colour, landing):
+        return []
+    return [key for seat, key in companions.items() if seat not in state["ranking"]
+            and hit_chance(state, seat, square(colour, landing), bonus=False)]
 
 
 def moments(step: Played, companions: dict[int, str], ranking: tuple[int, ...],
@@ -37,6 +54,7 @@ def moments(step: Played, companions: dict[int, str], ranking: tuple[int, ...],
         if speaker:
             hit_user = any(seat not in companions for seat in captured)
             found.append((80, speaker, "ludo_capture_user") if hit_user else (50, speaker, "ludo_capture_rival"))
+            found += [(50, companions[seat], "ludo_rival_captured") for seat in sorted(captured) if seat in companions]
         else:
             found += [(80, companions[seat], "ludo_captured") for seat in sorted(captured)]
     if "home" in step.facts and "finished" not in step.facts:
@@ -48,28 +66,37 @@ def moments(step: Played, companions: dict[int, str], ranking: tuple[int, ...],
         found += [(importance, speaker, event) for fact, importance, event in (
             ("missed_home", 30, "ludo_missed_home"), ("six", 20, "ludo_six"), ("released", 20, "ludo_release"),
             ("safe", 10, "ludo_safe")) if fact in step.facts]
-        if "again" in step.facts and (captured or "home" in step.facts):
-            found.append((15, speaker, "ludo_extra_turn"))
+        if "again" in step.facts:
+            found.append((20, speaker, "ludo_extra_turn"))
+    elif still_in and "again" not in step.facts:
+        if step.facts & {"no_move", "third_six"}:
+            found.append((20, rng.choice(still_in), "ludo_user_stuck"))
+        elif (step.event or {}).get("type") == "move" and (near := hunters(step, companions)):
+            found.append((10, rng.choice(near), "ludo_user_risky"))
     return found
 
 
 def choose(steps: list[Played], companions: dict[int, str], outcome: Outcome, record: dict, version: int,
-           rng: Random) -> tuple[str | None, str | None]:
-    """The (character, event) to react to, or (None, None). `record` is the match's commentary."""
+           rng: Random) -> tuple[str | None, str | None, int | None]:
+    """The (character, event, index in `steps`) to react to, or Nones. `record` is the match's commentary."""
     if outcome.finished:
-        winner = companions.get(outcome.winner)
-        return (winner, "companion_won") if winner else (next(iter(companions.values())), "human_won")
-    found = [moment for step in steps for moment in moments(step, companions, outcome.ranking, rng)]
+        winner, last = companions.get(outcome.winner), len(steps) - 1
+        return (winner, "companion_won", last) if winner else (next(iter(companions.values())), "human_won", last)
+    found = [(*moment, index) for index, step in enumerate(steps)
+             for moment in moments(step, companions, outcome.ranking, rng)]
     quiet = version - ((record.get("last") or {}).get("version") or -MINOR_GAP)
     allowed = ALWAYS | (NOTABLE if quiet >= NOTABLE_GAP else set())
     if quiet >= MINOR_GAP and rng.random() < MINOR_CHANCE:
         allowed |= MINOR
-    found = [moment for moment in found if moment[2] in allowed]
+    # Better to say nothing than the same thing again. Line ids are character.event.language.index.
+    said = {line.rsplit(".", 2)[0] for line in record.get("recent", ())[-REPEAT_GAP:]}
+    found = [moment for moment in found if moment[2] in ALWAYS
+             or moment[2] in allowed and f"{moment[1]}.{moment[2]}" not in said]
     if not found:
-        return None, None
-    top = max(importance for importance, _, _ in found)
-    _, speaker, event = rng.choice([moment for moment in found if moment[0] == top])
-    return speaker, event
+        return None, None, None
+    top = max(importance for importance, *_ in found)
+    _, speaker, event, index = rng.choice([moment for moment in found if moment[0] == top])
+    return speaker, event, index
 
 
 LINES = {
@@ -108,6 +135,12 @@ LINES = {
                                "सारी गोटी घर! तालियाँ यहाँ भेज दो।"),
         "ludo_rival_finished": lines("They're done already? Fine, the race for next is on.",
                                      "Inka toh ho gaya! Ab baaki race hamari.", "इनका तो हो गया! अब बाक़ी रेस हमारी।"),
+        "ludo_user_stuck": lines("Dice said no. Happens to legends too.", "Dice ne mana kar diya. Hota hai yaar.",
+                                 "पासे ने मना कर दिया। होता है यार।"),
+        "ludo_user_risky": lines("Leaving that one right there? Brave.", "Wo goti wahin chhod di? Himmat hai!",
+                                 "वो गोटी वहीं छोड़ दी? हिम्मत है!"),
+        "ludo_rival_captured": lines("Oh come on, not me! I'm remembering this.", "Arre mujhe kyun? Yaad rakhunga ye.",
+                                     "अरे मुझे क्यों? याद रखूँगा ये।"),
     },
     "meera": {
         "ludo_six": lines(
@@ -142,6 +175,12 @@ LINES = {
                                "मेरा हो गया! सबसे ज़्यादा हैरान मैं हूँ।"),
         "ludo_rival_finished": lines("They finished? I was only getting started.", "Inka khatam? Main toh abhi shuru hui thi.",
                                      "इनका ख़त्म? मैं तो अभी शुरू हुई थी।"),
+        "ludo_user_stuck": lines("The dice are being moody. Ignore them.", "Aaj dice ka mood kharab hai. Chhodo unhe.",
+                                 "आज पासे का मूड ख़राब है। छोड़ो उसे।"),
+        "ludo_user_risky": lines("Ooh, that token is living dangerously.", "Ooh, ye goti toh khatron ki khiladi hai.",
+                                 "अरे वाह, ये गोटी तो ख़तरों की खिलाड़ी है।"),
+        "ludo_rival_captured": lines("Excuse me? I had plans on that square.", "Excuse me? Us jagah ke liye mere plans the.",
+                                     "माफ़ करना? उस जगह के लिए मेरे प्लान थे।"),
     },
     "arjun": {
         "ludo_six": lines(
@@ -174,6 +213,12 @@ LINES = {
         "ludo_finished": lines("That's me done. Take notes.", "Mera kaam poora. Seekh lo kuch.", "मेरा काम पूरा। कुछ सीख लो।"),
         "ludo_rival_finished": lines("Good run from them. I'm not slowing down.", "Achha khela unhone. Main ruk nahi raha.",
                                      "अच्छा खेला उन्होंने। मैं रुक नहीं रहा।"),
+        "ludo_user_stuck": lines("Dry roll. Stay sharp, yours is coming.", "Khaali gaya. Focus rakho, mauka aayega.",
+                                 "ख़ाली गया। ध्यान रखो, मौक़ा आएगा।"),
+        "ludo_user_risky": lines("You sure about that square? I'm close.", "Wahan pakka rukna hai? Main paas hi hoon.",
+                                 "वहाँ पक्का रुकना है? मैं पास ही हूँ।"),
+        "ludo_rival_captured": lines("Noted. That one's getting repaid.", "Yaad rahega. Hisaab barabar hoga.",
+                                     "याद रहेगा। हिसाब बराबर होगा।"),
     },
     "ananya": {
         "ludo_six": lines(
@@ -207,6 +252,12 @@ LINES = {
                                "मेरी सारी घर। धीरे और सँभलकर।"),
         "ludo_rival_finished": lines("Well done to them. We're still in this.", "Shabaash unhe. Hum abhi khel mein hain.",
                                      "शाबाश उन्हें। हम अभी खेल में हैं।"),
+        "ludo_user_stuck": lines("No luck this time. Keep your chin up.", "Is baar nahi bana. Himmat rakho.",
+                                 "इस बार नहीं बना। हिम्मत रखो।"),
+        "ludo_user_risky": lines("Is that token safe there? Just asking.", "Wo goti wahan safe hai? Bas pooch rahi hoon.",
+                                 "वो गोटी वहाँ सुरक्षित है? बस पूछ रही हूँ।"),
+        "ludo_rival_captured": lines("Caught me off guard. That won't happen twice.", "Dhyaan hat gaya mera. Dobara nahi hoga.",
+                                     "ध्यान हट गया मेरा। दोबारा नहीं होगा।"),
     },
     "papa": {
         "ludo_six": lines(
@@ -239,6 +290,12 @@ LINES = {
                                "लो, सब घर। अब आराम से देखूँगा तुम सबको।"),
         "ludo_rival_finished": lines("Good for them. We'll get there too.", "Unke liye achha hai. Hum bhi pahunchenge.",
                                      "उनके लिए अच्छा है। हम भी पहुँचेंगे।"),
+        "ludo_user_stuck": lines("It'll turn. Give it a roll or two.", "Waqt badlega. Ek do baari ruko.",
+                                 "वक़्त बदलेगा। एक-दो बारी रुको।"),
+        "ludo_user_risky": lines("Hmm. I'd keep an eye on that token.", "Hmm. Us goti par nazar rakhna.",
+                                 "हम्म। उस गोटी पर नज़र रखना।"),
+        "ludo_rival_captured": lines("Ah, you got me. Fair enough.", "Achha, pakad liya mujhe. Theek hai.",
+                                     "अच्छा, पकड़ लिया मुझे। ठीक है।"),
     },
     "maa": {
         "ludo_six": lines(
@@ -271,6 +328,12 @@ LINES = {
                                "मेरी सारी गोटी घर। दिल भर आया।"),
         "ludo_rival_finished": lines("Oh, well played! Come, let's finish ours.", "Arre wah, badhiya! Aao, hum bhi poora karein.",
                                      "अरे वाह, बढ़िया! आओ, हम भी पूरा करें।"),
+        "ludo_user_stuck": lines("Never mind, beta. The next one will be good.", "Koi baat nahi beta. Agli baar achha aayega.",
+                                 "कोई बात नहीं बेटा। अगली बार अच्छा आएगा।"),
+        "ludo_user_risky": lines("That token is all alone, beta. Be careful.", "Wo goti akeli hai beta. Sambhal ke.",
+                                 "वो गोटी अकेली है बेटा। सँभलकर।"),
+        "ludo_rival_captured": lines("Arre, my poor token! I'll start again.", "Arre, meri bechari goti! Phir se nikalungi.",
+                                     "अरे, मेरी बेचारी गोटी! फिर से निकालूँगी।"),
     },
     "kabir": {
         "ludo_six": lines(
@@ -302,6 +365,12 @@ LINES = {
                                "मेरी सारी घर। अब देखने का आनंद लूँगा।"),
         "ludo_rival_finished": lines("Nicely finished. Our own pace is fine.", "Achha samaapan. Apni gati theek hai.",
                                      "अच्छा समापन। अपनी गति ठीक है।"),
+        "ludo_user_stuck": lines("A quiet turn. They pass too.", "Ek khaali baari. Ye bhi guzar jaati hai.",
+                                 "एक ख़ाली बारी। ये भी गुज़र जाती है।"),
+        "ludo_user_risky": lines("That's a calculated risk. I respect it.", "Soch samajh ke liya risk lagta hai. Achha hai.",
+                                 "सोच-समझकर लिया जोखिम लगता है। अच्छा है।"),
+        "ludo_rival_captured": lines("Well timed. I'll begin again.", "Sahi samay par chaal. Phir se shuru karta hoon.",
+                                     "सही समय पर चाल। फिर से शुरू करता हूँ।"),
     },
     "aditya": {
         "ludo_six": lines(
@@ -331,6 +400,12 @@ LINES = {
         "ludo_finished": lines("All home! I'll save you the best seat.", "Sab ghar! Tumhare liye sabse achhi jagah rakhi hai.",
                                "सब घर! तुम्हारे लिए सबसे अच्छी जगह रखी है।"),
         "ludo_rival_finished": lines("They're done. So it's you and me now.", "Inka ho gaya. Ab bas tum aur main.", "इनका हो गया। अब बस तुम और मैं।"),
+        "ludo_user_stuck": lines("Unlucky. I'd lend you my dice if I could.", "Kismat ne saath nahi diya. Meri thodi le lo.",
+                                 "क़िस्मत ने साथ नहीं दिया। मेरी थोड़ी ले लो।"),
+        "ludo_user_risky": lines("Standing so close to me? I'm flattered.", "Itne paas? Achha laga mujhe.",
+                                 "इतने पास? अच्छा लगा मुझे।"),
+        "ludo_rival_captured": lines("Hey, I was busy looking good there.", "Arre, main wahan achha lag raha tha.",
+                                     "अरे, मैं वहाँ अच्छा लग रहा था।"),
     },
     "kiara": {
         "ludo_six": lines(
@@ -361,6 +436,12 @@ LINES = {
                                "मैं पहुँच गई! ख़त्म करके मिलना।"),
         "ludo_rival_finished": lines("They beat us to it. Our race is cuter anyway.", "Wo pehle pahunch gaye. Hamari race zyada pyaari hai.",
                                      "वो पहले पहुँच गए। हमारी रेस ज़्यादा प्यारी है।"),
+        "ludo_user_stuck": lines("Aww, silly dice. Next one's yours, I feel it.", "Aww, buddhu dice. Agla number tumhara hai.",
+                                 "अरे, बुद्धू पासा। अगला नंबर तुम्हारा है।"),
+        "ludo_user_risky": lines("Careful there! I might get tempted.", "Sambhal ke! Mera mann na badal jaaye.",
+                                 "सँभलकर! मेरा मन न बदल जाए।"),
+        "ludo_rival_captured": lines("Rude! I was having a moment there.", "Kitna bura! Mera moment chal raha tha wahan.",
+                                     "कितना बुरा! मेरा अच्छा पल चल रहा था वहाँ।"),
     },
 }
 

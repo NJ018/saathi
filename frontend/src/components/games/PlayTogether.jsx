@@ -32,7 +32,8 @@ function Recommended({ onPlay }) {
   </section>;
 }
 
-export default function PlayTogether({ accountId, matchId, onOpenMatch, companions, companion, profileName, loading, error, onRetry, onReturnToChat }) {
+export default function PlayTogether({ accountId, matchId, onOpenMatch, companions, companion, profileName, gameSpeed, onGameSpeed, loading, error, onRetry,
+  onReturnToChat }) {
   const [setup, setSetup] = useState(null);
   const [preview, setPreview] = useState(null);
   const [library, setLibrary] = useState({ status: "loading" });
@@ -151,7 +152,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   if (matchId) {
     content = <MatchRoom key={matchId} accountId={accountId} matchId={matchId}
       initial={opened.current?.id === matchId ? opened.current : null} companions={companions}
-      catalogue={catalogue} profileName={profileName} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}/>;
+      catalogue={catalogue} profileName={profileName} speed={gameSpeed} onSpeed={onGameSpeed} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}/>;
   } else if (preview) {
     content = <MatchPreview match={preview} companions={companions} profileName={profileName}
       onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>;

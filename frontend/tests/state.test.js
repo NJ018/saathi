@@ -25,8 +25,8 @@ test('corrupted or unavailable storage does not prevent startup', () => {
 });
 
 test('preferences validate stored values and preserve explicit opt-outs', () => {
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', partner: 'aditya' });
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', theme: 'automatic', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, theme: 'light', partner: '' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', theme: 'automatic', gameSpeed: 'toString', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, theme: 'light', gameSpeed: 'normal', partner: '' });
 });
 
 test('invalid conversation records are discarded', () => {

@@ -1,3 +1,4 @@
+import { SPEEDS } from "./games/ludoPace.js";
 import { restoreTurnStatus } from "./turns.js";
 
 export function readStored(key, fallback, storage = globalThis.localStorage) {
@@ -19,6 +20,7 @@ export function loadPreferences(storage = globalThis.localStorage, key = "saathi
     loungeVoice: ["companion", "default", "text"].includes(value?.loungeVoice) ? value.loungeVoice : "companion",
     relaxReduceMotion: value?.relaxReduceMotion === true,
     theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "light",
+    gameSpeed: Object.hasOwn(SPEEDS, value?.gameSpeed) ? value.gameSpeed : "normal",
     partner: typeof value?.partner === "string" ? value.partner : "",
   };
 }

@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { changeMatch, companionMove, playMove, restartMatch, sendTableChat } from "../../../api/client";
-import { distinctChoices, freshSteps, homeCount, joinNames, landing, lastSeq, moveHint, ordinal, playback, stepText, tablePlayers, tableStatus,
+import { distinctChoices, homeCount, joinNames, landing, lastSeq, moveHint, ordinal, stepText, tablePlayers, tableStatus,
   whereabouts } from "../../../lib/games/ludo";
+import { companionPace, frameTime, SPEEDS } from "../../../lib/games/ludoPace";
+import { catchUp, lastRolls } from "../../../lib/games/ludoPlayback";
 import { conflictNotice, gameFailure, levelLabel, talkHistory } from "../../../lib/games/tictactoe";
 import Dialog from "../../Dialog";
 import { Icon } from "../../Ui";
-import GameDice, { GameLog, GameNotices } from "../GameDice";
+import GameDie, { GameLog, GameNotices } from "../GameDice";
 import GameSoundSettings from "../GameSoundSettings";
 import GameTable, { TableSeats } from "../GameTable";
 import TableTalk from "../TableTalk";
 import useGameAudio from "../useGameAudio";
 import LudoBoard from "./LudoBoard";
 import LudoResult from "./LudoResult";
+import useTurnPlayer from "./useTurnPlayer";
 
 const TONES = { roll: 500, move: 330, capture: 220, home: 660 };
 const LOG_LINES = 5;
@@ -22,9 +25,10 @@ function prefersReducedMotion() {
 
 // The server's match is the only game state. `scene` is one frame of catching up with steps the
 // server has already committed; when it is null the screen shows the match itself.
-export default function LudoMatch({ accountId, initial, companions, levels, profileName, onExit, onOpenMatch }) {
+export default function LudoMatch({ accountId, initial, companions, levels, profileName, speed = "normal", onSpeed, onExit, onOpenMatch }) {
   const [match, setMatch] = useState(initial);
-  const [scene, setScene] = useState(null);
+  const paused = match.status === "paused";
+  const { scene, play, stop } = useTurnPlayer(speed, paused);
   const [pending, setPending] = useState(null);
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState(null);
@@ -36,15 +40,13 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   const [chatting, setChatting] = useState(false);
   const audio = useGameAudio();
   const live = useRef(true);
-  const shown = useRef(initial);       // the match the last frame settles on
-  const frames = useRef([]);
-  const timer = useRef(null);
-  const chime = useRef(audio.chime);
+  const latest = useRef(initial);      // the newest match the server has sent
+  const sending = useRef(false);
   const shownReaction = useRef(0);
   const companionTurnAsked = useRef(0);
   const hurried = useRef(false);
   const acted = useRef(false);
-  const panel = useRef(null);
+  const page = useRef(null);
 
   const { position } = match;
   const players = tablePlayers(match, companions, profileName);
@@ -59,13 +61,12 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   // here would lose companions' turns when StrictMode remounts the screen.
   useEffect(() => {
     live.current = true;
-    return () => {
-      live.current = false;
-      clearTimeout(timer.current);
-    };
+    return () => { live.current = false; };
   }, []);
 
-  useEffect(() => { chime.current = audio.chime; });
+  useEffect(() => {
+    if (TONES[scene?.sound]) audio.chime(TONES[scene.sound]);
+  }, [scene]);
 
   // Ask the server to play companions' turns: after the user's, when a companion opens, and when
   // the page reopens partway through. Each version is asked for once; failures wait for "Try again".
@@ -77,44 +78,40 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
     run("companions", () => companionMove(accountId, id, version));
   }, [match.version, match.status, match.turn, busy, failure]);
 
-  // Show each new reaction once, after the moment it's about has been shown.
+  // Show each new reaction once, after the moment it's about has been shown. Without a `seq` that
+  // is when the table has caught up.
   const { reaction } = match;
+  const speaker = reaction?.companion ?? match.companion;
+  const reactionDue = Boolean(reaction) && (!scene || scene.seq >= (reaction.seq ?? Infinity));
   useEffect(() => {
-    if (!reaction || scene || reaction.version <= shownReaction.current) return;
-    shownReaction.current = reaction.version;
-    setTalk(entries => [...entries, { id: `reaction-${match.id}-${reaction.version}`, from: "companion",
-      companion: reaction.companion ?? match.companion, text: reaction.text }]);
-    if (reaction.language === "english") audio.speak(reaction.text);
-  }, [reaction, scene, match.id]);
+    if (!reactionDue || reaction.version <= shownReaction.current) return undefined;
+    const timer = setTimeout(() => {
+      shownReaction.current = reaction.version;
+      setTalk(entries => [...entries, { id: `reaction-${match.id}-${reaction.version}`, from: "companion", companion: speaker, text: reaction.text }]);
+      if (reaction.language === "english") audio.speak(reaction.text);
+    }, scene ? companionPace(speaker).react : 0);
+    return () => clearTimeout(timer);
+  }, [reaction?.version, reactionDue, match.id]);
 
   // Rolling and moving disable the control that was used. Give the keyboard its next one.
   useEffect(() => {
     if (!acted.current || !(canRoll || choices.length) || document.activeElement !== document.body) return;
-    panel.current?.querySelector(".ludo-actions button")?.focus({ preventScroll: true });
+    page.current?.querySelector(".seat-die:enabled, .ludo-choices button")?.focus({ preventScroll: true });
   }, [canRoll, choices.length]);
 
-  function nextFrame() {
-    const frame = frames.current.shift();
-    setScene(frame ?? null);
-    if (!frame) return;
-    if (frame.sound) chime.current(TONES[frame.sound]);
-    timer.current = setTimeout(nextFrame, frame.ms);
-  }
-
-  function settle() {
-    clearTimeout(timer.current);
-    frames.current = [];
-    setScene(null);
-  }
-
-  function adopt(next, animate) {
-    settle();
-    const steps = animate && !prefersReducedMotion() ? freshSteps(shown.current, next) : [];
-    frames.current = playback(shown.current.position, steps);
-    shown.current = next;
+  // Take in the server's answer. With `animate`, new steps play out first; otherwise the table
+  // shows them at once.
+  function adopt(next, animate = true) {
+    const previous = latest.current;
+    if (next.id === previous.id && next.version < previous.version) return;   // overtaken by a newer answer
+    latest.current = next;
     setMatch(next);
     setAimed(null);
-    if (frames.current.length) nextFrame();
+    // Pausing or resuming changes no steps, so whatever is playing carries on.
+    if (animate && next.id === previous.id && lastSeq(next) === lastSeq(previous)) return;
+    const frames = animate ? catchUp(previous, next, tablePlayers(next, companions, profileName), prefersReducedMotion()) : [];
+    if (frames.length) play(frames);
+    else stop();
   }
 
   function fail(error, retry) {
@@ -126,8 +123,11 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
     }
   }
 
+  // One request at a time, however fast the clicks come.
   function run(kind, request, done = next => adopt(next, !hurried.current)) {
     const attempt = async () => {
+      if (sending.current) return;
+      sending.current = true;
       setPending(kind);
       setFailure(null);
       setNotice("");
@@ -137,6 +137,7 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
       } catch (error) {
         if (live.current) fail(error, attempt);
       } finally {
+        sending.current = false;
         if (live.current) setPending(null);
       }
     };
@@ -160,12 +161,12 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
 
   function setStatus(action) {
     setDialog(null);
-    run(action, () => changeMatch(accountId, match.id, action), next => adopt(next, false));
+    run(action, () => changeMatch(accountId, match.id, action), next => adopt(next, next.status !== "abandoned"));
   }
 
   function restart() {
     setDialog(null);
-    settle();
+    stop();
     const body = { request_id: crypto.randomUUID() };
     run("restart", () => restartMatch(accountId, match.id, body), next => onOpenMatch(next.id, next, { replace: true }));
   }
@@ -173,7 +174,7 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   function skipToResult() {
     hurried.current = true;
     setHurry(true);
-    settle();
+    stop();
   }
 
   async function say(text, retryOf) {
@@ -209,16 +210,16 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   const tokens = scene?.tokens ?? position.tokens;
   const turnSeat = scene ? scene.seat : match.status === "active" ? position.turn : null;
   const onTurn = players[turnSeat ?? 0];
-  const rolling = pending === "roll" || Boolean(scene?.rolling);
-  const face = scene ? scene.face : position.dice ?? match.moves.findLast(step => step.action.type === "roll")?.action.value;
+  const rolling = !paused && (pending === "roll" || scene?.stage === "roll");
   const yours = turnSeat === 0;
   const turnText = yours ? "Your turn" : `${onTurn.name}’s turn`;
-  const status = rolling ? { title: yours ? "Rolling the dice…" : `${onTurn.name} is rolling…` }
-    : scene ? { title: steps.length ? stepText(steps.at(-1), players) : turnText }
-    : tableStatus(match, players);
+  const outcome = steps.length ? stepText(steps.at(-1), players) : turnText;
+  const status = !paused && (rolling || scene) ? { title: sceneText() } : tableStatus(match, players);
+  // What a screen reader announces: what each player did, without the in-between.
+  const announcement = scene && !paused ? outcome : `${status.title}. ${status.detail ?? ""}`;
   const watching = match.status === "active" && position.ranking.includes(0);
   const aim = distinct.length === 1 ? distinct[0] : aimed;
-  const speaker = cast.find(companion => companion.key === talkTo) ?? cast[0];
+  const confidant = cast.find(companion => companion.key === talkTo) ?? cast[0];
   const level = levelLabel(levels, match.difficulty);
 
   const seats = players.map(player => {
@@ -229,7 +230,24 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   });
   const activeKey = turnSeat == null ? null : onTurn.key;
 
-  return <div className="ludo-page" data-status={match.status}>
+  // A player's die keeps their latest roll until they roll again.
+  const rolls = lastRolls(steps);
+  const waiting = scene ? scene.face : position.dice;
+  if (waiting && turnSeat != null) rolls[turnSeat] = waiting;
+  const renderDie = ({ key, seat, name }) => {
+    const onThisTurn = seat === turnSeat;
+    return <GameDie name={name} face={rolls[seat] ?? null} rolling={onThisTurn && rolling}
+      landed={onThisTurn && (scene?.stage === "read" || scene?.stage === "pass")} ready={canRoll} onRoll={key === "you" && !watching ? roll : undefined}/>;
+  };
+
+  function sceneText() {
+    if (rolling) return yours ? "Rolling the dice…" : `${onTurn.name} is rolling…`;
+    if (scene.stage === "ready") return scene.again ? `${onTurn.name} rolls again` : turnText;
+    if (scene.stage === "think") return `${onTurn.name} ${companionPace(onTurn.key).thinking}`;
+    return outcome;
+  }
+
+  return <div ref={page} className="ludo-page" data-status={match.status}>
     <header className="ludo-preview-heading">
       <div>
         <button className="game-back text-button" onClick={onExit}><Icon name="back" size={17}/>Back to games</button>
@@ -247,18 +265,18 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
       </div>
     </header>
     <GameTable boardTitle="Ludo table" board={<>
-      <TableSeats colours={["red", "green"]} players={seats} active={activeKey}/>
-      <div className="ludo-stage" data-paused={match.status === "paused" || undefined}>
+      <TableSeats colours={["red", "green"]} players={seats} active={activeKey} renderDie={renderDie}/>
+      <div className="ludo-stage" data-paused={paused || undefined}>
         <LudoBoard colours={position.colours} tokens={tokens} choices={choices} hintFor={token => moveHint(position, token)}
-          aim={aim != null && choices.includes(aim) ? landing(position, aim) : null} landed={scene?.landed} moving={scene?.moving}
+          aim={aim != null && choices.includes(aim) ? landing(position, aim) : null} scene={scene} time={scene && frameTime(scene, speed)}
           onAim={setAimed} onMove={move}/>
-        {match.status === "paused" && <div className="ttt-paused">
+        {paused && <div className="ttt-paused">
           <p>Paused</p>
           <button className="button primary game-primary" onClick={() => setStatus("resume")} disabled={Boolean(pending)}><Icon name="play" size={16}/>Resume</button>
         </div>}
       </div>
-      <div className="table-seats-bottom"><TableSeats colours={["blue", "yellow"]} players={seats} active={activeKey}/></div>
-    </>} controls={<div ref={panel}>
+      <div className="table-seats-bottom"><TableSeats colours={["blue", "yellow"]} players={seats} active={activeKey} renderDie={renderDie}/></div>
+    </>} controls={<div>
       {finished
         ? <LudoResult match={match} players={players} busy={Boolean(pending)} onRematch={restart} onExit={onExit}/>
         : match.status === "abandoned"
@@ -269,25 +287,32 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
               <button className="button soft" onClick={onExit}>Back to games</button>
             </div>
           </div></section>
-          : <GameDice face={face} rolling={rolling} colour={onTurn.colour} title={status.title} detail={status.detail}
-            turn={match.status === "paused" ? "Paused" : turnText}>
-            {match.status === "active" && <div className="game-dice-actions ludo-actions">
-              {choices.length > 0
-                ? <div className="ludo-choices" role="group" aria-label="Tokens you can move">
-                  {distinct.map(token => <button key={token} className="button soft" onClick={() => move(token)} aria-label={`Token ${token + 1}, ${moveHint(position, token)}`}
-                    onMouseEnter={() => setAimed(token)} onMouseLeave={() => setAimed(null)} onFocus={() => setAimed(token)} onBlur={() => setAimed(null)}>
-                    <strong>Token {token + 1}</strong><small>{moveHint(position, token)}</small>
-                  </button>)}
-                </div>
-                : !watching && <button className="button primary game-primary ludo-roll" onClick={roll} disabled={!canRoll}>Roll dice</button>}
-              {scene && !hurry && <button className="text-button" onClick={settle}>Skip animation</button>}
-              {watching && <button className="button soft" onClick={skipToResult} disabled={hurry}>{hurry ? "Finishing the match…" : "Skip to the result"}</button>}
+          : <section className={`game-dice-panel ludo-turn ludo-${onTurn.colour}`} aria-labelledby="ludo-turn-title">
+            <h2 id="ludo-turn-title" className="sr-only">This turn</h2>
+            <div className="ludo-turn-status" aria-hidden="true">
+              <p className="game-dice-status"><i/>{status.title}</p>
+              {status.detail && <p>{status.detail}</p>}
+            </div>
+            <p className="sr-only" role="status">{announcement}</p>
+            {choices.length > 0 && <div className="ludo-choices" role="group" aria-label="Tokens you can move">
+              {distinct.map(token => <button key={token} className="button soft" onClick={() => move(token)} aria-label={`Token ${token + 1}, ${moveHint(position, token)}`}
+                onMouseEnter={() => setAimed(token)} onMouseLeave={() => setAimed(null)} onFocus={() => setAimed(token)} onBlur={() => setAimed(null)}>
+                <strong>Token {token + 1}</strong><small>{moveHint(position, token)}</small>
+              </button>)}
             </div>}
-          </GameDice>}
+            <div className="ludo-turn-tools">
+              {watching
+                ? <button className="button soft" onClick={skipToResult} disabled={hurry}>{hurry ? "Finishing the match…" : "Skip to the result"}</button>
+                : scene && <button className="text-button" onClick={stop}>Skip animation</button>}
+              <label className="game-speed">Speed<select value={speed} onChange={event => onSpeed(event.target.value)}>
+                {Object.entries(SPEEDS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+              </select></label>
+            </div>
+          </section>}
       <GameNotices notice={notice} failure={failure} busy={Boolean(pending)}/>
     </div>} conversation={<>
       <GameLog lines={steps.slice(-LOG_LINES).map(step => ({ seq: step.seq, text: stepText(step, players) }))}/>
-      <TableTalk name={speaker.name} image={speaker.image} cast={cast} onSpeakTo={setTalkTo} entries={talk} chat={match.chat}
+      <TableTalk name={confidant.name} image={confidant.image} cast={cast} onSpeakTo={setTalkTo} entries={talk} chat={match.chat}
         sending={chatting} onSend={text => say(text)} onRetry={entry => say(entry.text, entry)}/>
     </>}/>
     {dialog === "sound" && <GameSoundSettings audio={audio} onClose={() => setDialog(null)}/>}

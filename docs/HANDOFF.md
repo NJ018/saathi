@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 10 December 2026.** Code baseline: `fe7a9f2` on `main`, pushed to `origin/main`. Playable Ludo, match deletion and history paging are finished and tested on top of it but **not committed**: the working tree holds that code and all the documentation edits. Nothing is half-built.
+**Last updated 10 December 2026.** Code baseline: `475f74c` on `main`, pushed to `origin/main`. Individual Ludo dice and paced companion turns are finished and tested on top of it but **not committed**: the working tree holds that code and its documentation. Nothing is half-built.
 
 ## Start here
 
@@ -18,16 +18,23 @@
 | `5a4d501` | Conversation hardening: `turn_id` retries with server replay, one turn per thread, Retry/Remove/Stop waiting in Chats, temporary-chat context, multi-turn prompt context, 18+ rule on Partner saved details, turn metrics, 112 evaluation scenarios. |
 | `43dcfc9` | Play Together game foundation and playable Tic-Tac-Toe: engine, Minimax opponent, saved matches (revision 0003), `/games` API, local reactions, optional table chat, real record and history. |
 | `fe7a9f2` | Fix: the companion never made the opening move in a new match or rematch. |
-| Not committed | Playable Ludo for the user and one to three companions, replacing the scripted preview. No migration. |
-| Not committed | Deleting matches, paging through match history, and the Tic-Tac-Toe thumbnail fix. No migration. |
+| `475f74c` | Playable Ludo for the user and one to three companions, replacing the scripted preview. Deleting matches, paging through match history, and the Tic-Tac-Toe thumbnail fix. No migration. |
+| Not committed | A die for each Ludo player, companions' turns shown one at a time at their own pace, a speed setting, and reactions timed to the move. No migration. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..fe7a9f2` gives the committed list and `git status --short` the Ludo work. The parts to know:
+`git diff --name-status 5a648f2..475f74c` gives the committed list and `git status --short` the dice and pacing work. The parts to know:
 
-**Ludo** (not committed). Rules, levels and styles are in [ARCHITECTURE.md](ARCHITECTURE.md#ludo).
+**Ludo dice and pacing** (not committed). How it fits together is in [ARCHITECTURE.md](ARCHITECTURE.md#ludo), under "Turn playback".
+
+- Frontend, new: [ludoPace.js](../frontend/src/lib/games/ludoPace.js) (all timing), [ludoPlayback.js](../frontend/src/lib/games/ludoPlayback.js) (saved steps to frames), [turnPlayer.js](../frontend/src/lib/games/turnPlayer.js) and [useTurnPlayer.js](../frontend/src/components/games/ludo/useTurnPlayer.js).
+- Frontend, modified: `LudoMatch.jsx`, `LudoBoard.jsx`, [GameDice.jsx](../frontend/src/components/games/GameDice.jsx) (now one player's die), [GameTable.jsx](../frontend/src/components/games/GameTable.jsx) (`renderDie`), `lib/games/ludo.js`, `lib/state.js` (`gameSpeed`), `App.jsx`, `PlayTogether.jsx`, `ludo.css` and `appearance.css`.
+- Backend, modified: Ludo's `rules.py` (`choices` on a roll), `commentary.py` (three new moments, no repeats, which step a line is about) and `engine.py`; `base.py`, the games schema and service (`reaction.seq`).
+- Interaction tests shorten every duration through `ludoPace(scale)`, which changes `SPEEDS.normal`. Reduced motion no longer skips companions' turns.
+
+**Ludo** (`475f74c`). Rules, levels and styles are in [ARCHITECTURE.md](ARCHITECTURE.md#ludo).
 
 - Backend, new: [app/games/ludo/](../backend/app/games/ludo/), `test_ludo_engine.py`, `test_ludo_api.py` and `test_ludo_commentary.py`. Modified: [base.py](../backend/app/games/base.py) (`TableEngine`), [personalities.py](../backend/app/games/personalities.py), [reactions.py](../backend/app/games/reactions.py), and the games schema, service, repository and router.
 - Frontend, new: [ludo/LudoMatch.jsx](../frontend/src/components/games/ludo/LudoMatch.jsx), [LudoResult.jsx](../frontend/src/components/games/ludo/LudoResult.jsx), [MatchRoom.jsx](../frontend/src/components/games/MatchRoom.jsx) (loads a match and opens its game), [GameSoundSettings.jsx](../frontend/src/components/games/GameSoundSettings.jsx), [lib/games/ludo.js](../frontend/src/lib/games/ludo.js), `ludo.test.js` and `fakeLudo.js`. Moved up from `tictactoe/`: [TableTalk.jsx](../frontend/src/components/games/TableTalk.jsx). Renamed: `usePreviewAudio.js` to [useGameAudio.js](../frontend/src/components/games/useGameAudio.js).
@@ -61,7 +68,7 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 - Clients send only the intended move. Match writes use an optimistic `version` (409 returns the latest match), and `request_id`/`action_id` make retries safe.
 - The match screen never cancels a game request it has sent. StrictMode remounts screens in development, so any effect that sends a request must survive an immediate unmount and remount.
 - Only completed matches count in statistics. Table chat isn't stored.
-- Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything.
+- Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything. Timing lives only in `ludoPace.js`.
 - Replies arrive complete, not streamed. Visible chat history stays in the browser. Turn retries rely on checkpoint message IDs, with no new table.
 
 ## Known bugs and unresolved issues
@@ -70,20 +77,20 @@ No known failing behavior in the code. Open issues:
 
 1. **Local data.** The backend on port 8000 was moved to `backend/saathi.db` and `backend/checkpoints.db` on 10 December, and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
 2. **Keep tests away from the real database.** Use the `local_client` fixture, which points the app at a temporary one. An early draft of a Ludo test appears to have started the app without it and migrated `backend/saathi.db`; no rows changed, and the current suite never opens that file.
-3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance.
+3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
 5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
 6. **Unverified.** PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), live Groq replies in Ludo table chat, Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, deployment, and the live multi-turn evaluation.
 
 ## Validation baseline
 
-Run on 10 December with the uncommitted work in place (`fe7a9f2` alone: 105 and 430):
+Run on 10 December with the uncommitted work in place (`475f74c` alone: 130 and 656):
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 130 passed |
+| Frontend tests | `npm test` in `frontend/` | 170 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
-| Backend tests | `python -m pytest -q` in `backend/` | 656 passed, with `-W error` |
+| Backend tests | `python -m pytest -q` in `backend/` | 665 passed, with `-W error` |
 | Migrations | `alembic check` on a copy of `backend/saathi.db` | At 0003, no drift |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
@@ -94,8 +101,8 @@ Run on 10 December with the uncommitted work in place (`fe7a9f2` alone: 105 and 
 
 ## Pending tasks
 
-- **Commit.** Review and commit the Ludo, match history and documentation work.
-- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; restart and end; reduced motion; a screen reader; Safari and Firefox; sound; a few table-chat messages to different companions.
+- **Commit.** Review and commit the Ludo dice and pacing work.
+- **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound; a few table-chat messages to different companions.
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.

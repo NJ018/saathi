@@ -115,5 +115,5 @@ class Ludo:
         return did + (" home" if event.get("home") else "")
 
     def reaction(self, steps: list[Played], companions: dict[int, str], outcome: Outcome, record: dict, version: int,
-                 rng: Random) -> tuple[str | None, str | None]:
+                 rng: Random) -> tuple[str | None, str | None, int | None]:
         return commentary.choose(steps, companions, outcome, record, version, rng)

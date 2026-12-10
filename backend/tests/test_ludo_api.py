@@ -675,6 +675,20 @@ def test_reactions_use_the_profile_language(local_client, dice):
     assert any("ऀ" <= letter <= "ॿ" for letter in match["reaction"]["text"])
 
 
+def test_a_reaction_names_the_step_it_is_about(local_client, dice):
+    dice.queue = [3, 2, 1]   # Aarav captures the user's token and moves again, then Maa moves
+    with local_client() as client:
+        match = create(client, "aarav", "maa")
+        assert match["reaction"]["seq"] is None
+        match = arrange(client, match, turn=1, tokens=[[20, YARD, YARD, YARD], [4, YARD, YARD, YARD],
+                                                       [30, YARD, YARD, YARD]])
+        seen = companions(client, match).json()
+    assert seen["reaction"]["event"] == "ludo_capture_user"
+    about = next(step for step in seen["moves"] if step["seq"] == seen["reaction"]["seq"])
+    assert about["seat"] == 1 and about["action"]["captured"] == [{"seat": 0, "token": 0}]
+    assert about["seq"] < seen["moves"][-1]["seq"]
+
+
 def test_responses_carry_no_randomness_internals(local_client):
     with local_client() as client:
         match = roll(client, create(client)).json()

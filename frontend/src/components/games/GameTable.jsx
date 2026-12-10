@@ -13,7 +13,8 @@ export default function GameTable({ board, controls, conversation, boardTitle = 
   </div>;
 }
 
-export function TableSeats({ colours, players, active }) {
+// `renderDie` draws a player's own die in their seat.
+export function TableSeats({ colours, players, active, renderDie }) {
   return <ul className="table-seats" aria-label="Players">
     {colours.map(colour => {
       const player = players.find(entry => entry.colour === colour);
@@ -26,6 +27,7 @@ export function TableSeats({ colours, players, active }) {
           {player?.note && <small>{player.note}</small>}
           {player?.whereabouts && <span className="sr-only">{player.whereabouts}</span>}
         </div>
+        {player && renderDie?.(player)}
         {hasTurn && <span className="table-turn-tag">{player.key === "you" ? "Your turn" : "On turn"}</span>}
       </li>;
     })}

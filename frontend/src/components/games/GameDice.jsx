@@ -4,22 +4,16 @@ const pips = {
   1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
 };
 
-// Shows a die the server has rolled. `rolling` only animates it while the result is on its way.
-export default function GameDice({ face, rolling, colour, turn, title, detail, children }) {
-  const visibleFace = face ?? 1;
-  return <section className={`game-dice-panel ludo-${colour}`} aria-labelledby="game-dice-title">
-    <div className="game-panel-heading"><h2 id="game-dice-title">The roll</h2><span className="table-current-color"><i/>{turn}</span></div>
-    <div className="game-dice-main">
-      <div className="game-die-stage" aria-hidden="true"><div className={`game-die${rolling ? " game-die-rolling" : ""}`} data-face={visibleFace}>
-        {Array.from({ length: 9 }, (_, index) => <i className={pips[visibleFace].includes(index) ? "game-pip game-pip-visible" : "game-pip"} key={index}/>)}
-      </div></div>
-      <div className="game-dice-detail" role="status">
-        <p className="game-dice-status">{title}</p>
-        {detail && <p>{detail}</p>}
-      </div>
-    </div>
-    {children}
-  </section>;
+// One player's own die, showing only what the server has rolled (`face`, or none yet). The faces that
+// flicker past while it spins come from the stylesheet. With `onRoll` it is the user's: a button.
+export default function GameDie({ name, face, rolling, landed, ready, onRoll }) {
+  const motion = rolling ? " game-die-rolling" : landed ? " game-die-landed" : "";
+  const die = <span className={`game-die${motion}`} data-face={face ?? undefined} aria-hidden="true">
+    {Array.from({ length: 9 }, (_, index) => <i className={`game-pip${pips[face]?.includes(index) ? " game-pip-visible" : ""}`} key={index}/>)}
+  </span>;
+  const showing = rolling ? ", rolling" : face ? `, showing ${face}` : ", not rolled yet";
+  if (!onRoll) return <span className="seat-die" role="img" aria-label={`${name}’s die${showing}`}>{die}</span>;
+  return <button type="button" className="seat-die" disabled={!ready} onClick={onRoll} aria-label={ready ? "Roll dice" : `Your die${showing}`}>{die}</button>;
 }
 
 export function GameNotices({ notice, failure, busy }) {

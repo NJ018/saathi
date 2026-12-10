@@ -18,10 +18,11 @@ window.scrollTo = () => {};
 HTMLElement.prototype.scrollIntoView = () => {};
 HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
 HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-const { render, screen, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react');
+const { act, render, screen, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react');
 let server;
 let App;
 let VoiceRecorder;
+let ludoSpeeds;
 let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
@@ -65,6 +66,7 @@ before(async () => {
   server = await createServer({ configFile: false, cacheDir: `${tmpdir()}/saathi-interaction-cache-${process.pid}`, plugins: [react()], server: { middlewareMode: true, hmr: false, ws: false } });
   App = (await server.ssrLoadModule('/src/App.jsx')).default;
   VoiceRecorder = (await server.ssrLoadModule('/src/components/VoiceRecorder.jsx')).default;
+  ludoSpeeds = (await server.ssrLoadModule('/src/lib/games/ludoPace.js')).SPEEDS;
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
     if (url.endsWith('/auth/me')) return currentAccount
@@ -127,7 +129,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); ludoPace(1); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -1596,7 +1598,12 @@ async function openLudoSetup() {
   return setup;
 }
 
+// Play Ludo's animations at `scale` of their usual length until the test ends.
+function ludoPace(scale) { Object.assign(ludoSpeeds.normal, { pauses: scale, motion: scale }); }
+
+// Tests that aren't about animation ask for reduced motion, and get its pauses shortened as well.
 async function openLudo(match) {
+  if (systemReduceMotion) ludoPace(0.02);
   window.history.replaceState(null, '', `/play-together?match=${match.id}`);
   const view = render(React.createElement(App));
   await screen.findByRole('group', { name: 'Ludo board' });
@@ -1852,6 +1859,7 @@ test('a refresh after a committed roll shows that roll, and an interrupted compa
 
 test('a companion opens a Ludo match and a rematch under StrictMode, asking once each', async () => {
   systemReduceMotion = true;
+  ludoPace(0.02);
   const match = ludoMatch({ turn: 1 });
   window.history.replaceState(null, '', `/play-together?match=${match.id}`);
   render(React.createElement(React.StrictMode, null, React.createElement(App)));
@@ -1966,6 +1974,295 @@ test('table talk at a full table goes to one companion, with only that companion
   assert.deepEqual([toMaa.companion, toMaa.message, toMaa.history.map(item => item.text)], ['maa', 'Nice six!', ['maa: ludo_six']]);
   assert.deepEqual([toAarav.companion, toAarav.history.map(item => item.text)], ['aarav', ['aarav: match_started']]);
   assert.equal(requests.length, 0);
+});
+
+// --- Ludo: each player's own die, and companions' turns shown one at a time ---
+
+const seatOf = colour => document.querySelector(`.table-seat.ludo-${colour}`);
+const dieOf = colour => seatOf(colour).querySelector('.seat-die');
+const faceOf = colour => seatOf(colour).querySelector('.game-die').dataset.face ?? null;
+const seatNames = () => [...document.querySelectorAll('.table-seat[aria-current] strong')].map(name => name.textContent);
+const trio = [{ companion: 'aarav' }, { companion: 'maa' }];
+
+// Everything the table shows from now on, as `look` describes it, without repeats.
+function watch(look) {
+  const seen = [];
+  const observer = new window.MutationObserver(() => {
+    const now = look();
+    if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+  });
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  return { seen, stop() { observer.disconnect(); return seen; } };
+}
+
+for (const colour of ['red', 'green', 'blue', 'yellow']) {
+  for (const cast of [['aarav'], ['aarav', 'maa'], ['aarav', 'maa', 'meera']]) {
+    test(`at a table for ${cast.length + 1} with the user on ${colour}, everyone has a die in their own corner`, async () => {
+      systemReduceMotion = true;
+      await openLudo(games.createLudo({ opponents: cast.map(companion => ({ companion })), difficulty: 'medium', colour, first: 'human' }));
+      const { table, participants } = games.state.matches.get('match-1');
+      const [top, bottom] = document.querySelectorAll('.table-seats');
+      assert.deepEqual([...top.children, ...bottom.children].map(seat => ['red', 'green', 'blue', 'yellow'].find(name => seat.classList.contains(`ludo-${name}`))),
+        ['red', 'green', 'blue', 'yellow']);
+      assert.equal(document.querySelectorAll('.seat-die').length, cast.length + 1);
+      for (const name of ['red', 'green', 'blue', 'yellow']) {
+        const seat = table.colours.indexOf(name);
+        if (seat < 0) {
+          assert.ok(!dieOf(name), `nobody plays ${name}`);
+          continue;
+        }
+        const { companion } = participants[seat];
+        assert.equal(dieOf(name).tagName, companion ? 'SPAN' : 'BUTTON');
+        assert.ok(seatOf(name).textContent.startsWith(companion ? { aarav: 'Aarav', maa: 'Maa', meera: 'Meera' }[companion] : 'Dev'));
+        assert.equal(faceOf(name), null, 'no roll is shown before there is one');
+      }
+      assert.ok(screen.getByRole('button', { name: 'Roll dice' }) === dieOf(colour));
+      assert.ok(!screen.queryByRole('heading', { name: 'The roll' }));
+    });
+  }
+}
+
+test('the user rolls from their own die, and everyone’s die keeps their own last roll', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [3, 5, 2];
+  await openLudo(ludoMatch({ tokens: [[4, -1, -1, -1], yardRow(), yardRow()] }, trio));
+  assert.deepEqual(seatNames(), ['Dev']);
+  assert.ok(within(seatOf('red')).getByText('Your turn'));
+  fireEvent.click(dieOf('green'));
+  assert.equal(gameCalls('/moves').length, 0, 'another player’s die does nothing');
+  // Two clicks before the screen has had a chance to disable it.
+  act(() => { dieOf('red').click(); dieOf('red').click(); });
+  await screen.findByRole('button', { name: 'Token 1, lands 49 from home' });
+  assert.equal(faceOf('red'), '3');
+  assert.equal(dieOf('red').disabled, true);
+  assert.equal(dieOf('red').getAttribute('aria-label'), 'Your die, showing 3');
+  fireEvent.click(dieOf('red'));
+  assert.equal(gameCalls('/moves').length, 1);
+  fireEvent.click(tokenAt('red:0'));
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+  assert.deepEqual(['red', 'green', 'blue', 'yellow'].map(colour => seatOf(colour).querySelector('.game-die')?.dataset.face), ['3', '5', '2', undefined]);
+  assert.equal(dieOf('green').getAttribute('aria-label'), 'Aarav’s die, showing 5');
+  assert.ok(screen.getByRole('button', { name: 'Roll dice' }) === dieOf('red'));
+});
+
+test('companions’ turns saved together are shown one player, one roll and one move at a time', async () => {
+  ludoPace(0.1);
+  games.state.dice = [6, 3, 2];
+  const match = ludoMatch({ turn: 1 }, trio);
+  await openLudo(match);
+  const { stop } = watch(() => [seatNames().join('+'), diceStatus(), faceOf('green'), faceOf('blue')]);
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 5000 });
+  const seen = stop();
+  const story = seen.map(([who, status]) => `${who}: ${status}`).filter((line, index, all) => line !== all[index - 1]);
+  assert.deepEqual(story.slice(story.indexOf('Aarav: Aarav is rolling…')), ['Aarav: Aarav is rolling…', 'Aarav: Aarav rolled a 6', 'Aarav: Aarav brought a token out and rolls again',
+    'Aarav: Aarav rolls again', 'Aarav: Aarav is rolling…', 'Aarav: Aarav rolled a 3', 'Aarav: Aarav moved 3',
+    'Maa: Maa’s turn', 'Maa: Maa is rolling…', 'Maa: Maa rolled a 2 and couldn’t move', 'Dev: Your turn']);
+  for (const [who, status, aarav, maa] of seen) {
+    if (status === 'Aarav is rolling…') assert.notEqual(aarav, '3', 'the number shows only once the die has landed');
+    if (who === 'Aarav' || /Maa’s turn|Maa is rolling/.test(status)) assert.equal(maa, null, 'Maa’s die is blank until it lands');
+  }
+  assert.deepEqual(['green', 'blue'].map(faceOf), ['3', '2']);
+  assert.equal(gameCalls('/companion-move').length, 1, 'one saved answer, played back');
+  assert.equal(gameCalls('/moves').length + gameCalls('/chat').length + requests.length, 0);
+});
+
+test('the user’s die waits until companions’ turns have been shown, or skipped', async () => {
+  games.state.dice = [3, 6, 5];
+  await openLudo(ludoMatch({ tokens: [[4, -1, -1, -1], yardRow()], turn: 1 }));
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
+  assert.equal(games.state.matches.get('match-1').table.turn, 0, 'the server has already passed the turn');
+  assert.ok(!screen.queryByRole('button', { name: 'Roll dice' }));
+  assert.ok(dieOf('blue').querySelector('.game-die-rolling'));
+  assert.equal(document.querySelectorAll('.game-die-rolling').length, 1);
+  fireEvent.click(dieOf('red'));
+  assert.equal(gameCalls('/moves').length, 0);
+  fireEvent.click(screen.getByRole('button', { name: 'Skip animation' }));
+  assert.equal(faceOf('blue'), '3');
+  fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+  await waitFor(() => assert.equal(gameCalls('/moves').length, 1));
+});
+
+test('a companion is shown thinking only when they have a choice of tokens', async () => {
+  ludoPace(0.15);
+  games.state.dice = [3, 2];
+  await openLudo(ludoMatch({ tokens: [yardRow(), [2, 20, -1, -1], yardRow()], turn: 1 }, trio));
+  const { stop } = watch(diceStatus);
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 4000 });
+  const seen = stop();
+  assert.deepEqual(seen.slice(seen.indexOf('Aarav rolled a 3')).slice(0, 4), ['Aarav rolled a 3', 'Aarav is choosing a token…', 'Aarav rolled a 3', 'Aarav moved 3']);
+  assert.ok(!seen.some(status => /^Maa is (?!rolling)/.test(status)), 'Maa had nothing to choose');
+});
+
+test('a captured token goes back to its yard after the one that took it lands', async () => {
+  ludoPace(0.2);
+  games.state.dice = [3, 1];
+  // Aarav plays blue, so 23 on his path and 49 on the user's are the same square.
+  await openLudo(ludoMatch({ tokens: [[49, -1, -1, -1], [20, -1, -1, -1]], turn: 1 }));
+  const place = key => tokenAt(key).style.cssText.match(/[\d.]+(?=%)/g).map(Number);
+  // Tokens sharing a square sit a little apart, so this is "within one square", a fifteenth of the board.
+  const together = (a, b) => a.every((at, axis) => Math.abs(at - b[axis]) < 100 / 15);
+  const { stop } = watch(() => [place('blue:0'), place('red:0'), tokenAt('red:0').className.includes('captured')]);
+  await waitFor(() => assert.equal(faceOf('blue'), '1'), { timeout: 5000 });
+  const seen = stop();
+  const sentHome = seen.findIndex(([, , captured]) => captured);
+  const landed = seen.findIndex(([walker, taken]) => together(walker, taken));
+  assert.ok(landed > 1 && landed < sentHome, 'the capturing token walks to the square first');
+  for (const [, taken] of seen.slice(0, sentHome)) assert.ok(together(taken, seen[0][1]), 'the captured one waits there');
+  assert.ok(!together(seen[sentHome][1], seen[0][1]), 'then goes back to its yard');
+});
+
+test('pausing freezes a companion’s turn and resuming carries on from there', async () => {
+  games.state.dice = [2];
+  const match = ludoMatch({ turn: 1 });
+  await openLudo(match);
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
+  fireEvent.click(matchButton('Pause'));
+  await waitFor(() => assert.equal(diceStatus(), 'Paused'));
+  assert.ok(!document.querySelector('.game-die-rolling'));
+  await act(() => new Promise(resolve => setTimeout(resolve, 1200)));
+  assert.equal(faceOf('blue'), null, 'the roll stays hidden while paused');
+  assert.equal(match.status, 'paused');
+  fireEvent.click(matchButton('Resume'));
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'));
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav rolled a 2 and couldn’t move'), { timeout: 3000 });
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 3000 });
+  assert.equal(gameCalls('/companion-move').length, 1);
+});
+
+test('leaving during a companion’s turn cancels it, and coming back shows the saved table at once', async () => {
+  games.state.dice = [6, 4];
+  const match = ludoMatch({ turn: 1 });
+  const { unmount } = await openLudo(match);
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
+  unmount();
+  const { setTimeout: later } = globalThis;
+  let timers = 0;
+  globalThis.setTimeout = (...rest) => { timers += 1; return later(...rest); };
+  try {
+    await new Promise(resolve => later(resolve, 1000));
+  } finally {
+    globalThis.setTimeout = later;
+  }
+  assert.equal(timers, 0, 'the turn doesn’t keep running off screen');
+  await openLudo(match);
+  assert.equal(diceStatus(), 'Your turn');
+  assert.equal(faceOf('blue'), '4');
+  const { stop } = watch(() => [diceStatus(), tokenAt('blue:0')?.style.cssText]);
+  await act(() => new Promise(resolve => setTimeout(resolve, 900)));
+  assert.deepEqual(stop().slice(1), [], 'nothing is replayed');
+  assert.equal(gameCalls('/companion-move').length, 1);
+  assert.equal(gameCalls('/moves').length, 0);
+});
+
+test('restarting during a companion’s turn leaves nothing of it behind', async () => {
+  games.state.dice = [6, 4, 2];
+  const match = ludoMatch({ turn: 1 });
+  await openLudo(match);
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
+  fireEvent.click(matchButton('Restart'));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Start over?' })).getByRole('button', { name: 'Start over' }));
+  await waitFor(() => assert.equal(window.location.search, '?match=match-2'));
+  assert.equal(faceOf('blue'), null);
+  const { stop } = watch(diceStatus);
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 4000 });
+  assert.ok(stop().every(status => !/6|4/.test(status)), 'only the new match’s roll is shown');
+  assert.equal(faceOf('blue'), '2');
+});
+
+test('ending a match during a companion’s turn shows the result straight away', async () => {
+  await openLudo(ludoMatch({ turn: 1 }));
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
+  fireEvent.click(matchButton('End match'));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'End this match?' })).getByRole('button', { name: 'End match' }));
+  assert.ok(await screen.findByText('Match ended early'));
+  assert.ok(!document.querySelector('.game-die-rolling'));
+  assert.ok(!screen.queryByRole('button', { name: 'Skip animation' }));
+});
+
+test('an answer that arrives late doesn’t undo a newer one', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ tokens: [[4, 10, -1, -1], yardRow()] });
+  const stale = games.view(match);
+  await openLudo(match);
+  games.state.dice = [3, 1];
+  fireEvent.click(dieOf('red'));
+  await screen.findByRole('button', { name: 'Token 1, lands 49 from home' });
+  games.state.failures.push({ path: '/moves', status: 200, body: stale });
+  fireEvent.click(screen.getByRole('button', { name: 'Token 1, lands 49 from home' }));
+  await waitFor(() => assert.equal(gameCalls('/moves').length, 2));
+  assert.equal(diceStatus(), 'You rolled a 3', 'the saved roll stays');
+  fireEvent.click(await screen.findByRole('button', { name: 'Token 1, lands 49 from home' }));
+  await waitFor(() => assert.deepEqual(match.table.tokens[0], [7, 10, -1, -1]));
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
+});
+
+test('a companion’s line appears with the step it is about, and the table keeps talking during turns', async () => {
+  ludoPace(0.5);
+  games.state.dice = [6, 3, 2];
+  games.state.ludoReactions = [{ event: 'ludo_six', speaker: 'aarav', seq: 1 }];
+  await openLudo(ludoMatch({ turn: 1 }, trio));
+  const talk = within(screen.getByRole('region', { name: 'Table talk' }));
+  const { stop } = watch(() => [diceStatus(), Boolean(talk.queryByText('aarav: ludo_six'))]);
+  await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Come on, Aarav' } });
+  fireEvent.click(talk.getByRole('button', { name: 'Send' }));
+  await talk.findByText('Good luck with your next move!');
+  assert.notEqual(diceStatus(), 'Your turn', 'the reply didn’t wait for the turn, or hold it up');
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 6000 });
+  const seen = stop();
+  const spoken = seen.findIndex(([, said]) => said);
+  assert.ok(seen.slice(0, spoken).some(([status]) => status === 'Aarav rolled a 6'), 'not before the six is seen');
+  assert.ok(seen.slice(spoken).some(([status]) => status === 'Aarav moved 3'), 'and not held back to the end');
+  assert.equal(talk.getAllByText('aarav: ludo_six').length, 1);
+  assert.equal(gameCalls('/chat').length, 1, 'only the message the user sent');
+});
+
+test('the speed is kept on this device and changes only how long things take', async () => {
+  games.state.dice = [2, 3];
+  const match = ludoMatch({ turn: 1 });
+  const { unmount } = await openLudo(match);
+  const speed = () => screen.getByRole('combobox', { name: 'Speed' });
+  assert.equal(speed().value, 'normal');
+  const calls = games.state.calls.length;
+  fireEvent.change(speed(), { target: { value: 'fast' } });
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).gameSpeed, 'fast');
+  const started = Date.now();
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 3000 });
+  assert.ok(Date.now() - started < 1900, 'a turn that takes about two seconds at Normal');
+  assert.equal(games.state.calls.length, calls, 'nothing is sent about speed');
+  assert.deepEqual(games.state.matches.get('match-1').moves.map(move => move.action.value), [2]);
+  unmount();
+  await openLudo(match);
+  assert.equal(speed().value, 'fast');
+  fireEvent.change(speed(), { target: { value: 'relaxed' } });
+  assert.equal(speed().value, 'relaxed');
+});
+
+test('with reduced motion companions still take turns, with nothing spinning or walking', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [6, 3, 2];
+  window.history.replaceState(null, '', `/play-together?match=${ludoMatch({ turn: 1 }, trio).id}`);
+  ludoPace(0.1);
+  render(React.createElement(App));
+  await screen.findByRole('group', { name: 'Ludo board' });
+  const { stop } = watch(() => [seatNames().join('+'), diceStatus(), Boolean(document.querySelector('.game-die-rolling, .ludo-token-hopping, .ludo-token-captured'))]);
+  await waitFor(() => assert.equal(diceStatus(), 'Your turn'), { timeout: 4000 });
+  const seen = stop();
+  assert.ok(seen.every(([, , motion]) => !motion));
+  assert.deepEqual([...new Set(seen.map(([who]) => who))], ['Aarav', 'Maa', 'Dev']);
+  for (const status of ['Aarav rolled a 6', 'Aarav moved 3', 'Maa rolled a 2 and couldn’t move']) assert.ok(seen.some(([, shown]) => shown === status), status);
+});
+
+test('the keyboard is given the user’s die again when their turn comes round', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [2, 3];
+  await openLudo(ludoMatch());
+  dieOf('red').focus();
+  fireEvent.click(dieOf('red'));
+  dieOf('red').blur();   // browsers drop focus from a disabled button
+  await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+  await waitFor(() => assert.ok(document.activeElement === dieOf('red')));
+  assert.equal(dieOf('red').getAttribute('aria-label'), 'Roll dice');
 });
 
 test('sound settings start off and belong to the table', async () => {

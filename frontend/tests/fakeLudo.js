@@ -53,6 +53,8 @@ export function rollDie(table, die) {
     pass(table);
   } else if (reasons.includes(null)) {
     event.result = 'choose';
+    const choices = new Set([0, 1, 2, 3].filter(token => !reason(table, seat, token, die)).map(token => table.tokens[seat][token])).size;
+    if (choices > 1) event.choices = choices;
     Object.assign(table, { phase: 'move', dice: die });
   } else {
     Object.assign(event, { result: 'no_move', reasons: [...new Set(reasons)].sort() });

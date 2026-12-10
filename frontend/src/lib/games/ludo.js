@@ -1,10 +1,7 @@
 import { HOME, isSafe, LAST_ON_TRACK, trackSquare, YARD } from "./ludoBoard.js";
 
 // Display helpers for Ludo. The server rolls every die and decides every move and result;
-// these functions only describe or replay what it returned.
-
-// How long each part of a step stays on screen, in milliseconds.
-export const PACE = { roll: 460, read: 420, pass: 650, yourPass: 1500, hop: 120, out: 320, settle: 240, capture: 560 };
+// these functions only describe what it returned.
 
 export function ordinal(place) {
   return `${place}${["st", "nd", "rd"][place - 1] ?? "th"}`;
@@ -26,44 +23,6 @@ export function tablePlayers(match, companions, profileName) {
 
 export function lastSeq(match) {
   return match.moves.at(-1)?.seq ?? 0;
-}
-
-// The steps `next` has that `previous` didn't, or none if some are missing in between.
-export function freshSteps(previous, next) {
-  if (previous.id !== next.id) return [];
-  const seen = lastSeq(previous);
-  const steps = next.moves.filter(step => step.seq > seen);
-  return steps[0]?.seq === seen + 1 ? steps : [];
-}
-
-function withToken(tokens, seat, token, progress) {
-  return tokens.map((row, index) => index === seat ? row.map((value, at) => at === token ? progress : value) : row);
-}
-
-// What to show, frame by frame, while catching up from `position` with steps the server has already
-// committed. `seq` is the last step a viewer has seen the outcome of by then. The board settles on the server's
-// own position afterwards, so a frame can never change the game.
-export function playback(position, steps) {
-  const frames = [];
-  let { tokens, dice: face } = position;
-  for (const { seq, seat, action } of steps) {
-    const show = (ms, more) => frames.push({ ms, seq, seat, tokens, face, ...more });
-    if (action.type === "roll") {
-      show(PACE.roll, { rolling: true, seq: seq - 1, sound: "roll" });
-      face = action.value;
-      show(action.result === "choose" ? PACE.read : seat === 0 ? PACE.yourPass : PACE.pass);
-      continue;
-    }
-    face = action.value;
-    for (let progress = action.from + 1; progress <= action.to; progress += 1) {
-      tokens = withToken(tokens, seat, action.token, progress);
-      show(action.from === YARD ? PACE.out : PACE.hop, { seq: seq - 1, moving: { seat, token: action.token } });
-    }
-    for (const victim of action.captured ?? []) tokens = withToken(tokens, victim.seat, victim.token, YARD);
-    show(action.captured ? PACE.capture : PACE.settle, { landed: { seat, progress: action.to },
-      sound: action.captured ? "capture" : action.home ? "home" : "move" });
-  }
-  return frames;
 }
 
 const REASONS = {
@@ -94,7 +53,7 @@ export function stepText({ seat, action }, players) {
   return `${name} ${joinNames(parts)}`;
 }
 
-// The line above the dice: whose turn it is and what they can do.
+// Whose turn it is and what they can do.
 export function tableStatus(match, players) {
   const { position } = match;
   const last = match.moves.at(-1);
@@ -108,7 +67,7 @@ export function tableStatus(match, players) {
   }
   if (position.phase === "move") return { title: `You rolled a ${position.dice}`, detail: "Choose a token to move." };
   const again = last?.seat === 0 && last.action.again;
-  return { title: again ? "Roll again" : "Your turn", detail: again ? "You earned another roll." : "Roll the dice." };
+  return { title: again ? "Roll again" : "Your turn", detail: again ? "You earned another roll. Tap your die." : "Tap your die to roll." };
 }
 
 export function resultTitle(match, players) {

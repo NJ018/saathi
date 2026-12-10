@@ -45,7 +45,7 @@ Ownership is a logical relationship through the verified `supabase:<uuid>` accou
 
 | Key | Content |
 | --- | --- |
-| `saathi_preferences:<account-id>` | Partner choice, theme, chat history/consent toggles, voice replies and playback preferences, and relaxation motion setting. |
+| `saathi_preferences:<account-id>` | Partner choice, theme, chat history/consent toggles, voice replies and playback preferences, relaxation motion setting, and Ludo speed (`gameSpeed`). |
 | `saathi_chats:<account-id>` | Visible thread IDs, messages, timestamps, unread state, and any returned reply audio stored with messages. User messages may carry `turnId`, `status` (`sending` or `failed`), `failure` (`{text, retryable}`), and `voiceMode`. On load, `sending` becomes an interrupted failure. Temporary chats stay in memory. |
 | `saathi_diary:<account-id>` | Journal content, dates, moods, categories, and tags as local browser data. |
 | `saathi_daily_mood:<account-id>` | Latest Home mood check-in and its local calendar date. |

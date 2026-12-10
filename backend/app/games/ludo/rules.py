@@ -106,9 +106,13 @@ def roll(state: dict, seat: int, die: int, chosen=None) -> Played:
         _pass_turn(state, seat)
         event["result"] = "third_six"
         facts = {"third_six"}
-    elif movable(state, seat, die):
+    elif options := movable(state, seat, die):
         state.update(phase=position.MOVE, dice=die)
         event["result"] = "choose"
+        # Tokens on the same spot are one choice. Screens give a real decision more time.
+        choices = len({state["tokens"][seat][token] for token in options})
+        if choices > 1:
+            event["choices"] = choices
     else:
         reasons = {blocked(state, seat, token, die) for token, step in enumerate(state["tokens"][seat]) if step != HOME}
         event.update(result="no_move", reasons=sorted(reasons))

@@ -33,7 +33,7 @@ export function createGameServer() {
     chatLimit: 20,
     dice: [],         // Ludo rolls for every seat in turn, then 1s
     companionSteps: 24,
-    ludoReactions: [], // { event, speaker } shown after each following Ludo request
+    ludoReactions: [], // { event, speaker, seq } shown after each following Ludo request
     hold: null,       // { path, promise } delays a matching request
   };
   let created = 0;
@@ -87,8 +87,8 @@ export function createGameServer() {
       completed_at: out.completed_at };
   }
 
-  function react(match, event, companion = match.companion) {
-    match.reaction = { event, text: `${companion}: ${event}`, language: 'english', version: match.version, companion };
+  function react(match, event, companion = match.companion, seq = null) {
+    match.reaction = { event, text: `${companion}: ${event}`, language: 'english', version: match.version, companion, seq };
   }
 
   function place(match, cell, actor) {
@@ -158,10 +158,10 @@ export function createGameServer() {
   }
 
   function ludoReaction(match) {
-    const { event, speaker } = match.table.phase === 'over'
+    const { event, speaker, seq } = match.table.phase === 'over'
       ? { event: match.outcome === 'win' ? 'human_won' : 'companion_won' }
       : state.ludoReactions.shift() ?? {};
-    if (event) react(match, event, speaker);
+    if (event) react(match, event, speaker, seq);
   }
 
   function conflict(match, code, detail = 'This board changed since you last saw it. Here is the latest.') {

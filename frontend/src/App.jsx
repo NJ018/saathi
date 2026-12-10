@@ -451,6 +451,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     screen = <PlayTogether key={gameKey ?? "games"} accountId={accountId} matchId={matchId}
       onOpenMatch={(id, { replace = false } = {}) => navigate("play-together", { search: playSearch(gameKey, id), replace })}
       companions={rows.map(row => row.character)} companion={gameRow?.character}
+      gameSpeed={preferences.gameSpeed} onGameSpeed={value => changePreferences({ gameSpeed: value })}
       profileName={profile.preferred_name} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} onReturnToChat={() => {
       if (character?.key !== gameRow.character.key) openCompanion(gameRow);
       else setMobileChatOpen(true);

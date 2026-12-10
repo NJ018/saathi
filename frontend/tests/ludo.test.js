@@ -1,8 +1,12 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { boardCells, boardSize, colours, HOME, isSafe, rotateCell, tokenCell, tokenLayout, trackSquare, YARD, yards, yardSlots } from '../src/lib/games/ludoBoard.js';
-import { distinctChoices, freshSteps, joinNames, landing, ludoSummary, moveHint, ordinal, PACE, playback, resultTitle, stepText,
+import { distinctChoices, joinNames, landing, ludoSummary, moveHint, ordinal, resultTitle, stepText,
   tablePlayers, tableStatus, whereabouts } from '../src/lib/games/ludo.js';
+import { companionPace, frameTime, LONG_WAIT, PACE, SPEEDS, vary } from '../src/lib/games/ludoPace.js';
+import { catchUp, freshSteps, lastRolls, playback } from '../src/lib/games/ludoPlayback.js';
+import { createTurnPlayer } from '../src/lib/games/turnPlayer.js';
+import { personas } from './fixtures.js';
 
 const cast = [{ key: 'aarav', name: 'Aarav', image: 'friend.jpg' }, { key: 'maa', name: 'Maa', image: 'parent.jpg' }];
 const yard = () => Array(4).fill(YARD);
@@ -70,7 +74,7 @@ test('playback shows committed steps one square at a time and ends where the ser
   const steps = [step(7, 0, { type: 'roll', value: 3, result: 'choose', next: 0 }),
     step(8, 0, { type: 'move', token: 0, value: 3, from: 3, to: 6, captured: [{ seat: 2, token: 0 }], again: true, bonus: ['capture'], next: 0 })];
   const frames = playback(start, steps);
-  assert.equal(frames[0].rolling, true);
+  assert.equal(frames[0].stage, 'roll');
   assert.deepEqual([frames[0].face, frames[0].seq, frames[1].face, frames[1].seq], [null, 6, 3, 7], 'the die is not shown before it lands');
   assert.deepEqual(frames.slice(2).map(frame => frame.tokens[0][0]), [4, 5, 6, 6]);
   assert.deepEqual(frames.map(frame => frame.tokens[2][0]), [32, 32, 32, 32, 32, YARD], 'a capture shows after the landing');
@@ -82,6 +86,177 @@ test('playback shows committed steps one square at a time and ends where the ser
   const [, passed] = playback(start, [step(7, 1, { type: 'roll', value: 2, result: 'no_move', reasons: ['needs_six'], next: 2 })]);
   const [, mine] = playback(start, [step(7, 0, { type: 'roll', value: 2, result: 'no_move', reasons: ['needs_six'], next: 1 })]);
   assert.ok(mine.ms > passed.ms, 'the user gets longer to read why their turn passed');
+});
+
+const stages = frames => frames.map(frame => frame.stage);
+const rolled = (seq, seat, value, more) => step(seq, seat, { type: 'roll', value, result: 'choose', next: seat, ...more });
+const moved = (seq, seat, token, from, to, more) => step(seq, seat, { type: 'move', token, value: to - from, from, to, next: seat, ...more });
+
+test('a companion’s turn plays out in order, showing the number only once the die lands', () => {
+  const start = match({}, { tokens: [yard(), [3, 20, YARD, YARD], yard()], turn: 1 }).position;
+  const frames = playback(start, [rolled(4, 1, 2, { choices: 2 }), moved(5, 1, 0, 3, 5)], players);
+  assert.deepEqual(stages(frames), ['ready', 'roll', 'read', 'think', 'pick', 'hop', 'hop', 'after']);
+  assert.deepEqual(frames.map(frame => frame.face), [null, null, 2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(frames.map(frame => frame.seq), [3, 3, 4, 4, 4, 4, 4, 5], 'nothing is called done before it has been shown');
+  assert.deepEqual(frames.map(frame => frame.tokens[1][0]), [3, 3, 3, 3, 3, 4, 5, 5]);
+  assert.deepEqual(frames[4].picked, { seat: 1, token: 0 });
+  assert.ok(frames.every(frame => frame.seat === 1 && frame.ms > 0));
+});
+
+test('a companion only thinks when there is a choice, and skips everything else when stuck', () => {
+  const start = match({}, { tokens: [yard(), [3, YARD, YARD, YARD], yard()] }).position;
+  assert.deepEqual(stages(playback(start, [rolled(1, 1, 2)], players)), ['ready', 'roll', 'read']);
+  for (const result of ['no_move', 'third_six']) {
+    assert.deepEqual(stages(playback(start, [rolled(1, 1, 6, { result })], players)), ['ready', 'roll', 'pass']);
+  }
+});
+
+test('a bonus roll stays with the same player and starts sooner', () => {
+  const start = match().position;
+  const frames = playback(start, [rolled(1, 1, 6), moved(2, 1, 0, YARD, 0, { value: 6, again: true }), rolled(3, 1, 3),
+    moved(4, 1, 0, 0, 3), rolled(5, 2, 4, { result: 'no_move' })], players);
+  assert.deepEqual(frames.map(frame => frame.seat).filter((seat, index, all) => seat !== all[index - 1]), [1, 2]);
+  const [first, bonus, next] = frames.filter(frame => frame.stage === 'ready');
+  assert.deepEqual([first.again, bonus.again, next.again], [false, true, false]);
+  assert.ok(bonus.ms <= PACE.again[1] && bonus.ms < first.ms && bonus.ms < next.ms);
+});
+
+test('captures, arrivals home and the end of the match follow the move that caused them', () => {
+  const start = match({}, { tokens: [[20, YARD, YARD, YARD], [4, 55, YARD, YARD], yard()] }).position;
+  const captured = playback(start, [moved(1, 1, 0, 4, 7, { captured: [{ seat: 0, token: 0 }], again: true })], players);
+  assert.deepEqual(stages(captured), ['pick', 'hop', 'hop', 'hop', 'capture', 'after']);
+  assert.deepEqual(captured.map(frame => frame.tokens[0][0]), [20, 20, 20, 20, YARD, YARD]);
+  assert.deepEqual([captured[4].sound, captured[5].sound], ['capture', undefined]);
+  const home = playback(start, [moved(1, 1, 1, 55, HOME, { home: true, place: 1 })], players);
+  assert.deepEqual(stages(home), ['pick', 'hop', 'home', 'after']);
+  assert.ok(home[2].ms > captured[4].ms, 'getting home is the bigger moment');
+  assert.ok(stages(playback(start, [moved(1, 0, 0, 20, 23)], players)).every(stage => stage !== 'pick'), 'the user chose their own token');
+});
+
+test('with less motion every companion step still gets its own moment, without anything moving', () => {
+  const start = match({}, { tokens: [[20, YARD, YARD, YARD], [4, YARD, YARD, YARD], yard()] }).position;
+  const steps = [rolled(1, 0, 2), moved(2, 0, 0, 18, 20), rolled(3, 1, 3, { choices: 2 }),
+    moved(4, 1, 0, 4, 7, { captured: [{ seat: 0, token: 0 }], again: true }), rolled(5, 1, 1, { result: 'no_move' })];
+  const frames = playback(start, steps, players, true);
+  assert.deepEqual(stages(frames), ['ready', 'read', 'think', 'pick', 'after', 'ready', 'pass']);
+  assert.deepEqual(frames.filter(frame => frame.stage === 'after').map(frame => [frame.tokens[1][0], frame.tokens[0][0], frame.sound]), [[7, YARD, 'move']]);
+  assert.deepEqual(stages(playback(start, [rolled(1, 0, 3, { result: 'no_move' })], players, true)), ['pass'], 'the user still sees why their turn passed');
+});
+
+test('a long wait for the user speeds up', () => {
+  const start = match().position;
+  const steps = Array.from({ length: LONG_WAIT.steps * 2 }, (_, index) => rolled(index + 1, 1 + index % 2, 3, { result: 'no_move' }));
+  const passes = playback(start, steps, players).filter(frame => frame.stage === 'pass').map(frame => frame.ms);
+  assert.ok(Math.max(...passes.slice(LONG_WAIT.steps)) < Math.min(...passes.slice(0, LONG_WAIT.steps)));
+});
+
+test('speed stretches pauses and motion, and changes nothing else', () => {
+  const pause = { stage: 'think', ms: 1000 };
+  const hop = { stage: 'hop', ms: 100 };
+  assert.deepEqual(Object.keys(SPEEDS), ['relaxed', 'normal', 'fast']);
+  assert.deepEqual([frameTime(pause, 'normal'), frameTime(hop, 'normal')], [1000, 100]);
+  for (const frame of [pause, hop]) {
+    assert.ok(frameTime(frame, 'relaxed') > frameTime(frame, 'normal') && frameTime(frame, 'fast') < frameTime(frame, 'normal'));
+    assert.equal(frameTime(frame, 'warp'), frame.ms, 'an unknown speed is Normal');
+  }
+});
+
+test('every companion has a pace of their own, and none is slow', () => {
+  const cast = personas.flatMap(category => category.characters.map(character => character.key));
+  assert.equal(cast.length, 9);
+  assert.equal(new Set(cast.map(key => JSON.stringify(companionPace(key)))).size, 9);
+  assert.equal(new Set(cast.map(key => companionPace(key).thinking)).size, 9);
+  for (const key of [...cast, 'someone-new']) {
+    const { ready, think, pick, react, cheer } = companionPace(key);
+    assert.ok(ready[0] >= 300 && ready[1] <= 900 && ready[0] < ready[1], key);
+    assert.ok(think[0] >= 400 && think[1] <= 2000 && think[0] < think[1], key);
+    assert.ok(pick >= 150 && pick <= 300 && react <= 600 && cheer >= 0.75 && cheer <= 1.3, key);
+  }
+  const mean = ([low, high]) => (low + high) / 2;
+  assert.ok(mean(companionPace('papa').think) > mean(companionPace('aarav').think));
+});
+
+test('timing varies within its range from step to step, with no random numbers', () => {
+  const { random } = Math;
+  Math.random = () => assert.fail('playback must not roll anything');
+  try {
+    const times = Array.from({ length: 40 }, (_, seq) => vary([400, 900], seq));
+    assert.ok(times.every(ms => ms >= 400 && ms <= 900));
+    assert.ok(times.every((ms, seq) => ms !== times[seq + 1]));
+    const steps = [rolled(1, 1, 6), moved(2, 1, 0, YARD, 0, { value: 6, again: true }), rolled(3, 1, 3)];
+    assert.deepEqual(playback(match().position, steps, players), playback(match().position, steps, players));
+  } finally {
+    Math.random = random;
+  }
+});
+
+test('steps that don’t add up to the server’s board are not played', () => {
+  const before = match({ moves: [step(1, 0, {})] });
+  const after = tokens => match({ moves: [step(1, 0, {}), rolled(2, 1, 6), moved(3, 1, 0, YARD, 0, { value: 6 })] }, { tokens });
+  assert.ok(catchUp(before, after([yard(), [0, YARD, YARD, YARD], yard()]), players).length > 0);
+  assert.deepEqual(catchUp(before, after([yard(), [9, YARD, YARD, YARD], yard()]), players), [], 'another position');
+  assert.deepEqual(catchUp(before, match({ moves: [step(1, 0, {}), step(2, 1, null)] }), players), [], 'a step with nothing in it');
+  assert.deepEqual(catchUp(before, before, players), []);
+});
+
+test('each player’s die keeps their own latest roll', () => {
+  assert.deepEqual(lastRolls([]), {});
+  assert.deepEqual(lastRolls([rolled(1, 0, 6), moved(2, 0, 0, YARD, 0), rolled(3, 0, 2), rolled(4, 2, 5)]), { 0: 2, 2: 5 });
+});
+
+// A player with a clock the test controls.
+function playerFor(t) {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const shown = [];
+  const player = createTurnPlayer({ show: frame => shown.push(frame?.name ?? null), time: frame => frame.ms });
+  return { player, shown, tick: ms => mock.timers.tick(ms) };
+}
+const frame = (name, ms = 100) => ({ name, ms });
+
+test('frames are shown one after another, then the table itself', t => {
+  const { player, shown, tick } = playerFor(t);
+  player.add([frame('a'), frame('b', 300)]);
+  assert.deepEqual(shown, ['a']);
+  tick(99);
+  assert.deepEqual(shown, ['a']);
+  tick(1);
+  player.add([frame('c')]);
+  assert.deepEqual(shown, ['a', 'b'], 'later frames wait their turn');
+  tick(300);
+  tick(100);
+  assert.deepEqual(shown, ['a', 'b', 'c', null]);
+  tick(5000);
+  assert.equal(shown.length, 4);
+});
+
+test('stopping cancels what was waiting, so an old turn can’t appear later', t => {
+  const { player, shown, tick } = playerFor(t);
+  player.stop();
+  assert.deepEqual(shown, [], 'nothing to stop');
+  player.add([frame('old'), frame('older')]);
+  player.stop();
+  player.add([frame('new')]);
+  tick(5000);
+  assert.deepEqual(shown, ['old', null, 'new', null]);
+});
+
+test('holding freezes the current frame and releasing carries on from it', t => {
+  const { player, shown, tick } = playerFor(t);
+  player.add([frame('a'), frame('b')]);
+  tick(60);
+  player.hold(true);
+  tick(5000);
+  assert.deepEqual(shown, ['a']);
+  player.hold(false);
+  player.hold(false);
+  tick(100);
+  assert.deepEqual(shown, ['a', 'b']);
+  player.hold(true);
+  player.stop();
+  player.add([frame('c'), frame('d')]);
+  tick(5000);
+  assert.deepEqual(shown, ['a', 'b', null, 'c'], 'a held player waits on the first frame');
 });
 
 test('only steps that follow on from what was shown are played back', () => {
@@ -109,7 +284,7 @@ test('steps are described from the record, with the reason only when the user ca
 });
 
 test('the status line follows the server’s status, turn and phase', () => {
-  assert.deepEqual(tableStatus(match(), players), { title: 'Your turn', detail: 'Roll the dice.' });
+  assert.deepEqual(tableStatus(match(), players), { title: 'Your turn', detail: 'Tap your die to roll.' });
   assert.equal(tableStatus(match({}, { phase: 'move', dice: 5 }), players).title, 'You rolled a 5');
   assert.equal(tableStatus(match({ moves: [step(1, 0, { type: 'move', again: true })] }), players).title, 'Roll again');
   assert.equal(tableStatus(match({ turn: 'companion' }, { turn: 2 }), players).title, 'Maa’s turn');

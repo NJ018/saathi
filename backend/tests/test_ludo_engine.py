@@ -435,6 +435,13 @@ def test_descriptions_for_table_chat():
     assert LUDO.describe_event(capture.event) == "moved a token and captured one"
 
 
+def test_a_roll_says_how_many_different_choices_it_left():
+    state = table([[8, 8, 20, Y], [Y] * 4])
+    assert roll(state, 6).event["choices"] == 3, "two tokens on one square are the same choice"
+    assert roll(state, 3).event["choices"] == 2
+    assert "choices" not in roll(LUDO.new_state(0), 6).event, "four tokens in the yard are one choice"
+
+
 # --- Whole matches --------------------------------------------------------------------
 
 @pytest.mark.parametrize("seats", [2, 3, 4])
