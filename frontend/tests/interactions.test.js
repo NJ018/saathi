@@ -1614,6 +1614,7 @@ const ludoPage = () => document.querySelector('.ludo-page');
 const boardGroup = () => screen.getByRole('group', { name: 'Ludo board' });
 const diceStatus = () => document.querySelector('.game-dice-status')?.textContent;
 const tokenAt = name => document.querySelector(`[data-token="${name}"]`);
+const movableTokens = () => within(boardGroup()).getAllByRole('button').map(token => token.getAttribute('aria-label'));
 const matchButton = name => within(screen.getByRole('group', { name: 'Match controls' })).getByRole('button', { name });
 
 async function openLudoSetup() {
@@ -1708,11 +1709,9 @@ test('rolling, choosing a token and companions’ turns follow the server', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
   await waitFor(() => assert.equal(diceStatus(), 'You rolled a 6'));
   assert.equal(document.querySelector('.game-die').dataset.face, '6');
-  assert.equal(within(boardGroup()).getAllByRole('button').length, 4);
-  // Four tokens in the yard are one choice in the list, and any of them can be tapped on the board.
-  const choices = within(screen.getByRole('group', { name: 'Tokens you can move' }));
-  assert.deepEqual(choices.getAllByRole('button').map(button => button.getAttribute('aria-label')), ['Token 1, comes out of the yard']);
-  assert.ok(document.querySelector('.ludo-destination.ludo-red'));
+  // Any of the four in the yard can be tapped. They're the same choice, so only one place to land is shown.
+  assert.deepEqual(movableTokens(), [1, 2, 3, 4].map(token => `Move token ${token}, comes out of the yard`));
+  assert.equal(document.querySelectorAll('.ludo-destination.ludo-red').length, 1);
   assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
   fireEvent.click(within(boardGroup()).getByRole('button', { name: 'Move token 3, comes out of the yard' }));
   await waitFor(() => assert.equal(diceStatus(), 'Roll again'));
@@ -1720,7 +1719,7 @@ test('rolling, choosing a token and companions’ turns follow the server', asyn
 
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
   await waitFor(() => assert.equal(diceStatus(), 'You rolled a 3'));
-  fireEvent.click(screen.getByRole('button', { name: 'Token 3, lands 53 from home' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move token 3, lands 53 from home' }));
   // Aarav rolls a 4 and has nothing to move, so the turn comes straight back.
   await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
   await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
@@ -1750,7 +1749,7 @@ test('the die rolls only until the server answers, controls wait, and tokens wal
   assert.equal(matchButton('Pause').disabled, true);
   games.state.hold = null;
   release();
-  await screen.findByRole('button', { name: 'Token 1, lands 50 from home' }, { timeout: 3000 });
+  await screen.findByRole('button', { name: 'Move token 1, lands 50 from home' }, { timeout: 3000 });
   assert.equal(diceStatus(), 'You rolled a 4');
   assert.equal(document.querySelector('.game-die-rolling'), null);
   assert.equal(gameCalls('/moves').length, 1, 'a double click rolls once');
@@ -1796,7 +1795,7 @@ test('a capture sends the token back, reacts once and earns another roll', async
   await openLudo(ludoMatch({ tokens: [[1, -1, -1, -1], [30, -1, -1, -1]] }));
   const home = tokenAt('blue:1').style.cssText;
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Token 1, captures a token' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move token 1, captures a token' }));
   await waitFor(() => assert.equal(diceStatus(), 'Roll again'));
   assert.ok(screen.getByText('You moved 3, captured Aarav’s token and roll again'));
   assert.notEqual(tokenAt('blue:0').style.cssText, home, 'each yard token has its own place');
@@ -1810,7 +1809,7 @@ test('a finished match shows every place, counts once in the record and can be r
   games.state.dice = [1];
   await openLudo(ludoMatch({ tokens: [[56, 56, 56, 55], [10, -1, -1, -1]], stats: [{ rolls: 40, sixes: 1, captures: 2, lost: 0 }, { rolls: 39, sixes: 7, captures: 0, lost: 2 }] }));
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Token 4, gets home' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move token 4, gets home' }));
   assert.ok(await screen.findByRole('heading', { name: 'You won!' }));
   const places = within(screen.getByRole('list', { name: 'Final places' })).getAllByRole('listitem').map(item => item.textContent);
   assert.deepEqual(places, ['1stDev (you)1 six · 2 captured · 0 lost', '2ndAarav7 sixes · 0 captured · 2 lost']);
@@ -1839,7 +1838,7 @@ test('a losing place is shown with who came first', async () => {
   games.state.dice = [1, 6];
   await openLudo(match);
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Token 4, gets home' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move token 4, gets home' }));
   assert.ok(await screen.findByRole('heading', { name: 'You came 2nd' }));
   const places = within(screen.getByRole('list', { name: 'Final places' })).getAllByRole('listitem').map(item => item.querySelector('strong').textContent);
   assert.deepEqual(places, ['Aarav', 'Dev (you)', 'Meera', 'Maa']);
@@ -1851,7 +1850,7 @@ test('after finishing, the user can watch or skip to the result, a bounded reque
   games.state.dice = [1];
   await openLudo(match);
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Token 4, gets home' }, { timeout: 3000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move token 4, gets home' }, { timeout: 3000 }));
   const skip = await screen.findByRole('button', { name: 'Skip to the result' });
   assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
   fireEvent.click(skip);
@@ -1869,8 +1868,7 @@ test('a refresh after a committed roll shows that roll, and an interrupted compa
   assert.equal(diceStatus(), 'You rolled a 5');
   assert.equal(document.querySelector('.game-die').dataset.face, '5');
   assert.equal(screen.queryByRole('button', { name: 'Roll dice' }), null);
-  assert.deepEqual(within(screen.getByRole('group', { name: 'Tokens you can move' })).getAllByRole('button').map(button => button.textContent),
-    ['Token 1lands 47 from home', 'Token 2lands 31 from home']);
+  assert.deepEqual(movableTokens(), ['Move token 1, lands 47 from home', 'Move token 2, lands 31 from home']);
   assert.equal(gameCalls('/moves').length, 0);
   unmount();
 
@@ -1917,7 +1915,7 @@ test('a failed roll is retried with the same action, and a stale table is replac
   // Another tab moves this token and plays on.
   Object.assign(match.table, { tokens: [[7, -1, -1, -1], [0, -1, -1, -1]], phase: 'roll', dice: null });
   match.version += 2;
-  fireEvent.click(screen.getByRole('button', { name: 'Token 1, lands 49 from home' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move token 1, lands 49 from home' }));
   assert.ok(await screen.findByText('This match changed in another tab or window. Here’s the latest board.'));
   assert.equal(diceStatus(), 'Your turn');
   assert.deepEqual(match.table.tokens[0], [7, -1, -1, -1], 'the stale move was not applied');
@@ -1944,7 +1942,7 @@ test('Ludo pauses with the die kept, stops companions, and ends without a result
   assert.equal(within(boardGroup()).queryAllByRole('button').length, 0);
   fireEvent.click(matchButton('Resume'));
   await waitFor(() => assert.equal(diceStatus(), 'You rolled a 2'));
-  assert.ok(screen.getByRole('button', { name: 'Token 2, lands 45 from home' }));
+  assert.ok(screen.getByRole('button', { name: 'Move token 2, lands 45 from home' }));
   unmount();
 
   match.table.turn = 1;
@@ -2050,6 +2048,8 @@ for (const colour of ['red', 'green', 'blue', 'yellow']) {
       }
       assert.ok(screen.getByRole('button', { name: 'Roll dice' }) === dieOf(colour));
       assert.ok(!screen.queryByRole('heading', { name: 'The roll' }));
+      assert.ok(!document.querySelector('.game-table-controls'));
+      assert.deepEqual([...document.querySelector('.game-table-conversation').children].map(panel => panel.getAttribute('aria-labelledby')), ['ttt-talk-title']);
     });
   }
 }
@@ -2064,7 +2064,7 @@ test('the user rolls from their own die, and everyone’s die keeps their own la
   assert.equal(gameCalls('/moves').length, 0, 'another player’s die does nothing');
   // Two clicks before the screen has had a chance to disable it.
   act(() => { dieOf('red').click(); dieOf('red').click(); });
-  await screen.findByRole('button', { name: 'Token 1, lands 49 from home' });
+  await screen.findByRole('button', { name: 'Move token 1, lands 49 from home' });
   assert.equal(faceOf('red'), '3');
   assert.equal(dieOf('red').disabled, true);
   assert.equal(dieOf('red').getAttribute('aria-label'), 'Your die, showing 3');
@@ -2224,12 +2224,12 @@ test('an answer that arrives late doesn’t undo a newer one', async () => {
   await openLudo(match);
   games.state.dice = [3, 1];
   fireEvent.click(dieOf('red'));
-  await screen.findByRole('button', { name: 'Token 1, lands 49 from home' });
+  await screen.findByRole('button', { name: 'Move token 1, lands 49 from home' });
   games.state.failures.push({ path: '/moves', status: 200, body: stale });
-  fireEvent.click(screen.getByRole('button', { name: 'Token 1, lands 49 from home' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move token 1, lands 49 from home' }));
   await waitFor(() => assert.equal(gameCalls('/moves').length, 2));
   assert.equal(diceStatus(), 'You rolled a 3', 'the saved roll stays');
-  fireEvent.click(await screen.findByRole('button', { name: 'Token 1, lands 49 from home' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move token 1, lands 49 from home' }));
   await waitFor(() => assert.deepEqual(match.table.tokens[0], [7, 10, -1, -1]));
   await waitFor(() => assert.equal(diceStatus(), 'Your turn'));
 });
@@ -2318,6 +2318,184 @@ test('the keyboard is given the user’s die again when their turn comes round',
   await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
   await waitFor(() => assert.ok(document.activeElement === dieOf('red')));
   assert.equal(dieOf('red').getAttribute('aria-label'), 'Roll dice');
+});
+
+// --- Ludo: the board and table talk, without the turn and move panels ---
+
+const tablePanel = () => document.querySelector('.game-board-panel');
+const sidebar = () => document.querySelector('.game-table-conversation');
+const destinations = () => [...document.querySelectorAll('.ludo-destination')].map(cell => cell.dataset.cell);
+const turnDetail = () => document.querySelector('.ludo-turn-status p + p')?.textContent;
+
+test('the sidebar holds table talk alone, and everything a turn needs is at the table', async () => {
+  games.state.dice = [6, 2];
+  await openLudo(ludoMatch({}, trio));
+  const onlyTalk = () => {
+    assert.equal(sidebar().children.length, 1);
+    assert.ok(sidebar().firstChild === screen.getByRole('region', { name: 'Table talk' }));
+    assert.ok(!document.querySelector('.game-table-controls'));
+  };
+  onlyTalk();
+  assert.ok(!screen.queryByRole('heading', { name: 'Recent moves' }));
+  assert.ok(!screen.queryByRole('group', { name: 'Tokens you can move' }));
+  assert.equal(turnDetail(), 'Tap your die to roll.');
+  for (const part of ['.ludo-turn', '.seat-die:enabled', '.ludo-board']) assert.ok(tablePanel().querySelector(part), part);
+
+  fireEvent.click(dieOf('red'));
+  fireEvent.click(await within(tablePanel()).findByRole('button', { name: 'Skip animation' }));
+  await waitFor(() => assert.equal(diceStatus(), 'You rolled a 6'));
+  onlyTalk();
+  fireEvent.click(tokenAt('red:1'));
+  await waitFor(() => assert.equal(diceStatus(), 'Roll again'));
+  assert.deepEqual(games.state.matches.get('match-1').moves.map(step => step.action.type), ['roll', 'move'], 'the match keeps its history');
+  // Hidden from view, but still there for anyone who can't see the board.
+  const moves = screen.getByRole('region', { name: 'Recent moves' });
+  assert.ok(moves.classList.contains('sr-only'));
+  assert.deepEqual(within(moves).getAllByRole('listitem').map(item => item.textContent), ['You rolled a 6', 'You brought a token out and roll again']);
+});
+
+test('the speed is with the match controls, and works while the match is paused', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch();
+  const { unmount } = await openLudo(match);
+  const controls = () => within(screen.getByRole('group', { name: 'Match controls' }));
+  const speed = () => controls().getByRole('combobox', { name: 'Speed' });
+  assert.deepEqual([...speed().options].map(option => option.textContent), ['Relaxed', 'Normal', 'Fast']);
+  assert.equal(screen.getAllByRole('combobox').length, 1);
+  fireEvent.click(matchButton('Pause'));
+  await waitFor(() => assert.equal(diceStatus(), 'Paused'));
+  fireEvent.change(speed(), { target: { value: 'fast' } });
+  unmount();
+  await openLudo(match);
+  assert.equal(diceStatus(), 'Paused');
+  assert.equal(speed().value, 'fast');
+  fireEvent.click(matchButton('End match'));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'End this match?' })).getByRole('button', { name: 'End match' }));
+  await screen.findByText('Match ended early');
+  assert.ok(!controls().queryByRole('combobox'), 'there is nothing left to speed up');
+});
+
+test('every token that can move is chosen on the board, and shows where it would land', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ phase: 'move', dice: 3, tokens: [[4, 20, -1, 56], yardRow()] });
+  await openLudo(match);
+  assert.deepEqual(movableTokens(), ['Move token 1, lands 49 from home', 'Move token 2, lands 33 from home']);
+  for (const token of ['red:2', 'red:3', 'blue:0']) assert.ok(tokenAt(token).disabled, token);
+  const both = destinations();
+  assert.equal(both.length, 2, 'with nothing pointed at, every choice is shown');
+  assert.equal(turnDetail(), 'Choose a token to move.');
+
+  fireEvent.mouseEnter(tokenAt('red:1'));
+  const [second] = destinations();
+  assert.deepEqual(destinations(), [second]);
+  assert.equal(turnDetail(), 'Choose a token to move. This one lands 33 from home.');
+  fireEvent.mouseLeave(tokenAt('red:1'));
+  fireEvent.mouseEnter(tokenAt('red:0'));
+  assert.deepEqual([...destinations(), second].sort(), both.sort());
+  assert.equal(turnDetail(), 'Choose a token to move. This one lands 49 from home.');
+  fireEvent.mouseLeave(tokenAt('red:0'));
+  fireEvent.mouseEnter(tokenAt('blue:0'));
+  assert.deepEqual(destinations().sort(), both.sort(), 'someone else’s token is not a choice');
+
+  fireEvent.click(tokenAt('red:1'));
+  await waitFor(() => assert.deepEqual(match.table.tokens[0], [4, 23, -1, 56]));
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ type: 'move', token: 1 }]);
+  assert.deepEqual(destinations(), []);
+});
+
+test('tokens sharing a square with others can each be chosen', async () => {
+  systemReduceMotion = true;
+  // Blue's path crosses the user's safe square 8 at its own 34, so four tokens share it.
+  for (const token of [0, 2]) {
+    games = createGameServer();
+    const match = ludoMatch({ phase: 'move', dice: 2, tokens: [[8, 30, 8, -1], [34, 34, -1, -1]] });
+    const { unmount } = await openLudo(match);
+    const shared = ['red:0', 'red:2', 'blue:0', 'blue:1'].map(tokenAt);
+    assert.ok(shared.every(item => item.classList.contains('ludo-token-stacked')));
+    assert.equal(new Set(shared.map(item => item.style.cssText)).size, 4, 'all four can be seen');
+    assert.deepEqual(shared.map(item => item.disabled), [false, false, true, true]);
+    assert.equal(destinations().length, 2, 'the two that share a square land together');
+    fireEvent.click(tokenAt(`red:${token}`));
+    await waitFor(() => assert.equal(match.table.tokens[0][token], 10));
+    unmount();
+  }
+});
+
+test('a tap just beside a token moves it, and a tap further off does nothing', async () => {
+  systemReduceMotion = true;
+  const match = ludoMatch({ phase: 'move', dice: 2, tokens: [[4, 20, -1, -1], yardRow()] });
+  await openLudo(match);
+  const place = (token, x) => { tokenAt(token).getBoundingClientRect = () => ({ left: x - 10, top: 90, width: 20, height: 20 }); };
+  place('red:0', 100);
+  place('red:1', 140);
+  const board = document.querySelector('.ludo-board');
+  const tap = (clientX, clientY = 100) => fireEvent.click(board.querySelector('.ludo-cell'), { clientX, clientY });
+  tap(100, 130);
+  tap(170);
+  assert.equal(gameCalls('/moves').length, 0);
+  tap(122);   // within reach of both, and nearer the second
+  await waitFor(() => assert.deepEqual(match.table.tokens[0], [4, 22, -1, -1]));
+  tap(122);
+  assert.equal(gameCalls('/moves').length, 1, 'nothing can move until the next roll');
+});
+
+test('the keyboard rolls, then is given the first token that can move', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [3];
+  await openLudo(ludoMatch({ tokens: [[-1, 4, 20, -1], yardRow()] }));
+  dieOf('red').focus();
+  fireEvent.click(dieOf('red'));
+  dieOf('red').blur();   // browsers drop focus from a disabled button
+  await waitFor(() => assert.ok(document.activeElement === tokenAt('red:1')));
+  assert.deepEqual(movableTokens(), ['Move token 2, lands 49 from home', 'Move token 3, lands 33 from home']);
+});
+
+test('a problem, and the result, are shown at the table rather than in the sidebar', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [1];
+  await openLudo(ludoMatch({ tokens: [[56, 56, 56, 55], yardRow()] }));
+  games.state.failures.push('network');
+  fireEvent.click(dieOf('red'));
+  const alert = within(await within(tablePanel()).findByRole('alert'));
+  fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
+  const shown = [];
+  const { scrollIntoView } = HTMLElement.prototype;
+  HTMLElement.prototype.scrollIntoView = function () { shown.push(this.className); };
+  try {
+    fireEvent.click(await screen.findByRole('button', { name: 'Move token 4, gets home' }));
+    assert.ok(await within(tablePanel()).findByRole('heading', { name: 'You won!' }));
+    assert.equal(shown.filter(name => name.includes('ludo-result')).length, 1, 'the result is brought into view');
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  }
+  assert.ok(!document.querySelector('.ludo-turn'));
+  assert.equal(sidebar().children.length, 1);
+  assert.ok(within(tablePanel()).getByRole('button', { name: 'Rematch' }));
+});
+
+test('table talk follows new lines, unless the user is reading older ones', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [6, 2];
+  games.state.ludoReactions = [{ event: 'ludo_six', speaker: 'aarav' }, { event: 'ludo_safe', speaker: 'aarav' }];
+  await openLudo(ludoMatch());
+  const log = screen.getByRole('log', { name: 'Table talk with Aarav' });
+  await within(log).findByText('aarav: match_started');
+  Object.defineProperty(log, 'scrollHeight', { value: 900 });
+  Object.defineProperty(log, 'clientHeight', { value: 300 });
+  fireEvent.click(dieOf('red'));
+  await within(log).findByText('aarav: ludo_six');
+  assert.equal(log.scrollTop, 900);
+
+  log.scrollTop = 120;
+  fireEvent.scroll(log);
+  fireEvent.click(tokenAt('red:0'));
+  await within(log).findByText('aarav: ludo_safe');
+  assert.equal(log.scrollTop, 120, 'stays with what the user is reading');
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Ready?' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await within(log).findByText('Ready?');
+  assert.equal(log.scrollTop, 900, 'their own message brings it back');
 });
 
 test('sound settings start off and belong to the table', async () => {

@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 10 December 2026.** Code baseline: `d0fbb7a` on `main`, pushed to `origin/main`. Both CI checks [passed on GitHub](https://github.com/NJ018/saathi/actions/runs/48578106749) for that commit. `main` isn't protected yet. Nothing is half-built.
+**Last updated 10 December 2026.** Code baseline: `d0fbb7a` on `main`, pushed to `origin/main`. Both CI checks [passed on GitHub](https://github.com/NJ018/saathi/actions/runs/48578106749) for that commit. `main` isn't protected yet. The simpler Ludo screen is finished and tested but **not committed**. Nothing is half-built.
 
 ## Start here
 
@@ -23,12 +23,18 @@
 | `1eba474` | A die for each Ludo player, companions' turns shown one at a time at their own pace, a speed setting, and reactions timed to the move. No migration. |
 | `ea651cc` | Continuous integration on GitHub Actions, and backend tests that can't reach real services. |
 | `d0fbb7a` | Table talk allows 50 messages a match, and the app no longer shows the count. |
+| Not committed | A simpler Ludo screen: only table talk in the sidebar, and tokens chosen on the board. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
 `git diff --name-status 5a648f2..d0fbb7a` gives the list. The parts to know:
+
+**Simpler Ludo screen** (not committed). Frontend only. How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#ludo), under "Layout" and "Choosing a token".
+
+- Modified: [LudoMatch.jsx](../frontend/src/components/games/ludo/LudoMatch.jsx), [LudoBoard.jsx](../frontend/src/components/games/ludo/LudoBoard.jsx) (`targets` replaces `aim`), [TableTalk.jsx](../frontend/src/components/games/TableTalk.jsx) (`tall`), [GameTable.jsx](../frontend/src/components/games/GameTable.jsx) (`controls` is optional), [GameDice.jsx](../frontend/src/components/games/GameDice.jsx) (`GameLog` is for screen readers), [ludo.css](../frontend/src/ludo.css) and [interactions.test.js](../frontend/tests/interactions.test.js).
+- Tic-Tac-Toe shares `GameTable`, `TableTalk` and part of `ludo.css`. Keep Ludo's own layout under `.ludo-page` or `tall`.
 
 **Table talk allowance** (`d0fbb7a`). [TableTalk.jsx](../frontend/src/components/games/TableTalk.jsx) no longer shows a count, and the default is `games_chat_per_match` in [config.py](../backend/app/config.py). The API still returns `remaining`, which the app uses only to close the message box.
 
@@ -93,11 +99,11 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 10 December at `d0fbb7a`. The tests and build passed both locally (macOS) and on GitHub (Linux, with fresh dependencies):
+Run on 10 December with the simpler Ludo screen, on macOS. GitHub's run is for `d0fbb7a`, before it:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 171 passed |
+| Frontend tests | `npm test` in `frontend/` | 179 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
 | Backend tests | `python -m pytest -q` in `backend/` | 672 passed |
 | CI on GitHub | [First run](https://github.com/NJ018/saathi/actions/runs/48578106749) | Both jobs passed: frontend in 54 s, backend in 1 min 14 s |

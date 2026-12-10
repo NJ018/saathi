@@ -145,6 +145,10 @@ The work is fixed and small: at most 4 tokens × 6 rolls × 4 replies per choice
 
 **Screen.** [LudoMatch](../frontend/src/components/games/ludo/LudoMatch.jsx) treats the server's match as the only state. Animation replays steps the server has already saved and always settles on the server's position, so skipping or interrupting it changes nothing.
 
+**Layout.** Everything a turn needs is in the board panel: the seats, one line saying whose turn it is, the board, and any problem or result. The sidebar holds only [TableTalk](../frontend/src/components/games/TableTalk.jsx). `tall` makes it fill its column without pushing its message box off screen, and stops new lines pulling the user away from older ones. Speed is in the match controls. The list of recent moves is there for screen readers only.
+
+**Choosing a token.** [LudoBoard](../frontend/src/components/games/ludo/LudoBoard.jsx) makes a button of each token the server says can move, and outlines where each would land (`targets`), or only the one being pointed at. Tokens are small on a phone, so a tap within 22 px of one picks the nearest.
+
 **Dice.** [GameDie](../frontend/src/components/games/GameDice.jsx) sits on each player's seat card. Only the user's is a button, enabled when the server says it is their roll and nothing is playing. A die shows its player's latest saved roll, or "?" before the first. The faces that flicker past while it spins are a CSS animation.
 
 **Turn playback.** Four small modules, none of which can change a match:

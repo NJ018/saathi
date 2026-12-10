@@ -4,9 +4,11 @@ import { Icon, Portrait } from "../Ui";
 // Reactions come from the server's local templates (free). Messages the user sends
 // go to the companion model only when sent, and stay on this page.
 // With several companions, `cast` lists them and `name` is the one being written to.
-export default function TableTalk({ name, image, cast = [], onSpeakTo, entries, chat, sending, onSend, onRetry }) {
+// A `tall` panel fills its column, and a new line doesn't pull it away from an older one being read.
+export default function TableTalk({ tall = false, name, image, cast = [], onSpeakTo, entries, chat, sending, onSend, onRetry }) {
   const [draft, setDraft] = useState("");
   const log = useRef(null);
+  const atEnd = useRef(true);
   const remaining = chat?.remaining ?? 0;
   const table = cast.length > 1;
 
@@ -15,22 +17,27 @@ export default function TableTalk({ name, image, cast = [], onSpeakTo, entries, 
   }
 
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [entries, sending]);
+    if (log.current && (atEnd.current || !tall)) log.current.scrollTop = log.current.scrollHeight;
+  }, [entries, sending, tall]);
+
+  function followed({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) {
+    atEnd.current = scrollHeight - scrollTop - clientHeight < 40;
+  }
 
   function submit(event) {
     event.preventDefault();
     const text = draft.trim();
     if (!text || sending || !remaining) return;
+    atEnd.current = true;
     onSend(text);
     setDraft("");
   }
 
-  return <section className="game-conversation ttt-talk" aria-labelledby="ttt-talk-title">
+  return <section className={`game-conversation ttt-talk${tall ? " game-conversation-tall" : ""}`} aria-labelledby="ttt-talk-title">
     <div className="game-panel-heading">
       <h2 id="ttt-talk-title">Table talk</h2>
     </div>
-    <div ref={log} className="game-conversation-log" role="log" aria-label={table ? "Table talk" : `Table talk with ${name}`} tabIndex={0}>
+    <div ref={log} className="game-conversation-log" role="log" aria-label={table ? "Table talk" : `Table talk with ${name}`} tabIndex={0} onScroll={followed}>
       {!entries.length && <p className="ttt-talk-empty">{table ? "Your companions react" : `${name} reacts`} here when something happens in the game.</p>}
       {entries.map(entry => entry.from === "notice"
         ? <p className="ttt-talk-notice" key={entry.id}>{entry.text}</p>

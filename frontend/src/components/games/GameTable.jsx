@@ -8,7 +8,7 @@ export default function GameTable({ board, controls, conversation, boardTitle = 
       <h2 id={titleId} className="sr-only">{boardTitle}</h2>
       {board}
     </section>
-    <div className="game-table-controls">{controls}</div>
+    {controls && <div className="game-table-controls">{controls}</div>}
     <div className="game-table-conversation">{conversation}</div>
   </div>;
 }

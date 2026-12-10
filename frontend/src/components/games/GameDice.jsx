@@ -1,5 +1,3 @@
-import { Icon } from "../Ui";
-
 const pips = {
   1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
 };
@@ -24,10 +22,10 @@ export function GameNotices({ notice, failure, busy }) {
   </>;
 }
 
+// For screen readers. Everyone else sees each move on the board.
 export function GameLog({ lines }) {
   if (!lines.length) return null;
-  return <section className="game-log" aria-labelledby="game-log-title">
-    <h2 id="game-log-title"><Icon name="clock" size={13}/>Recent moves</h2>
+  return <section className="game-log sr-only" aria-label="Recent moves">
     <ul>{lines.map(line => <li key={line.seq}>{line.text}</li>)}</ul>
   </section>;
 }
