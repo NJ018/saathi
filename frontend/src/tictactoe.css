@@ -52,7 +52,6 @@
 .game-level-options label { position: relative; cursor: pointer; }
 .game-level-options span { display: grid; gap: 2px; height: 100%; padding: 8px 10px; border: 1px solid #ebdfe7; border-radius: 11px; color: #6d5571; }
 .game-level-options strong { font-size: 13px; }
-.game-level-options small { font-size: 11px; line-height: 1.3; }
 .game-level-options :checked + span { border-color: #c8a7cf; background: #f1e3f4; color: #653d73; }
 .game-level-options :focus-visible + span { outline: 2px solid #a875b5; outline-offset: 2px; }
 .game-picker-error { margin-top: 12px; color: #80364b; font-size: 13px; }

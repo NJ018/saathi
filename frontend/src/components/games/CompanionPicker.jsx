@@ -115,8 +115,8 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
           {catalogue && <div className="game-level-options">
             {catalogue.levels.map(option => <label key={option.key}>
               <input className="sr-only" type="radio" name="game-level" value={option.key} checked={difficulty === option.key}
-                onChange={() => { changed(); setLevel(option.key); }} aria-label={option.label} aria-describedby={`game-level-${option.key}`}/>
-              <span><strong>{option.label}</strong><small id={`game-level-${option.key}`}>{option.description}</small></span>
+                onChange={() => { changed(); setLevel(option.key); }} aria-label={option.label}/>
+              <span><strong>{option.label}</strong></span>
             </label>)}
           </div>}
           {catalogue && seats > 1 && <label className="preference-toggle game-own-levels">
