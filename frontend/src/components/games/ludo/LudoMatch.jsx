@@ -4,6 +4,7 @@ import { distinctChoices, homeCount, joinNames, landing, lastSeq, moveHint, ordi
   whereabouts } from "../../../lib/games/ludo";
 import { companionPace, frameTime, SPEEDS } from "../../../lib/games/ludoPace";
 import { catchUp, lastRolls } from "../../../lib/games/ludoPlayback";
+import { EVERYONE, likelyToAnswer, sharedHistory, typingPause } from "../../../lib/games/tableTalk";
 import { conflictNotice, gameFailure, levelLabel, talkHistory } from "../../../lib/games/tictactoe";
 import Dialog from "../../Dialog";
 import { Icon } from "../../Ui";
@@ -36,8 +37,10 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   const [aimed, setAimed] = useState(null);
   const [hurry, setHurry] = useState(false);   // the user finished and wants the result
   const [talk, setTalk] = useState([]);
-  const [talkTo, setTalkTo] = useState(initial.companion);
+  const shared = initial.participants.length > 2;   // two or more companions, who all hear the table talk
+  const [talkTo, setTalkTo] = useState(shared ? EVERYONE : initial.companion);
   const [chatting, setChatting] = useState(false);
+  const [typing, setTyping] = useState(null);
   const audio = useGameAudio();
   const live = useRef(true);
   const latest = useRef(initial);      // the newest match the server has sent
@@ -87,7 +90,9 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
     if (!reactionDue || reaction.version <= shownReaction.current) return undefined;
     const timer = setTimeout(() => {
       shownReaction.current = reaction.version;
-      setTalk(entries => [...entries, { id: `reaction-${match.id}-${reaction.version}`, from: "companion", companion: speaker, text: reaction.text }]);
+      // Nobody at a full table jokes about the game once the user has been given crisis support.
+      if (shared && talk.some(entry => entry.crisis)) return;
+      setTalk(entries => [...entries, { id: `reaction-${match.id}-${reaction.version}`, from: "companion", companion: speaker, text: reaction.text, reaction: true }]);
       if (reaction.language === "english") audio.speak(reaction.text);
     }, scene ? companionPace(speaker).react : 0);
     return () => clearTimeout(timer);
@@ -188,20 +193,30 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   async function say(text, retryOf) {
     if (chatting) return;
     const entry = retryOf ?? { id: crypto.randomUUID(), from: "you", companion: talkTo, text, turnId: crypto.randomUUID() };
-    // Each companion only ever sees its own side of the table talk.
-    const history = talkHistory(talk.filter(item => item.id !== entry.id && item.companion === entry.companion));
+    const earlier = talk.filter(item => item.id !== entry.id);
+    const everyone = entry.companion === EVERYONE;
     setTalk(entries => retryOf
       ? entries.map(item => item.id === entry.id ? { ...item, status: "sending", error: null } : item)
       : [...entries, { ...entry, status: "sending" }]);
     setChatting(true);
+    setTyping(likelyToAnswer(entry.companion, entry.text, cast));
     try {
-      const reply = await sendTableChat(accountId, match.id,
-        { message: entry.text, companion: entry.companion, turn_id: entry.turnId, history });
+      const reply = await sendTableChat(accountId, match.id, { message: entry.text, turn_id: entry.turnId,
+        ...(everyone ? { everyone } : { companion: entry.companion }),
+        history: shared ? sharedHistory(earlier) : talkHistory(earlier) });
       if (!live.current) return;
-      setTalk(entries => [...entries.map(item => item.id === entry.id ? { ...item, status: undefined } : item),
-        ...(reply.ai_notice ? [{ id: crypto.randomUUID(), from: "notice", text: reply.ai_notice }] : []),
-        { id: crypto.randomUUID(), from: "companion", companion: entry.companion, text: reply.reply, crisis: reply.crisis }]);
+      const [first, ...others] = shared ? reply.replies : [{ companion: entry.companion, text: reply.reply, crisis: reply.crisis }];
+      const says = said => ({ id: crypto.randomUUID(), from: "companion", ...said });
+      setTalk(entries => [...entries.map(item => item.id === entry.id
+        ? { ...item, status: undefined, companion: shared ? reply.to : item.companion } : item),
+      ...(reply.ai_notice ? [{ id: crypto.randomUUID(), from: "notice", text: reply.ai_notice }] : []), says(first)]);
       setMatch(current => ({ ...current, chat: { ...current.chat, remaining: reply.remaining } }));
+      for (const said of others) {
+        setTyping(cast.find(companion => companion.key === said.companion).name);
+        await new Promise(resolve => setTimeout(resolve, typingPause(said.text)));
+        if (!live.current) return;
+        setTalk(entries => [...entries, says(said)]);
+      }
     } catch (error) {
       if (!live.current) return;
       setTalk(entries => entries.map(item => item.id === entry.id
@@ -227,7 +242,7 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
   const watching = match.status === "active" && position.ranking.includes(0);
   const aim = distinct.length === 1 ? distinct[0] : choices.includes(aimed) ? aimed : null;
   const hint = aim == null ? "" : ` This one ${moveHint(position, aim)}.`;
-  const confidant = cast.find(companion => companion.key === talkTo) ?? cast[0];
+  const confidant = cast.find(companion => companion.key === talkTo) ?? { name: EVERYONE };
   const level = levelLabel(levels, match.difficulty);
 
   const seats = players.map(player => {
@@ -310,7 +325,7 @@ export default function LudoMatch({ accountId, initial, companions, levels, prof
       </div>
       <div className="table-seats-bottom"><TableSeats colours={["blue", "yellow"]} players={seats} active={activeKey} renderDie={renderDie}/></div>
     </>} conversation={<TableTalk tall name={confidant.name} image={confidant.image} cast={cast} onSpeakTo={setTalkTo} entries={talk}
-      chat={match.chat} sending={chatting} onSend={text => say(text)} onRetry={entry => say(entry.text, entry)}/>}/>
+      chat={match.chat} sending={chatting} typing={typing} onSend={text => say(text)} onRetry={entry => say(entry.text, entry)}/>}/>
     {dialog === "sound" && <GameSoundSettings audio={audio} onClose={() => setDialog(null)}/>}
     {dialog === "restart" && <Dialog title="Start over?" onClose={() => setDialog(null)} className="game-preview-dialog">
       <p>This match will end without a result, and a new one starts with the same table.</p>

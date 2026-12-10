@@ -50,6 +50,7 @@ from app.schemas.games import (ChatAllowance, CompanionRecord, DifficultyRecord,
                                MatchOut, MatchSummary, MoveIn, MoveOut, ParticipantOut, ReactionOut, RecordCounts,
                                RestartIn, StatsOut)
 from app.services import eligibility
+from app.services.group_talk import Group, Line, Member
 
 logger = logging.getLogger(__name__)
 
@@ -557,6 +558,16 @@ async def statistics(db: AsyncSession, user_id: str, game: str) -> StatsOut:
                     by_difficulty=by_difficulty, favourite_companion=by_companion[0].companion if by_companion else None)
 
 
+def table_group(record: MatchRecord, profile: User | None, lines: Iterable[Line] = ()) -> Group:
+    """Who is at the table, from the saved match, and what they've said."""
+    marks = {seat.seat: f"plays {seat.marker}" for seat in record.seats}
+    members = (CHARACTERS[key] for key in record.companions.values())
+    return Group(activity=f"a game of {GAMES[record.match.game].name}", lines=tuple(lines),
+                 members=tuple(Member(character.key, character.name, character.role, marks[seat])
+                               for seat, character in zip(record.companions, members, strict=True)),
+                 user_name=(profile.name if profile else "") or "", user_note=marks[HUMAN])
+
+
 def game_context(record: MatchRecord, character: Character) -> str:
     """A short, read-only description of the match for optional companion chat. Built from
     stored game data only; it never includes anything the user typed."""
@@ -580,9 +591,16 @@ def game_context(record: MatchRecord, character: Character) -> str:
         status = "in progress, " + ("your turn" if turn == mine else f"{who(turn)}'s turn")
     stepwise = is_stepwise(engine)
     level = engine.level_for(match.state, mine) if stepwise else match.difficulty
-    moves = "; ".join(f"{who(move.seat)} " + (engine.describe_event(move.action) if stepwise else
-                                              f"took {engine.describe_move(engine.parse_move(move.action))}")
-                      for move in record.moves[-4:])
+
+    def did(move: GameMove) -> str:
+        if not stepwise:
+            return f"took {engine.describe_move(engine.parse_move(move.action))}"
+        # With several companions, "captured one" doesn't say whose.
+        hit = [who(item["seat"]) for item in move.action.get("captured", ())] if others else []
+        return engine.describe_event(move.action) + (f" (from {' and '.join(hit)})" if hit else "")
+
+    # A round at a full table is at least twice as long as one between two players.
+    moves = "; ".join(f"{who(move.seat)} {did(move)}" for move in record.moves[-8 if others else -4:])
     last = (match.commentary or {}).get("last") or {}
     marks = {seat.seat: seat.marker for seat in record.seats}
     rivals = " and ".join(["the user", *others.values()])

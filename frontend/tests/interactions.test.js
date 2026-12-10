@@ -1973,16 +1973,28 @@ test('a saved Ludo table resumes from the library with everyone’s names', asyn
   assert.ok(screen.getByText(/With Aarav and Maa\./));
 });
 
-test('table talk at a full table goes to one companion, with only that companion’s side of the talk', async () => {
+const tableTalk = () => within(screen.getByRole('region', { name: 'Table talk' }));
+
+// Write to whoever is selected.
+function write(text) {
+  const talk = tableTalk();
+  fireEvent.change(talk.getByRole('textbox', { name: /^Message / }), { target: { value: text } });
+  fireEvent.click(talk.getByRole('button', { name: 'Send' }));
+}
+
+// The table talk on screen, as [who said it, what they said].
+const said = () => [...document.querySelectorAll('.game-table-message')].map(message =>
+  [message.querySelector('strong').textContent, message.querySelector('p').textContent]);
+
+test('table talk at a full table can go to one companion, who hears what everyone has said', async () => {
   systemReduceMotion = true;
   games.state.dice = [2];
   games.state.ludoReactions = [{}, { event: 'ludo_six', speaker: 'maa' }];
   await openLudo(ludoMatch({}, [{ companion: 'aarav' }, { companion: 'maa' }]));
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
-  const talk = within(screen.getByRole('region', { name: 'Table talk' }));
+  const talk = tableTalk();
   const reaction = await talk.findByText('maa: ludo_six');
   assert.ok(within(reaction.closest('.game-table-message')).getByText('Maa'));
-  assert.equal(talk.getByRole('radio', { name: 'Aarav' }).checked, true);
   fireEvent.click(talk.getByRole('radio', { name: 'Maa' }));
   games.state.chatReplies.push('Keep going, beta.');
   fireEvent.change(talk.getByRole('textbox', { name: 'Message Maa' }), { target: { value: 'Nice six!' } });
@@ -1990,13 +2002,138 @@ test('table talk at a full table goes to one companion, with only that companion
   assert.ok(await talk.findByText('Keep going, beta.'));
   assert.ok(talk.getByText('You to Maa'));
   fireEvent.click(talk.getByRole('radio', { name: 'Aarav' }));
-  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Worried yet?' } });
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'What did Maa say?' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
   await talk.findByText('Good luck with your next move!');
   const [toMaa, toAarav] = gameCalls('/chat').map(call => call.body);
-  assert.deepEqual([toMaa.companion, toMaa.message, toMaa.history.map(item => item.text)], ['maa', 'Nice six!', ['maa: ludo_six']]);
-  assert.deepEqual([toAarav.companion, toAarav.history.map(item => item.text)], ['aarav', ['aarav: match_started']]);
+  const opening = [{ role: 'assistant', speaker: 'aarav', reaction: true, text: 'aarav: match_started' },
+    { role: 'assistant', speaker: 'maa', reaction: true, text: 'maa: ludo_six' }];
+  const lines = body => body.history.map(({ id, ...line }) => line);
+  assert.deepEqual([toMaa.companion, toMaa.everyone, toMaa.message], ['maa', undefined, 'Nice six!']);
+  assert.deepEqual(lines(toMaa), opening);
+  assert.deepEqual([toAarav.companion, lines(toAarav)], ['aarav', [...opening,
+    { role: 'user', to: 'maa', text: 'Nice six!' },
+    { role: 'assistant', speaker: 'maa', reaction: false, text: 'Keep going, beta.' }]]);
+  assert.equal(new Set(toAarav.history.map(line => line.id)).size, 4);
   assert.equal(requests.length, 0);
+});
+
+test('at a full table a message goes to everyone unless the user picks someone', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch({}, trio));
+  const talk = tableTalk();
+  assert.deepEqual(talk.getAllByRole('radio').map(radio => [radio.value, radio.checked]), [['everyone', true], ['aarav', false], ['maa', false]]);
+  assert.equal(talk.getByRole('textbox').placeholder, 'Say something to everyone');
+  assert.ok(talk.getByText('Whoever you write to, everyone at the table can read it. Messages you send here aren’t saved.'));
+  write('Ready to lose?');
+  await talk.findByText('Good luck with your next move!');
+  assert.ok(talk.getByText('You to everyone'));
+  const [{ body }] = gameCalls('/chat');
+  assert.deepEqual([body.everyone, body.companion], [true, undefined]);
+});
+
+test('a message shows who it turned out to be for', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch({}, trio));
+  const talk = tableTalk();
+  fireEvent.click(talk.getByRole('radio', { name: 'Aarav' }));
+  games.state.chatReplies.push({ to: 'maa', replies: [{ companion: 'maa', text: 'Yes, beta?' }] });
+  write('Hi Maa');
+  assert.ok(await talk.findByText('Yes, beta?'));
+  assert.ok(talk.getByText('You to Maa'));
+  assert.deepEqual(said().at(-1), ['Maa', 'Yes, beta?']);
+  assert.equal(talk.getByRole('radio', { name: 'Aarav' }).checked, true, 'the choice stays where the user left it');
+});
+
+test('companions answer one after another, each under their own name and portrait', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch({}, trio));
+  const talk = tableTalk();
+  games.state.chatReplies.push({ to: 'everyone', replies: [{ companion: 'maa', text: 'I was here first.' }, { companion: 'aarav', text: 'Says who?' }] });
+  write('Who was here first?');
+  assert.ok(talk.getByText('Someone is typing…'));
+  assert.ok(await talk.findByText('I was here first.'));
+  assert.ok(talk.getByText('Aarav is typing…'));
+  assert.ok(!talk.queryByText('Says who?'), 'the second waits its turn');
+  assert.ok(await talk.findByText('Says who?', {}, { timeout: 4000 }));
+  await waitFor(() => assert.ok(!talk.queryByText(/is typing/)));
+  assert.deepEqual(said().slice(-3), [['You to everyone', 'Who was here first?'], ['Maa', 'I was here first.'], ['Aarav', 'Says who?']]);
+  const [maa, aarav] = [...document.querySelectorAll('.game-table-message img')].slice(-2).map(image => image.src);
+  assert.notEqual(maa, aarav);
+
+  write('Settle it, then');
+  await talk.findByText('Good luck with your next move!');
+  assert.deepEqual(gameCalls('/chat').at(-1).body.history.slice(-3).map(line => [line.speaker ?? line.role, line.text]),
+    [['user', 'Who was here first?'], ['maa', 'I was here first.'], ['aarav', 'Says who?']]);
+});
+
+test('a message that fails leaves no trace in what companions are told, and is retried as itself', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch({}, trio));
+  const talk = tableTalk();
+  games.state.failures.push({ path: '/chat', status: 503 });
+  write('Can you hear me?');
+  assert.ok(await talk.findByRole('button', { name: 'Retry' }));
+  fireEvent.click(talk.getByRole('radio', { name: 'Aarav' }));
+  write('Just you, Aarav');
+  await talk.findByText('Good luck with your next move!');
+  games.state.chatReplies.push('Loud and clear.');
+  fireEvent.click(talk.getByRole('button', { name: 'Retry' }));
+  assert.ok(await talk.findByText('Loud and clear.'));
+  const [failed, other, retried] = gameCalls('/chat').map(call => call.body);
+  assert.ok(other.history.every(line => line.text !== 'Can you hear me?'));
+  assert.deepEqual([retried.turn_id, retried.message, retried.everyone], [failed.turn_id, 'Can you hear me?', true]);
+  assert.ok(retried.history.every(line => line.text !== 'Can you hear me?'));
+});
+
+test('answers still on their way when the user leaves never turn up at another table', async () => {
+  systemReduceMotion = true;
+  const first = ludoMatch({}, trio);
+  const second = ludoMatch({}, trio);
+  const { unmount } = await openLudo(first);
+  let answer;
+  games.state.hold = { path: '/chat', promise: new Promise(resolve => { answer = resolve; }) };
+  games.state.chatReplies.push({ replies: [{ companion: 'aarav', text: 'Old news' }, { companion: 'maa', text: 'Older news' }] });
+  write('Hello?');
+  unmount();
+  games.state.hold = null;
+  await openLudo(second);
+  answer();
+  write('New table');
+  await tableTalk().findByText('Good luck with your next move!');
+  assert.ok(!tableTalk().queryByText('Old news'));
+  const { body, path } = gameCalls('/chat').at(-1);
+  assert.equal(path, `/matches/${second.id}/chat`);
+  assert.ok(body.history.every(line => line.role === 'assistant'), 'nothing the user said at the first table');
+});
+
+test('companions stop joking about the game after a crisis reply', async () => {
+  systemReduceMotion = true;
+  games.state.dice = [6];
+  games.state.ludoReactions = [{ event: 'ludo_six', speaker: 'aarav' }];
+  await openLudo(ludoMatch({}, trio));
+  const talk = tableTalk();
+  games.state.chatReplies.push({ replies: [{ companion: 'aarav', text: 'Please reach out to someone now.', crisis: true }] });
+  write('Something worrying');
+  const support = await talk.findByText('Please reach out to someone now.');
+  assert.ok(support.closest('.ttt-talk-crisis'));
+  fireEvent.click(dieOf('red'));
+  await waitFor(() => assert.equal(movableTokens().length, 4));
+  assert.ok(!talk.queryByText('aarav: ludo_six'));
+});
+
+test('a table for two keeps its simpler table talk', async () => {
+  systemReduceMotion = true;
+  await openLudo(ludoMatch());
+  const talk = tableTalk();
+  assert.equal(talk.queryAllByRole('radio').length, 0);
+  assert.ok(talk.getByText('Messages you send here aren’t saved.'));
+  write('Hello');
+  assert.ok(talk.getByText('Aarav is typing…'));
+  await talk.findByText('Good luck with your next move!');
+  assert.deepEqual(said().at(-2), ['You', 'Hello']);
+  const [{ body }] = gameCalls('/chat');
+  assert.deepEqual([body.companion, body.everyone, body.history], ['aarav', undefined, [{ role: 'assistant', text: 'aarav: match_started' }]]);
 });
 
 // --- Ludo: each player's own die, and companions' turns shown one at a time ---
@@ -2244,7 +2381,7 @@ test('a companion’s line appears with the step it is about, and the table keep
   const { stop } = watch(() => [diceStatus(), Boolean(talk.queryByText('aarav: ludo_six'))]);
   letThemPlay();
   await waitFor(() => assert.equal(diceStatus(), 'Aarav is rolling…'), { timeout: 3000 });
-  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'Come on, Aarav' } });
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message everyone' }), { target: { value: 'Come on, Aarav' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
   await talk.findByText('Good luck with your next move!');
   assert.notEqual(diceStatus(), 'Your turn', 'the reply didn’t wait for the turn, or hold it up');

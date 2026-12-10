@@ -15,7 +15,7 @@ from app.core.errors import AppError
 from app.db.models import UsageEvent, User
 from app.db.memory import retrieve, save_candidates
 from app.db.session import SessionLocal
-from app.graph.context import TurnContext
+from app.graph.context import GroupContext, TurnContext
 from app.graph.nodes.safety import looks_like_crisis
 from app.graph.nodes.voice_decision import wants_voice_note
 from app.personas.registry import Character
@@ -103,9 +103,17 @@ def replay_response(answer: turns.AnsweredTurn, *, voice: bool) -> ChatResponse:
                       transcript=answer.user_text if voice else None, replayed=True)
 
 
-async def run_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
-                   *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
-                   voice_mode: VoiceMode = "auto", game_context: str = "") -> ChatResponse:
+async def run_turn(*args, **options) -> ChatResponse:
+  response, _ = await complete_turn(*args, **options)
+  return response
+
+
+async def complete_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
+                        *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
+                        voice_mode: VoiceMode = "auto", game_context: str = "", group: GroupContext | None = None,
+                        transcript: tuple[dict, ...] = ()) -> tuple[ChatResponse, dict]:
+  """One companion's reply and the graph's final state. A shared conversation passes `group` and its
+  own `transcript` in place of the request's history."""
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
@@ -122,8 +130,9 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     hindi_address=(profile.hindi_address or "neutral") if profile else "neutral",
     memory_consent=consent,
     relevant_memories=tuple(memories),
-    transcript=() if req.remember else bounded_history(req.history),
+    transcript=transcript if group else () if req.remember else bounded_history(req.history),
     game=game_context,
+    group=group,
   )
   graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))
@@ -173,7 +182,7 @@ async def run_turn(request: Request, req: ChatRequest, user_id: str, character: 
     crisis=crisis,
     audio_b64=audio,
     ai_notice=AI_NOTICE if notice_due(thread_id) else None,
-  )
+  ), state
 
 
 async def invoke_graph(graph, messages: list, character: Character, voice_requested: bool,

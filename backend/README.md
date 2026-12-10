@@ -93,6 +93,8 @@ API keys does not remove it. Check your account's available built-in voices.
 | `METRICS_TOKEN` | Enables `GET /internal/metrics` for `Authorization: Bearer <token>`. Empty (default) disables it. Use a long random value. |
 | `COST_GROQ_INPUT_PER_MILLION`, `COST_GROQ_OUTPUT_PER_MILLION`, `COST_GROQ_PER_VOICE_NOTE`, `COST_ELEVENLABS_PER_THOUSAND_CHARACTERS` | USD prices for metric cost estimates only. 0 (default) reports cost as null. |
 | `GAMES_CHAT_ENABLED`, `GAMES_CHAT_PER_MATCH` | Optional table chat during games: `true`, 50 messages per match (0–200; 0 turns it off). Gameplay itself never calls a model. |
+| `GAMES_TALK_MAX_REPLIES`, `GAMES_TALK_FOLLOW_UPS`, `GAMES_TALK_COOLDOWN` | Table chat with two or more companions: at most 3 replies to a message, 1 of them unasked, with 1 message between unasked replies. Each reply is one model call. |
+| `GAMES_TALK_EXTRA_SECONDS`, `GAMES_TALK_CONTEXT_CHARS`, `GAMES_TALK_REPLY_TOKENS` | 10 s for the replies after the first, 4,000 characters of earlier talk, 900 tokens a reply |
 
 See [.env.example](.env.example) for every limit and its default, and
 [request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.

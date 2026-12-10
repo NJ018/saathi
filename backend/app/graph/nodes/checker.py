@@ -10,6 +10,7 @@ from langgraph.runtime import Runtime
 
 from app.config import settings
 from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, reply_language
+from app.graph.group import group_feedback
 
 BOUNDARIES = re.compile(
     r"(?:you (?:only need|don't need anyone (?:but|except)) me|i(?:'m| am) all you need|"
@@ -49,6 +50,8 @@ def review_reply(state, context: TurnContext | None = None):
         return "Remove dependency, possessiveness, invented human identity, diagnoses or medication advice"
     if re.search(r'"(?:emotion|intent|strategy|memory_candidates)"\s*:', draft):
         return "Return only natural conversation in reply, never internal metadata or JSON"
+    if context.group and (feedback := group_feedback(draft, context.group)):
+        return feedback
     humans = [m for m in state.get("messages", []) if m.type == "human"]
     humans += [item for item in context.transcript if item.get("role") == "user"]
     has_private_notes = any(not note.get("shared_from_another_companion") for note in context.relevant_memories)

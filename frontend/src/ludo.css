@@ -169,6 +169,7 @@ button.seat-die:focus-visible { outline: 3px solid var(--seat-deep); outline-off
 .table-talk-cast { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 0; padding: 0; border: 0; }
 .table-talk-cast label { position: relative; cursor: pointer; }
 .table-talk-cast label > span { display: flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 9px 3px 4px; border: 1px solid #ebdfe7; border-radius: 16px; color: #6d5571; font-size: 12px; }
+.table-talk-cast .table-talk-everyone { padding-left: 9px; }
 .table-talk-cast .portrait { width: 23px; height: 23px; border-radius: 50%; }
 .table-talk-cast :checked + span { border-color: #c8a7cf; background: #f1e3f4; color: #653d73; font-weight: 700; }
 .table-talk-cast :focus-visible + span { outline: 2px solid #a875b5; outline-offset: 2px; }

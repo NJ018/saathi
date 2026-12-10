@@ -87,6 +87,13 @@ class Settings(BaseSettings):
   # call a model; only messages the user sends do, and each counts as a chat turn.
   games_chat_enabled: bool = True
   games_chat_per_match: int = Field(default=50, ge=0, le=200)
+  # Table talk with two or more companions. Each companion's reply is one model call and one chat turn.
+  games_talk_max_replies: int = Field(default=3, ge=1, le=3)       # companions answering one message
+  games_talk_follow_ups: int = Field(default=1, ge=0, le=2)        # of those, unasked
+  games_talk_cooldown: int = Field(default=1, ge=0, le=20)         # messages between unasked replies
+  games_talk_extra_seconds: float = Field(default=10, ge=1, le=60)  # for all replies after the first
+  games_talk_context_chars: int = Field(default=4_000, ge=500, le=12_000)
+  games_talk_reply_tokens: int = Field(default=900, ge=512, le=4096)
 
   # Operator metrics at GET /internal/metrics with "Authorization: Bearer <token>".
   # Empty disables the endpoint (404). Use a long random value.

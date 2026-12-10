@@ -5,8 +5,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import settings
-from app.schemas.chat import HISTORY_ITEMS, TURN_ID_PATTERN, HistoryTurn
+from app.schemas.chat import TURN_ID_PATTERN, HistoryTurn
 
+TABLE_LINES = 48
 REQUEST_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
 GAME_KEY_PATTERN = r"^[a-z0-9-]{1,32}$"
 FirstPlayer = Literal["human", "companion", "random"]
@@ -200,13 +201,24 @@ class StatsOut(BaseModel):
     favourite_companion: str | None
 
 
+class TableLine(HistoryTurn):
+    """One earlier line of table talk. The optional fields matter only with two or more companions."""
+
+    id: str = Field(default="", max_length=80)
+    speaker: str | None = Field(default=None, max_length=64)    # which companion said it
+    to: str | None = Field(default=None, max_length=64)         # who the user said it to
+    reaction: bool = False                                      # an automatic remark about the game
+
+
 class GameChatIn(GameRequest):
     message: str
     # Which companion at the table to talk to. Defaults to the first.
     companion: str | None = Field(default=None, min_length=1, max_length=64)
+    # Talk to the whole table instead. Means nothing when there is only one companion.
+    everyone: bool = False
     turn_id: str = Field(default="", pattern=TURN_ID_PATTERN)
-    # Earlier table-chat turns from the user's device. Untrusted context; never stored.
-    history: list[HistoryTurn] = Field(default_factory=list, max_length=HISTORY_ITEMS)
+    # Earlier table talk from the user's device. Untrusted context; never stored.
+    history: list[TableLine] = Field(default_factory=list, max_length=TABLE_LINES)
 
     @field_validator("message")
     @classmethod
@@ -218,8 +230,20 @@ class GameChatIn(GameRequest):
         return value
 
 
+class TableReply(BaseModel):
+    companion: str
+    text: str
+    crisis: bool = False
+
+
 class GameChatOut(BaseModel):
+    # The first reply. `replies` has them all, in the order they were said.
     reply: str
     crisis: bool = False
     ai_notice: str | None = None
     remaining: int
+    replies: list[TableReply]
+    # Who the message turned out to be for: a companion, or "everyone".
+    to: str
+    # True when this repeats the answer to a message sent twice.
+    replayed: bool = False

@@ -6,6 +6,25 @@ from app.config import settings
 
 
 @dataclass(frozen=True)
+class GroupContext:
+    """A conversation with several companions, as the one replying sees it.
+
+    Built by app.services.group_talk from the server's record of who is taking part. `said_since`
+    holds what other companions have already answered to the user's latest message.
+    """
+
+    activity: str
+    people: tuple[dict, ...]            # everyone taking part: {"name", "who", "here_as"}
+    name: str                           # the companion replying
+    others: tuple[tuple[str, ...], ...] = ()    # how each other companion's name may be written
+    away: tuple[str, ...] = ()          # companions the message mentions who aren't taking part
+    earlier: str = ""                   # older lines, shortened
+    meant_for: str = "everyone"         # "you", "everyone" or another companion's name
+    said_since: tuple[dict, ...] = ()
+    heard: tuple[str, ...] = ()         # companions who have said something in front of this one
+
+
+@dataclass(frozen=True)
 class TurnContext:
     """Account data and consented notes for one invocation, outside graph checkpoints."""
 
@@ -21,6 +40,9 @@ class TurnContext:
     # Play Together chat only: a read-only match summary built by the server from
     # stored game data (app.services.games.game_context). Never user text.
     game: str = ""
+    # Shared conversations only. `transcript` then also holds other companions' lines, under the
+    # role "companion", so that they're never taken for this one's own replies.
+    group: GroupContext | None = None
 
 
 def latest_user_text(state):

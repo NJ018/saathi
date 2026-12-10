@@ -28,7 +28,7 @@ export function createGameServer() {
     matches: new Map(),
     calls: [],
     failures: [],     // queued { path?, status, body } or 'network' answers, used once each
-    chatReplies: [],
+    chatReplies: [],  // a line from whoever was asked, or { to, replies: [{ companion, text }] }
     chatEnabled: true,
     chatLimit: 50,
     dice: [],         // Ludo rolls for every seat in turn, then 1s
@@ -315,8 +315,12 @@ export function createGameServer() {
       if (!state.chatEnabled) return json({ detail: 'Chat during games is turned off.', code: 'game_chat_disabled' }, 403);
       if (match.chatTurns >= state.chatLimit) return json({ detail: 'Start a new match to keep chatting.', code: 'game_chat_limit' }, 429);
       match.chatTurns += 1;
-      const reply = state.chatReplies.shift() ?? 'Good luck with your next move!';
-      return json({ reply, crisis: false, ai_notice: null, remaining: Math.max(0, state.chatLimit - match.chatTurns) });
+      const said = state.chatReplies.shift() ?? 'Good luck with your next move!';
+      const asked = body.companion ?? match.companion;
+      const { to, replies } = said.replies ? said : { replies: [{ companion: asked, text: said }] };
+      return json({ reply: replies[0].text, crisis: Boolean(replies[0].crisis), ai_notice: null,
+        remaining: Math.max(0, state.chatLimit - match.chatTurns), to: to ?? (body.everyone ? 'everyone' : asked),
+        replies: replies.map(reply => ({ crisis: false, ...reply })), replayed: false });
     }
     return json({ detail: 'Not found' }, 404);
   }

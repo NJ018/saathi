@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { EVERYONE } from "../../lib/games/tableTalk";
 import { Icon, Portrait } from "../Ui";
 
 // Reactions come from the server's local templates (free). Messages the user sends
 // go to the companion model only when sent, and stay on this page.
-// With several companions, `cast` lists them and `name` is the one being written to.
+// With several companions, `cast` lists them and `name` is the one being written to, or EVERYONE.
+// They all read every message, and `typing` is the name of whoever is about to answer.
 // A `tall` panel fills its column, and a new line doesn't pull it away from an older one being read.
-export default function TableTalk({ tall = false, name, image, cast = [], onSpeakTo, entries, chat, sending, onSend, onRetry }) {
+export default function TableTalk({ tall = false, name, image, cast = [], onSpeakTo, entries, chat, sending, typing = name, onSend, onRetry }) {
   const [draft, setDraft] = useState("");
   const log = useRef(null);
   const atEnd = useRef(true);
@@ -44,16 +46,21 @@ export default function TableTalk({ tall = false, name, image, cast = [], onSpea
         : <div key={entry.id} className={`game-table-message${entry.from === "you" ? " game-table-message-you" : ""}${entry.crisis ? " ttt-talk-crisis" : ""}`}>
           {entry.from === "you" ? <span className="table-message-avatar"><Icon name="user" size={15}/></span> : <Portrait image={speaker(entry).image}/>}
           <div>
-            <strong>{entry.from !== "you" ? speaker(entry).name : table ? `You to ${speaker(entry).name}` : "You"}</strong>
+            <strong>{entry.from !== "you" ? speaker(entry).name : table ? `You to ${entry.companion === EVERYONE ? EVERYONE : speaker(entry).name}` : "You"}</strong>
             <p>{entry.text}</p>
             {entry.status === "failed" && <p className="ttt-talk-failed" role="alert">{entry.error}{" "}
               <button type="button" className="text-button" disabled={sending} onClick={() => onRetry(entry)}>Retry</button></p>}
           </div>
         </div>)}
-      {sending && <p className="ttt-talk-typing" role="status">{name} is typing…</p>}
+      {sending && <p className="ttt-talk-typing" role="status">{typing} is typing…</p>}
     </div>
     {chat?.enabled && table && <fieldset className="table-talk-cast" disabled={sending}>
       <legend className="sr-only">Who to write to</legend>
+      <label>
+        <input className="sr-only" type="radio" name="table-talk-to" value={EVERYONE} checked={name === EVERYONE}
+          onChange={() => onSpeakTo(EVERYONE)}/>
+        <span className="table-talk-everyone"><Icon name="people" size={15}/>Everyone</span>
+      </label>
       {cast.map(companion => <label key={companion.key}>
         <input className="sr-only" type="radio" name="table-talk-to" value={companion.key} checked={companion.name === name}
           onChange={() => onSpeakTo(companion.key)}/>
@@ -68,6 +75,6 @@ export default function TableTalk({ tall = false, name, image, cast = [], onSpea
         <button className="button primary game-primary" type="submit" disabled={sending || !draft.trim() || !remaining}>Send</button>
       </form>
       : <p className="ttt-talk-note">Chat during games is turned off.</p>}
-    {chat?.enabled && <p className="ttt-talk-note">Messages you send here aren’t saved.</p>}
+    {chat?.enabled && <p className="ttt-talk-note">{table && "Whoever you write to, everyone at the table can read it. "}Messages you send here aren’t saved.</p>}
   </section>;
 }

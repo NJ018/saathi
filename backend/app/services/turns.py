@@ -9,7 +9,11 @@
   id derived from the client's `turn_id`. A retry with the same id returns the
   reply already in the checkpoint instead of generating and billing a second one.
   A retry of a turn that failed before answering replaces the unanswered message.
+* Idempotent retries for conversations that aren't saved. `RecentAnswers` keeps an
+  answer in memory for a minute or two, in case the same turn is sent again.
 """
+import time
+from collections import OrderedDict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -80,3 +84,32 @@ def user_messages(text: str, turn_id: str, stored: list[BaseMessage]) -> list[Ba
   # A fresh id appends the retry after any later messages instead of reusing the old position.
   new_id = message_id(turn_id) + (f".{uuid4().hex[:8]}" if earlier else "")
   return [*earlier, HumanMessage(text, id=new_id)]
+
+
+class RecentAnswers:
+  """Answers by (thread, turn), for a short while. Memory only: never written down or logged."""
+
+  def __init__(self, seconds: float = 120, size: int = 500):
+    self.seconds, self.size = seconds, size
+    self._answers: OrderedDict[tuple[str, str], tuple[float, object]] = OrderedDict()
+
+  def find(self, thread_id: str, turn_id: str):
+    self._drop_old()
+    _, answer = self._answers.get((thread_id, turn_id), (0, None))
+    return answer
+
+  def keep(self, thread_id: str, turn_id: str, answer) -> None:
+    if not turn_id:
+      return
+    self._drop_old()
+    self._answers[thread_id, turn_id] = (time.monotonic(), answer)
+    while len(self._answers) > self.size:
+      self._answers.popitem(last=False)
+
+  def clear(self) -> None:
+    self._answers.clear()
+
+  def _drop_old(self) -> None:
+    oldest = time.monotonic() - self.seconds
+    while self._answers and next(iter(self._answers.values()))[0] < oldest:
+      self._answers.popitem(last=False)
