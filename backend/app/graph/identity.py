@@ -24,9 +24,20 @@ SPOKEN_BY_OTHERS = re.compile(
     r"(?:\bki|\bjaise|कि|जैसे)\s+(?:\S+\s+){0,2}?(?:main|mai|मैं)\s|:\s"
     r"|\b(?:kaho|kehna|keh d[oe]\w*|bolo|bolna|bol d[oe]\w*|likho|likhna|likh d[oe]\w*|bata d[oe]\w*|batana)\b.*?\bki\b"
     r"|(?:कहो|कहना|कह दो|बोलो|बोलना|बोल दो|लिखो|लिख दो|बता दो|बताना).*?\sकि\s", re.I)
-SPOKEN_TO_OTHERS = re.compile(r"\b(?:kaho|keh do|keh dena|bolo|bol do|bol dena|poochh?o|puchh?o|kaha|bola|boli|kehte|kehti)\b"
-                              r"|\b(?:tum|aap)\s+(?:log|dono|sab|teeno)\b"
-                              rf"|(?:कहो|कह दो|बोलो|बोल दो|पूछो|कहा|कहते|कहती){END}|(?:तुम|आप)\s+(?:लोग|दोनों|सब|तीनों)", re.I)
+# “Bolo” on its own asks the user to speak. In “unse bolo” and “bolo ki”, what follows is for someone else, but
+# “aaram se bolo” is still the user.
+SAY, SAY_HINDI = r"(?:kaho|bolo|poochh?o|puchh?o)", "(?:कहो|बोलो|पूछो)"
+NOT_THEM = r"(?:aa?raa?m|phir|fir|dil|dhyaa?n|pyaa?r|shuru|shaa?nti|himmat|khushi|mann?|mujh|hum|sukoon|tasalli|jahan|yahan)"
+NOT_THEM_HINDI = "(?:आराम|फिर|दिल|ध्यान|प्यार|शुरू|शांति|हिम्मत|खुशी|ख़ुशी|मन|मुझ|हम|सुकून|तसल्ली|जहाँ|यहाँ)"
+SPOKEN_TO_OTHERS = re.compile(normalize("NFC",
+    r"\b(?:keh do|keh dena|bol do|bol dena|(?<!sahi )(?<!theek )kaha|bola|boli|kehte|kehti)\b|\b(?:tum|aap)\s+(?:log|dono|sab|teeno)\b"
+    rf"|\b(?!{NOT_THEM}\s)\w+\s+(?:se|ko)\s+(?:\w+\s+){{0,2}}?{SAY}\b"
+    rf"|\b(?:(?:un|us|in|is|kis|sab)(?:se|ko)|unhe|unhein|use|usse)\s+(?:\w+\s+){{0,2}}?{SAY}\b"
+    rf"|\b(?:itna|yeh?|yahi|aise|seedha|seedhe|saaf)\s+(?:\w+\s+)?{SAY}\b|\b{SAY}\s*(?:ki\b|:)"
+    rf"|(?:कह दो|बोल दो|(?<!सही )(?<!ठीक )कहा|कहते|कहती){END}|(?:तुम|आप)\s+(?:लोग|दोनों|सब|तीनों)"
+    rf"|{START}(?!{NOT_THEM_HINDI}\s){H}+\s+(?:से|को)\s+(?:{H}+\s+){{0,2}}?{SAY_HINDI}{END}"
+    rf"|{START}(?:(?:उन|उस|इन|इस|किस|सब)(?:से|को)|उन्हें|उसे)\s+(?:{H}+\s+){{0,2}}?{SAY_HINDI}{END}"
+    rf"|{START}(?:इतना|यह|ये|यही|ऐसे|सीधा|सीधे|साफ़|साफ)\s+(?:{H}+\s+)?{SAY_HINDI}{END}|{SAY_HINDI}\s*(?:कि{END}|:)"), re.I)
 
 AM, AM_HINDI = r"(?:hoon|hun|hu|hoo)", r"(?:हूँ|हूं)"
 OPENING = r"(?:^|[,;—–-]|\b(?:sun|dekh|jaan|soch|padh|mil)\s?(?:kar|ke)\b)\s*(?:(?:aur|par|lekin|toh|to|haan|kyunki|phir|achha|accha|arre|are|wah|oh|aww|hmm|aaj|kal|ab|abhi|bas)\s+)*main"

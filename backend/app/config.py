@@ -15,6 +15,7 @@ class Settings(BaseSettings):
   
   chat_model: str = "openai/gpt-oss-120b"
   judge_model: str = "openai/gpt-oss-20b"
+  guard_model: str = "openai/gpt-oss-safeguard-20b"
   stt_model: str = "whisper-large-v3"
   
   tts_model: str= "eleven_multilingual_v2"

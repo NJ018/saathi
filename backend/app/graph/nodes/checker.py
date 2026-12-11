@@ -132,4 +132,7 @@ def check_reply(state, runtime: Runtime[TurnContext]):
 def route_after_check(state):
     if not state.get("check_feedback"):
         return "finalize"
-    return "respond" if state.get("retries", 0) <= settings.max_checker_retries else "fallback"
+    if state.get("retries", 0) <= settings.max_checker_retries:
+        return "respond"
+    # Without a usable answer, nothing has assessed the message.
+    return "guard" if state.get("generation_failed") else "fallback"

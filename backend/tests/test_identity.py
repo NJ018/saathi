@@ -345,6 +345,28 @@ def test_a_reply_is_not_lost_over_words_that_may_not_be_about_the_user():
     assert [line for line in MAYBE_TO_HER if address_feedback(line, "masculine")] == []
 
 
+@pytest.mark.parametrize("draft", [
+    "बोलो, क्या बात है जो तुम शेयर करना चाहते हो?", "Bolo, kya karna chahte ho?", "Haan bolo, kaise ho tum?", "Kaho, kya soch rahe ho?",
+    "Aaram se bolo, kya karna chahte ho?", "Araam se bolo, kya karna chahte ho?", "आराम से बोलो, क्या सोच रहे हो?",
+    "कहो, क्या करना चाहते हो?", "Pucho, kya jaanna chahte ho?", "Mujhe bolo tum kya soch rahe ho.", "Mujh se bolo, kya chahte ho?",
+    "Phir se bolo, tum kya keh rahe ho?", "फिर से बोलो, तुम क्या कह रहे हो?", "मुझसे कहो, क्या सोच रहे हो?",
+    "Sahi kaha, tum kar sakte ho.", "सही कहा, तुम कर सकते हो।",
+])
+def test_asking_the_user_to_speak_is_not_speaking_to_someone_else(draft):
+    assert address_feedback(draft, "feminine") and address_feedback(draft, "neutral")
+
+
+@pytest.mark.parametrize("draft", [
+    "Unse bolo tum kab aa rahe ho.", "Rahul se bolo tum kal kya kar rahe ho?", "Usko seedha bolo, tum galat kar rahe ho.",
+    "Bolo ki tum kal aa rahe ho.", "Bas itna bolo, aap time de sakte hain?", "Mummy ko bolo aap chinta karte ho.",
+    "Apni didi se pyaar se bolo, tum aise kyun karte ho?", "Boss se kaho: aap time de sakte hain?", "Kaho: aap time de sakte hain?",
+    "Seedha bolo, tum time pe nahi aate ho.", "उनसे बोलो तुम कब आ रहे हो।", "रवि से पूछो तुम क्या सोच रहे हो?",
+    "माँ को सीधे बोलो, आप चिंता करते हो।", "साफ़ बोलो, आप देर करते हो।", "बस इतना बोलो, आप समय दे सकते हैं?", "बोलो कि तुम कल आ रहे हो।", "Usne kaha tum kal aa rahe ho.",
+])
+def test_words_for_the_user_to_say_to_someone_else_are_left_alone(draft):
+    assert not address_feedback(draft, "feminine") and not address_feedback(draft, "neutral")
+
+
 def test_agreeing_with_two_genders_at_once_is_a_mistake():
     assert self_feedback("Sabki taali sun ke kitna khush ho gayi!", CHARACTERS["ananya"])
     assert self_feedback("Sabki taali sun ke kitni khush ho gaya!", CHARACTERS["arjun"])

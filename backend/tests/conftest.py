@@ -74,13 +74,17 @@ def fresh_turn_state():
 
 @pytest.fixture
 def fake_models(monkeypatch):
-    from app.graph.nodes import respond
+    from langchain_core.messages import AIMessage
+    from app.graph.nodes import respond, safety
     model = Mock()
     model.bind.return_value = model
     model.invoke.return_value = turn_message()
     monkeypatch.setattr(respond, "chat_model", lambda: model)
+    guard = Mock()
+    guard.invoke.return_value = AIMessage("OK")
+    monkeypatch.setattr(safety, "guard_model", lambda: guard)
     monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 1.0)
-    return {"chat": model}
+    return {"chat": model, "guard": guard}
 
 
 @pytest.fixture
