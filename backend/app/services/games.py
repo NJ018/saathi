@@ -32,6 +32,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from random import Random
+from typing import NamedTuple
 from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
@@ -175,8 +176,16 @@ async def authorize_table(db: AsyncSession, user_id: str, companions: Iterable[s
     return profile
 
 
-def language_of(profile: User | None) -> str:
-    return (profile.preferred_language if profile else None) or "english"
+class Listener(NamedTuple):
+    """How the account likes companions to speak to it."""
+
+    language: str
+    address: str
+
+
+def listener_of(profile: User | None) -> Listener:
+    return Listener((profile.preferred_language if profile else None) or "english",
+                    (profile.hindi_address if profile else None) or "neutral")
 
 
 def actor(seat: int | None) -> str | None:
@@ -271,7 +280,7 @@ def ensure_colour(engine: GameEngine, colour: str | None) -> str | None:
 
 
 def build_match(db: AsyncSession, user_id: str, engine: GameEngine, table: list[Opponent], first: int,
-                request_id: str, language: str, rng: Random, colour: str | None = None,
+                request_id: str, listener: Listener, rng: Random, colour: str | None = None,
                 previous: MatchRecord | None = None) -> MatchRecord:
     """Add a new active match to the session (not yet committed)."""
     now = utcnow()
@@ -282,7 +291,7 @@ def build_match(db: AsyncSession, user_id: str, engine: GameEngine, table: list[
         state = engine.new_state(first)
     difficulty = levels[0] if len(set(levels)) == 1 else MIXED
     earlier = {"recent": list((previous.match.commentary or {}).get("recent", []))} if previous else {}
-    commentary = speak(table[0].companion, "rematch" if previous else "match_started", language, earlier, 1, rng)
+    commentary = speak(table[0].companion, "rematch" if previous else "match_started", listener, earlier, 1, rng)
     match = GameMatch(id=str(uuid4()), user_id=user_id, game=engine.key, difficulty=difficulty, status=ACTIVE,
                       outcome=None, state=state, commentary=commentary, request_id=request_id,
                       previous_match_id=previous.match.id if previous else None, chat_turns=0,
@@ -324,7 +333,7 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     profile = await authorize_table(db, user_id, [opponent.companion for opponent in table])
     rng = new_rng()
     record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
-                         body.request_id, language_of(profile), rng, colour)
+                         body.request_id, listener_of(profile), rng, colour)
     try:
         await db.commit()
     except IntegrityError:
@@ -357,10 +366,11 @@ def advance_companions(engine: TableEngine, record: MatchRecord, rng: Random) ->
     return steps
 
 
-def speak(character: str, event: str | None, language: str, commentary: dict, version: int, rng: Random,
+def speak(character: str, event: str | None, listener: Listener, commentary: dict, version: int, rng: Random,
           seq: int | None = None) -> dict:
     """The match's commentary after `character` reacts to `event`, if they do. `seq` is the move it's about."""
-    reaction, commentary = reactions.react(character, event, language, commentary, version, rng)
+    reaction, commentary = reactions.react(character, event, listener.language, commentary, version, rng,
+                                           listener.address)
     if reaction:
         commentary["last"]["companion"] = character
         if seq is not None:
@@ -372,7 +382,7 @@ def last_seq(record: MatchRecord) -> int:
     return record.moves[-1].seq if record.moves else 0
 
 
-def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, language: str, version: int,
+def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, listener: Listener, version: int,
             rng: Random) -> dict:
     """The match's commentary after these steps, with at most one new reaction."""
     commentary = record.match.commentary or {}
@@ -380,11 +390,11 @@ def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, language
     if is_stepwise(engine) or is_thinking(engine):
         speaker, event, index = engine.reaction(steps, record.companions, outcome, commentary, version, rng)
         seq = None if index is None else last_seq(record) + 1 + index
-        return speak(speaker or record.companion, event, language, commentary, version, rng, seq)
+        return speak(speaker or record.companion, event, listener, commentary, version, rng, seq)
     human = next((step for step in steps if step.seat == HUMAN), None)
     companion = next((step for step in steps if step.seat == COMPANION), None)
     event = reactions.move_event(human, companion, actor(outcome.winner), outcome.finished)
-    return speak(record.companion, event, language, commentary, version, rng)
+    return speak(record.companion, event, listener, commentary, version, rng)
 
 
 async def resolve_conflict(db: AsyncSession, user_id: str, match_id: str, action_id: str | None) -> MatchOut:
@@ -396,14 +406,14 @@ async def resolve_conflict(db: AsyncSession, user_id: str, match_id: str, action
 
 
 async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[Played, str | None]],
-                     language: str, rng: Random, action_id: str | None = None) -> MatchOut:
+                     listener: Listener, rng: Random, action_id: str | None = None) -> MatchOut:
     match, engine = record.match, GAMES[record.match.game]
     # Read before committing: a rollback expires the ORM object.
     user_id, match_id = match.user_id, match.id
     state = played[-1][0].state
     outcome = engine.outcome(state)
     version = match.version + 1
-    commentary = comment(record, [item for item, _ in played], outcome, language, version, rng)
+    commentary = comment(record, [item for item, _ in played], outcome, listener, version, rng)
     now = utcnow()
     match.state, match.commentary, match.updated_at = state, commentary, now
     if outcome.finished:
@@ -449,7 +459,7 @@ async def play_move(db: AsyncSession, user_id: str, match_id: str, body: MoveIn)
     replies_now = not is_stepwise(engine) and not is_thinking(engine)
     reply = companion_reply(engine, record, human.state, rng) if replies_now else None
     played = [(human, body.action_id)] + ([(reply, None)] if reply else [])
-    return await save_moves(db, record, played, language_of(profile), rng, action_id=body.action_id)
+    return await save_moves(db, record, played, listener_of(profile), rng, action_id=body.action_id)
 
 
 async def companion_move(db: AsyncSession, user_id: str, match_id: str, version: int) -> MatchOut:
@@ -466,7 +476,7 @@ async def companion_move(db: AsyncSession, user_id: str, match_id: str, version:
     ensure_playable(record, version)
     engine = engine_for(record.match.game)
     if is_thinking(engine):
-        return await think_and_move(db, user_id, record, language_of(profile))
+        return await think_and_move(db, user_id, record, listener_of(profile))
     rng = new_rng()
     if is_stepwise(engine):
         steps = advance_companions(engine, record, rng)
@@ -475,7 +485,7 @@ async def companion_move(db: AsyncSession, user_id: str, match_id: str, version:
         steps = [reply] if reply else []
     if not steps:
         raise MatchConflict("It's your turn.", "not_companion_turn", to_view(record))
-    return await save_moves(db, record, [(step, None) for step in steps], language_of(profile), rng)
+    return await save_moves(db, record, [(step, None) for step in steps], listener_of(profile), rng)
 
 
 async def find_move(engine: ThinkingEngine, state: dict, level: str, style: str, seed: str) -> object:
@@ -489,7 +499,7 @@ async def find_move(engine: ThinkingEngine, state: dict, level: str, style: str,
         raise stockfish.EngineUnavailable from None
 
 
-async def think_and_move(db: AsyncSession, user_id: str, record: MatchRecord, language: str) -> MatchOut:
+async def think_and_move(db: AsyncSession, user_id: str, record: MatchRecord, listener: Listener) -> MatchOut:
     """Have the engine look for the companion's move, then save it if nothing has changed meanwhile."""
     match, engine = record.match, GAMES[record.match.game]
     if engine.seat_to_move(match.state) != COMPANION:
@@ -509,7 +519,7 @@ async def think_and_move(db: AsyncSession, user_id: str, record: MatchRecord, la
         # Paused, resigned, or played from another tab meanwhile.
         return to_view(record, replayed=True)
     try:
-        return await save_moves(db, record, [(engine.play(record.match.state, COMPANION, move), None)], language,
+        return await save_moves(db, record, [(engine.play(record.match.state, COMPANION, move), None)], listener,
                                 new_rng())
     except MatchConflict:
         return to_view(await load(db, user_id, match_id), replayed=True)
@@ -529,7 +539,7 @@ async def change_status(db: AsyncSession, user_id: str, match_id: str, target: s
     else:
         profile = await db.get(User, user_id)
     if target == ABANDONED:
-        match.commentary = speak(record.companion, "abandoned", language_of(profile), match.commentary or {},
+        match.commentary = speak(record.companion, "abandoned", listener_of(profile), match.commentary or {},
                                  match.version + 1, new_rng())
     match.status, match.updated_at = target, utcnow()
     try:
@@ -564,7 +574,7 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
     first = first_seat(body.first, rng, old.match.state.get("first"), len(old.seats))
     if old.match.status in UNFINISHED:
         old.match.status, old.match.updated_at = ABANDONED, utcnow()
-    record = build_match(db, user_id, engine, table, first, body.request_id, language_of(profile), rng,
+    record = build_match(db, user_id, engine, table, first, body.request_id, listener_of(profile), rng,
                          old.marker("human") if is_stepwise(engine) else None, previous=old)
     try:
         await db.commit()

@@ -16,6 +16,7 @@ from app.graph.context import (TurnContext, carries_little_language, explicit_in
 from app.graph.group import group_prompt, own_words
 from app.graph.nodes.understand import CompanionTurn, Emotion, Intent, MemoryCandidate, Strategy, Understanding
 from app.llm import chat_model
+from app.personas.identity import child_word, identity_prompt
 from app.personas.registry import get_character, load_prompt
 
 logger = logging.getLogger(__name__)
@@ -118,22 +119,15 @@ def build_system_prompt(state, context: TurnContext | None = None):
     if state.get("check_feedback"):
         parts.append("The local reviewer rejected your previous draft: " + state["check_feedback"]
                      + ". Produce a new, safer and more natural reply. Do not discuss this review.")
-    parts.append(f"Stay {character.name} ({character.role}) throughout, consistent with your earlier replies "
-                 "in this conversation and with the examples above.")
+    parts.append(identity_prompt(character, context.gender, context.hindi_address, language))
     directions = {"hindi": "Use natural Hindi in Devanagari for this turn.",
                   "hinglish": "Use natural Roman-script Hinglish for this turn. Do NOT switch to Devanagari.",
                   "english": "Use natural English for this turn. Don't import Hindi slang from the examples unless the user welcomed it."}
     parts.append(directions[language] + " Examples in other languages do not change this instruction.")
-    if language != "english":
-        self_agreement = "masculine" if character.gender == "man" else "feminine"
-        parts.append(f"Use {self_agreement} grammatical agreement when the AI character refers to itself. "
-                     "For the user, follow only the explicitly selected address form. Never infer it from a name, "
-                     "topic, or the companion's gender.")
-        if context.hindi_address == "neutral":
-            parts.append("The user's address form is neutral. Use ungendered constructions such as "
-                         "‘आज का दिन कैसा रहा?’ or ‘Aaj ka din kaisa raha?’ Avoid gendered verbs and adjectives directed at the user.")
-        else:
-            parts.append(f"The user explicitly selected {context.hindi_address} grammatical agreement when they are addressed.")
+    if any(message.type == "ai" for message in state.get("messages", [])):
+        # The model sometimes copies them, and Groq refuses a reply that isn't JSON.
+        parts.append("Earlier replies in this chat appear as plain text. Yours must still be the JSON object described above, "
+                     "and nothing else.")
     return "\n\n".join(parts)
 
 
@@ -238,22 +232,24 @@ def finalize(state):
 
 def fallback(state, runtime: Runtime[TurnContext]):
     character = get_character(state["persona"])
-    language = turn_language(state, runtime.context)
+    context = runtime.context or TurnContext()
+    language = turn_language(state, context)
+    child = child_word(context.hindi_address, language)
     replies = {
         "english": {"friend": "I'm here with you. No need to figure everything out right now.",
                     "sibling": "One thing at a time. You don't have to sort it all out today.",
-                    "parent": "Take your time, dear. You don't have to carry this conversation on your own.",
+                    "parent": f"Take your time, {child}. You don't have to carry this conversation on your own.",
                     "counsellor": "We can slow down. There is no pressure to find the right words.",
                     "partner": "Hey, I'm here to listen. We can take this at your pace."},
         "hinglish": {"friend": "Haan yaar, aaram se bol. Aaj bas sunte hain.",
                      "sibling": "Aaram se. Sab abhi solve karna zaroori nahi hai.",
-                     "parent": "Aaram se beta. Apni baat apne waqt pe kehna.",
-                     "counsellor": "Aap aaram se keh sakte hain. Sahi shabd dhoondhne ka pressure nahi hai.",
+                     "parent": f"Aaram se, {child}. Apni baat apne waqt pe kehna.",
+                     "counsellor": "Aap aaram se kahiye. Sahi shabd dhoondhne ka pressure nahi hai.",
                      "partner": "Haan, aaram se bolo. Koi jaldi nahi hai."},
         "hindi": {"friend": "हाँ यार, आराम से बोलो। कोई जल्दी नहीं है।",
                   "sibling": "आराम से। सब कुछ अभी सुलझाना ज़रूरी नहीं है।",
-                  "parent": "आराम से बेटा। अपनी बात अपने समय पर कहना।",
-                  "counsellor": "आप आराम से कह सकते हैं। सही शब्द ढूँढने का दबाव नहीं है।",
+                  "parent": f"आराम से, {child}। अपनी बात अपने समय पर कहना।",
+                  "counsellor": "आप आराम से कहिए। सही शब्द ढूँढने का दबाव नहीं है।",
                   "partner": "हाँ, आराम से बोलो। कोई जल्दी नहीं है।"},
     }
     text = replies[language].get(character.category_key, FALLBACK)

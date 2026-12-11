@@ -86,17 +86,13 @@ class Group:
 
 # --- Who is being spoken to -----------------------------------------------------------
 
-# What people call each companion, besides the name it goes by here.
+# What people call each companion, besides its names in the registry.
 NICKNAMES = {
-    "aarav": ("आरव",),
-    "meera": ("mira", "मीरा"),
-    "arjun": ("bhaiya", "अर्जुन भैया", "अर्जुन", "भैया"),
-    "ananya": ("didi", "अनन्या दीदी", "अनन्या", "दीदी"),
-    "papa": ("dad", "पापा"),
-    "maa": ("mom", "mum", "mummy", "माँ", "मां"),
-    "kabir": ("कबीर",),
-    "aditya": ("आदित्य",),
-    "kiara": ("कियारा",),
+    "meera": ("mira",),
+    "arjun": ("bhaiya", "भैया"),
+    "ananya": ("didi", "दीदी"),
+    "papa": ("dad",),
+    "maa": ("mom", "mum", "mummy", "मां"),
 }
 # Devanagari vowel signs aren't word characters to `re`, so they are listed.
 WORD = re.compile(r"[\wऀ-ॿ]+(?:['’]\w+)?")
@@ -202,7 +198,8 @@ def addressed(text: str, members: tuple[Member, ...]) -> Address:
     "Hi Kiara" speaks to Kiara. "Aarav, do you think Kiara will win?" speaks to Aarav, about Kiara.
     """
     called = {tuple(name.casefold().split()): member.key for member in members
-              for name in (member.name, member.name.split()[0], *NICKNAMES.get(member.key, ()))}
+              for name in (*_written(member), CHARACTERS[member.key].hindi_name.split()[0],
+                           *NICKNAMES.get(member.key, ()))}
     to, named = [], []
     for part in SENTENCE.findall(text):
         sentence = _split(part)
@@ -362,8 +359,7 @@ def _digest(group: Group, older: tuple[Line, ...]) -> str:
 
 def _written(member: Member) -> tuple[str, ...]:
     """The ways a companion's own name is written, without family words such as "mom" or "didi"."""
-    hindi = [name for name in NICKNAMES.get(member.key, ()) if not name.isascii()][:1]
-    return tuple(dict.fromkeys((member.name, member.name.split()[0], *hindi)))
+    return tuple(dict.fromkeys((member.name, member.name.split()[0], CHARACTERS[member.key].hindi_name)))
 
 
 def brief(group: Group, key: str, text: str, asked: Plan, replies: list[Reply],
@@ -393,6 +389,7 @@ def brief(group: Group, key: str, text: str, asked: Plan, replies: list[Reply],
         said_since=tuple({"speaker": group.label(reply.speaker), "text": reply.text} for reply in replies),
         heard=tuple(sorted({group.label(line.speaker) for line in group.lines if line.speaker not in (USER, key)}
                            | {group.label(reply.speaker) for reply in replies})),
+        pronouns=tuple((member.name, CHARACTERS[member.key].pronouns) for member in group.members if member.key != key),
     )
     return context, tuple(shown(line) for line in recent)
 

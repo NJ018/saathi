@@ -26,6 +26,10 @@ def group_prompt(context: TurnContext) -> str:
         "don't hint at private chats, which you can't see from here. If the user seems upset, leave the banter and the "
         "game alone and attend to them.",
     ]
+    if group.pronouns:
+        listed = ", ".join(f"{name} {pronouns}" for name, pronouns in group.pronouns)
+        parts.append(f"The other companions' pronouns: {listed}. Match them in Hindi and Hinglish too, so a he/him companion "
+                     "“jeet gaya” and a she/her one “jeet gayi”. Their verb forms are theirs: don't pick them up for yourself.")
     if group.earlier:
         parts.append("Earlier, cut short: " + as_json(group.earlier))
     if context.transcript:

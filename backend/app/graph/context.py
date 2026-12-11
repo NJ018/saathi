@@ -22,6 +22,7 @@ class GroupContext:
     meant_for: str = "everyone"         # "you", "everyone" or another companion's name
     said_since: tuple[dict, ...] = ()
     heard: tuple[str, ...] = ()         # companions who have said something in front of this one
+    pronouns: tuple[tuple[str, str], ...] = ()  # (name, pronouns) of each other companion
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class TurnContext:
     preferred_name: str = ""
     age_group: str | None = None
     preferred_language: str | None = None
+    gender: str | None = None           # only if the user gave it
     hindi_address: str = "neutral"
     memory_consent: bool = False
     relevant_memories: tuple[dict, ...] = ()

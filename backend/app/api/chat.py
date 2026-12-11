@@ -127,6 +127,7 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
     preferred_name=profile.name if profile else "",
     age_group=("child" if age < 13 else "teen" if age < 18 else "adult") if age is not None else None,
     preferred_language=profile.preferred_language if profile else None,
+    gender=profile.gender if profile else None,
     hindi_address=(profile.hindi_address or "neutral") if profile else "neutral",
     memory_consent=consent,
     relevant_memories=tuple(memories),

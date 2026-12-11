@@ -4,7 +4,8 @@ Events come from facts the rules engine proved (see app.games.tictactoe), so a
 companion only mentions a win, block or threat that really happened. Each
 character has its own lines in English, Hinglish and Hindi. Lines never use
 gendered verb forms for the user (the account's gender is not assumed), and a
-companion's own verbs follow that character.
+companion's own verbs follow that character. Papa's and Maa's `{child}` becomes "beta",
+"beti" or a word for either, from the form of address the user chose.
 
 Only meaningful moments get a line, at most one per request. Minor moments
 (first moves, a set-up threat, the user's block) are skipped when the companion
@@ -14,6 +15,7 @@ from dataclasses import dataclass
 from random import Random
 
 from app.games.base import Played
+from app.personas.identity import child_word
 
 LANGUAGES = ("english", "hinglish", "hindi")
 EVENTS = (
@@ -210,8 +212,8 @@ LINES: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
                                   "एक साथ दो लाइन। सब्र का फल मिला।"),
         "companion_block": lines(
             ("Not so quickly. I was watching that one.", "Patience. I saw that line coming."),
-            ("Itni jaldi nahi, beta. Maine dekh liya tha.", "Sabr. Ye line mujhe pehle se dikh rahi thi."),
-            ("इतनी जल्दी नहीं, बेटा। मैंने देख लिया था।", "सब्र। ये लाइन मुझे पहले से दिख रही थी।")),
+            ("Itni jaldi nahi, {child}. Maine dekh liya tha.", "Sabr. Ye line mujhe pehle se dikh rahi thi."),
+            ("इतनी जल्दी नहीं, {child}। मैंने देख लिया था।", "सब्र। ये लाइन मुझे पहले से दिख रही थी।")),
         "human_block": lines("Well spotted. That's the way to play.", "Sahi pakda. Aise hi khelte hain.",
                              "सही पकड़ा। ऐसे ही खेलते हैं।"),
         "companion_threat": lines(
@@ -220,8 +222,8 @@ LINES: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
             ("चाल चलने से पहले ज़रा ध्यान से देखो।", "हम्म। इस बार सोच-समझकर।")),
         "companion_won": lines(
             ("Experience counts for something! Good game.", "That one's mine. You played thoughtfully, though."),
-            ("Beta, experience bhi koi cheez hoti hai! Achha game tha.", "Ye wala mera. Par tumne samajhdaari se khela."),
-            ("बेटा, तजुर्बा भी कोई चीज़ होती है! अच्छा खेल था।", "ये वाला मेरा। पर तुमने समझदारी से खेला।")),
+            ("Experience bhi koi cheez hoti hai, {child}! Achha game tha.", "Ye wala mera. Par tumne samajhdaari se khela."),
+            ("तजुर्बा भी कोई चीज़ होती है, {child}! अच्छा खेल था।", "ये वाला मेरा। पर तुमने समझदारी से खेला।")),
         "human_won": lines(
             ("Well done! You earned that win.", "You beat me fair and square. I'm proud of you."),
             ("Shabaash! Ye jeet tumne kamaayi hai.", "Seedhi jeet. Mujhe tum par garv hai."),
@@ -264,8 +266,8 @@ LINES: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
             ("जीत तुम्हारी! मुझे बहुत ख़ुशी हुई।", "वाह, तुमने तो मुझे अच्छे से हरा दिया। शाबाश!")),
         "draw": lines(
             ("A draw! We're both too good.", "Nobody lost. That's my favourite kind of game."),
-            ("Draw! Hum dono hi bahut achhe hain.", "Koi nahi haara. Mujhe aise hi game pasand hain."),
-            ("बराबरी! हम दोनों ही बहुत अच्छे हैं।", "कोई नहीं हारा। मुझे ऐसे ही खेल पसंद हैं।")),
+            ("Draw! Hum dono ne kya khoob khela.", "Koi nahi haara. Mujhe aise hi game pasand hain."),
+            ("बराबरी! हम दोनों ने क्या ख़ूब खेला।", "कोई नहीं हारा। मुझे ऐसे ही खेल पसंद हैं।")),
         "abandoned": lines("That's alright. Go rest, we'll play later.", "Koi baat nahi. Aaram karo, baad mein khelenge.",
                            "कोई बात नहीं। आराम करो, बाद में खेलेंगे।"),
     },
@@ -306,14 +308,14 @@ LINES: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
             ("Achha khela. Hum dono ne galti ki gunjaaish kam hi chhodi.", "Draw. Kaafi santulit game tha."),
             ("अच्छा खेला। हम दोनों ने ग़लती की गुंजाइश कम ही छोड़ी।", "बराबरी। काफ़ी संतुलित खेल था।")),
         "abandoned": lines("That's okay. We can return to it whenever you'd like.",
-                           "Koi baat nahi. Jab chahein, wapas aa sakte hain.", "कोई बात नहीं। जब चाहें, वापस आ सकते हैं।"),
+                           "Koi baat nahi. Jab mann ho, wapas aaiye.", "कोई बात नहीं। जब मन हो, वापस आइए।"),
     },
     "aditya": {
         "match_started": lines(
             ("Game time with you? I'm in. Prepare to lose, though 😉", "Let's play. Winner gets bragging rights all day."),
             ("Tumhare saath game? Main ready hoon. Haarne ke liye tayyar raho 😉",
-             "Chalo khelte hain. Jeetne wale ko poore din shekhi maarne ka haq."),
-            ("तुम्हारे साथ खेल? मैं तैयार हूँ। हारने के लिए तैयार रहना 😉", "चलो खेलते हैं। जीतने वाले को पूरे दिन शेखी बघारने का हक़।")),
+             "Chalo khelte hain. Jo jeete, use poore din shekhi maarne ka haq."),
+            ("तुम्हारे साथ खेल? मैं तैयार हूँ। हारने के लिए तैयार रहना 😉", "चलो खेलते हैं। जो जीते, उसे पूरे दिन शेखी बघारने का हक़।")),
         "rematch": lines("Rematch! This time it's personal.", "Rematch! Is baar baat izzat ki hai.",
                          "दोबारा! इस बार बात इज़्ज़त की है।"),
         "human_first_move": lines("Ooh, confident start. I like it.", "Ooh, confident shuruaat. Pasand aayi.",
@@ -422,8 +424,9 @@ def move_event(human: Played | None, companion: Played | None, winner: str | Non
     return None
 
 
-def choose_line(character: str, event: str, language: str | None, recent: list[str], rng: Random) -> Reaction | None:
-    """Pick a line for the event in the user's language, avoiding recently used lines."""
+def choose_line(character: str, event: str, language: str | None, recent: list[str], rng: Random,
+                address: str = "neutral") -> Reaction | None:
+    """Pick a line for the event in the user's language and form of address, avoiding recently used lines."""
     language = language if language in LANGUAGES else "english"
     bank = LINES.get(character, {}).get(event) or GAME_LINES.get(character, {}).get(event) or {}
     options = bank.get(language)
@@ -436,11 +439,11 @@ def choose_line(character: str, event: str, language: str | None, recent: list[s
     else:
         # Every line was used recently: take the one used longest ago.
         index = min(range(len(ids)), key=lambda item: recent.index(ids[item]))
-    return Reaction(event, language, ids[index], options[index])
+    return Reaction(event, language, ids[index], options[index].replace("{child}", child_word(address, language)))
 
 
 def react(character: str, event: str | None, language: str | None, commentary: dict, version: int,
-          rng: Random) -> tuple[Reaction | None, dict]:
+          rng: Random, address: str = "neutral") -> tuple[Reaction | None, dict]:
     """Choose a reaction for `event` at match `version` and return the updated commentary record.
 
     `commentary` holds {"recent": [line ids], "last": {...} | None}. A minor event is
@@ -450,7 +453,7 @@ def react(character: str, event: str | None, language: str | None, commentary: d
     last = commentary.get("last")
     if event is None or (event not in MAJOR and last and last.get("version") == version - 1):
         return None, {"recent": recent, "last": last}
-    reaction = choose_line(character, event, language, recent, rng)
+    reaction = choose_line(character, event, language, recent, rng, address)
     if reaction is None:
         return None, {"recent": recent, "last": last}
     recent = [line for line in recent if line != reaction.line_id] + [reaction.line_id]

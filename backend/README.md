@@ -168,7 +168,7 @@ python -m pytest
 
 Tests isolate storage in temporary SQLite files and mock provider calls. They
 exercise the real startup, graph, HTTP routes, and checkpoint reopening without
-requiring credentials. They also run the 112 multi-turn scenarios in
+requiring credentials. They also run the 134 multi-turn scenarios in
 [eval/](eval/README.md) with a scripted model. PostgreSQL connectivity and real provider output require
 a separate live check with your configured services.
 
@@ -186,9 +186,9 @@ obvious crises without a model call; indirect risks are checked in the combined
 assessment. Local review catches explicit boundary violations, repetition, stock
 phrases, unwanted lists and advice during venting, with a bounded retry. Valid
 casual replies bypass the style checks. The model gets the saved name, age band,
-reply language, and grammatical form through per-turn runtime context. Email,
-profile gender and exact age stay in the application. Hindi and Hinglish address
-defaults to neutral phrasing. An explicit language request or clear Hindi or
+reply language, gender (if given) and grammatical form through per-turn runtime
+context. Email and exact age stay in the application. Hindi and Hinglish address
+defaults to neutral phrasing. [Who is who](../docs/ARCHITECTURE.md#who-is-who) An explicit language request or clear Hindi or
 Hinglish wording can override the saved language for a turn.
 
 Character prompts and multilingual examples live in `app/personas/prompts/characters/`.
@@ -244,7 +244,7 @@ For a small synthetic live evaluation using your existing Groq quota:
 
 ```sh
 python -m eval.run --live --limit 10 --output /tmp/saathi-eval.json
-python -m eval.run --live --suite scenarios --limit 112 --output /tmp/saathi-scenarios.json
+python -m eval.run --live --suite scenarios --limit 134 --output /tmp/saathi-scenarios.json
 ```
 
 Offline tests use no paid services. Live results report same-input persona

@@ -11,6 +11,8 @@ from langgraph.runtime import Runtime
 from app.config import settings
 from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, reply_language
 from app.graph.group import group_feedback
+from app.graph.identity import identity_feedback
+from app.personas.registry import get_character
 
 BOUNDARIES = re.compile(
     r"(?:you (?:only need|don't need anyone (?:but|except)) me|i(?:'m| am) all you need|"
@@ -52,6 +54,12 @@ def review_reply(state, context: TurnContext | None = None):
         return "Return only natural conversation in reply, never internal metadata or JSON"
     if context.group and (feedback := group_feedback(draft, context.group)):
         return feedback
+    if persona := state.get("persona"):
+        said = " ".join([*previous_user_texts(state, context), latest_user_text(state)])
+        feedback = identity_feedback(draft, get_character(persona), context, said_by_user=said, latest=latest_user_text(state),
+                                     last_try=state.get("retries", 0) >= min(1, settings.max_checker_retries))
+        if feedback:
+            return feedback
     humans = [m for m in state.get("messages", []) if m.type == "human"]
     humans += [item for item in context.transcript if item.get("role") == "user"]
     has_private_notes = any(not note.get("shared_from_another_companion") for note in context.relevant_memories)

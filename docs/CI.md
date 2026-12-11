@@ -11,11 +11,11 @@
 | **Chess Engine** | Installs Stockfish with [install_stockfish.sh](../backend/scripts/install_stockfish.sh), then `python -m pytest -q tests/smoke_chess.py` in `backend/` | The same Python | 10 minutes |
 
 - **When.** Pull requests into `main`, pushes to `main`, and **Run workflow** on the Actions tab.
-- **Jobs are independent.** Each reports its own result, and any failing step fails its job. Chess Engine was added on 11 December 2026 and hasn't run on GitHub yet. It downloads Stockfish from GitHub and checks its SHA-256, so don't make it a required check: a failed download isn't a fault in the code. Backend Tests covers Chess without Stockfish.
+- **Jobs are independent.** Each reports its own result, and any failing step fails its job. Chess Engine [first passed](https://github.com/NJ018/saathi/actions/runs/48651812892) on 11 December 2026. It downloads Stockfish from GitHub and checks its SHA-256, so don't make it a required check: a failed download isn't a fault in the code. Backend Tests covers Chess without Stockfish.
 - **Superseded runs.** A new push to a pull request cancels the run it replaces. A run on `main` is left to finish, though only the newest one waits behind it.
 - **Caches.** npm's is keyed on `package-lock.json`, pip's on `requirements*.txt`. They are separate, and a pull request can't write to the one `main` uses.
 - **Versions.** All jobs use `ubuntu-24.04`. Node 24 is the LTS used in development; `jsdom` needs 22.22, 24.15, 26 or newer. The backend needs Python 3.13.
-- **Not covered.** [saathi/](../saathi/) is an unused starter. The live evaluation (`python -m eval.run --live`) uses paid quota and is never run here; its 112 offline scenarios are part of the backend tests.
+- **Not covered.** [saathi/](../saathi/) is an unused starter. The live evaluation (`python -m eval.run --live`) uses paid quota and is never run here; its 134 offline scenarios are part of the backend tests.
 
 ## Security and isolation
 
@@ -66,7 +66,7 @@ The job names are the required checks. Renaming a job, or adding a `paths` filte
 
 ## Cost
 
-Nothing at present: standard runners are free for public repositories. If the repository becomes private, runs draw on the account's included Actions allowance, at about three minutes each: the first run's jobs took 54 seconds and 1 minute 14 seconds, and GitHub rounds each job up to a whole minute ([billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). Tests call no paid provider either way.
+Nothing at present: standard runners are free for public repositories. If the repository becomes private, runs draw on the account's included Actions allowance, at about four minutes each: on 11 December the jobs took 42 seconds, 1 minute and 1 minute 45 seconds, and GitHub rounds each job up to a whole minute ([billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). Tests call no paid provider either way.
 
 ## Known limitations
 
@@ -83,7 +83,7 @@ In rough order of value. None is set up.
 | Locked Python dependencies | Add pytest to `pyproject.toml` as a development group, then install from `uv.lock`. Removes the first limitation above. |
 | Dependency updates and vulnerability scanning | Dependabot for npm, pip and pinned actions; `npm audit` and `pip-audit` as a weekly job rather than a merge requirement. |
 | Secret scanning | GitHub's secret scanning and push protection, in the repository settings. |
-| Disposable PostgreSQL and Alembic checks | A `services: postgres` container in a third job: `python -m app.db.migrate`, `alembic check`, then the database tests. Needs no secrets. SQLite migrations are already tested. |
+| Disposable PostgreSQL and Alembic checks | A `services: postgres` container in another job: `python -m app.db.migrate`, `alembic check`, then the database tests. Needs no secrets. SQLite migrations are already tested. |
 | ESLint, Ruff and type checking | Start by reporting only, fix or baseline what they find, then require them. |
 | Test coverage | `pytest-cov` and Node's `--experimental-test-coverage`. Report first; set a floor once the numbers are known. |
 | Playwright | A separate job against a built frontend and a scratch backend, with fake providers. |

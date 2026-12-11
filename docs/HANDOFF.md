@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 11 December 2026.** Code baseline: `8ac19ed` on `main`, pushed to `origin/main`, where both CI checks [passed](https://github.com/NJ018/saathi/actions/runs/48633643664). **Chess is finished but not committed.** `main` isn't protected yet. The main gaps are that nobody has played Chess by hand, and that shared table talk has never been tried with Groq.
+**Last updated 11 December 2026.** Code baseline: `cc3890e` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/48651812892). **The identity and gender fix is finished but not committed.** `main` isn't protected yet. The main gaps are that the fix and shared table talk have never been tried with Groq, and that nobody has played Chess by hand.
 
 ## Start here
 
@@ -25,15 +25,25 @@
 | `d0fbb7a` | Table talk allows 50 messages a match, and the app no longer shows the count. |
 | `cafea1a` | A simpler Ludo screen: only table talk in the sidebar, and tokens chosen on the board. |
 | `3f3b1b3` | Companions at a Ludo table hear and answer each other. No migration. |
-| Not committed | Playable Chess with python-chess and Stockfish, a GPL-3.0 licence, and a third CI job. No migration. |
+| `8ac19ed` | Game setup shows only the names of the difficulty levels. |
+| `cc3890e` | Playable Chess with python-chess and Stockfish, a GPL-3.0 licence, and a third CI job. No migration. |
+| Not committed | Companions keep their own identity and gender, and use the user's. No migration. |
 
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..3f3b1b3` gives the full list up to that commit, and `git status` the Chess files. The parts to know, newest first:
+`git diff --name-status 5a648f2..cc3890e` gives the full list up to that commit, and `git status` the uncommitted files. The parts to know, newest first:
 
-**Chess** (not committed). Everything is in [CHESS.md](CHESS.md).
+**Identity and gender** (not committed). How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#who-is-who).
+
+- New: [personas/identity.py](../backend/app/personas/identity.py) (what the model is told), [graph/identity.py](../backend/app/graph/identity.py) (the review) and [test_identity.py](../backend/tests/test_identity.py).
+- Modified: [registry.py](../backend/app/personas/registry.py) (`pronouns`, `grammar`, `hindi_name`), `respond.py`, `checker.py`, `context.py`, `group.py`, `chat.py` (passes the profile's gender), `group_talk.py`, the two Hindi crisis replies, the reaction lines of all three games, and `services/games.py` (`Listener` carries the language and form of address). Also `eval/scenarios.py` and `eval/run.py`.
+- Game lines can contain `{child}`, filled in by `child_word`. Only Papa's and Maa's do.
+- The scripted model in `test_eval_scenarios.py` had two lines in which every companion, women included, said "main sun raha hoon". They are now neutral. No test was loosened.
+- The frontend hasn't changed.
+
+**Chess** (`cc3890e`). Everything is in [CHESS.md](CHESS.md).
 
 - Backend, new: [app/games/chess/](../backend/app/games/chess/), [services/stockfish.py](../backend/app/services/stockfish.py), [install_stockfish.sh](../backend/scripts/install_stockfish.sh), [eval/chess_levels.py](../backend/eval/chess_levels.py), four `test_chess_*.py` files, `test_stockfish.py` and [smoke_chess.py](../backend/tests/smoke_chess.py). Modified: `base.py` (`ThinkingEngine`), `personalities.py`, the games router, schema and service (`think_and_move`, `read_pgn`), `config.py`, `main.py`, `requirements.txt`, `pyproject.toml`, `uv.lock`, `conftest.py`, and the game tests that listed every game.
 - Frontend, new: [components/games/chess/](../frontend/src/components/games/chess/), [chess.js](../frontend/src/lib/games/chess.js), [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js), [useTableTalk.js](../frontend/src/components/games/useTableTalk.js), `chess.css`, `chess.test.js`, `fakeChess.js` and `chessGames.json` (example games that the backend tests check too). Modified: `client.js`, `Ui.jsx`, `CompanionPicker.jsx`, `MatchRoom.jsx`, `PlayHistory.jsx`, `PlayTogether.jsx`, `useTurnPlayer.js` (takes a timing function), `lib/games.js`, `ludoPace.js`, `tictactoe.js` (engine error messages), `main.jsx`, `fakeGames.js` and `interactions.test.js`.
@@ -101,6 +111,8 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 - Only completed matches count in statistics. Table chat isn't stored.
 - In shared table talk, take who is at the table from the saved match, never from the client, and give each reply its own model call, persona, review and budget. Don't let it read or write private chats, checkpoints or saved details. Keep `group_talk.py` free of game code so Group Chats can use it.
 - Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything. Timing lives only in `ludoPace.js`.
+- Who a companion is comes from the registry, and who the user is from their profile, on every request. Never take either from the conversation or a checkpoint, and don't send the user's gender anywhere but the prompt.
+- Review patterns for identity must mean only one thing. Before adding one, add sentences it must leave alone to `test_identity.py`.
 - Chess moves come from Stockfish through `services/stockfish.py`, outside any database transaction, and are saved only if the match hasn't changed. If it fails, return the 503. Never play a substitute move.
 - Saathi is GPL-3.0 because the backend imports python-chess. Check that a new dependency's licence is compatible.
 - Replies arrive complete, not streamed. Visible chat history stays in the browser. Turn retries rely on checkpoint message IDs, with no new table.
@@ -109,25 +121,28 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 
 No known failing behavior in the code. Open issues:
 
-1. **Local data.** The backend on port 8000 uses `backend/saathi.db` and `backend/checkpoints.db` (moved there on 10 December, confirmed on 11 December), and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
-2. **Python versions drift.** `requirements.txt` sets minimum versions only, so CI installs newer packages than `backend/.venv` has (17 differed on 10 December, and both pass). A new release could fail CI with no change here. [CI limitations](CI.md#known-limitations)
+1. **Local data.** The local backend uses `backend/saathi.db` and `backend/checkpoints.db` (moved there on 10 December, confirmed on 11 December), and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
+2. **Python versions drift.** `requirements.txt` sets minimum versions only, so CI installs newer packages than `backend/.venv` has (19 differed on 11 December, and both pass). A new release could fail CI with no change here. [CI limitations](CI.md#known-limitations)
 3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). Chess is untimed, has [other limits](CHESS.md#known-limits), and by default answers about one Expert move a second. In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
 5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
-6. **Unverified.** Chess on Linux and the CI job that runs it there, PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), the quality of live table-chat replies (shared table talk has never been run against Groq), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, deployment, and the live multi-turn evaluation.
+6. **Gender limits.** The review catches set patterns, not every slip. It misses, for example, "Yeh sunkar main khush ho gaya" style word order, "kitna khush ho gayi", other people's gender in private chats, English "he" and "she", and anything in scripts other than Roman and Devanagari. It doesn't check "tum" in group talk. Neutral Hindi is hard: in the last [live run](../backend/eval/README.md#live-results), three of the 15 Hindi or Hinglish users with no chosen address were still given a gender, after six of the first drafts did it. Stronger wording in the prompt didn't help, so the review does the work, at one extra call each time. A companion with no voice of its own uses the default one, which may not match its gender.
+7. **Language detection.** A Hinglish message with none of the listed words ("Haar jaogi tum") counts as English, so someone whose language is English gets an English reply.
+8. **Groq refuses some replies.** It rejected 11 of 152 live calls with `json_validate_failed`, and two of the 66 conversations ended in a stock reply. Plain text in place of JSON is the main cause seen. The prompt now repeats that JSON is needed, which may not be enough. A refusal also uses up the one retry, so a slip in the next draft can get through.
+9. **Unverified.** Identity in live group talk and games, PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), the quality of live table-chat replies (shared table talk has never been run against Groq), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, deployment, and the live multi-turn evaluation.
 
 ## Validation baseline
 
-Run on 11 December with the Chess changes on top of `8ac19ed`, on macOS with Python 3.13.9 and Node 24.21:
+Run on 11 December with the identity changes on top of `cc3890e`, on macOS with Python 3.13.9 and Node 24.21:
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Frontend tests | `npm test` in `frontend/` | 220 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
-| Backend tests | `python -m pytest -q` in `backend/` | 1,161 passed |
+| Backend tests | `python -m pytest -q` in `backend/` | 1,379 passed |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48633643664), at `8ac19ed` | Passed in 1 min 25 s, without Chess |
-| Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Chess adds none. |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48651812892), at `cc3890e` | Passed in 1 min 48 s, all three jobs |
+| Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift, at `cc3890e`. Nothing since touches the schema. |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
 - There is no lint or type-check configuration.
@@ -137,7 +152,7 @@ Run on 11 December with the Chess changes on top of `8ac19ed`, on macOS with Pyt
 - Shared table talk was run in headless Chrome on 10 December against the real API with a scripted model in place of Groq: recipients, one reply after another, a false claim of absence put right, rolling while companions answer, leaving mid-answer, and 390, 1,100 and 1,440 px.
 - Ludo and Chess were also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
 
-## Open question
+## Open questions
 
 **The Partner 18+ rule.** Removing the app's age limit came up on 10 December. Nothing was changed. This rule is the only age limit, and profiles accept any age from 1, so removing it alone would give children a romantic companion. Two alternatives are waiting for the project owner's answer:
 
@@ -146,26 +161,32 @@ Run on 11 December with the Chess changes on top of `8ac19ed`, on macOS with Pyt
 
 The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the registry's `adults_only` flag, [respond.py](../backend/app/graph/nodes/respond.py), `App.jsx`, [state.js](../frontend/src/lib/state.js), `Profile.jsx` and `SettingsPanels.jsx`. Age also sets how Saathi speaks to children and teenagers.
 
+**Pronouns in the profile.** There is no field for them, so "she/her" and "he/him" follow from the gender, and anyone else is called by name or "they". The smallest fix is one nullable `pronouns` column on `users`, with an optional Settings field. It needs a migration, so it needs approval.
+
+**The neutral default.** Someone who sets a gender but leaves Hindi address on "neutral" gets neutral Hindi, because the two are separate choices. The app can't tell a choice from the untouched default. Settings could suggest the matching form when a gender is picked.
+
 ## Pending tasks
 
-- **Commit Chess, then check CI.** "Chess Engine" will run for the first time, and it is the first time Chess runs on Linux.
+- **Commit the identity fix, then check CI.**
+- **Stop Groq refusing replies.** [Strict JSON was tried](../backend/eval/README.md#live-results) and dropped. Next idea: send earlier replies to the model as JSON, so there is no plain text to copy. Testing it uses quota, so it needs the project owner's approval.
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
 - **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound. Chess: a whole game at each level (are they the right strength, and does each companion feel different?); dragging on a real phone; a draw offer and a claim; sound; a few table talk messages, which use quota; Safari and Firefox.
-- **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 112` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
+- **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 134` uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
 - **Previews still to build.** The other six games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
 
 ## Recommended next steps
 
-1. Commit Chess, push, and check all three CI jobs.
-2. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
-3. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
-4. Get an answer to the [open question](#open-question).
-5. [Protect `main`](CI.md#protecting-main).
-6. Finish the manual game checks.
-7. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
-8. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
+1. Commit the identity fix, push, and check all three CI jobs.
+2. Try to stop the [plain-text replies](#known-bugs-and-unresolved-issues).
+3. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
+4. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+5. Get answers to the [open questions](#open-questions).
+6. [Protect `main`](CI.md#protecting-main).
+7. Finish the manual game checks.
+8. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+9. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.

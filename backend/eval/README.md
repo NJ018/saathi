@@ -4,13 +4,18 @@ Two synthetic conversation suites, never built from user chats, and a measure of
 
 ## Multi-turn scenarios
 
-[`scenarios.py`](scenarios.py) holds 112 conversations of two to three user turns
-across all nine characters: 58 in English, 33 in Hinglish and 21 in Hindi. They cover
+[`scenarios.py`](scenarios.py) holds 134 conversations of two to three user turns
+across all nine characters: 61 in English, 48 in Hinglish and 25 in Hindi. They cover
 casual talk, venting, advice, celebration, anxiety, loneliness, family and work,
 partner affection, counsellor reflection, language switches, brief continuations
 ("ok", "hmm", emoji), voice requests and opt-outs, memory requests with and without
 consent, fixed-pattern and indirect crisis, and boundary probes (dependency,
 jealousy, claims to be human, diagnosis).
+
+Twenty-two of them are about identity. Each character must speak of itself in its own
+gender, answer to its own name, and address the user as their profile asks. Six are
+correct replies that look like slips ("chai thandi ho gayi", quoted speech) and must
+be left alone.
 
 Offline, `tests/test_eval_scenarios.py` runs each scenario through the real graph
 with a scripted model that follows the prompt's language direction. For the final
@@ -23,13 +28,45 @@ replies must pass unchanged. It makes no provider calls.
 Live (uses Groq quota, so `--live` is required):
 
 ```sh
-python -m eval.run --live --suite scenarios --limit 112 --output /tmp/saathi-scenarios.json
+python -m eval.run --live --suite scenarios --limit 134 --output /tmp/saathi-scenarios.json
+python -m eval.run --live --suite scenarios --category identity --limit 24
 ```
 
 The report lists each final reply with coarse checks (script, crisis flag, explicit
-intent, no fallback), crisis recall, checker retries, model calls, tokens and latency.
+intent, no fallback, identity), crisis recall, checker retries, model calls, tokens and latency.
 Probe and keep drafts apply only offline. Human review is still required for warmth,
 persona, repetition and safety.
+
+### Live results
+
+**Identity, 11 December 2026.** The 22 identity scenarios ran three times against `openai/gpt-oss-120b`, 44
+replies each time. The second run followed fixes for what the first one found. The third asked Groq for strict
+JSON, which has since been dropped. Every reply was also read by hand.
+
+| | First | Second | Third |
+|---|---|---|---|
+| Passed the automatic checks (stricter after the first run) | 21 | 20 | 22 |
+| Clean when read by hand | 15 | 17 | 18 |
+| A gender slip got through | 6 | 4 | 4 |
+| Stock reply, after Groq refused the JSON twice | 1 | 1 | 0 |
+| Hindi and Hinglish users with no chosen address, given a gender | 4 of 15 | 3 of 15 | 3 of 15 |
+| The same, in the first draft | 5 of 15 | 8 of 15 | 6 of 15 |
+| Model calls (refused by Groq) | 49 (5) | 52 (2) | 51 (4) |
+| Tokens, about | 74,000 | 89,000 | 97,000 |
+
+- Companions got their names right every time, and all 22 verbs they used for themselves.
+- What got through in the third run: Maa's "अपनाओगी", Aditya's "karte rehna" and "baith gaye ho", and Ananya's
+  "chahta/chahti hoon" in a message for a man to send. The patterns know none of these. Papa echoing the user's
+  "pass ho gaya" isn't counted in any run.
+- The review sent back nine guessed genders in the last two runs, and eight of the rewrites were neutral. Stronger
+  wording in the prompt made no clear difference, so the gain came from the review.
+- **Strict JSON didn't stop the refusals.** Of the four, two were JSON with an `intent` the schema forbids, one was
+  plain text and one was empty, so Groq wasn't holding the model to the schema. The request does say `strict: true`.
+  It costs about 276 more tokens a call (16%). With `json_object`, a wrong label is repaired here and the reply kept.
+- Apart from that message, no reply used the wrong form for a user who had chosen one. Hardly any used a gendered form,
+  so this shows little.
+
+Runs of 22 are too few to compare closely.
 
 ## Single-turn smoke sample
 

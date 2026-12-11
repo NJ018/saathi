@@ -35,8 +35,8 @@ the shared safety instructions.
 
 Each character has a distinct prompt with English, Hindi, and Hinglish examples.
 The same graph handles all characters. The model sees bounded recent messages,
-local time, explicit intent, the preferred name where available, an age band,
-language and address form, and consented details. The API supplies personal
+local time, explicit intent, the preferred name and gender where available, an age
+band, language and address form, and consented details. The API supplies personal
 settings and retrieved notes through LangGraph runtime context, separate from
 checkpoint state. A shared note carries a flag marking it as a detail the user
 shared from another companion. It does not imply a shared chat history.
@@ -45,7 +45,8 @@ shared from another companion. It does not imply a shared chat history.
 
 The prompt now carries more of the conversation without extra model calls:
 
-- a persona anchor that names the character and role;
+- who the companion and the user are, from the registry and the saved profile
+  ([details](../../docs/ARCHITECTURE.md#who-is-who));
 - the openings and questions of the last three replies, so they are not reused;
 - a tentative context trail of the last three assessments (emotion, intensity, intent,
   strategy, short topic), persisted in the checkpoint and framed as estimates;
@@ -109,7 +110,7 @@ No emotion is inferred from vocal tone, no cloned voices or new providers are
 introduced, and audio failures still preserve text. Style exaggeration stays at
 zero to avoid adding its documented latency. Playback speed is still user-controlled.
 
-Use `pytest` for deterministic checks, including 112 synthetic multi-turn scenarios
+Use `pytest` for deterministic checks, including 134 synthetic multi-turn scenarios
 across the nine characters, and `python -m eval.run --live` (optionally
 `--suite scenarios`) for a synthetic live sample. The runner reports requests, token usage, latency and
 distinct same-input replies, without an extra paid judging pass. Quantitative

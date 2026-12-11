@@ -79,7 +79,8 @@ an unused Vite starter.
    the code delivered to it. The browser keeps its session for 30 days by
    default. After OTP verification, set a preferred name, age and conversation
    language. Gender is optional. Choose neutral, feminine or masculine address
-   for Hindi and Hinglish. Use **Settings → Profile and language** to update these fields.
+   for Hindi and Hinglish. If you give a gender, it's sent to the chat model with your
+   messages so companions refer to you correctly. Use **Settings → Profile and language** to update these fields.
    The dashboard opens after sign-in and profile setup. Choose a character
    directly under **Your companions**. Adults can choose which partner appears
    on this device under **Settings → Companions → Partner companion**.
@@ -133,7 +134,7 @@ python -m pytest
 Tests use fake model and voice responses and temporary SQLite databases. They
 cover the API contract, safety routing, checker retries and fallback, voice
 eligibility, audio encoding, usage logging, memory after reopening the app, turn
-retries and overlap protection, 112 multi-turn conversation scenarios, and the
+retries and overlap protection, 134 multi-turn conversation scenarios, and the
 Tic-Tac-Toe (every reachable game against Hard), Ludo and Chess engines, match API
 and reactions. They do not call paid APIs: credentials in `backend/.env` are ignored,
 and a test that tries to use the network fails. Chess is tested with a stand-in for

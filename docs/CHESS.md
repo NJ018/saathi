@@ -21,7 +21,7 @@ The script downloads the official Stockfish 19 release, checks its SHA-256 and p
 | Docker | There is no Dockerfile yet. On a Debian or Ubuntu base with `curl`, add `RUN bash scripts/install_stockfish.sh` after copying `backend/`. An image handed to other people has to meet the [licence terms](#licences). |
 | GitHub Actions | The "Chess Engine" job runs the script ([CI](CI.md)). |
 
-The macOS ARM64 build is the only one that has been run so far. The checksums for all three are in the script, and changing the Stockfish version means changing them too.
+The macOS ARM64 build runs in development and the Linux x86-64 one in CI. The Linux ARM64 build hasn't been run. The checksums for all three are in the script, and changing the Stockfish version means changing them too.
 
 Without Stockfish the rest of Saathi works. The log says `chess_engine_missing` at startup, and starting a chess match gets a 503 with "Chess isn't set up on this server yet."
 
@@ -171,4 +171,4 @@ The chess pieces on screen were drawn for Saathi.
 - Styles affect which moves are chosen. Whether players notice has not been tested.
 - Untimed only. No hints, analysis, opening names or take-backs.
 - Searches are shared and queued inside each worker, so with several workers two tabs can search twice. The version check still saves only one move.
-- Not tried on Linux, in Docker, on PostgreSQL, or in Safari or Firefox.
+- On Linux, only the engine tests have run. Not tried in Docker, on PostgreSQL, or in Safari or Firefox.

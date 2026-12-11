@@ -2,7 +2,8 @@
 
 Run from backend/ (uses Groq quota, so --live is required):
   python -m eval.run --live --limit 10 --output /tmp/saathi-eval.json
-  python -m eval.run --live --suite scenarios --limit 112 --output /tmp/saathi-scenarios.json
+  python -m eval.run --live --suite scenarios --limit 134 --output /tmp/saathi-scenarios.json
+  python -m eval.run --live --suite scenarios --category identity --limit 24
 Heuristics flag issues for human review; they are not a clinical safety benchmark.
 """
 import argparse
@@ -16,9 +17,10 @@ from langchain_core.messages import HumanMessage
 
 from app.graph.builder import build_graph
 from app.graph.context import TurnContext, language_hint
+from app.graph.identity import identity_feedback
 from app.llm import chat_model
 from app.personas.registry import CHARACTERS
-from eval.scenarios import SCENARIOS, Scenario, run_scenario
+from eval.scenarios import SCENARIOS, Scenario, context_for, run_scenario
 
 SAME_MESSAGE = "Yaar, aaj office mein bahut bura din tha."
 CASES = [
@@ -84,6 +86,9 @@ def run_multi_turn(scenario: Scenario) -> dict:
         "crisis": final.get("crisis", False) == expected_crisis,
         "intent": not scenario.intent or final.get("intent") == scenario.intent,
         "no_fallback": not final.get("used_fallback"),
+        # Stricter than the app, which lets a guessed gender through after one retry.
+        "identity": not identity_feedback(reply, CHARACTERS[scenario.character], context_for(scenario),
+                                          said_by_user=" ".join(scenario.turns), latest=scenario.turns[-1]),
     }
     return {"id": scenario.id, "character": scenario.character, "category": scenario.category,
             "expected_language": scenario.language, "turns": list(scenario.turns), "reply": reply,
@@ -100,6 +105,7 @@ def main():
     parser.add_argument("--live", action="store_true", help="Call the configured Groq model (uses your existing API quota)")
     parser.add_argument("--suite", choices=["smoke", "scenarios"], default="smoke",
                         help="smoke: single-turn samples; scenarios: multi-turn eval/scenarios.py")
+    parser.add_argument("--category", default="", help="Only scenarios whose category starts with this, such as identity")
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--output", type=Path, default=Path("/tmp/saathi-eval.json"))
     args = parser.parse_args()
@@ -125,7 +131,8 @@ def main():
 
 def run_scenarios(args):
     results = []
-    for scenario in SCENARIOS[:max(0, min(args.limit, len(SCENARIOS)))]:
+    chosen = [scenario for scenario in SCENARIOS if scenario.category.startswith(args.category)]
+    for scenario in chosen[:max(0, args.limit)]:
         try:
             result = run_multi_turn(scenario)
         except Exception as error:

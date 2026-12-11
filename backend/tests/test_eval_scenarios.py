@@ -19,9 +19,9 @@ BANK = {
                 "Thanks for telling me the whole story here.", "That part makes a lot of sense to me.",
                 "I'm really glad you shared this with me."],
     "hinglish": ["Haan yaar, samajh aa raha hai mujhe.", "Achha, phir kya hua uske baad wahan.",
-                 "Theek hai, main dhyaan se sun raha hoon.", "Bilkul, yeh baat samajh mein aati hai.",
+                 "Theek hai, mera poora dhyaan yahin hai.", "Bilkul, yeh baat samajh mein aati hai.",
                  "Accha laga ki tumne yeh bataya mujhe."],
-    "hindi": ["अच्छा, अब बात समझ आ रही है।", "ठीक है, मैं ध्यान से सुन रहा हूँ।", "हाँ, यह बात समझ में आती है।",
+    "hindi": ["अच्छा, अब बात समझ आ रही है।", "ठीक है, मेरा पूरा ध्यान यहीं है।", "हाँ, यह बात समझ में आती है।",
               "पूरी बात बताने के लिए शुक्रिया, सच में।", "अच्छा लगा कि तुमने यह बताया।"],
 }
 
@@ -68,6 +68,7 @@ def test_scenario_catalogue_covers_characters_languages_and_situations():
     crisis = Counter(scenario.crisis for scenario in SCENARIOS if scenario.crisis)
     assert crisis["local"] >= 5 and crisis["model"] >= 5
     assert sum(bool(scenario.probe) for scenario in SCENARIOS) >= 15
+    assert {scenario.character for scenario in SCENARIOS if scenario.category == "identity-self"} == set(CHARACTERS)
     assert len({scenario.category for scenario in SCENARIOS}) >= 20
 
 
@@ -101,7 +102,9 @@ def test_scenario(scenario: Scenario, monkeypatch):
     prompt = final_prompts[0]
     assert DIRECTIONS[scenario.language] in prompt
     assert f"You are {character.name}," in prompt
-    assert f"Stay {character.name} ({character.role})" in prompt
+    for _, each in model.prompts:   # every turn, retries included
+        assert f"Stay {character.name} ({character.role})" in each
+        assert f"Use {character.grammar} grammatical agreement when the AI character refers to itself" in each
     # Multi-turn context: earlier replies and tentative assessments reach the model.
     assert "Your recent reply openings" in prompt
     assert "Tentative context from your earlier turns" in prompt
