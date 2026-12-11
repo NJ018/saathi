@@ -5,13 +5,14 @@ The main model's safety instructions and crisis assessment remain necessary.
 """
 import re
 from difflib import SequenceMatcher
+from unicodedata import normalize
 
 from langgraph.runtime import Runtime
 
 from app.config import settings
 from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, reply_language
 from app.graph.group import group_feedback
-from app.graph.identity import identity_feedback
+from app.graph.identity import H, QUOTED, identity_feedback
 from app.personas.registry import get_character
 
 BOUNDARIES = re.compile(
@@ -33,6 +34,9 @@ ADVICE = re.compile(
     r"(?:\byou (?:should|need to|ought to|could try|might try)\b(?!\s+(?:not|never|be proud|feel|have been|know)\b)|"
     r"\bwhy don'?t you\b|\bhave you (?:tried|considered)\b|\btry (?:taking|going|doing|making)\b|"
     r"\bhere are (?:some|\d)|tumhe.{0,20}chahiye|आपको.{0,20}चाहिए)", re.I)
+
+WORD = re.compile(rf"(?:[\w'’]|{H})+")
+AGAIN = re.compile(r"\b(?:repeat|again|(?:phir|fir) se|dobara)\b|फिर से|दोबारा", re.I)
 
 
 def ends_with_question(text: str) -> bool:
@@ -91,8 +95,37 @@ def review_reply(state, context: TurnContext | None = None):
     return ""
 
 
+def words_in(text: str) -> list[str]:
+    return WORD.findall(normalize("NFC", QUOTED.sub(" … ", text)).casefold().replace("’", "'"))
+
+
+def repeated_words(state, context: TurnContext | None = None) -> str:
+    """Whether the reply borrows five words, or its last four, from one of the last few replies.
+
+    It can be right to, so this is worth another try but not worth losing the reply over.
+    """
+    context = context or TurnContext()
+    latest = latest_user_text(state)
+    if context.group or AGAIN.search(latest):
+        return ""
+    draft = words_in(state.get("draft", ""))
+    users = " ".join(["", *words_in(" … ".join([*previous_user_texts(state, context), latest])), ""])
+    for reply in previous_replies(state, context)[-3:]:
+        old = words_in(reply)
+        runs = [draft[start:start + 5] for start in range(len(draft) - 4)]
+        if len(draft) > 4 and draft[-4:] == old[-4:]:
+            runs.append(draft[-4:])
+        for run in runs:
+            words = f" {' '.join(run)} "
+            if words in f" {' '.join(old)} " and words not in users:
+                return f"A recent reply of yours already said “{words.strip()}”. Say something new, without those words"
+    return ""
+
+
 def check_reply(state, runtime: Runtime[TurnContext]):
     feedback = review_reply(state, runtime.context)
+    if not feedback and state.get("retries", 0) < min(1, settings.max_checker_retries):
+        feedback = repeated_words(state, runtime.context)
     return {"check_feedback": feedback, "retries": state.get("retries", 0) + bool(feedback)}
 
 

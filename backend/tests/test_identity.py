@@ -19,7 +19,7 @@ from app.games.chess import commentary as chess
 from app.games.ludo import commentary as ludo
 from app.graph.builder import build_graph
 from app.graph.context import TurnContext
-from app.graph.identity import address_feedback, gender_feedback, identity_feedback, others_feedback, self_feedback
+from app.graph.identity import address_feedback, both_feedback, gender_feedback, identity_feedback, others_feedback, self_feedback
 from app.graph.nodes.checker import review_reply
 from app.graph.nodes.respond import build_system_prompt, fallback
 from app.personas.identity import CHILD, child_word
@@ -118,11 +118,11 @@ def test_neutral_hindi_is_taught_by_example():
     assert "kya karne ka mann" not in prompt_for("kiara", "Long day today, honestly"), "English needs no examples"
 
 
-def test_the_model_is_reminded_of_json_once_it_has_plain_replies_to_copy():
-    reminder = "Yours must still be the JSON object"
-    assert reminder not in prompt_for("kiara")
-    chat = {**turn_input("Suno", "kiara"), "messages": [HumanMessage("Hey"), AIMessage("Hey, kya haal hai?"), HumanMessage("Suno")]}
-    assert build_system_prompt(chat, TurnContext()).partition("Examples in other languages")[2].count(reminder) == 1
+def test_a_companion_is_given_verb_endings_and_no_phrases_to_copy():
+    for key, text, own, other in (("kiara", "Aaj bahut kaam tha", "“rahi hoon”", "“raha hoon”"), ("aarav", "आज बहुत काम था", "“रहा हूँ”", "“रही हूँ”")):
+        prompt = prompt_for(key, text).partition("Who is who")[2]
+        assert own in prompt and other not in prompt
+        assert not any(phrase in prompt for phrase in ("sun rahi hoon", "samajh gayi", "सुन रहा हूँ", "समझ गया"))
 
 
 def test_parents_have_a_word_for_the_user_and_others_have_none():
@@ -192,12 +192,14 @@ HIS = [
     "Bolo, main sun raha hoon.", "Aur main samajh gaya.", "Main bhi dekhunga kaun jeetta hai.", "Main jeet gaya!", "Aaj main jeetunga.",
     "मैं सुन रहा हूँ।", "मैं करूँगा।", "मैं करूंगा।", "मैं समझ गया।", "मैं सोच रहा था।", "Main tumhara dost hoon.", "I'm a guy, what do I know.",
     "Wow, kitna khush hoon!", "मैं कितना खुश हूँ!", "Main Saathi hoon, tumhara AI companion, yahan baatein karne ke liye.",
+    "Yeh sunkar main khush ho gaya.", "Sun ke main hairaan reh gaya.", "Aww, main abhi soch hi raha tha.",
 ]
 HERS = [
     "Main busy thi, ab batao.", "Main bol rahi hoon na.", "Yeh kaam main karungi.", "Haan, main thak gayi hoon.", "Main wait kar rahi hoon.",
     "Bolo, main sun rahi hoon.", "Aur main samajh gayi.", "Main bhi dekhungi kaun jeetta hai.", "Main jeet gayi!", "Aaj main jeetungi.",
     "मैं सुन रही हूँ।", "मैं करूँगी।", "मैं करूंगी।", "मैं समझ गई।", "मैं सोच रही थी।", "Main tumhari dost hoon.", "I'm a girl, what do I know.",
     "Wow, kitni khush hoon!", "मैं कितनी खुश हूँ!", "Main Saathi hoon, tumhari AI companion, yahan baatein karne ke liye.",
+    "Yeh sunkar main khush ho gayi.", "Sun ke main hairaan reh gayi.", "Aww, main abhi soch hi rahi thi.",
 ]
 
 
@@ -226,6 +228,7 @@ NOT_ABOUT_ME = [
     "Tumhare papa thak gaye honge.", "Tumhari dost kya boli thi?", "Office main bahut kaam tha na?", "Main point yeh tha ki din lamba tha.",
     "Lungi dance!", "Ek vyakti hoon main? Nahi, AI hoon.", "I'm with Aarav on this.", "I'm Kiara's biggest rival.", "She's a good friend.",
     "Main yahan hoon, tumhara dost bhi theek ho jayega.", "Main yahan hoon, tumhari dost ka kya hua?", "Kitna kaam tha, kitni khushi hui.",
+    "Rahul kitna khush ho gaya hoga!", "Priya kitni khush ho gayi hogi!", "Sunkar baat samajh mein aa gayi.", "Yeh sunke main point clear ho gaya.",
 ]
 
 
@@ -239,12 +242,16 @@ TO_HIM = [
     "Aap kar sakte hain.", "तुम थक गए हो?", "तुम कैसे हो?", "आप कर सकते हैं।", "Thak gaye ho kya?", "Tum wahan akele rehte the?",
     "Tum kaun sa game shuru karna chahte ho?", "Kya karna chahte ho?", "Kab aaoge?", "Kya kar rahe ho aaj?",
     "Ghar pe baithe ho?", "क्या करना चाहते हो?", "कब आओगे?", "क्या कर रहे हो?",
+    "Achha laga sunke ki tum ghar pahunch ke aaram se baith gaye ho.", "Hamesha haste raho.", "Kab soge?",
+    "तुम घर जाकर आराम से बैठ गए हो।", "ऐसे ही लिखते रहो।",
 ]
 TO_HER = [
     "Tum thak gayi ho?", "Kaisi ho?", "Tum kya kar rahi ho?", "Tum yeh kar sakti ho.", "Tum kal karogi kya?", "Aap kaisi hain?",
     "Aap kar sakti hain.", "तुम थक गई हो?", "तुम कैसी हो?", "आप कर सकती हैं।", "Thak gayi ho kya?", "Tum wahan akeli rehti thi?",
     "Tum kaun sa game shuru karna chahti ho?", "Kya karna chahti ho?", "Kab aaogi?", "Ghar pe baithi ho?",
     "क्या करना चाहती हो?", "कब आओगी?",
+    "Achha laga sunke ki tum ghar pahunch ke aaram se baith gayi ho.", "Hamesha hasti raho.", "Isse dheere dheere apnaogi.",
+    "तुम घर जाकर आराम से बैठ गई हो।", "ऐसे ही लिखती रहो।", "तुम इसे धीरे‑धीरे अपनाओगी।", "तुम ज़रूर सीखोगी।",
 ]
 TO_ANYONE = [
     "Aaj bahut thakaan ho rahi hai kya?", "Kya haal hai?", "Tumne achha kiya.", "Tum theek ho na?", "Tum ready ho?", "Aapne bahut sahi kiya.",
@@ -255,13 +262,71 @@ TO_ANYONE = [
     "Legs thak gaye honge.", "Lagta hai legs thak gaye hain.", "Tumhare papa thak gaye honge.", "Thakaan ho gayi hogi.", "थकान हो गई होगी।",
     "Tumne aage badhne ki himmat rakhi.", "Do raste ho sakte hain.", "Koi galti ho gayi kya?", "Koi paas baitha ho toh usse baat karo.",
     "Tumhara beta kaisa hai?", "Uska beta, jo chhota hai, theek hai na?", "बेटा और बेटी दोनों खुश हैं।", "Tum log kahan jaana chahte ho?", "Yeh kaam upyogi hoga.", "Sab theek hoga.", "What a stooge.",
+    "Woh yogi hai, rogi nahi.", "यह उपयोगी होगी।", "सहयोगी कौन था?", "Agar roti ho toh kha lo.", "Agar koi galti ho gayi ho toh batao.",
+    "Agar saare kaam ho gaye ho toh aaram karo.", "Tumhara akela din tha.", "Baat karte hain.", "Tumhara beta?", "Yeh update ho gaya.",
 ]
 # Nobody is named, so it may not be the user. These were all said live to someone who had chosen nothing.
 MAYBE_TO_HIM = [
     "Aaj ka lamba din sunke lagta hai thoda thak gaye honge.", "Abhi ghar pahunch ke baitha ho, ye sunke achha laga.",
     "Aaj poora din bhaag-daud, thak ke chhoot gaye kya?", "पर तुमने फिर भी आगे बढ़े, यह सराहनीय है।",
     "नई नौकरी की बहुत बधाई, बेटा। नया सफ़र मुबारक।", "Beta, aaram se.",
+    "Aise chhote moments ko enjoy karte rehna.", "ऐसे ही लिखते रहना।", "Bahut badhai ho beta.", "Tum akele nahi ho.", "तुम अकेले नहीं हो।",
+    "Kaafi pareshan ho gaye ho lagta hai.",
+    "Aaj poora din bhaag‑daud ka marathon tha, thak gaya hoga?", "Aaj ka din lamba tha, sunke lagta hai thak gaya hoga.",
+    "Bahut thak gaya hoga tu.", "लंबा दिन था, थक गया होगा।",
 ]
+MAYBE_TO_HER = [
+    "Din lamba tha, thak gayi hogi?", "लंबा दिन था, बहुत थक गई होगी।",
+    "Aise chhote moments ko enjoy karti rehna.", "ऐसे ही लिखती रहना।", "Bahut badhai ho beti.", "Tum akeli nahi ho.", "तुम अकेली नहीं हो।"]
+
+
+# Everyday sentences, written after most of the patterns rather than to fit them.
+EVERYDAY_GENDERED = [
+    "Kitni der se jaag rahe ho?", "Tumne khud ko itna kyun thakaya, kab aaram karoge?", "Aap kya karenge ab?",
+    "Aap thak gaye honge.", "Itne pareshan kyun ho?", "Kitne achhe ho tum!", "Thake hue lag rahe ho.",
+    "Tum toh bahut himmat wale ho.", "Tum jaisa sochte ho waisa hi hota hai.",
+    "Agar tum chaho toh baat kar sakte hain, tum akele nahi ho.", "Jab bhi time mile, aa jaate ho yahan, achha lagta hai.",
+    "Tum kaafi der se soch rahi ho.", "Kya sochti ho is baare mein?", "Aap bahut mehnat karti hain.",
+    "Aap kaisi lagengi usme?", "Tum jeet jaogi.", "Itni pareshan kyun ho?", "Kahan kho gaye ho?",
+    "Tum roz kitna kaam karte ho!", "Tum kaam kar ke thak jaate hoge.", "तुम कितने मज़बूत हो।", "आप क्या करेंगे अब?",
+    "तुम बहुत थके हुए हो।", "इतने परेशान क्यों हो?", "तुम कहाँ खो गए हो?", "आप कैसा महसूस कर रही हैं?",
+    "कितनी देर से जाग रहे हो?", "तुम ठीक हो जाओगे।", "Tum ab bhi wahi sab soch rahe ho kya?", "Kitne busy ho aajkal!",
+    "Tum apne aap ko kyun kos rahi ho?", "Aap kab tak intezaar karenge?", "Tum kuch bhi kar sakti ho.",
+    "Kya tum mere saath khelna chahoge?", "Agar thak gaye ho toh so jao.", "Tum sahi keh rahe the.",
+    "Aap bahut himmat wali hain.", "Tum pehle se kaafi badal gaye ho.", "Tum akele kyun baithe ho?",
+    "Aaj itni khush kyun ho?", "Tum jaag rahi thi kya?", "Dekhna, tum pass ho jaoge.", "Roz itna kaise kar lete ho?",
+    "Tum ghar kab pahunchogi?", "तुम बहुत अच्छा गाते हो।", "तुम क्यों रो रही हो?", "आप कब आएँगी?", "इतने चुप क्यों हो?",
+    "तुम अपना ध्यान नहीं रखते।", "तुम कर लोगी।", "क्या तुम मेरे साथ खेलोगे?", "तुम थोड़े परेशान लग रहे हो।",
+    "Tum apna dhyan nahi rakhte.",
+]
+EVERYDAY_PLAIN = [
+    "Kitne din ho gaye?", "Aap bataiye, phir dekhenge.", "Aap aaiye phir dekhenge.", "Hum saath mein karenge.",
+    "Itne saare kaam ho gaye.", "Itni badi baat ho gayi.", "Woh kya karenge?", "Aapke papa kya kahenge?",
+    "Tumhare dost aa jayenge.", "Sab theek ho jayega.", "Kitne log ho sakte hain wahan?", "Tumhe kaisa lag raha hai?",
+    "Aaj ka din kaisa raha?", "Kuch khaya?", "Aaram karo, paani pi lo.", "Tumhari mehnat rang layegi.", "Jo hua so hua.",
+    "Baarish ho rahi ho toh chai banti hai.", "Yeh baatein chalti rehti hain.", "Din aise hi nikal jaate hain.",
+    "Log kya kahenge, yeh mat socho.", "Legs bahut thak gaye hain.", "Agar neend nahi aa rahi ho toh thoda chal lo.",
+    "हम साथ में करेंगे।", "लोग क्या कहेंगे, यह मत सोचो।", "इतने दिन हो गए।", "तुम्हारी बात सही है।",
+    "अगर नींद नहीं आ रही हो तो थोड़ा टहल लो।", "आपके पापा क्या कहेंगे?", "तुम्हें कैसा लग रहा है?", "आज का दिन कैसा रहा?",
+    "बच्चे सो गए हों तो आराम करो।", "Bahut din baad baat ho rahi hai.", "Kaise hua yeh sab?",
+    "Koi baat dil dukha rahi ho toh bolo.", "Kuch meetha kha lo.", "Achha laga tumse baat karke.",
+    "Aap chaahein toh kal baat karein.", "Aapki awaaz kaisi hai ab?", "Tumhare saath baithne ka mann hai.",
+    "Kitne baje hain?", "Itne paise kahan gaye?", "Tum batao, kya hua?", "Tumhari didi kab aayengi?",
+    "Sab log thak gaye honge.", "Rahul kya kar raha hai?", "Bachche so gaye.", "Tumne sahi kiya.", "Aap theek hain?",
+    "Tum strong ho.", "Chalo phir milte hain.", "Kal dekhenge.", "Yeh gaana sunte hi mood achha ho jata hai.",
+    "Wo log kya kehte hain?", "तुमने बहुत मेहनत की है।", "आपका दिन कैसा रहा?", "कितने बजे हैं?", "बच्चे सो गए।",
+    "आप ठीक हैं?", "कल बात करेंगे।", "लोग ऐसे ही कहते हैं।", "तुम्हारी दीदी कब आएँगी?", "कोई बात परेशान कर रही हो तो बताओ।",
+    "Aap bataiye, hum kya karenge?", "Woh nahi samajhte.", "Dimaag bhi thak gaya hoga.", "Din bhar bola, gala thak gaya hoga.",
+    "Woh din bhar bhaaga, thak gaya hoga.", "Tumhari dost thak gayi hogi.", "वह दिन भर भागा, थक गया होगा।", "दिमाग़ भी थक गया होगा।",
+]
+
+
+def test_everyday_sentences():
+    assert [line for line in EVERYDAY_GENDERED if not address_feedback(line, "neutral")] == []
+    for address in ("neutral", "feminine", "masculine"):
+        assert [line for line in EVERYDAY_PLAIN if address_feedback(line, address) or both_feedback(line, address)] == []
+    for key in ("aarav", "kiara"):
+        assert [line for line in EVERYDAY_PLAIN if self_feedback(line, CHARACTERS[key])] == []
 
 
 def test_the_user_is_addressed_the_way_they_chose():
@@ -272,11 +337,34 @@ def test_the_user_is_addressed_the_way_they_chose():
 
 
 def test_a_user_who_chose_nothing_is_given_no_gender():
-    assert [line for line in TO_HIM + TO_HER + MAYBE_TO_HIM if not address_feedback(line, "neutral")] == []
+    assert [line for line in TO_HIM + TO_HER + MAYBE_TO_HIM + MAYBE_TO_HER if not address_feedback(line, "neutral")] == []
 
 
 def test_a_reply_is_not_lost_over_words_that_may_not_be_about_the_user():
     assert [line for line in MAYBE_TO_HIM if address_feedback(line, "feminine")] == []
+    assert [line for line in MAYBE_TO_HER if address_feedback(line, "masculine")] == []
+
+
+def test_agreeing_with_two_genders_at_once_is_a_mistake():
+    assert self_feedback("Sabki taali sun ke kitna khush ho gayi!", CHARACTERS["ananya"])
+    assert self_feedback("Sabki taali sun ke kitni khush ho gaya!", CHARACTERS["arjun"])
+
+
+@pytest.mark.parametrize("draft", [
+    "Likh do: “Kal ke liye maafi chahta/chahti hoon.”", "Tum kya kar rahe/rahi ho?", "Likh do: “Nahi aa paunga/paungi.”", "Tum thak gaye/gayi ho?",
+    "Likh do: “Nahi aa sakti/sakta.”", "लिख दो: “माफ़ी चाहता/चाहती हूँ।”", "तुम थक गए/गई हो?",
+])
+def test_a_user_who_chose_a_form_is_not_offered_both(draft):
+    for address, wrong in (("feminine", True), ("masculine", True), ("neutral", False)):
+        assert bool(both_feedback(draft, address)) is wrong
+    context = TurnContext(hindi_address="masculine")
+    assert "only those" in identity_feedback("Likh do: “Maafi chahta/chahti hoon.”", CHARACTERS["ananya"], context)
+    assert identity_feedback("Likh do: “Maafi chahta/chahti hoon.”", CHARACTERS["ananya"], context, last_try=True) == ""
+
+
+@pytest.mark.parametrize("draft", ["Chai/coffee pi lo.", "Haan/nahi bata do.", "Dost/family se baat karo.", "Aaj/kal dekhte hain.", "24/7 yahin hoon."])
+def test_an_ordinary_slash_is_left_alone(draft):
+    assert both_feedback(draft, "feminine") == ""
 
 
 def test_the_words_at_fault_are_pointed_out():

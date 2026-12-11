@@ -6,7 +6,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from groq import BadRequestError
-from langchain_core.messages import AIMessage, RemoveMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage
 from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
@@ -32,6 +32,10 @@ def turn_language(state, context: TurnContext | None = None) -> str:
 
 def opening(text: str, words: int = 6) -> str:
     return " ".join(text.split()[:words])
+
+
+def ending(text: str, words: int = 6) -> str:
+    return " ".join(text.split()[-words:])
 
 
 def build_system_prompt(state, context: TurnContext | None = None):
@@ -99,7 +103,11 @@ def build_system_prompt(state, context: TurnContext | None = None):
     if recent_bot:
         asked = [question.strip() for reply in recent_bot for question in QUESTION.findall(reply)][-3:]
         parts.append("Your recent reply openings, so vary yours: " + json.dumps([opening(r) for r in recent_bot], ensure_ascii=False)
+                     + ". Their endings, so vary those too: " + json.dumps([ending(r) for r in recent_bot], ensure_ascii=False)
                      + (". Questions you already asked; don't ask them again: " + json.dumps(asked, ensure_ascii=False) if asked else "."))
+    if len(recent_bot) > 1 and not context.group:
+        parts.append("The user knows by now that you're listening and that you understand, so don't say so again, and don't "
+                     "hand their message back in other words. Respond to what's new in it.")
     trail = [item for item in state.get("context_trail", []) if isinstance(item, dict)][-TRAIL_LENGTH:]
     if trail:
         parts.append("Tentative context from your earlier turns, oldest first (estimates, not facts; feelings change, "
@@ -124,11 +132,25 @@ def build_system_prompt(state, context: TurnContext | None = None):
                   "hinglish": "Use natural Roman-script Hinglish for this turn. Do NOT switch to Devanagari.",
                   "english": "Use natural English for this turn. Don't import Hindi slang from the examples unless the user welcomed it."}
     parts.append(directions[language] + " Examples in other languages do not change this instruction.")
-    if any(message.type == "ai" for message in state.get("messages", [])):
-        # The model sometimes copies them, and Groq refuses a reply that isn't JSON.
-        parts.append("Earlier replies in this chat appear as plain text. Yours must still be the JSON object described above, "
-                     "and nothing else.")
     return "\n\n".join(parts)
+
+
+def conversation(state) -> list:
+    """The recent messages, arranged so that the model answers in JSON.
+
+    Earlier replies are plain text. The model sometimes copies that, and Groq refuses anything that isn't JSON, so
+    a reminder goes last. After a refusal, the chat goes in as data instead, which leaves nothing to copy.
+    """
+    messages = recent_messages(state)
+    if not any(message.type == "ai" for message in messages) or messages[-1].type != "human":
+        return messages
+    *earlier, latest = messages
+    reminder = "\n\n[From the app, not the user: answer with the JSON object only.]"
+    if not state.get("generation_failed"):
+        return [*earlier, latest.model_copy(update={"content": latest.content + reminder})]
+    said = [{"from": "you" if message.type == "ai" else "user", "text": message.content} for message in earlier]
+    return [HumanMessage(f"The conversation so far, oldest first: {json.dumps(said, ensure_ascii=False)}\n\n"
+                         f"The user's latest message: {latest.content}{reminder}")]
 
 
 def reported_usage(response) -> tuple[int, int, int]:
@@ -185,7 +207,7 @@ def respond(state, runtime: Runtime[TurnContext]):
         # Lines in a shared conversation are short, and there may be several to pay for.
         bounds = {"max_tokens": settings.games_talk_reply_tokens} if context.group else {}
         response = chat_model().bind(response_format={"type": "json_object"}, **bounds).invoke(
-            [SystemMessage(build_system_prompt(state, context)), *recent_messages(state)]
+            [SystemMessage(build_system_prompt(state, context)), *conversation(state)]
         )
     except BadRequestError as error:
         body = error.body if isinstance(error.body, dict) else {}

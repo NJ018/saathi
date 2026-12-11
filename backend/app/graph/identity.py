@@ -14,6 +14,11 @@ from app.personas.registry import CHARACTERS, Character
 # A quotation is somebody else's words, or words offered to the user to say.
 QUOTED = re.compile(r"“[^”]*”|\"[^\"]*\"|‘[^’]*’(?!\w)|(?<!\w)'[^']*'(?!\w)|«[^»]*»")
 SENTENCE = re.compile(r"[^.!?।\n]+")
+
+# Devanagari vowel signs aren't word characters to `re`, so Hindi letters are a range (without the danda).
+H = "[\u0900-\u0963\u0966-\u097f]"
+END, START = rf"(?!\w|{H})", rf"(?<!\w)(?<!{H})"
+
 # “Unse kaho ki main nahi aa sakti hoon”: the speaker of what follows isn't the companion.
 SPOKEN_BY_OTHERS = re.compile(
     r"(?:\bki|\bjaise|कि|जैसे)\s+(?:\S+\s+){0,2}?(?:main|mai|मैं)\s|:\s"
@@ -21,14 +26,10 @@ SPOKEN_BY_OTHERS = re.compile(
     r"|(?:कहो|कहना|कह दो|बोलो|बोलना|बोल दो|लिखो|लिख दो|बता दो|बताना).*?\sकि\s", re.I)
 SPOKEN_TO_OTHERS = re.compile(r"\b(?:kaho|keh do|keh dena|bolo|bol do|bol dena|poochh?o|puchh?o|kaha|bola|boli|kehte|kehti)\b"
                               r"|\b(?:tum|aap)\s+(?:log|dono|sab|teeno)\b"
-                              r"|कहो|कह दो|बोलो|बोल दो|पूछो|कहा|कहते|कहती|(?:तुम|आप)\s+(?:लोग|दोनों|सब|तीनों)", re.I)
-
-# Devanagari vowel signs aren't word characters to `re`, so Hindi letters are a range (without the danda).
-H = "[\u0900-\u0963\u0966-\u097f]"
-END, START = rf"(?!\w|{H})", rf"(?<!\w)(?<!{H})"
+                              rf"|(?:कहो|कह दो|बोलो|बोल दो|पूछो|कहा|कहते|कहती){END}|(?:तुम|आप)\s+(?:लोग|दोनों|सब|तीनों)", re.I)
 
 AM, AM_HINDI = r"(?:hoon|hun|hu|hoo)", r"(?:हूँ|हूं)"
-OPENING = r"(?:^|[,;—–-])\s*(?:(?:aur|par|lekin|toh|to|haan|kyunki|phir|achha|accha|arre|are|wah|oh|aww|hmm|aaj|kal|ab|abhi|bas)\s+)*main"
+OPENING = r"(?:^|[,;—–-]|\b(?:sun|dekh|jaan|soch|padh|mil)\s?(?:kar|ke)\b)\s*(?:(?:aur|par|lekin|toh|to|haan|kyunki|phir|achha|accha|arre|are|wah|oh|aww|hmm|aaj|kal|ab|abhi|bas)\s+)*main"
 # After “main”, these mean it's the English word or the verb has another subject.
 NOT_ME = (r"(?:point|reason|issue|cheez|cheezein|baat|baatein|wajah|problem|mudda|sawaal|kaam|maqsad|thing|plan|goal|jo|ki|jab|"
           r"woh|wo|tum|aap|usne|tumne|aapne|yeh|ye|ne|se|ka|ke)")
@@ -65,8 +66,8 @@ YOU = r"\b(?:tum|aap)(?!\s+(?:se|ko|ka|ke|ki|ne|par|mein|dono|sab|log|teeno)\b)"
 YOU_HINDI = rf"{START}(?:तुम|आप)(?!\s+(?:से|को|का|के|की|ने|पर|में|दोनों|सब|लोग|तीनों){END})"
 BETWEEN = r"(?:\s+(?!(?:koi|agar|ki|jab|jaise|baat|baatein|cheez|cheezein|log|sab|woh|wo|hum|main)\b)\w+){0,3}?"
 BETWEEN_HINDI = rf"(?:\s+(?!(?:कोई|अगर|कि|जब|जैसे|बात|बातें|चीज़|लोग|सब|वह|वो|हम|मैं){END}){H}+){{0,3}}?"
-YOU_DO = {"masculine": r"(?:\w{2,}te|rahe|gaye|gae|aaye|chuke|hue|baithe|kaise)\s+(?:ho|hain|the)\b",
-          "feminine": r"(?:\w{2,}ti|rahi|gayi|gai|aayi|chuki|hui|baithi|kaisi)\s+(?:ho|hain|thi|thin)\b"}
+YOU_DO = {"masculine": r"(?:\w{2,}te|rahe|gaye|gae|aaye|chuke|hue|baithe|kaise|wale)\s+(?:ho|hain|the)\b",
+          "feminine": r"(?:\w{2,}ti|rahi|gayi|gai|aayi|chuki|hui|baithi|kaisi|wali)\s+(?:ho|hain|thi|thin)\b"}
 YOU_DO_HINDI = {"masculine": rf"(?:{H}+ते|रहे|गए|गये|आए|चुके|हुए|बैठे|कैसे)\s+(?:हो|हैं|थे){END}",
                 "feminine": rf"(?:{H}+ती|रही|गई|गयी|आई|चुकी|हुई|बैठी|कैसी)\s+(?:हो|हैं|थी|थीं){END}"}
 YOU_WILL = {"masculine": r"\w+oge\b", "feminine": r"(?!(?:hogi|yogi)\b)\w+ogi\b"}
@@ -77,29 +78,67 @@ YOU_ARE_HINDI = {"masculine": rf"{START}कैसे\s+हो\s*(?=[?,!.]|$|त�
                  "feminine": rf"{START}कैसी\s+हो{END}|{START}(?:थक|घबरा|जीत|हार|पहुँच)\s+गई\s+हो{END}"}
 # Endings only “tum” can have: “kya karna chahte ho?”, “kab aaoge?”. The feminine “rahi ho” and “hogi” aren't among
 # them, since they can belong to a thing (“koi baat pareshan kar rahi ho”).
-STEM = r"(?:sak|chah|kar|rakh|reh|rah|jaan|soch|samajh|lag|keh|kah|bol|dekh|sun|khel|padh?|likh|mil|chal|maan|jaa?|aa)"
-STEM_HINDI = "(?:सक|चाह|कर|रख|रह|जान|सोच|समझ|लग|कह|बोल|देख|सुन|खेल|पढ़|लिख|मिल|चल|मान|जा|आ)"
-YOURS = {"masculine": rf"\b(?:{STEM}te|rahe|baithe)\s+ho\b|\b(?!(?:stooge|scrooge|doge)\b)\w+oge\b",
-         "feminine": rf"\b(?:{STEM}ti|baithi)\s+ho\b|\b{STEM}ogi\b"}
-YOURS_HINDI = {"masculine": rf"{START}(?:{STEM_HINDI}ते|रहे|बैठे)\s+हो{END}|{START}{H}+(?:ो|ओ)गे{END}",
-               "feminine": rf"{START}(?:{STEM_HINDI}ती|बैठी)\s+हो{END}|{START}{STEM_HINDI}(?:ो|ओ)गी{END}"}
+STEM = (r"(?:sak|chah|kar|rakh|reh|rah|jaan|soch|samajh|lag|keh|kah|bol|dekh|sun|khel|padh?|likh|mil|chal|maan|jaa?|aa|de|le|"
+        r"kha|uth|baith|bata|bana|ghabra|dar|has|hans|muskura|seekh|ruk|bhool|jeet|haar)")
+STEM_HINDI = ("(?:सक|चाह|कर|रख|रह|जान|सोच|समझ|लग|कह|बोल|देख|सुन|खेल|पढ़|लिख|मिल|चल|मान|जा|आ|दे|ले|खा|उठ|बैठ|बता|बना|घबरा|डर|"
+              "हँस|मुस्कुरा|सीख|रुक|भूल|जीत|हार)")
+SAT, SAT_HINDI = r"(?:baith|so|uth|bhool|sambhal|kho|badal)", "(?:बैठ|सो|उठ|भूल|सँभल|खो|बदल)"
+YOURS = {"masculine": rf"\b(?:{STEM}te|rahe|baithe|{SAT}\s+gaye)\s+ho\b|\b(?:{STEM}t|lag)e\s+raho\b"
+                      r"|\b(?!(?:stooge|scrooge|doge)\b)\w+oge\b",
+         "feminine": rf"\b(?:{STEM}ti|baithi|{SAT}\s+gayi)\s+ho\b|\b(?:{STEM}t|lag)i\s+raho\b"
+                     r"|\b(?!\w*(?:yogi|bhogi)\b|(?:ho|ro|niro|jo)gi\b)\w+ogi\b"}
+YOURS_HINDI = {"masculine": rf"{START}(?:{STEM_HINDI}ते|रहे|बैठे|{SAT_HINDI}\s+गए)\s+हो{END}|{START}(?:{STEM_HINDI}ते|लगे)\s+रहो{END}"
+                            rf"|{START}{H}+(?:ो|ओ)गे{END}",
+               "feminine": rf"{START}(?:{STEM_HINDI}ती|बैठी|{SAT_HINDI}\s+(?:गई|गयी))\s+हो{END}|{START}(?:{STEM_HINDI}ती|लगी)\s+रहो{END}"
+                           rf"|{START}{H}+ओगी{END}|{START}(?!(?:हो|जो|रो|निरो|{H}*यो|{H}*भो)गी{END}){H}+ोगी{END}"}
 # Wording that is probably about the user but names nobody: “thoda thak gaye honge”, unlike “legs thak gaye hain”.
 LEAD = (r"(?:^|[,;—–-]|\b(?:thoda|thode|bahut|kaafi|k?itn[ae]|zyada|poore|pure|shayad|zaroor|aaj|ab|abhi|bhar|mein|hai|hoga|"
         r"kya|bilkul|phir|yaar)\s)\s*")
 LEAD_HINDI = r"(?:^|[,;—–-]|(?:थोड़ा|थोड़े|बहुत|काफ़ी|काफी|कितना|इतना|कितने|इतने|पूरे|शायद|आज|अब|भर|में|है|क्या|बिल्कुल|फिर)\s)\s*"
+# “Aap kya karenge?” and “itne pareshan kyun ho?”. “Hum karenge” and “itne din ho gaye” are about something else.
+AAP = r"\baap(?!\s+(?:log|sab|dono)\b)(?:\s+(?!(?:hum|ham|log|sab|\w+iye)\b)\w+){0,3}?\s+"
+AAP_HINDI = rf"{START}आप(?!\s+(?:लोग|सब|दोनों){END})(?:\s+(?!(?:हम|लोग|सब|{H}+िए){END}){H}+){{0,3}}?\s+"
+SO_YOU = r"\s+\w+\s+(?:kyu?n?\s+)?ho\b(?!\s+(?:ga|sak|ja|rah|chuk))"
+SO_YOU_HINDI = rf"\s+{H}+\s+(?:क्यों\s+)?हो{END}(?!\s+(?:ग|सक|जा|रह|चुक))"
+# “Thak gaya hoga” with nobody named before it. “Dimaag thak gaya hoga” and “woh bhaaga, thak gaya hoga” are others.
+MUST_BE = (r"^(?!.*\b(?:wo|woh|us(?:ne|ka|ki|ko)|bhai|papa|dost)\b)(?:.*?(?:[,;—–-]|\blagta\s+hai(?:\s+ki)?\s))?\s*"
+           r"(?:(?:tu|toh|thoda|bahut|kaafi|poora|shayad|zaroor|aaj|ab|abhi)\s+)*thak\s+")
+MUST_BE_HINDI = (rf"^(?!.*{START}(?:वह|वो|उसने|उसका|उसकी|उसको|भाई|पापा|दोस्त){END})(?:.*?(?:[,;—–-]|लगता\s+है(?:\s+कि)?\s))?\s*"
+                 r"(?:(?:तू|तो|थोड़ा|बहुत|काफ़ी|काफी|पूरा|शायद|ज़रूर|आज|अब|अभी)\s+)*थक\s+")
 MAYBE_YOU = {
-    "masculine": (rf"{LEAD}thak\s+(?:ke\s+\w+\s+(?:ho\s+)?)?ga(?:ye|e)\b(?!\s+(?:hain|the)\b)",
+    "masculine": (rf"{MUST_BE}gaya\s+hoga\b|{MUST_BE_HINDI}गया\s+होगा{END}",
+                  rf"{LEAD}thak\s+(?:ke\s+\w+\s+(?:ho\s+)?)?ga(?:ye|e)\b(?!\s+(?:hain|the)\b)",
                   rf"{LEAD_HINDI}थक\s+(?:गए|गये){END}(?!\s+(?:हैं|थे))",
                   r"^(?!.*\b(?:jo|koi|agar|jab|jaise|kaash)\b).*?\bbaitha\s+ho\b",
                   r"\b(?:tum|aap)ne(?:\s+\w+){0,3}?\s+(?:badhe|ruke|jhuke)\b",
                   rf"{START}(?:तुम|आप)ने(?:\s+{H}+){{0,3}}?\s+(?:बढ़े|रुके|झुके){END}",
-                  r"(?:^|,)\s*(?:beta|बेटा)\s*(?=,|$)"),
+                  rf"\b{STEM}te\s+r(?:e|a)hna\b|{START}{STEM_HINDI}ते\s+रहना{END}",
+                  rf"\bakele\s+(?:nahin?\s+)?ho\b|{START}अकेले\s+(?:नहीं\s+)?हो{END}",
+                  r"^(?!.*\b(?:jo|agar|jab|jaise|kaash)\b).*?\bho\s+gaye\s+ho\b",
+                  rf"{AAP}(?:\w+e|ho)nge\b|{AAP_HINDI}{H}*(?:ें|ों|एँ|एं)गे{END}",
+                  rf"{YOU}{BETWEEN}\s+nahin?\s+{STEM}te\s*(?=,|$)|{YOU_HINDI}{BETWEEN_HINDI}\s+नहीं\s+{STEM_HINDI}ते\s*(?=,|$)",
+                  rf"\bk?itne{SO_YOU}|{START}(?:कितने|इतने){SO_YOU_HINDI}",
+                  rf"{LEAD}thake\s+hu(?:e|ye)\b",
+                  rf"(?:^|,)\s*(?:beta|बेटा)\s*(?=,|$)|(?<!ra )(?<!ka )(?<!रा )(?<!का ){START}(?:beta|बेटा)\s*$"),
     "feminine": (rf"{LEAD}thak\s+(?:ke\s+\w+\s+(?:ho\s+)?)?ga(?:yi|i)\b(?!\s+(?:hain|thi|thin)\b)",
                  rf"{LEAD_HINDI}थक\s+(?:गई|गयी){END}(?!\s+(?:हैं|थी|थीं))",
                  r"\b(?:tum|aap)ne(?:\s+\w+){0,3}?\s+(?:badhi|ruki|jhuki)\b",
                  rf"{START}(?:तुम|आप)ने(?:\s+{H}+){{0,3}}?\s+(?:बढ़ी|रुकी|झुकी){END}",
-                 r"(?:^|,)\s*(?:beti|बेटी)\s*(?=,|$)"),
+                 rf"\b{STEM}ti\s+r(?:e|a)hna\b|{START}{STEM_HINDI}ती\s+रहना{END}",
+                 rf"{AAP}(?:\w+e|ho)ngi\b|{AAP_HINDI}{H}*(?:ें|ों|एँ|एं)गी{END}",
+                 rf"{YOU}{BETWEEN}\s+nahin?\s+{STEM}ti\s*(?=,|$)|{YOU_HINDI}{BETWEEN_HINDI}\s+नहीं\s+{STEM_HINDI}ती\s*(?=,|$)",
+                 rf"\bk?itni\s+{FEELING}\s+(?:kyu?n?\s+)?ho\b|{START}(?:कितनी|इतनी)\s+{FEELING_HINDI}\s+(?:क्यों\s+)?हो{END}",
+                 rf"{YOU}(?:\s+(?!(?:koi|agar|ki|jab|jo|baat|cheez)\b)\w+){{0,6}}?\s+rahi\s+ho\b",
+                 rf"{YOU_HINDI}(?:\s+(?!(?:कोई|अगर|कि|जब|जो|बात|चीज़){END}){H}+){{0,6}}?\s+रही\s+हो{END}",
+                 rf"{LEAD}thaki\s+hui\b",
+                 rf"\bakeli\s+(?:nahin?\s+)?ho\b|{START}अकेली\s+(?:नहीं\s+)?हो{END}",
+                 rf"(?:^|,)\s*(?:beti|बेटी)\s*(?=,|$)|(?<!ri )(?<!ki )(?<!री )(?<!की ){START}(?:beti|बेटी)\s*$"),
 }
+# “chahta/chahti hoon”, “rahe/rahi ho”, “paunga/paungi”.
+HE, SHE = r"\w*(?:[tg]|rah|gay)[ae]", r"\w*(?:[tg]|rah|gay)i"
+HE_HINDI, SHE_HINDI = rf"{H}*(?:[तग][ाे]|रह[ाे]|गया|गए)", rf"{H}*(?:[तग]ी|रही|गई|गयी)"
+BOTH = "|".join((rf"\b{HE}\s?/\s?{SHE}\b", rf"\b{SHE}\s?/\s?{HE}\b",
+                 rf"{START}{HE_HINDI}\s?/\s?{SHE_HINDI}{END}", rf"{START}{SHE_HINDI}\s?/\s?{HE_HINDI}{END}"))
 CALLED = {
     "masculine": r"\byou(?:['’]re| are)\s+(?:such\s+)?an?\s+(?:\w+\s+){0,2}?(?:man|guy|boy|gentleman)\b|"
                  r"\btum\s+(?:\w+\s+){0,3}?(?:ladka|ladke|aadmi|mard)\s+ho\b",
@@ -134,7 +173,8 @@ def _wrong_self(grammar: str) -> tuple[re.Pattern, ...]:
         rf"{START}{DOES_HINDI[wrong]}\s+(?:नहीं\s+)?{AM_HINDI}{END}",
         rf"\b{WILL[wrong]}\b",
         rf"{START}{WILL_HINDI[wrong]}{END}",
-        rf"{OPENING}\s+{filler}{{0,2}}(?:{DOES[wrong]}\s+{WAS[wrong]}|{WENT[wrong]})\b",
+        rf"{OPENING}\s+{filler}{{0,2}}(?:{WENT[wrong]})\b",
+        rf"{OPENING}\s+{filler}{{0,3}}{DOES[wrong]}\s+{WAS[wrong]}\b",
         rf"{OPENING}\s+{filler}{{1,2}}{WAS[wrong]}\b",
         rf"{i_hindi}{filler_hindi}{{0,2}}?(?:{DOES_HINDI[wrong]}\s+{WAS_HINDI[wrong]}|{WENT_HINDI[wrong]}){END}",
         rf"{i_hindi}{filler_hindi}{{1,2}}?{WAS_HINDI[wrong]}{END}",
@@ -142,6 +182,8 @@ def _wrong_self(grammar: str) -> tuple[re.Pattern, ...]:
         rf"\bmain\s+(?:\w+\s+){{1,2}}?{AM}\s*[,—–-]?\s*{MINE[wrong]}(?=\s*(?:[,;—–-]|$))",
         rf"\b{SO[wrong]}\s+{FEELING}\s+{AM}\b",
         rf"{START}{SO_HINDI[wrong]}\s+{FEELING_HINDI}\s+{AM_HINDI}{END}",
+        rf"\b{SO[wrong]}\s+{FEELING}\s+ho\s+(?:{WENT[grammar]})\b",
+        rf"{START}{SO_HINDI[wrong]}\s+{FEELING_HINDI}\s+हो\s+(?:{WENT_HINDI[grammar]}){END}",
         rf"\bmain\s+(?:\w+\s+){{0,2}}?{KIN[wrong]}\s+{AM}\b",
         rf"{i_hindi}(?:{H}+\s+){{0,2}}?{KIN_HINDI[wrong]}\s+{AM_HINDI}{END}",
         rf"\b(?:i['’]?m|i am)\s+(?:just\s+|only\s+|also\s+)?(?:an?|your)\s+(?:\w+\s+)?{KIN_ENGLISH[wrong]}\b(?!['’-])",
@@ -228,6 +270,13 @@ def address_feedback(draft: str, address: str) -> str:
     return ""
 
 
+def both_feedback(draft: str, address: str) -> str:
+    """Whether someone who chose a form is offered both, even in words written for them to send."""
+    if address in OTHER and (match := _pattern(BOTH).search(normalize("NFC", draft))):
+        return f"The user chose {address} forms. Use only those, not “{match.group()}”"
+    return ""
+
+
 def gender_feedback(draft: str, gender: str | None) -> str:
     """Whether the user is called a man or a woman without having said so."""
     allowed = {"man": "masculine", "woman": "feminine"}.get(gender)
@@ -255,11 +304,12 @@ def identity_feedback(draft: str, character: Character, context: TurnContext, *,
     is worth another try but not worth losing the reply over, and nor is what looks like a companion's
     own slip when the user asked for words of their own.
     """
-    address = gender = ""
+    address = gender = both = ""
     if not SELF_DESCRIBED.search(normalize("NFC", said_by_user)):
         # In a group, “tum” may be another companion.
         address = "" if context.group else address_feedback(draft, context.hindi_address)
         gender = gender_feedback(draft, context.gender)
+        both = both_feedback(draft, context.hindi_address)
     itself = self_feedback(draft, character)
     words_for_user = ASKED_FOR_WORDS.search(normalize("NFC", latest)) and not _wrong_name(character.key).search(_own_words(draft))
     firm = (("" if words_for_user else itself) or (address if context.hindi_address in OTHER else "")
@@ -268,4 +318,4 @@ def identity_feedback(draft: str, character: Character, context: TurnContext, *,
         return firm
     if itself:
         return itself + ". Put anything the user could send or say in quotation marks"
-    return address or gender or (others_feedback(draft, {name for name, _ in context.group.pronouns}) if context.group else "")
+    return address or gender or both or (others_feedback(draft, {name for name, _ in context.group.pronouns}) if context.group else "")

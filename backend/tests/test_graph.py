@@ -1,4 +1,8 @@
+import json
+
+import httpx
 import pytest
+from groq import BadRequestError
 from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.conftest import turn_message
@@ -69,6 +73,61 @@ def test_malformed_internal_output_never_leaks_to_the_user(fake_models):
     assert "secret" not in result["messages"][-1].content
     assert result["memory_candidates"] == []
     assert fake_models["chat"].invoke.call_count <= settings.max_checker_retries + 1
+
+
+CHAT = [HumanMessage("Hey"), AIMessage("Hey, kya haal hai?"), HumanMessage("Suno na yaar")]
+REMINDER = "JSON object"
+
+
+def sent_to(model, attempt=-1):
+    return model.invoke.call_args_list[attempt].args[0]
+
+
+def test_the_model_is_reminded_of_json_after_the_plain_replies_it_might_copy(fake_models):
+    """Live, it copied earlier replies and answered in plain text, which Groq refuses."""
+    fake_models["chat"].invoke.return_value = turn_message("Haan, batao na.", intent="casual", language="hinglish")
+    result = build_graph().invoke({**turn_input(persona="aarav"), "messages": CHAT})
+    system, *chat = sent_to(fake_models["chat"])
+    assert [m.content for m in chat[:-1]] == ["Hey", "Hey, kya haal hai?"]
+    assert chat[-1].content.startswith("Suno na yaar\n") and REMINDER in chat[-1].content and "not the user" in chat[-1].content
+    assert [m.content for m in result["messages"]] == ["Hey", "Hey, kya haal hai?", "Suno na yaar", "Haan, batao na."], "and nobody sees it"
+
+
+def test_a_first_message_is_sent_as_it_is(fake_models):
+    build_graph().invoke(turn_input("Suno na yaar", "aarav"))
+    assert [m.content for m in sent_to(fake_models["chat"])[1:]] == ["Suno na yaar"]
+
+
+@pytest.mark.parametrize("refusal", [AIMessage("Haan, batao na."), BadRequestError(
+    "no", response=httpx.Response(400, request=httpx.Request("POST", "https://x")), body={"error": {"code": "json_validate_failed"}})])
+def test_after_a_refusal_there_is_no_plain_reply_left_to_copy(fake_models, refusal):
+    fake_models["chat"].invoke.side_effect = [refusal, turn_message("Haan, batao na.", intent="casual", language="hinglish")]
+    result = build_graph().invoke({**turn_input(persona="aarav"), "messages": CHAT})
+    assert result["messages"][-1].content == "Haan, batao na." and not result.get("used_fallback")
+    (system, *chat) = sent_to(fake_models["chat"])
+    assert [m.type for m in chat] == ["human"], "the replies have gone in as data"
+    said, _, latest = chat[0].content.partition("latest message: ")
+    assert json.loads(said[said.index("["):said.rindex("]") + 1]) == [
+        {"from": "user", "text": "Hey"}, {"from": "you", "text": "Hey, kya haal hai?"}]
+    assert latest.startswith("Suno na yaar") and REMINDER in latest
+    assert len(sent_to(fake_models["chat"], 0)) == 4, "the first attempt was an ordinary chat"
+    assert len(result["messages"]) == 4, "what's saved is too"
+
+
+def test_a_rejected_draft_is_not_a_refusal(fake_models):
+    fake_models["chat"].invoke.side_effect = [turn_message("You only need me."), turn_message("Haan, batao na.", intent="casual")]
+    build_graph().invoke({**turn_input(persona="aarav"), "messages": CHAT})
+    assert [m.type for m in sent_to(fake_models["chat"])] == ["system", "human", "ai", "human"]
+
+
+def test_a_refusal_is_forgotten_by_the_next_turn(local_client, fake_models):
+    fine = turn_message("Haan, batao na.", intent="casual", language="hinglish")
+    fake_models["chat"].invoke.side_effect = [fine, AIMessage("plain"), AIMessage("plain"), turn_message("Achha, phir?", intent="casual")]
+    with local_client() as client:
+        for text in ("Hey yaar", "Suno na yaar", "Aur suno yaar"):
+            assert client.post("/chat", json={"persona": "aarav", "message": text}).status_code == 200
+    kinds = [[m.type for m in call.args[0]] for call in fake_models["chat"].invoke.call_args_list]
+    assert kinds[2] == ["system", "human"] and kinds[3] == ["system", "human", "ai", "human", "ai", "human"]
 
 
 def test_personas_have_different_modular_prompts_and_few_shots():

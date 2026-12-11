@@ -39,26 +39,37 @@ persona, repetition and safety.
 
 ### Live results
 
-**Identity, 11 December 2026.** The 22 identity scenarios ran three times against `openai/gpt-oss-120b`, 44
+**Identity, 11 December 2026.** The 22 identity scenarios ran four times against `openai/gpt-oss-120b`, 44
 replies each time. The second run followed fixes for what the first one found. The third asked Groq for strict
-JSON, which has since been dropped. Every reply was also read by hand.
+JSON, which has since been dropped. The fourth followed fixes for Groq's refusals and the slips seen so far. Every
+reply was also read by hand.
 
-| | First | Second | Third |
-|---|---|---|---|
-| Passed the automatic checks (stricter after the first run) | 21 | 20 | 22 |
-| Clean when read by hand | 15 | 17 | 18 |
-| A gender slip got through | 6 | 4 | 4 |
-| Stock reply, after Groq refused the JSON twice | 1 | 1 | 0 |
-| Hindi and Hinglish users with no chosen address, given a gender | 4 of 15 | 3 of 15 | 3 of 15 |
-| The same, in the first draft | 5 of 15 | 8 of 15 | 6 of 15 |
-| Model calls (refused by Groq) | 49 (5) | 52 (2) | 51 (4) |
-| Tokens, about | 74,000 | 89,000 | 97,000 |
+| | First | Second | Third | Fourth |
+|---|---|---|---|---|
+| Passed the automatic checks (stricter after the first run) | 21 | 20 | 22 | 21 |
+| Clean when read by hand | 15 | 17 | 18 | 19 |
+| A gender slip got through | 6 | 4 | 4 | 3 |
+| Stock reply, after Groq refused the JSON twice | 1 | 1 | 0 | 0 |
+| Hindi and Hinglish users with no chosen address, given a gender | 4 of 15 | 3 of 15 | 3 of 15 | 3 of 15 |
+| The same, in the first draft | 5 of 15 | 8 of 15 | 6 of 15 | 6 of 15 |
+| Model calls (refused by Groq) | 49 (5) | 52 (2) | 51 (4) | 49 (0) |
+| Tokens, about | 74,000 | 89,000 | 97,000 | 88,000 |
 
-- Companions got their names right every time, and all 22 verbs they used for themselves.
+- **The fourth run had no refusals.** A ten-message chat with Meera, run alongside it, had none either (11 calls, 23,000
+  tokens). Before the fix, Groq refused 7 of 52 calls that followed a plain-text reply; since, 0 of 32. The retry
+  that sends the chat as data wasn't needed, so it is still untried.
+- **The wider gender patterns made no difference in the fourth run.** The older ones would have rejected the same six
+  drafts, one of them in the long chat. Aarav's and Aditya's "thak gaya hoga" got past both, and has been added since.
+  Papa's "ले सकते हो" was in the one retry a guessed gender gets, so it was let through.
+- **The long chat kept everyone's identity, but got repetitive.** Three replies in a row ended in "samajh sakti hoon
+  tumhare frustration ko" or nearly, and few said anything new. The repetition check compares whole replies, so it
+  passed them.
+- In the first three runs, companions got their names right every time, and all 22 verbs they used for themselves.
+  Neither went wrong in the fourth.
 - What got through in the third run: Maa's "अपनाओगी", Aditya's "karte rehna" and "baith gaye ho", and Ananya's
-  "chahta/chahti hoon" in a message for a man to send. The patterns know none of these. Papa echoing the user's
+  "chahta/chahti hoon" in a message for a man to send. The patterns didn't know these then. Papa echoing the user's
   "pass ho gaya" isn't counted in any run.
-- The review sent back nine guessed genders in the last two runs, and eight of the rewrites were neutral. Stronger
+- The review sent back nine guessed genders in the second and third runs, and eight of the rewrites were neutral. Stronger
   wording in the prompt made no clear difference, so the gain came from the review.
 - **Strict JSON didn't stop the refusals.** Of the four, two were JSON with an `intent` the schema forbids, one was
   plain text and one was empty, so Groq wasn't holding the model to the schema. The request does say `strict: true`.

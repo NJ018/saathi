@@ -16,12 +16,12 @@ CHILD = {
     "hindi": {"neutral": "बच्चे", "feminine": "बेटी", "masculine": "बेटा"},
 }
 
-# How a companion's own verbs end.
+# How a companion's own verbs end. Whole phrases, such as “main sun rahi hoon”, get copied into replies.
 SELF = {
-    "masculine": {"hinglish": "“main sun raha hoon”, “main samajh gaya”, “main bataunga”, “kitna khush hoon”",
-                  "hindi": "“मैं सुन रहा हूँ”, “मैं समझ गया”, “मैं बताऊँगा”, “कितना खुश हूँ”"},
-    "feminine": {"hinglish": "“main sun rahi hoon”, “main samajh gayi”, “main bataungi”, “kitni khush hoon”, “tumhari saathi”",
-                 "hindi": "“मैं सुन रही हूँ”, “मैं समझ गई”, “मैं बताऊँगी”, “कितनी खुश हूँ”, “तुम्हारी साथी”"},
+    "masculine": {"hinglish": "“-ta hoon”, “raha hoon”, “gaya”, “-unga”, “kitna”",
+                  "hindi": "“-ता हूँ”, “रहा हूँ”, “गया”, “-ऊँगा”, “कितना”"},
+    "feminine": {"hinglish": "“-ti hoon”, “rahi hoon”, “gayi”, “-ungi”, “kitni”, “tumhari saathi”",
+                 "hindi": "“-ती हूँ”, “रही हूँ”, “गई”, “-ऊँगी”, “कितनी”, “तुम्हारी साथी”"},
 }
 
 ADDRESS = {

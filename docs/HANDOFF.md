@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 11 December 2026.** Code baseline: `0c2608b` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/48751817612). No code is waiting to be committed, only this documentation update. `main` isn't protected yet. The main gaps: companions still sometimes guess a user's gender in Hindi, shared table talk has never been tried with Groq, and nobody has played Chess by hand.
+**Last updated 11 December 2026.** Code baseline: `0c2608b` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/48751817612). **Fixes for Groq's refusals and the missed gender slips are finished and tried with Groq, but not committed.** `main` isn't protected yet. The other main gaps: shared table talk has never been tried with Groq, and nobody has played Chess by hand.
 
 ## Start here
 
@@ -21,7 +21,14 @@
 - The 22 new identity scenarios ran against Groq three times, and 15, 17 and then 18 were clean when read by hand. [Results](../backend/eval/README.md#live-results)
 - Groq's strict JSON mode was tried in the third run and dropped, because it didn't help.
 
-The frontend, database schema and API contract didn't change.
+**Groq's refusals and the missed gender slips** (not committed)
+
+- The model is reminded to answer in JSON after the user's latest message. If Groq refuses a reply, the retry sends the chat as data, so there is no plain reply to copy.
+- The review now recognizes 17 of the 18 slips found by hand in the live runs, and many more everyday wordings. The other is garbled. One of the 17 still got through, because a guessed gender gets only one retry.
+- A fourth live run had no refusals, and neither did a ten-message chat. Gender slips barely changed: 19 of the 22 scenarios were clean, up from 18. [Results](../backend/eval/README.md#live-results)
+- Fixed: a Hindi sentence containing "कहाँ" (where) was never reviewed, because it looked like "कहा" (said).
+
+The frontend, database schema and API contract didn't change in either.
 
 ## Earlier work
 
@@ -49,7 +56,7 @@ The [changelog](CHANGELOG.md) has the detail.
 **Identity and gender** (`0c2608b`). How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#who-is-who).
 
 - New: [personas/identity.py](../backend/app/personas/identity.py) (what the model is told), [graph/identity.py](../backend/app/graph/identity.py) (the review) and [test_identity.py](../backend/tests/test_identity.py).
-- Modified: [registry.py](../backend/app/personas/registry.py) (`pronouns`, `grammar`, `hindi_name`), `respond.py` (also reminds the model to answer in JSON), `checker.py`, `context.py`, `group.py`, `chat.py` (passes the profile's gender), `group_talk.py`, the two Hindi crisis replies, the reaction lines of all three games, and `services/games.py` (`Listener` carries the language and form of address). Also `eval/scenarios.py` and `eval/run.py`.
+- Modified: [registry.py](../backend/app/personas/registry.py) (`pronouns`, `grammar`, `hindi_name`), `respond.py` (`conversation` arranges the chat so the model answers in JSON), `checker.py`, `context.py`, `group.py`, `chat.py` (passes the profile's gender), `group_talk.py`, the two Hindi crisis replies, the reaction lines of all three games, and `services/games.py` (`Listener` carries the language and form of address). Also `eval/scenarios.py` and `eval/run.py`.
 - Game lines can contain `{child}`, filled in by `child_word`. Only Papa's and Maa's do.
 - The scripted model in `test_eval_scenarios.py` had two lines in which every companion, women included, said "main sun raha hoon". They are now neutral. No test was loosened.
 
@@ -123,7 +130,7 @@ Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 - Ludo dice are rolled on the server inside the request that uses them. Companions advance only through `POST /companion-move`, at most 24 steps at a time, and the screen animates steps already saved. Don't add client-side dice or timers that decide anything. Timing lives only in `ludoPace.js`.
 - Who a companion is comes from the registry, and who the user is from their profile, on every request. Never take either from the conversation or a checkpoint, and don't send the user's gender anywhere but the prompt.
 - Review patterns for identity must mean only one thing, unless they're in `MAYBE_YOU`, which can cost a retry but never the reply. Before adding one, add sentences it must leave alone to `test_identity.py`. Don't put examples in the reason sent back to the model, which copied them into a reply.
-- Ask Groq for `json_object`, not a strict schema.
+- Ask Groq for `json_object`, not a strict schema. Don't show the model earlier replies as JSON with made-up labels.
 - Chess moves come from Stockfish through `services/stockfish.py`, outside any database transaction, and are saved only if the match hasn't changed. If it fails, return the 503. Never play a substitute move.
 - Saathi is GPL-3.0 because the backend imports python-chess. Check that a new dependency's licence is compatible.
 - Replies arrive complete, not streamed. Visible chat history stays in the browser. Turn retries rely on checkpoint message IDs, with no new table.
@@ -137,10 +144,11 @@ No known failing behavior in the code. Open issues:
 3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). Chess is untimed, has [other limits](CHESS.md#known-limits), and by default answers about one Expert move a second. In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
 5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
-6. **Gender limits.** Neutral Hindi is hard. In the last [live run](../backend/eval/README.md#live-results), three of the 15 Hindi or Hinglish users with no chosen address were still given a gender, after six of the first drafts did it. Stronger wording in the prompt didn't help, so the review does the work, at one extra call each time. It knows set patterns only, and misses "karte rehna", "baith gaye ho" after a long phrase, "अपनाओगी", "kitna khush ho gayi", "Yeh sunkar main khush ho gaya", other people's gender in private chats, English "he" and "she", and other scripts. It doesn't check "tum" in group talk. A companion with no voice of its own uses the default one, which may not match its gender.
+6. **Gender limits.** Neutral Hindi is hard. In each of the last three [live runs](../backend/eval/README.md#live-results), three of the 15 Hindi or Hinglish users with no chosen address were still given a gender, after six to eight of the first drafts did it. Stronger wording in the prompt didn't help, so the review does the work, at one extra call each time. A slip in that retry is let through. The review knows many more patterns now, but they caught nothing extra in the fourth run, and it still misses unusual wording, garbled Hindi, other people's gender in private chats, English "he" and "she", and other scripts. It doesn't check "tum" in group talk. A companion with no voice of its own uses the default one, which may not match its gender.
 7. **Language detection.** A Hinglish message with none of the listed words ("Haar jaogi tum") counts as English, so someone whose language is English gets an English reply.
-8. **Groq refuses some replies.** It rejected 11 of 152 live calls with `json_validate_failed`, and two of the 66 conversations ended in a stock reply. Plain text in place of JSON is the main cause seen. The prompt now repeats that JSON is needed, which may not be enough. A refusal also uses up the one retry, so a slip in the next draft can get through.
-9. **Unverified.** Identity in live group talk and games, the 112 evaluation scenarios that aren't about identity, the quality of live table-chat replies (shared table talk has never been run against Groq), PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, and deployment.
+8. **Groq may still refuse some replies.** It rejected 11 of 152 calls in the first three live runs with `json_validate_failed`, mostly when the model copied earlier replies and answered in plain text. With the reminder it rejected none of 60. The retry that sends the chat as data hasn't been needed, so it's untried. A refusal still uses up the one retry, so a slip in the next draft can get through.
+9. **Long chats get repetitive.** In the one ten-message chat tried with Groq, three replies in a row ended in nearly the same words ("samajh sakti hoon tumhare frustration ko"). The model is asked to vary its openings, not its endings, and the repetition check only compares whole replies.
+10. **Unverified.** Identity in live group talk and games, the 112 evaluation scenarios that aren't about identity, the quality of live table-chat replies (shared table talk has never been run against Groq), PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, and deployment.
 
 ## Validation baseline
 
@@ -150,14 +158,14 @@ Run on 11 December at `0c2608b`, on macOS with Python 3.13.9 and Node 24.21:
 | --- | --- | --- |
 | Frontend tests | `npm test` in `frontend/` | 220 passed |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
-| Backend tests | `python -m pytest -q` in `backend/` | 1,379 passed |
+| Backend tests | `python -m pytest -q` in `backend/` | 1,398 passed, with the uncommitted fixes |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
 | CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48751817612), at `0c2608b` | Passed in 1 min 43 s, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
 - There is no lint or type-check configuration.
-- A live run of the 22 identity scenarios (`--category identity-`) takes about 50 Groq calls and up to 97,000 tokens. The runner doesn't pace itself, and records a rate-limited scenario as an error. This session used a temporary script, since gone, that waited between scenarios to stay under 7,000 tokens a minute. It also kept rejected drafts, which the runner doesn't save.
+- A live run of the 22 identity scenarios (`--category identity-`) takes about 50 Groq calls and up to 97,000 tokens. The runner doesn't pace itself, and records a rate-limited scenario as an error. This session used a temporary script, not kept, that waited between scenarios to stay under 7,000 tokens a minute. It also kept rejected drafts, which the runner doesn't save.
 - The frontend test `fetch` rejects cancelled requests like a browser does. Keep it that way: ignoring cancellation hid the opening-move bug.
 - After each `find` or `waitFor`, the interaction tests let React finish its queued effects (`asyncWrapper`). Without that they failed about once in 25 runs on a busy machine.
 - In the running local app (Vite and Uvicorn), matches have been played to a win and a loss. Matches the companion opened after the fix were completed, and table-chat turns were answered in both games. Nobody has reviewed the table-chat replies for quality.
@@ -179,8 +187,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Pending tasks
 
-- **Catch more gender slips.** Add patterns for the ones the last live run let through (known issue 6). Pronouns and the neutral default are [open questions](#open-questions).
-- **Stop Groq refusing replies.** [Strict JSON was tried](../backend/eval/README.md#live-results) and dropped. Next idea: send earlier replies to the model as JSON, so there is no plain text to copy. Testing it uses quota, so it needs the project owner's approval.
+- **Make long chats less repetitive.** See [unresolved issues](#known-bugs-and-unresolved-issues). Tell the model how its recent replies ended as well as how they began, and have the review catch a repeated ending. Try it in two or three longer chats, which use quota.
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
 - **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound. Chess: a whole game at each level (are they the right strength, and does each companion feel different?); dragging on a real phone; a draw offer and a claim; sound; a few table talk messages, which use quota; Safari and Firefox.
@@ -191,14 +198,13 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. Commit this documentation update, push, and check CI.
-2. Try to stop the [plain-text replies](#known-bugs-and-unresolved-issues), add patterns for the missed gender slips, then run the identity scenarios once more.
-3. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
-4. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
-5. Get answers to the [open questions](#open-questions).
-6. [Protect `main`](CI.md#protecting-main).
-7. Finish the manual game checks.
-8. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
-9. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
+1. Commit and push the refusal and gender fixes, and check CI.
+2. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
+3. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+4. Get answers to the [open questions](#open-questions).
+5. [Protect `main`](CI.md#protecting-main).
+6. Finish the manual game checks.
+7. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+8. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.
