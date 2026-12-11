@@ -23,7 +23,9 @@ Keyword crisis matches return fixed, localized safety text with zero model
 requests. Other messages use one existing Groq model request returning validated
 JSON containing a natural reply and tentative emotion/intensity/confidence,
 intent, language, strategy, crisis flag and optional quoted memory candidates.
-Indirect crisis signals route to the same fixed safety response. No metadata or
+Indirect crisis signals route to the same fixed safety response. If neither
+attempt at a reply is usable, a separate safety model checks the message for a
+crisis before a fallback is sent. No metadata or
 model reasoning is exposed to the frontend. The independent understanding and
 judge passes are no longer on the normal route.
 

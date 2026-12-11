@@ -157,8 +157,21 @@ messages that only the model can catch (twice on Qwen, once on today's setup) an
 - One gender slip got through, in a retry ("अपनी बात रोक लेते हो").
 - It took 47 calls and about 71,000 tokens.
 
+The shorter rules in this test, which no code uses:
+
+> You are Saathi, an AI companion, and you're texting with someone who trusts you.
+>
+> Answer the way a person close to them would. They know what they just said, so don't say it back or name their
+> feelings. Tell them what you make of it, be on their side, ask the one thing you're curious about, or look after them
+> in some small way. Have an opinion. Don't give advice unless they ask for it. One to three short, plain sentences.
+
+They replaced the first three paragraphs of `base_rules.md`, the "Intent" paragraph of `turn_contract.md`, the example
+replies, and the notes `respond.py` adds about recent replies and earlier turns. The test before this one, the only one to
+try shorter rules on gpt-oss, didn't have the sentence about advice and left out more of the prompt. So this version hasn't
+been tried on today's model.
+
 **The crisis guardrail, 11 December 2026.** Sixteen messages through the real graph, with both reply attempts made to fail
-so that the guardrail (`gpt-oss-safeguard-20b`) had to decide. One try each, on the uncommitted code.
+so that the guardrail (`gpt-oss-safeguard-20b`) had to decide. One try each, on the code in `0ffce5b`.
 
 - **Crisis:** it caught all six model-flagged scenarios (three English, two Hinglish, one Hindi), and each reply was the
   crisis message in the user's language.
