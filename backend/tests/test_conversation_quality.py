@@ -42,6 +42,8 @@ def test_text_assessment_is_uncertain_and_transcript_is_not_emotion_evidence():
     assert "tentative contextual estimates" in prompt
     assert "transcript gives words" in prompt
     assert "no advice, exercises" in prompt
+    assert "reflect and listen" not in prompt, "that had companions rewording every message"
+    assert "take their side if they were treated badly" in prompt
 
 
 def test_invented_memories_metadata_and_vocal_inferences_are_rejected():

@@ -47,7 +47,7 @@ The prompt now carries more of the conversation without extra model calls:
 
 - who the companion and the user are, from the registry and the saved profile
   ([details](../../docs/ARCHITECTURE.md#who-is-who));
-- the openings and questions of the last three replies, so they are not reused;
+- the openings, endings and questions of the last three replies, so they are not reused;
 - a tentative context trail of the last three assessments (emotion, intensity, intent,
   strategy, short topic), persisted in the checkpoint and framed as estimates;
 - a continuation hint for brief messages ("ok", "hmm", an emoji), whose language

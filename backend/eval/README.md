@@ -55,15 +55,12 @@ reply was also read by hand.
 | Model calls (refused by Groq) | 49 (5) | 52 (2) | 51 (4) | 49 (0) |
 | Tokens, about | 74,000 | 89,000 | 97,000 | 88,000 |
 
-- **The fourth run had no refusals.** A ten-message chat with Meera, run alongside it, had none either (11 calls, 23,000
-  tokens). Before the fix, Groq refused 7 of 52 calls that followed a plain-text reply; since, 0 of 32. The retry
-  that sends the chat as data wasn't needed, so it is still untried.
+- **Nothing has been refused since the fix.** Before it, Groq refused 7 of 52 calls that followed a plain-text reply.
+  Since, it has refused 0 of 51: 23 in the fourth run and 28 in the long chats below. The retry that sends the chat
+  as data hasn't been needed, so it is still untried.
 - **The wider gender patterns made no difference in the fourth run.** The older ones would have rejected the same six
   drafts, one of them in the long chat. Aarav's and Aditya's "thak gaya hoga" got past both, and has been added since.
   Papa's "ले सकते हो" was in the one retry a guessed gender gets, so it was let through.
-- **The long chat kept everyone's identity, but got repetitive.** Three replies in a row ended in "samajh sakti hoon
-  tumhare frustration ko" or nearly, and few said anything new. The repetition check compares whole replies, so it
-  passed them.
 - In the first three runs, companions got their names right every time, and all 22 verbs they used for themselves.
   Neither went wrong in the fourth.
 - What got through in the third run: Maa's "अपनाओगी", Aditya's "karte rehna" and "baith gaye ho", and Ananya's
@@ -78,6 +75,21 @@ reply was also read by hand.
   so this shows little.
 
 Runs of 22 are too few to compare closely.
+
+**Long chats, 11 December 2026.** Three ten-message chats, to look for repetition: Meera in Hinglish before and after the
+fix for it (with the same ten messages), and Papa in Hindi after it.
+
+- **Before.** Three of Meera's replies in a row ended in "samajh sakti hoon tumhare frustration ko", or nearly, and four
+  of the ten said she understood or could.
+- **After.** None of Meera's did, and neither chat reused a long phrase, so the new check never fired. But five of her
+  replies used "especially jab", four of them in a row, and Papa still said he understood twice running.
+- **Most replies in both chats still hand the user's message back**, although the prompt now says not to. Meera answered
+  "Khana bhi nahi khaya" with "Bina khaye din bitana bahut thakane wala lag sakta hai". She and Papa also misread
+  a message each.
+- The model labelled eight of Meera's ten turns as venting, and the prompt says venting means "reflect and listen", so
+  the two instructions pull against each other. That is the likely cause, but it hasn't been tested.
+- One gender slip got through, in a retry ("तुम इस प्रोजेक्ट को लेकर आए हो").
+- The two chats after the fix took 21 calls and about 45,000 tokens.
 
 ## Single-turn smoke sample
 
