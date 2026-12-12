@@ -4,7 +4,7 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** has three real games and six labelled previews. **Mood Insights**
+**Play Together** has three real games and five labelled previews. **Mood Insights**
 and **Relax Together** show labelled previews.
 
 **Relax Together** supports eight activity previews across five illustrated

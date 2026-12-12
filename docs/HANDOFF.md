@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 12 December 2026.** Code baseline: `0ffce5b` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/48812674583). On top of it, Carrom's removal from Play Together isn't committed yet. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 12 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it change only documentation. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -13,14 +13,16 @@
 
 ## Completed this session
 
-**Carrom removed** (12 December, not committed)
+**Carrom removed** (`4c137a7`)
 
 - Carrom was a setup preview with no engine. Its entry in [lib/games.js](../frontend/src/lib/games.js) and `public/images/games/carrom.jpg` are gone. Nothing else in the app referred to it.
 - The backend never had a Carrom engine, so it's unchanged: a Carrom match, game, list or stats request already gets a 404, and the game tests that use `carrom` as an unknown game still pass. No saved match can be a Carrom one, and the local database has none.
 - `.game-tone-sage` and the "2 or 4 players" form of `playerCountLabel` stay. The saved-matches section uses the first, and the second is shared code.
 - On wide screens the grid's last row now has two cards and an empty place, where nine cards used to fill three rows. On narrow screens the eight cards now fill four rows. The project owner chose to keep the gap rather than change the layout.
+- Removing a game that has saved matches would take more than this. [PlayHistory.jsx](../frontend/src/components/games/PlayHistory.jsx) looks up each saved match's game in the catalogue and would fail on its `name`, and [MatchRoom.jsx](../frontend/src/components/games/MatchRoom.jsx) would show "Loading your match…" for good. Nothing can trigger this today, because the backend only saves Tic-Tac-Toe, Ludo and Chess matches.
+- The commit missed one count: the frontend README still said "six labelled previews". A later documentation commit changed it to five.
 
-Everything below is pushed. The frontend, database schema and API contract didn't change.
+The frontend, database schema and API contract didn't change in the work below.
 
 **Groq's refusals** (`72b282e`)
 
@@ -65,7 +67,12 @@ The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..0ffce5b` gives the full list, and `git diff --stat dd33b80..0ffce5b` this session's (24 files modified, none added). The parts to know, newest first:
+`git diff --name-status 5a648f2..4c137a7` gives the full list, and `git diff --stat dd33b80..4c137a7` this session's (30 files modified, one deleted, none added). The parts to know, newest first:
+
+**Carrom removed** (`4c137a7`). Frontend and docs only.
+
+- Modified: [lib/games.js](../frontend/src/lib/games.js), [interactions.test.js](../frontend/tests/interactions.test.js) (the catalogue test and the old Carrom setup test), [frontend/README.md](../frontend/README.md), `ARCHITECTURE.md`, `FEATURES.md`, `CHANGELOG.md`, `PROJECT_STATUS.md` and this file. Deleted: `frontend/public/images/games/carrom.jpg`.
+- The commit also changed the two tracked `.DS_Store` files (macOS Finder data), which have nothing to do with the app.
 
 **Replies and the crisis guardrail** (`72b282e`, `d4115c5`, `0ffce5b`). Backend only. How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#companion-response-pipeline).
 
@@ -174,7 +181,7 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before and after removing Carrom, with the same results:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, with the same results:
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -182,7 +189,7 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
 | Backend tests | `python -m pytest -q` in `backend/` | 1,477 passed |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/48812674583), at `0ffce5b` | Passed, all three jobs |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49004969051), at `4c137a7` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
