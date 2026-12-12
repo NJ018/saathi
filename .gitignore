@@ -13,4 +13,7 @@ backend/.engines/
 node_modules/
 dist/
 
+# macOS Finder data
+.DS_Store
+
 .guide

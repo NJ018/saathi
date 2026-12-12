@@ -1,0 +1,2202 @@
+[
+  {
+    "question": "Kaunsi machine screen se aayi file ko kaagaz par utaarti hai, par kaagaz ke bina haath khade kar deti hai?",
+    "category": "object-guess",
+    "answer": "Printer",
+    "choices": [
+      "Projector",
+      "Printer",
+      "Document scanner",
+      "Laminator"
+    ]
+  },
+  {
+    "question": "Drawing room ki khidki se score, news aur serial sab dikhte hain. Bas is khidki ka channel badal sakte ho. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Television",
+    "choices": [
+      "Wireless speaker",
+      "Picture frame",
+      "Television",
+      "Tablet"
+    ]
+  },
+  {
+    "question": "Aisi kaunsi patti hai jo khud kamar par tikti hai aur dheeli jeans ko neeche jaane se rok deti hai?",
+    "category": "object-guess",
+    "answer": "Belt",
+    "choices": [
+      "Belt",
+      "Watch strap",
+      "Suspender straps",
+      "Necktie"
+    ]
+  },
+  {
+    "question": "⏰🛏️😴 Subah pehle ye bajta hai, phir tumhara snooze waala haath chalta hai. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Alarm clock",
+    "choices": [
+      "Kitchen timer",
+      "Doorbell",
+      "Wall clock",
+      "Alarm clock"
+    ]
+  },
+  {
+    "question": "Sardiyon mein haath ki har ungli ko apna room mil gaya. Ye paanch room waali cheez kya hai?",
+    "category": "object-guess",
+    "answer": "Gloves",
+    "choices": [
+      "Mittens",
+      "Socks",
+      "Wrist warmers",
+      "Gloves"
+    ]
+  },
+  {
+    "question": "Ghar mein roti ki loi gol karni ho toh lambi cylinder waali kaunsi cheez chakle par aage peeche chalaate hain?",
+    "category": "object-guess",
+    "answer": "Belan",
+    "choices": [
+      "Mathani",
+      "Belan",
+      "Chimta",
+      "Musal"
+    ]
+  },
+  {
+    "question": "Main darwaaze ke baahar tika hoon. Mehmaan mujhe dabaaye toh ghar ke andar khabar bajti hai. Kaun hoon main?",
+    "category": "object-guess",
+    "answer": "Doorbell",
+    "choices": [
+      "Intercom handset",
+      "Doorbell",
+      "Door knocker",
+      "Light switch"
+    ]
+  },
+  {
+    "question": "Ghar mein ghusne se pehle sab mujhe jooton se salaam karte hain. Main unki mitti rok leta hoon. Batao kya?",
+    "category": "object-guess",
+    "answer": "Doormat",
+    "choices": [
+      "Doorstop",
+      "Carpet",
+      "Doormat",
+      "Shoe rack"
+    ]
+  },
+  {
+    "question": "Kaunsi cheez do handles se sir ke upar ghoomti hai, phir tum koodo toh pairon ke neeche se nikal jaati hai?",
+    "category": "object-guess",
+    "answer": "Skipping rope",
+    "choices": [
+      "Kite string",
+      "Hula hoop",
+      "Skipping rope",
+      "Yo-yo"
+    ]
+  },
+  {
+    "question": "Takiye ka apna kapde ka cover hai. Ganda ho toh utaar kar dhote ho, takiya apni jagah. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Pillowcase",
+    "choices": [
+      "Mattress cover",
+      "Pillowcase",
+      "Duvet cover",
+      "Bedsheet"
+    ]
+  },
+  {
+    "question": "Maths mein line plot karni hai. Kaunsa page loge jiske chhote squares pehle se bane hue hain?",
+    "category": "object-guess",
+    "answer": "Graph paper",
+    "choices": [
+      "Index card",
+      "Graph paper",
+      "Lined notebook paper",
+      "Tracing paper"
+    ]
+  },
+  {
+    "question": "Sabzi kat rahi ho toh is par chaaku ke nishaan badhte hain. Kitchen counter par nishaan nahi padte. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Chopping board",
+    "choices": [
+      "Placemat",
+      "Grater",
+      "Chopping board",
+      "Serving tray"
+    ]
+  },
+  {
+    "question": "Phone charge karna hai. Adapter socket mein lag gaya, ab phone ke port ko adapter se kaunsi taar jodegi?",
+    "category": "object-guess",
+    "answer": "Charging cable",
+    "choices": [
+      "Ethernet cable",
+      "HDMI cable",
+      "Earphone cable",
+      "Charging cable"
+    ]
+  },
+  {
+    "question": "Kaunsi cheez khidki se din ko gaayab kar sakti hai, bas side mein sarke poore sheeshe ko dhak leti hai?",
+    "category": "object-guess",
+    "answer": "Curtain",
+    "choices": [
+      "Curtain",
+      "Door panel",
+      "Window screen",
+      "Wall hanging"
+    ]
+  },
+  {
+    "question": "Kaunsi cheez lift se nikalte hi baarish mein sir ke upar phail jaati hai, phir ek patli dandi mein band ho jaati hai?",
+    "category": "object-guess",
+    "answer": "Umbrella",
+    "choices": [
+      "Tent",
+      "Raincoat",
+      "Sun hat",
+      "Umbrella"
+    ]
+  },
+  {
+    "question": "Ek haath se neck par frets ke paas strings dabaate ho, doosre se body ke paas chords strum karte ho. Kaunsa instrument?",
+    "category": "object-guess",
+    "answer": "Guitar",
+    "choices": [
+      "Flute",
+      "Violin",
+      "Harmonium",
+      "Guitar"
+    ]
+  },
+  {
+    "question": "Mere baal plastic ke handle par ugte hain. Subah shaam daanton ke kinaaron tak safai karne jaata hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Toothbrush",
+    "choices": [
+      "Shaving brush",
+      "Dental floss",
+      "Tongue scraper",
+      "Toothbrush"
+    ]
+  },
+  {
+    "question": "Main raat ki blanket aur bistar dono ka kaam karta hoon. Camping mein mere andar pair daal kar zip band karte ho. Kya?",
+    "category": "object-guess",
+    "answer": "Sleeping bag",
+    "choices": [
+      "Tent",
+      "Picnic blanket",
+      "Backpack",
+      "Sleeping bag"
+    ]
+  },
+  {
+    "question": "Camping ka ghar jiska rent zero, par pehle poles lagaane padte hain. Baarish ke liye upar kapde ki chhat. Kya hai?",
+    "category": "object-guess",
+    "answer": "Tent",
+    "choices": [
+      "Tent",
+      "Sleeping bag",
+      "Picnic mat",
+      "Sun umbrella"
+    ]
+  },
+  {
+    "question": "Sofa par baitha insaan iski madad se poore room ka channel badalta hai. Iska favourite hiding spot cushion ke neeche. Kya?",
+    "category": "object-guess",
+    "answer": "TV remote",
+    "choices": [
+      "Computer mouse",
+      "Game controller",
+      "Light switch",
+      "TV remote"
+    ]
+  },
+  {
+    "question": "Bijli gayi aur torch ki battery bhi dead hai. Wax mein dabi baati jala kar table par kya rakhenge?",
+    "category": "object-guess",
+    "answer": "Candle",
+    "choices": [
+      "Candle",
+      "Rechargeable light",
+      "Oil lamp",
+      "Lantern"
+    ]
+  },
+  {
+    "question": "Main tumhaari books ka ghar hoon. Do straps se tumhaari peeth par school tak roz free ki ride leta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "School backpack",
+    "choices": [
+      "School backpack",
+      "Lunch bag",
+      "Pencil pouch",
+      "Drawing folder"
+    ]
+  },
+  {
+    "question": "Mere daant ek seedhi line mein khade hain. Kaatte nahi, uljhe baalon ke beech se rasta banaate hain. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Comb",
+    "choices": [
+      "Hair clip",
+      "Hairbrush",
+      "Hair roller",
+      "Comb"
+    ]
+  },
+  {
+    "question": "Banana aur doodh se shake banaana hai. Dhakkan laga kar kaunsi blade waali gadget dono ko ek smooth drink bana degi?",
+    "category": "object-guess",
+    "answer": "Blender",
+    "choices": [
+      "Electric kettle",
+      "Toaster",
+      "Blender",
+      "Citrus juicer"
+    ]
+  },
+  {
+    "question": "Bachpan ki construction company mein eent par eent rakhte the. Tower girta toh engineer khud hans kar dobara banaata. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Building blocks",
+    "choices": [
+      "Building blocks",
+      "Stacking rings",
+      "Jigsaw pieces",
+      "Playing cards"
+    ]
+  },
+  {
+    "question": "Mere panje hain par nakhun ka darr nahi. Main bhara hua naram bhalu hoon jo bachpan mein bed par rehta tha. Kya?",
+    "category": "object-guess",
+    "answer": "Teddy bear",
+    "choices": [
+      "Rag doll",
+      "Toy robot",
+      "Teddy bear",
+      "Animal figurine"
+    ]
+  },
+  {
+    "question": "Main do alag drums ki jodi hoon. Dono ke upar kaala gola hai aur ungliyon se taal nikalti hai. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Tabla",
+    "choices": [
+      "Tabla",
+      "Dholak",
+      "Conga",
+      "Tambourine"
+    ]
+  },
+  {
+    "question": "Kaunsi machine geele baalon se paani kheenchti nahi, bas un par tez garam hawa bhejkar sukha deti hai?",
+    "category": "object-guess",
+    "answer": "Hair dryer",
+    "choices": [
+      "Hairbrush",
+      "Hair straightener",
+      "Hair dryer",
+      "Bathroom exhaust fan"
+    ]
+  },
+  {
+    "question": "Mere kandhon par shirt tikti hai aur meri gardan hook ki tarah mudti hai. Almirah mein main kya hoon?",
+    "category": "object-guess",
+    "answer": "Clothes hanger",
+    "choices": [
+      "Clothes hanger",
+      "Clothes peg",
+      "Ironing board",
+      "Towel rail"
+    ]
+  },
+  {
+    "question": "Main monitor ke upar baithkar tumhe video call mein dikhaata hoon. Meri apni screen nahi. Main kaun hoon?",
+    "category": "object-guess",
+    "answer": "Webcam",
+    "choices": [
+      "Ring light",
+      "Doorbell camera",
+      "Webcam",
+      "Microphone"
+    ]
+  },
+  {
+    "question": "🔵🟢🤏 Bina chhed waali kaanch ki goliyan zameen par ungli se flick karke doosri goli hit karte the. Kaunsa khilona?",
+    "category": "object-guess",
+    "answer": "Marbles",
+    "choices": [
+      "Table tennis balls",
+      "Beads",
+      "Marbles",
+      "Dice"
+    ]
+  },
+  {
+    "question": "Main lambi kapde ki patti hoon. Thand ho toh gale ke chakkar lagata hoon, fashion ho toh bas dheela latak jaata hoon. Kya?",
+    "category": "object-guess",
+    "answer": "Scarf",
+    "choices": [
+      "Scarf",
+      "Necktie",
+      "Belt",
+      "Headband"
+    ]
+  },
+  {
+    "question": "Is gharwale ko sab apna kachra de dete hain. Bhar jaaye toh ise hi baahar le jaana padta hai. Kaun?",
+    "category": "object-guess",
+    "answer": "Dustbin",
+    "choices": [
+      "Dustbin",
+      "Storage box",
+      "Dustpan",
+      "Laundry basket"
+    ]
+  },
+  {
+    "question": "Room mein ghuste hi deewar par laga kya dabaaoge, agar sirf wahi button chhat ki light chalaata hai?",
+    "category": "object-guess",
+    "answer": "Light switch",
+    "choices": [
+      "Socket",
+      "Doorbell",
+      "Fuse box",
+      "Light switch"
+    ]
+  },
+  {
+    "question": "Phone bag mein hi rahe aur music dono kaanon mein alag chhoti buds se aaye. Kya pehnoge?",
+    "category": "object-guess",
+    "answer": "Wireless earbuds",
+    "choices": [
+      "Wired earphones",
+      "Wireless earbuds",
+      "Mini speaker",
+      "Earplugs"
+    ]
+  },
+  {
+    "question": "Meri poonch kabhi hoti hai, kabhi nahi. Table par mujhe ghumaao toh screen ka teer hilta hai. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Computer mouse",
+    "choices": [
+      "Game controller",
+      "Computer mouse",
+      "Webcam",
+      "Trackpad"
+    ]
+  },
+  {
+    "question": "🍞🔥⬆️ Do bread slices andar gayi, thodi der mein brown hokar upar kood gayi. Ye kaunsi gadget hai?",
+    "category": "object-guess",
+    "answer": "Toaster",
+    "choices": [
+      "Microwave",
+      "Sandwich press",
+      "Toaster",
+      "Air fryer"
+    ]
+  },
+  {
+    "question": "Mera chamach waala sir itna gehra hai ki ek baar mein poori katori ke liye daal utha leta hoon. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Ladle",
+    "choices": [
+      "Ladle",
+      "Teaspoon",
+      "Serving fork",
+      "Spatula"
+    ]
+  },
+  {
+    "question": "Gas par main kitchen ka seeti master hoon. Dhakkan lock hota hai aur andar bhaap daal jaldi pakaati hai. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Pressure cooker",
+    "choices": [
+      "Rice cooker",
+      "Kettle",
+      "Saucepan",
+      "Pressure cooker"
+    ]
+  },
+  {
+    "question": "🦶🦶🔢 Farsh par rakhi plate par chadhe aur kg mein number dikha. Nahaane waale room ki kya cheez hai?",
+    "category": "object-guess",
+    "answer": "Bathroom scale",
+    "choices": [
+      "Bathroom scale",
+      "Step counter",
+      "Body thermometer",
+      "Bath mat"
+    ]
+  },
+  {
+    "question": "Main chhoti si jeb mein poori presentation le jaata hoon. Computer ke port mein seedha lagta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "USB flash drive",
+    "choices": [
+      "SIM card",
+      "USB flash drive",
+      "Laptop charger",
+      "SD card"
+    ]
+  },
+  {
+    "question": "Dhone ke baad plates ki parade hoti hai. Ye unko seedha khada karke dry hone ki duty lagwaata hai. Kaun?",
+    "category": "object-guess",
+    "answer": "Dish rack",
+    "choices": [
+      "Dish rack",
+      "Dishwasher",
+      "Serving trolley",
+      "Cutlery tray"
+    ]
+  },
+  {
+    "question": "Poore school ka sabse chhota announcement. Class ke end par ye corridor mein bajta hai, pencils rukti hain aur tiffin khulte hain. Kya hai?",
+    "category": "object-guess",
+    "answer": "School bell",
+    "choices": [
+      "Attendance register",
+      "School bell",
+      "School whistle",
+      "Classroom clock"
+    ]
+  },
+  {
+    "question": "👂✨💎 Dono kaanon par matching chamak latak rahi hai, music sunne ka koi button nahi. Kaunsi accessory pehni hai?",
+    "category": "object-guess",
+    "answer": "Earrings",
+    "choices": [
+      "Anklets",
+      "Earrings",
+      "Hair clips",
+      "Earbuds"
+    ]
+  },
+  {
+    "question": "✂️📄🎁 Do blades ek hi pin par ghoomkar gift paper kaat rahi hain. School box ki kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Scissors",
+    "choices": [
+      "Paper cutter",
+      "Staple remover",
+      "Craft knife",
+      "Scissors"
+    ]
+  },
+  {
+    "question": "Body wash haath se phisal raha hai. Nahaate waqt kaunsi gol, jaalidaar cheez par daaloge taaki ragadne par jhaag bane?",
+    "category": "object-guess",
+    "answer": "Mesh loofah",
+    "choices": [
+      "Soap dish",
+      "Mesh loofah",
+      "Hand towel",
+      "Bath mat"
+    ]
+  },
+  {
+    "question": "Party mein iska kaam crown utaarna hai. Raja nahi, glass bottle ke kaanton waale metal dhakkan ka. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Bottle opener",
+    "choices": [
+      "Kitchen scissors",
+      "Corkscrew",
+      "Bottle opener",
+      "Can opener"
+    ]
+  },
+  {
+    "question": "Kaunsa kapda tumhe baarish se bachata hai, khud baahar se geela ho jaata hai, aur use haath mein pakde rehna nahi padta?",
+    "category": "object-guess",
+    "answer": "Raincoat",
+    "choices": [
+      "Cotton scarf",
+      "Umbrella",
+      "Wool sweater",
+      "Raincoat"
+    ]
+  },
+  {
+    "question": "Main page par nishaan chhodta hoon aur ghiste ghiste chhota hota jaata hoon. Meri nok phir tarashi ja sakti hai. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Pencil",
+    "choices": [
+      "Fine liner",
+      "Highlighter",
+      "Pencil",
+      "Ballpoint pen"
+    ]
+  },
+  {
+    "question": "Ye instrument stage par apni chhoti metal plates khud jhunjhunaata hai. Gol frame ko hilao ya haath se tap karo. Kya hai?",
+    "category": "object-guess",
+    "answer": "Tambourine",
+    "choices": [
+      "Maracas",
+      "Bongo drums",
+      "Tambourine",
+      "Handbell"
+    ]
+  },
+  {
+    "question": "Ghar ki sabse patli safai team, jiske saare tinke ek taraf lage rehte hain aur dhool ko kone se nikaalte hain. Kya hai?",
+    "category": "object-guess",
+    "answer": "Jhaadu",
+    "choices": [
+      "Jhaadu",
+      "Dustpan",
+      "Mop",
+      "Duster"
+    ]
+  },
+  {
+    "question": "Tum paas aao toh tumhaari shakal waapas dikhaata hoon. Tum jaao toh mere paas koi photo nahi bachti. Main kaun hoon?",
+    "category": "object-guess",
+    "answer": "Mirror",
+    "choices": [
+      "Bathroom window",
+      "Picture frame",
+      "Mirror",
+      "Phone camera"
+    ]
+  },
+  {
+    "question": "Balcony mein kapde sukhaane hain aur rassi baandhne ki jagah nahi. Kaunsi folding stand ki bars par geele kapde failaaoge?",
+    "category": "object-guess",
+    "answer": "Clothes drying rack",
+    "choices": [
+      "Laundry basket",
+      "Towel rail",
+      "Ironing board",
+      "Clothes drying rack"
+    ]
+  },
+  {
+    "question": "Teen clues suno, kapdon ki shelf, shirts latkaane ki rod aur saamne do bade doors. Ghar ki kya cheez hai?",
+    "category": "object-guess",
+    "answer": "Wardrobe",
+    "choices": [
+      "Bedside table",
+      "Shoe rack",
+      "Wardrobe",
+      "Bookshelf"
+    ]
+  },
+  {
+    "question": "⌚💓👟 Kalai par rehkar steps ginti hai, aur phone ka message bhi dikha deti hai. Kaunsi gadget?",
+    "category": "object-guess",
+    "answer": "Smartwatch",
+    "choices": [
+      "Analog watch",
+      "Phone armband",
+      "Step counter clip",
+      "Smartwatch"
+    ]
+  },
+  {
+    "question": "Main kapde le jaata hoon, par khud kapde nahi pehenta. Zipper band karo, handle kheecho aur main wheels par peeche. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Suitcase",
+    "choices": [
+      "Backpack",
+      "Suitcase",
+      "Laundry basket",
+      "Carry basket"
+    ]
+  },
+  {
+    "question": "Kaunsi chhoti cheez lakdi ki patli ghoomti strip nikaalti hai aur pencil ki kund nok ko phir point bana deti hai?",
+    "category": "object-guess",
+    "answer": "Pencil sharpener",
+    "choices": [
+      "Utility knife",
+      "Glue stick",
+      "Eraser",
+      "Pencil sharpener"
+    ]
+  },
+  {
+    "question": "Mere daant teen ya chaar hain. Plate se pasta pakadta hoon, par khud ek bite bhi nahi leta. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Fork",
+    "choices": [
+      "Skewer",
+      "Fork",
+      "Spoon",
+      "Table knife"
+    ]
+  },
+  {
+    "question": "Kaunsi patli strip likhti nahi, par page par seedhi line ke saath uski lambai bhi bata deti hai?",
+    "category": "object-guess",
+    "answer": "Ruler",
+    "choices": [
+      "Ruler",
+      "Chalk",
+      "Bookmark",
+      "Protractor"
+    ]
+  },
+  {
+    "question": "Mere kinaare par daant bane hain. Sahi daant mil gaye toh taale mein ghoom kar darwaaza khulwa deta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Key",
+    "choices": [
+      "Door latch",
+      "Key",
+      "Safety pin",
+      "Screwdriver"
+    ]
+  },
+  {
+    "question": "Roti belne ki purani jodi mein main neeche gol aur flat pada rehta hoon. Belan mujh par aage peeche. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Chakla",
+    "choices": [
+      "Parat",
+      "Chakla",
+      "Tawa",
+      "Chopping board"
+    ]
+  },
+  {
+    "question": "Craft class mein paper star chipkaana hai. Kaunsi cheez lip balm jaisi ghumakar niklegi aur chipkaane waala hissa degi?",
+    "category": "object-guess",
+    "answer": "Glue stick",
+    "choices": [
+      "Stapler",
+      "Poster paint",
+      "Glue stick",
+      "Tape dispenser"
+    ]
+  },
+  {
+    "question": "Main khud kahin nahi jaata. Fold khol do toh mere upar sadkein, nadiyaan aur unke naam ek saath dikhte hain. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Paper map",
+    "choices": [
+      "Paper map",
+      "Passport",
+      "Travel guidebook",
+      "Compass"
+    ]
+  },
+  {
+    "question": "Baalon ne aaj bath se chhutti le li. Unke upar elastic waali waterproof topi lag gayi. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Shower cap",
+    "choices": [
+      "Bath towel",
+      "Shower cap",
+      "Swim goggles",
+      "Headband"
+    ]
+  },
+  {
+    "question": "Jooton ko bhaagne se pehle do ribbons ki gaanth chahiye. Inhe double knot de do toh beech race mein drama kam. Kya?",
+    "category": "object-guess",
+    "answer": "Shoelaces",
+    "choices": [
+      "Anklets",
+      "Shoelaces",
+      "Hook-and-loop straps",
+      "Shoe insoles"
+    ]
+  },
+  {
+    "question": "Diwali ki shaam khidki par mitti ki chhoti katori mein tel aur rui ki baati jalti dikhti thi. Kya hai?",
+    "category": "object-guess",
+    "answer": "Diya",
+    "choices": [
+      "Diya",
+      "Incense holder",
+      "Candle",
+      "Lantern"
+    ]
+  },
+  {
+    "question": "Kaunsa lamba instrument bina strings ke dhun deta hai, jab side se phook maarke ungliyon se chhed band kholte ho?",
+    "category": "object-guess",
+    "answer": "Flute",
+    "choices": [
+      "Clarinet",
+      "Harmonica",
+      "Trumpet",
+      "Flute"
+    ]
+  },
+  {
+    "question": "Main chhoti patri par engine aur dabbe le jaata hoon. Station tak ticket nahi, bas floor par track chahiye. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Toy train",
+    "choices": [
+      "Remote-control car",
+      "Model airplane",
+      "Toy bus",
+      "Toy train"
+    ]
+  },
+  {
+    "question": "Dadi ke aangan mein chaude pet waale mitti ke bartan mein ghar bhar ka paani rehta tha. Ghoont fridge ke bina thanda. Kya hai?",
+    "category": "object-guess",
+    "answer": "Matka",
+    "choices": [
+      "Lota",
+      "Thermos",
+      "Matka",
+      "Steel jug"
+    ]
+  },
+  {
+    "question": "Main ek tasveer hoon jo poori dikhne se pehle ajeeb shape waale tukdon mein bikhri rehti hai. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Jigsaw puzzle",
+    "choices": [
+      "Picture frame",
+      "Coloring book",
+      "Board game",
+      "Jigsaw puzzle"
+    ]
+  },
+  {
+    "question": "📅📌🏠 Ghar ki deewar par har tareekh ko apna chhota khaana milta hai. Kaunsi cheez hai ye?",
+    "category": "object-guess",
+    "answer": "Wall calendar",
+    "choices": [
+      "Analog clock",
+      "Wall calendar",
+      "Weekly planner",
+      "Photo frame"
+    ]
+  },
+  {
+    "question": "Meri safed aur kaali keys dabaao toh andar chhote hammers strings par lagte hain. Baahar se bas notes sunte ho. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Piano",
+    "choices": [
+      "Harmonium",
+      "Accordion",
+      "Piano",
+      "Electronic keyboard"
+    ]
+  },
+  {
+    "question": "Ek computer apni screen ko keys ke upar dhakkan ki tarah band karke bag mein chala jaata hai. Batao kya?",
+    "category": "object-guess",
+    "answer": "Laptop",
+    "choices": [
+      "External keyboard",
+      "Tablet",
+      "Laptop",
+      "Desktop monitor"
+    ]
+  },
+  {
+    "question": "Kaunsa dabba bina muh ke gaane ko room mein phailaata hai, jabki phone sirf usse signal bhej raha hota hai?",
+    "category": "object-guess",
+    "answer": "Speaker",
+    "choices": [
+      "Speaker",
+      "Router",
+      "Microphone",
+      "Doorbell"
+    ]
+  },
+  {
+    "question": "Loose worksheets ki team bhaag rahi thi. Isne ek hi click mein chhoti metal pin se sabko pakad liya. Kya hai?",
+    "category": "object-guess",
+    "answer": "Stapler",
+    "choices": [
+      "Drawing pin",
+      "Stapler",
+      "Paper clip",
+      "Hole punch"
+    ]
+  },
+  {
+    "question": "Kaunsi cheez nahaane ke baad tumhe sukhaate sukhaate khud geeli ho jaati hai aur phir rod par failayi jaati hai?",
+    "category": "object-guess",
+    "answer": "Bath towel",
+    "choices": [
+      "Bath mat",
+      "Bath towel",
+      "Shower cap",
+      "Shower curtain"
+    ]
+  },
+  {
+    "question": "Bachpan mein garam phulke seedhe plate tak aate the. Gas par pehle unhe kis flat lohe ki plate par sekte hain?",
+    "category": "object-guess",
+    "answer": "Tawa",
+    "choices": [
+      "Tawa",
+      "Parat",
+      "Pressure cooker",
+      "Kadhai"
+    ]
+  },
+  {
+    "question": "Pav ko dabaye bina kaatna ho toh kaunsi aari jaisi daant waali knife nikaaloge?",
+    "category": "object-guess",
+    "answer": "Bread knife",
+    "choices": [
+      "Pizza cutter",
+      "Bread knife",
+      "Butter knife",
+      "Paring knife"
+    ]
+  },
+  {
+    "question": "International flight ki immigration line mein boarding pass ke saath apni photo aur nationality waali kaunsi booklet dikhaaoge?",
+    "category": "object-guess",
+    "answer": "Passport",
+    "choices": [
+      "Driver's license",
+      "Hotel key card",
+      "Passport",
+      "Travel diary"
+    ]
+  },
+  {
+    "question": "Main jooton ke andar pairon par chadh jaata hoon. Dhulai ke baad aksar mera partner hi nahi milta. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Socks",
+    "choices": [
+      "Insoles",
+      "Slippers",
+      "Socks",
+      "Anklets"
+    ]
+  },
+  {
+    "question": "Mere paas space hai, shift hai, enter bhi. Phir bhi andar aane ka darwaaza nahi. Main typing karaata hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Computer keyboard",
+    "choices": [
+      "TV remote",
+      "Calculator",
+      "Piano",
+      "Computer keyboard"
+    ]
+  },
+  {
+    "question": "Holi mein dost thodi door khada hai. Rang waala paani patli dhaar mein us tak bhejne ke liye kaunsa khilona bharoge?",
+    "category": "object-guess",
+    "answer": "Pichkari",
+    "choices": [
+      "Pichkari",
+      "Toy sprinkler",
+      "Bubble wand",
+      "Water balloon"
+    ]
+  },
+  {
+    "question": "🥚🥣🫧 Taaron ka guchchha ghumaya aur ande ke mixture mein bubbles aa gaye. Batao kaunsa kitchen tool?",
+    "category": "object-guess",
+    "answer": "Kitchen whisk",
+    "choices": [
+      "Kitchen whisk",
+      "Ladle",
+      "Spatula",
+      "Potato masher"
+    ]
+  },
+  {
+    "question": "Mere haath din bhar chalte hain, par taali kabhi nahi bajti. Deewar se waqt bataata hoon. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Analog clock",
+    "choices": [
+      "Kitchen timer",
+      "Stopwatch",
+      "Wall calendar",
+      "Analog clock"
+    ]
+  },
+  {
+    "question": "Aisi kya cheez hai jo zameen par phansi rehti hai taaki darwaaza khula rahe, aur hataate hi darwaaza chal pade?",
+    "category": "object-guess",
+    "answer": "Doorstop",
+    "choices": [
+      "Door handle",
+      "Door chain",
+      "Doorstop",
+      "Doormat"
+    ]
+  },
+  {
+    "question": "School ke lunch mein ek hi handle se uthaane waale steel ke gol compartments. Upar sabzi, neeche roti. Kya hai?",
+    "category": "object-guess",
+    "answer": "Steel tiffin",
+    "choices": [
+      "Steel tiffin",
+      "Spice box",
+      "Mixing bowl",
+      "Casserole"
+    ]
+  },
+  {
+    "question": "Mere do dark sheeshe naak par tikte hain. Dhoop mein aankhein aadhi band karne ki zaroorat kam ho jaati hai. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Sunglasses",
+    "choices": [
+      "Sunglasses",
+      "Swimming goggles",
+      "Sleep mask",
+      "Reading glasses"
+    ]
+  },
+  {
+    "question": "Bijli gayi toh nani ne haath se jhalna shuru kiya. Chhoti dandi, buni hui flat surface aur seedhi hawa. Kya hai?",
+    "category": "object-guess",
+    "answer": "Hand fan",
+    "choices": [
+      "Doormat",
+      "Picnic mat",
+      "Ceiling fan",
+      "Hand fan"
+    ]
+  },
+  {
+    "question": "Chhat par poora din chakkar lagaane waala athlete hai. Khud inch bhar nahi badhta, par room mein hawa aati hai. Kya hai?",
+    "category": "object-guess",
+    "answer": "Ceiling fan",
+    "choices": [
+      "Pendant light",
+      "Ceiling fan",
+      "Exhaust fan",
+      "Air purifier"
+    ]
+  },
+  {
+    "question": "Kaunsi cheez khud heater nahi hai, phir bhi sard raat mein tumhaari body ki garmi paas rakhti hai?",
+    "category": "object-guess",
+    "answer": "Blanket",
+    "choices": [
+      "Pillow",
+      "Blanket",
+      "Bedsheet",
+      "Bed frame"
+    ]
+  },
+  {
+    "question": "Aangan mein char lakdi ke pair aur unke beech tani bunayi waala bistar. Garmi ki raat wahin so jaate the. Kya?",
+    "category": "object-guess",
+    "answer": "Charpai",
+    "choices": [
+      "Wooden bench",
+      "Folding stool",
+      "Swing seat",
+      "Charpai"
+    ]
+  },
+  {
+    "question": "🚲💨⬆️ Cycle tyre soft hai. Handle ko upar neeche karke kaunsi cheez valve se hawa andar bhejegi?",
+    "category": "object-guess",
+    "answer": "Bicycle pump",
+    "choices": [
+      "Tyre lever",
+      "Bicycle pump",
+      "Bicycle lock",
+      "Puncture patch"
+    ]
+  },
+  {
+    "question": "Chai ko cup tak jaane deta hoon, patti ko nahi. Saara traffic meri chhoti si jaali se guzarta hai. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Tea strainer",
+    "choices": [
+      "Colander",
+      "Measuring cup",
+      "Tea strainer",
+      "Funnel"
+    ]
+  },
+  {
+    "question": "Sabko lagta hai late-night snack chhupkar khaya, par ye bada thanda box khulte hi light jala kar sab dekh leta hai. Kya?",
+    "category": "object-guess",
+    "answer": "Refrigerator",
+    "choices": [
+      "Pantry cabinet",
+      "Microwave",
+      "Refrigerator",
+      "Dishwasher"
+    ]
+  },
+  {
+    "question": "Kaali shirt par cat ke baal chipak gaye. Sticky gol paper waali kaunsi cheez us par ghumaaoge?",
+    "category": "object-guess",
+    "answer": "Lint roller",
+    "choices": [
+      "Iron",
+      "Lint roller",
+      "Shoe polish brush",
+      "Clothes brush"
+    ]
+  },
+  {
+    "question": "Dhoop seedhi aankhon mein aa rahi hai. Sir par kaunsi cheez pehnoge jiska aage nikla chhota visor chhaaya karega?",
+    "category": "object-guess",
+    "answer": "Cap",
+    "choices": [
+      "Helmet liner",
+      "Headband",
+      "Cap",
+      "Beanie"
+    ]
+  },
+  {
+    "question": "Dadi roti ko gas ki lo par do lambe metal ke baahon se pakadti thi. Haath door, phulka paas. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Chimta",
+    "choices": [
+      "Skewer",
+      "Serving spoon",
+      "Spatula",
+      "Chimta"
+    ]
+  },
+  {
+    "question": "Iske buttons dabaao toh sofa par baithe baithe tumhara character jump maar deta hai. Ye game ka steering kaun hai?",
+    "category": "object-guess",
+    "answer": "Game controller",
+    "choices": [
+      "Game controller",
+      "Toy steering wheel",
+      "Computer keyboard",
+      "TV remote"
+    ]
+  },
+  {
+    "question": "Paani iske khaanon mein jamaao, phir thoda modo. Ek badi barf ki sil ki jagah kai chhote tukde milenge. Kya hai?",
+    "category": "object-guess",
+    "answer": "Ice cube tray",
+    "choices": [
+      "Chopping board",
+      "Water bottle",
+      "Baking sheet",
+      "Ice cube tray"
+    ]
+  },
+  {
+    "question": "Main notebook se graphite hata deta hoon. Kaam karte karte khud bhi chhote chhote tukdon mein tootne lagta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Eraser",
+    "choices": [
+      "Eraser",
+      "Pencil sharpener",
+      "Correction tape",
+      "Glue stick"
+    ]
+  },
+  {
+    "question": "Wax pighal kar chhota hota jaata hai, par use seedha khada rakhne waali mez ki cheez wahin rehti hai. Kaunsi?",
+    "category": "object-guess",
+    "answer": "Candlestick",
+    "choices": [
+      "Coaster",
+      "Incense holder",
+      "Candle snuffer",
+      "Candlestick"
+    ]
+  },
+  {
+    "question": "Glass ka chhota sa lift samjho. Neeche juice hai, tum kheenchoge toh patli tube se seedha muh tak upar aayega. Kya hai?",
+    "category": "object-guess",
+    "answer": "Drinking straw",
+    "choices": [
+      "Chopstick",
+      "Drinking straw",
+      "Stirring spoon",
+      "Funnel"
+    ]
+  },
+  {
+    "question": "Teen clues, alag lambai ki lakdi ki bars, do mallets aur har bar ka alag note. Ye kaunsa instrument hai?",
+    "category": "object-guess",
+    "answer": "Xylophone",
+    "choices": [
+      "Metal chimes",
+      "Xylophone",
+      "Piano",
+      "Wooden drum"
+    ]
+  },
+  {
+    "question": "Aarti ke waqt isi gol plate par tika, phool aur jalti baati ek saath ghoomte hain. Kaunsi cheez hai?",
+    "category": "object-guess",
+    "answer": "Puja thali",
+    "choices": [
+      "Spice box",
+      "Puja thali",
+      "Parat",
+      "Incense holder"
+    ]
+  },
+  {
+    "question": "Laptop ki picture aur awaaz ek hi taar se TV tak bhejni hain. Dono devices ke patle, chaude video ports mein kya lagaoge?",
+    "category": "object-guess",
+    "answer": "HDMI cable",
+    "choices": [
+      "Audio cable",
+      "Ethernet cable",
+      "HDMI cable",
+      "Charging cable"
+    ]
+  },
+  {
+    "question": "Main khud jhaag nahi banaata, par geeli tikki ko counter se upar rakhta hoon. Neeche paani nikalne ki jagah hai. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Soap dish",
+    "choices": [
+      "Toothbrush holder",
+      "Soap dispenser",
+      "Shower caddy",
+      "Soap dish"
+    ]
+  },
+  {
+    "question": "Sofa mere bina bhi sofa hai, par main kamar aur kone ke beech naram si jagah banaata hoon. Batao kya?",
+    "category": "object-guess",
+    "answer": "Cushion",
+    "choices": [
+      "Floor mat",
+      "Armrest",
+      "Cushion",
+      "Bedsheet"
+    ]
+  },
+  {
+    "question": "Ek steel ke gol dabbe ke andar kai katoriyaan. Jeera, haldi aur mirch sabka apna room. Kaunsa kitchen ka dabba?",
+    "category": "object-guess",
+    "answer": "Spice box",
+    "choices": [
+      "Steel tiffin",
+      "Tea tin",
+      "Serving platter",
+      "Spice box"
+    ]
+  },
+  {
+    "question": "Teen clues, printer ke andar fit hota hai, color sambhaalta hai, aur ink khatam ho toh poora replace karte hain. Kya?",
+    "category": "object-guess",
+    "answer": "Ink cartridge",
+    "choices": [
+      "Ink cartridge",
+      "Paper tray",
+      "Cleaning cloth",
+      "Memory card"
+    ]
+  },
+  {
+    "question": "Teen clues, deewar ka box, alag circuits ke chhote levers aur overload ke baad unmein se ek neeche. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Circuit breaker panel",
+    "choices": [
+      "Dimmer switch",
+      "Meter box",
+      "Circuit breaker panel",
+      "Extension board"
+    ]
+  },
+  {
+    "question": "Teen clues, chhota kapde ka square, jeb mein fold hota hai, aur chheenk aaye toh kaam aata hai. Kya?",
+    "category": "object-guess",
+    "answer": "Handkerchief",
+    "choices": [
+      "Face mask",
+      "Bandana",
+      "Pocket mirror",
+      "Handkerchief"
+    ]
+  },
+  {
+    "question": "Mujhe pipe se paani ek dhaar mein milta hai. Main use bahut saari baarik dhaaron mein baant kar neeche bhejta hoon. Kya?",
+    "category": "object-guess",
+    "answer": "Showerhead",
+    "choices": [
+      "Tap",
+      "Drain cover",
+      "Showerhead",
+      "Hand soap pump"
+    ]
+  },
+  {
+    "question": "Darwaaze ki apni kohni samjho. Woh is joint par ghoomta hai aur frame se juda rehta hai. Kaunsa part?",
+    "category": "object-guess",
+    "answer": "Door hinge",
+    "choices": [
+      "Door latch",
+      "Door hinge",
+      "Doorstop",
+      "Door handle"
+    ]
+  },
+  {
+    "question": "Kaunsi chhoti cheez par lever dabaane se do curve waale kinaare milkar naakhun ka sira kaat dete hain?",
+    "category": "object-guess",
+    "answer": "Nail clipper",
+    "choices": [
+      "Nail clipper",
+      "Tweezers",
+      "Safety razor",
+      "Nail file"
+    ]
+  },
+  {
+    "question": "Sports day ka score likhna hai aur table nahi hai. Page ko upar metal clip se pakadne waala kaunsa board loge?",
+    "category": "object-guess",
+    "answer": "Clipboard",
+    "choices": [
+      "Drawing easel",
+      "Whiteboard",
+      "Clipboard",
+      "Ring binder"
+    ]
+  },
+  {
+    "question": "Laptop ki chhoti si sadak par ungli chalaao, pointer doosri jagah pahunch jaata hai. Is flat surface ka naam kya hai?",
+    "category": "object-guess",
+    "answer": "Trackpad",
+    "choices": [
+      "Touchscreen",
+      "Computer mouse",
+      "Space bar",
+      "Trackpad"
+    ]
+  },
+  {
+    "question": "Seedhiyan utarne ka champion jiske pair hi nahi. Dhaatu ya plastic ki spring ek kinaare se doosre par ludhakti hai. Kya hai?",
+    "category": "object-guess",
+    "answer": "Slinky",
+    "choices": [
+      "Skipping rope",
+      "Toy car",
+      "Marbles",
+      "Slinky"
+    ]
+  },
+  {
+    "question": "Main haath ko garam tray se bachaata hoon. Angoothe ka alag ghar hai, baaki ungliyaan saath rehti hain. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Oven mitt",
+    "choices": [
+      "Oven mitt",
+      "Tea towel",
+      "Apron",
+      "Rubber gloves"
+    ]
+  },
+  {
+    "question": "Sakht shoe aur adiyal heel ka jhagda khatam karaata hai. Pair ko iski smooth slide milti hai aur heel andar. Kya hai?",
+    "category": "object-guess",
+    "answer": "Shoehorn",
+    "choices": [
+      "Insole",
+      "Shoehorn",
+      "Heel cushion",
+      "Shoe brush"
+    ]
+  },
+  {
+    "question": "➕➗🔢 Button dabte hi screen par hisaab aa gaya. Ye chhoti gadget kaunsi hai jo sirf numbers ke kaam aayi?",
+    "category": "object-guess",
+    "answer": "Calculator",
+    "choices": [
+      "Label printer",
+      "Stopwatch",
+      "Digital compass",
+      "Calculator"
+    ]
+  },
+  {
+    "question": "Kaunsa kagaz ya plastic ka pankha bina battery ke dandi par ghoomta hai, bas uske saamne phook ya hawa chahiye?",
+    "category": "object-guess",
+    "answer": "Pinwheel",
+    "choices": [
+      "Toy umbrella",
+      "Spinning top",
+      "Ceiling fan",
+      "Pinwheel"
+    ]
+  },
+  {
+    "question": "Brush ko geele counter par litaana nahi hai. Use handle neeche karke kaunsa khaanon waala stand seedha rakhega?",
+    "category": "object-guess",
+    "answer": "Toothbrush holder",
+    "choices": [
+      "Soap dish",
+      "Toothpaste cap",
+      "Shower shelf",
+      "Toothbrush holder"
+    ]
+  },
+  {
+    "question": "Main shirt ki kalai ke dono suraakhon ko jodta hoon. Button ki tarah sila nahi, jab chaho nikaal lo. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Cufflinks",
+    "choices": [
+      "Cufflinks",
+      "Shirt button",
+      "Brooch",
+      "Tie clip"
+    ]
+  },
+  {
+    "question": "Ubla pasta is bartan mein daalte hi paani neeche chala jaata hai, par pasta rukta hai. Kaunsa bade chhedon waala bartan?",
+    "category": "object-guess",
+    "answer": "Colander",
+    "choices": [
+      "Mixing bowl",
+      "Colander",
+      "Frying pan",
+      "Steamer lid"
+    ]
+  },
+  {
+    "question": "Mere khaanon mein kahaaniyan khadi rehti hain, spine baahar ki taraf. Ek nikaalo aur jagah khaali dikhti hai. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Bookshelf",
+    "choices": [
+      "Bookshelf",
+      "Display cabinet",
+      "Magazine file",
+      "Bedside table"
+    ]
+  },
+  {
+    "question": "🧀🕳️❄️ Cheese ko chhedon waali dhaatu par ragda toh neeche patli strips ki baarish. Kaunsi cheez use ki?",
+    "category": "object-guess",
+    "answer": "Grater",
+    "choices": [
+      "Kitchen sieve",
+      "Colander",
+      "Grater",
+      "Peeler"
+    ]
+  },
+  {
+    "question": "Bus mein sote sote sir baar baar jhuk raha hai. Gale ke peeche kaunsi U-shape ki naram cheez lagaoge?",
+    "category": "object-guess",
+    "answer": "Travel neck pillow",
+    "choices": [
+      "Scarf",
+      "Sleep mask",
+      "Travel neck pillow",
+      "Seat belt pad"
+    ]
+  },
+  {
+    "question": "Mujhe roz kapde milte hain, par sab pehne hue. Dhulai tak unka dher main sambhaalta hoon. Kaunsi cheez hoon?",
+    "category": "object-guess",
+    "answer": "Laundry basket",
+    "choices": [
+      "Clothes hanger",
+      "Shoe rack",
+      "Wardrobe",
+      "Laundry basket"
+    ]
+  },
+  {
+    "question": "Nimbu ko aadha kaat kar ubhre hue cone par dabaate aur ghumaate ho. Ras neeche jama hota hai. Kaunsi cheez use ki?",
+    "category": "object-guess",
+    "answer": "Citrus juicer",
+    "choices": [
+      "Citrus juicer",
+      "Nutcracker",
+      "Tea strainer",
+      "Peeler"
+    ]
+  },
+  {
+    "question": "Jhuko toh tie plate mein girne lagti hai. Usko shirt se pakad kar rakhne waali patli metal cheez kya hai?",
+    "category": "object-guess",
+    "answer": "Tie clip",
+    "choices": [
+      "Belt buckle",
+      "Cufflink",
+      "Collar stay",
+      "Tie clip"
+    ]
+  },
+  {
+    "question": "Raat ko dono haath khaali chahiye. Kaunsi light jahan tum sir ghumaate ho wahin raasta roshan karti hai?",
+    "category": "object-guess",
+    "answer": "Headlamp",
+    "choices": [
+      "Torch",
+      "Camping lantern",
+      "Bicycle headlight",
+      "Headlamp"
+    ]
+  },
+  {
+    "question": "Raat ko bed apna VIP enclosure ban jaata hai. Hawa guest list mein hai, machhar bilkul nahi. Kaunsi cheez lagayi hai?",
+    "category": "object-guess",
+    "answer": "Mosquito net",
+    "choices": [
+      "Mosquito net",
+      "Window blind",
+      "Bedsheet",
+      "Curtain"
+    ]
+  },
+  {
+    "question": "Metro ka shor dabaate hain, tumhaari playlist chalti rehti hai. Kaan dhakne waali kaunsi gadget yeh dono kaam karti hai?",
+    "category": "object-guess",
+    "answer": "Noise-cancelling headphones",
+    "choices": [
+      "Earplugs",
+      "Noise-cancelling headphones",
+      "Bluetooth speaker",
+      "Wired microphone"
+    ]
+  },
+  {
+    "question": "Kaunsi patli cheez camera ke ek slot mein poori photo trip rakh leti hai, phir nikal kar laptop ke card reader mein ghusti hai?",
+    "category": "object-guess",
+    "answer": "SD card",
+    "choices": [
+      "USB flash drive",
+      "Camera battery",
+      "SIM card",
+      "SD card"
+    ]
+  },
+  {
+    "question": "Is table ka sirf ek assignment hai, shirt ki silvatein gayab karwaana. Kaam khatam toh pair fold karke kone mein. Kya hai?",
+    "category": "object-guess",
+    "answer": "Ironing board",
+    "choices": [
+      "Ironing board",
+      "Laptop stand",
+      "Folding stool",
+      "Clothes drying rack"
+    ]
+  },
+  {
+    "question": "Subah pooja ke paas paani waala chhota gol bartan, patli gardan, khula muh aur side mein koi handle nahi. Kya hai?",
+    "category": "object-guess",
+    "answer": "Lota",
+    "choices": [
+      "Mini jug",
+      "Puja thali",
+      "Lota",
+      "Matka"
+    ]
+  },
+  {
+    "question": "Ye kapdon ki do line waale daanton ki dosti hai. Slider upar jaaye toh dono kinaare interlock ho jaate hain. Kya hai?",
+    "category": "object-guess",
+    "answer": "Zipper",
+    "choices": [
+      "Zipper",
+      "Clothing buckle",
+      "Hook-and-loop strap",
+      "Safety pin"
+    ]
+  },
+  {
+    "question": "Gali mein kaunsa khilona dori lapet kar zameen par chhodte the, taaki woh apni nok par der tak ghoomta rahe?",
+    "category": "object-guess",
+    "answer": "Lattu",
+    "choices": [
+      "Yo-yo",
+      "Lattu",
+      "Pinwheel",
+      "Marbles"
+    ]
+  },
+  {
+    "question": "Main suitcase ke saath travel karta hoon. Mere chhote card par uske owner ka naam aur contact likha hai. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Luggage tag",
+    "choices": [
+      "Luggage tag",
+      "Passport cover",
+      "Boarding pass",
+      "Suitcase lock"
+    ]
+  },
+  {
+    "question": "Main naya shehar nahi dikhaata. Meri chhoti sui phir bhi north ki taraf mudkar tumhe direction pakda deti hai. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Compass",
+    "choices": [
+      "Compass",
+      "GPS screen",
+      "Speedometer",
+      "Analog watch"
+    ]
+  },
+  {
+    "question": "Gehun ka aata, paani aur dono haathon ke liye khuli jagah. Nani ka kaunsa bada, uthle kinaaron waala bartan niklega?",
+    "category": "object-guess",
+    "answer": "Parat",
+    "choices": [
+      "Tawa",
+      "Parat",
+      "Mixing bowl",
+      "Dinner plate"
+    ]
+  },
+  {
+    "question": "Teen clues, aankh lagaane ki tube, andar chhote rangin tukde aur ghumate hi badalta symmetrical pattern. Kaunsa khilona?",
+    "category": "object-guess",
+    "answer": "Kaleidoscope",
+    "choices": [
+      "Toy camera",
+      "Kaleidoscope",
+      "Binoculars",
+      "Toy telescope"
+    ]
+  },
+  {
+    "question": "Bulb ko ye topi pehna do toh glare kam lagta hai. Topi ka kaam roshni ko naram phailaana. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Lampshade",
+    "choices": [
+      "Table lamp",
+      "Candle holder",
+      "Lampshade",
+      "Light switch"
+    ]
+  },
+  {
+    "question": "🪜💡🏠 Bulb tak haath nahi pahunch raha. Farsh se kai seedhiyaan chadhne ke liye kaunsi cheez khologe?",
+    "category": "object-guess",
+    "answer": "Folding ladder",
+    "choices": [
+      "Ironing board",
+      "Folding ladder",
+      "Folding chair",
+      "Telescoping duster"
+    ]
+  },
+  {
+    "question": "Pooja ke baad lambe patle stick ki raakh ek chhoti tray mein girti hai. Stick ko chhed mein kisne seedha tikaya?",
+    "category": "object-guess",
+    "answer": "Incense holder",
+    "choices": [
+      "Diya",
+      "Candle holder",
+      "Incense holder",
+      "Puja bell"
+    ]
+  },
+  {
+    "question": "Ghar ki safai mein kaunsi machine pehle hawa andar kheenchti hai aur uske saath floor ki dhool bhi jama karti hai?",
+    "category": "object-guess",
+    "answer": "Vacuum cleaner",
+    "choices": [
+      "Vacuum cleaner",
+      "Air purifier",
+      "Hair dryer",
+      "Floor fan"
+    ]
+  },
+  {
+    "question": "🦶🎶✨ Pair uthaate hi halki chhan chhan hui. Gehna pair ki ungli par nahi, takhne ke aas paas hai. Kaunsa?",
+    "category": "object-guess",
+    "answer": "Anklet",
+    "choices": [
+      "Anklet",
+      "Bracelet",
+      "Toe ring",
+      "Shoe buckle"
+    ]
+  },
+  {
+    "question": "Main ek pair ko page par gaad kar rakhta hoon. Doosra ghoomkar bilkul gol line kheench deta hai. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Geometry compass",
+    "choices": [
+      "Ruler",
+      "Protractor",
+      "Set square",
+      "Geometry compass"
+    ]
+  },
+  {
+    "question": "Notes ki party mein ye important line ko chamakdaar jacket de deta hai. Line phir bhi poori padh sakte ho. Kya hai?",
+    "category": "object-guess",
+    "answer": "Highlighter",
+    "choices": [
+      "Correction tape",
+      "Colored pencil",
+      "Highlighter",
+      "Permanent marker"
+    ]
+  },
+  {
+    "question": "Kaunsi jacket ko andar se baahar karke pehno toh silai chhupi rehti hai aur naya color saamne aa jaata hai?",
+    "category": "object-guess",
+    "answer": "Reversible jacket",
+    "choices": [
+      "Reversible jacket",
+      "Raincoat",
+      "Hoodie",
+      "Denim jacket"
+    ]
+  },
+  {
+    "question": "Kirtan mein saamne rakhe kaunse lakdi ke box ki keys bajaate waqt doosre haath se uski bellows bhi chalate hain?",
+    "category": "object-guess",
+    "answer": "Harmonium",
+    "choices": [
+      "Tabla",
+      "Xylophone",
+      "Piano",
+      "Harmonium"
+    ]
+  },
+  {
+    "question": "Main chhota ring hoon jo sabun ke paani mein doobta hai. Phook maaro toh chamakdaar gole udte hain. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Bubble wand",
+    "choices": [
+      "Toy whistle",
+      "Bubble wand",
+      "Pinwheel",
+      "Balloon pump"
+    ]
+  },
+  {
+    "question": "Main aloo ke upar phisalta hoon aur uski jacket patli patli strips mein utaarta hoon. Aloo andar se lagbhag poora. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Peeler",
+    "choices": [
+      "Grater",
+      "Kitchen scissors",
+      "Bread knife",
+      "Peeler"
+    ]
+  },
+  {
+    "question": "Recipe mein 200 ml doodh likha hai. Seedha jug se andaaza lagaane ki jagah numbers waala kaunsa cup bharoge?",
+    "category": "object-guess",
+    "answer": "Measuring cup",
+    "choices": [
+      "Kitchen scale",
+      "Measuring cup",
+      "Coffee mug",
+      "Ladle"
+    ]
+  },
+  {
+    "question": "Teen clues, upar bada muh, neeche patli naali, aur tel daalte waqt bottle ke kinaare bachaane ka kaam. Kya hai?",
+    "category": "object-guess",
+    "answer": "Funnel",
+    "choices": [
+      "Funnel",
+      "Ladle",
+      "Tea strainer",
+      "Measuring jug"
+    ]
+  },
+  {
+    "question": "Kaunsi cheez ke teen pair hain, par chalne ki jagah camera ko ekdumm still rakhna hi iska kaam hai?",
+    "category": "object-guess",
+    "answer": "Camera tripod",
+    "choices": [
+      "Folding stool",
+      "Camera strap",
+      "Selfie stick",
+      "Camera tripod"
+    ]
+  },
+  {
+    "question": "Bag ka zipper band hai, phir bhi extra security chahiye. Poore suitcase ke chakkar mein buckle waali kya kasoge?",
+    "category": "object-guess",
+    "answer": "Luggage strap",
+    "choices": [
+      "Luggage tag",
+      "Suitcase lock",
+      "Luggage strap",
+      "Passport cover"
+    ]
+  },
+  {
+    "question": "Main ek ghar ke phone aur laptop ko bina taar ke ek hi network se milaata hoon. Main kya hoon?",
+    "category": "object-guess",
+    "answer": "Wi-Fi router",
+    "choices": [
+      "Power bank",
+      "Wi-Fi router",
+      "Bluetooth speaker",
+      "TV set-top box"
+    ]
+  },
+  {
+    "question": "Thande glass ke neeche paani ka gol nishaan padta hai. Har glass ke neeche kaunsi chhoti tikki rakhoge?",
+    "category": "object-guess",
+    "answer": "Coaster",
+    "choices": [
+      "Serving tray",
+      "Trivet",
+      "Placemat",
+      "Coaster"
+    ]
+  },
+  {
+    "question": "Teen clues, dabne waala pump, andar liquid soap aur har press par haath mein chhoti dose. Kya hai?",
+    "category": "object-guess",
+    "answer": "Soap dispenser",
+    "choices": [
+      "Soap dish",
+      "Spray bottle",
+      "Soap dispenser",
+      "Toothpaste tube"
+    ]
+  },
+  {
+    "question": "Subah steam waale bartan mein kai gol plates ek rod par lagti hain. Har plate par batter ke uthle gol khaane. Kya?",
+    "category": "object-guess",
+    "answer": "Idli stand",
+    "choices": [
+      "Chopping board",
+      "Steamer basket",
+      "Idli stand",
+      "Appam pan"
+    ]
+  },
+  {
+    "question": "Tawa par pancake ne side badalne se mana kiya. Kaunsi flat cheez neeche ghus kar use ek jhatke mein paltegi?",
+    "category": "object-guess",
+    "answer": "Spatula",
+    "choices": [
+      "Spatula",
+      "Serving spoon",
+      "Ladle",
+      "Table knife"
+    ]
+  },
+  {
+    "question": "Ink ki galti ko mitaaye bina safed patli strip se dhakna hai, aur sookhne ka wait bhi nahi. Kaunsi stationery?",
+    "category": "object-guess",
+    "answer": "Correction tape",
+    "choices": [
+      "Eraser",
+      "Correction tape",
+      "Correction fluid",
+      "Transparent tape"
+    ]
+  },
+  {
+    "question": "Main ungli se bandhi dori par neeche jaata hoon aur sahi jhatke se haath mein wapas aata hoon. Kaunsa khilona?",
+    "category": "object-guess",
+    "answer": "Yo-yo",
+    "choices": [
+      "Skipping rope",
+      "Yo-yo",
+      "Kite",
+      "Lattu"
+    ]
+  },
+  {
+    "question": "🎬💡🧱 Apni screen laane ke bajaay laptop ki picture saamne ki deewar par daal di. Kaunsi gadget ne kiya?",
+    "category": "object-guess",
+    "answer": "Projector",
+    "choices": [
+      "Projector",
+      "Webcam",
+      "Monitor",
+      "Television"
+    ]
+  },
+  {
+    "question": "Teen clues hain, chalk, bada dark surface aur class ke baad duster. Teacher kis cheez ke saamne khadi hain?",
+    "category": "object-guess",
+    "answer": "Blackboard",
+    "choices": [
+      "Whiteboard",
+      "Noticeboard",
+      "Blackboard",
+      "Projector screen"
+    ]
+  },
+  {
+    "question": "Elaichi mere gehre bartan mein girti thi. Bhaari musal mujhe andar se thokta, aur khushboo ghar bhar mein. Kaunsi cheez hoon?",
+    "category": "object-guess",
+    "answer": "Okhli",
+    "choices": [
+      "Spice box",
+      "Sil batta",
+      "Okhli",
+      "Parat"
+    ]
+  },
+  {
+    "question": "Ink ka chhota sa jharna meri nib tak aata hai. Nib kaagaz ko chhooti hai toh bina ball ghoome line banti hai. Kaunsa pen?",
+    "category": "object-guess",
+    "answer": "Fountain pen",
+    "choices": [
+      "Fineliner",
+      "Fountain pen",
+      "Ballpoint pen",
+      "Chalk marker"
+    ]
+  },
+  {
+    "question": "Picnic ka VIP seat apne pair samet kar car ki dickey mein chala jaata hai. Khule toh backrest bhi milta hai. Kya?",
+    "category": "object-guess",
+    "answer": "Folding camping chair",
+    "choices": [
+      "Picnic mat",
+      "Camping cot",
+      "Folding camping chair",
+      "Folding stool"
+    ]
+  },
+  {
+    "question": "Main jeb mein aa jaata hoon. Mere chhote holes par muh sarakaao, hawa andar kheencho ya baahar bhejo, notes badlenge. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Harmonica",
+    "choices": [
+      "Recorder",
+      "Harmonica",
+      "Flute",
+      "Toy whistle"
+    ]
+  },
+  {
+    "question": "Main darwaaza kholne se nahi rokta. Neeche ki patli jagah mein bichh kar thandi hawa ka raasta rokta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Door gap stopper",
+    "choices": [
+      "Door gap stopper",
+      "Doormat",
+      "Doorstop",
+      "Door chain"
+    ]
+  },
+  {
+    "question": "Bathroom ka rubber suction waala plumber. Handle ko dhakelo aur kheecho toh atka drain khulne ki koshish karta hai. Kya hai?",
+    "category": "object-guess",
+    "answer": "Plunger",
+    "choices": [
+      "Toilet brush",
+      "Mop",
+      "Drain cover",
+      "Plunger"
+    ]
+  },
+  {
+    "question": "Main recipe mein gram bataata hoon. Khaali bowl rakhkar zero karo, phir bhi uske andar ka aata gin leta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Kitchen scale",
+    "choices": [
+      "Measuring cup",
+      "Kitchen timer",
+      "Kitchen scale",
+      "Oven thermometer"
+    ]
+  },
+  {
+    "question": "Dukaan ka sabse tez reader kaali lakeerein padhte hi beep maarta hai. Panna nahi palatta, bill mein naya item judta hai. Kya?",
+    "category": "object-guess",
+    "answer": "Barcode scanner",
+    "choices": [
+      "Label printer",
+      "Barcode scanner",
+      "Card reader",
+      "Calculator"
+    ]
+  },
+  {
+    "question": "Meri awaaz tumhaari hoti hai. Ungliyaan mere andar chale jaayein toh tum parde ke neeche rehkar bhi mujhe bolta dikhaate ho. Kya?",
+    "category": "object-guess",
+    "answer": "Hand puppet",
+    "choices": [
+      "Action figure",
+      "Hand puppet",
+      "Toy mask",
+      "Wind-up toy"
+    ]
+  },
+  {
+    "question": "Oven se nikli biscuits ke neeche bhi hawa chahiye. Kaunsi taangon waali jaali unhe garam tray se utha kar rakhne deti hai?",
+    "category": "object-guess",
+    "answer": "Cooling rack",
+    "choices": [
+      "Cooling rack",
+      "Baking sheet",
+      "Chopping board",
+      "Dinner plate"
+    ]
+  },
+  {
+    "question": "Daal thali par roti ki taraf na bhaage, isliye use ek chhota gol kamra milta hai. Desi thali ki kya cheez hai?",
+    "category": "object-guess",
+    "answer": "Katori",
+    "choices": [
+      "Katori",
+      "Ladle",
+      "Puja thali",
+      "Serving tray"
+    ]
+  },
+  {
+    "question": "Main papers ki do baahon waali jhappi hoon. Taar muda hua hai aur hataao toh page mein ek bhi chhed nahi. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Paper clip",
+    "choices": [
+      "Paper clip",
+      "Drawing pin",
+      "Binder clip",
+      "Staple"
+    ]
+  },
+  {
+    "question": "Mere rings ungli mein nahi jaate. Side par chhed waale pages ko pakadte hain aur khulkar naye pages bhi lete hain. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Ring binder",
+    "choices": [
+      "Spiral notebook",
+      "Clipboard",
+      "Pencil case",
+      "Ring binder"
+    ]
+  },
+  {
+    "question": "Ek wall socket ka joint family version. Is par side by side charger, lamp aur laptop adapter lag jaate hain. Kya hai?",
+    "category": "object-guess",
+    "answer": "Extension board",
+    "choices": [
+      "Extension board",
+      "Circuit breaker panel",
+      "Plug adapter",
+      "Light switch"
+    ]
+  },
+  {
+    "question": "Is chhoti dukaan mein paisa aata bhi tumse hai aur jaata bhi tum par. Andar cards ki alag alag jeb hain. Kya?",
+    "category": "object-guess",
+    "answer": "Wallet",
+    "choices": [
+      "Coin purse",
+      "Passport cover",
+      "Wallet",
+      "Card holder"
+    ]
+  },
+  {
+    "question": "Ye kapde ka chhota sa gate pass hai. Sila hua khud wahin rehta hai, doosri taraf ka gol suraakh iske upar se guzarta hai. Kya?",
+    "category": "object-guess",
+    "answer": "Button",
+    "choices": [
+      "Cufflink",
+      "Brooch",
+      "Button",
+      "Safety pin"
+    ]
+  },
+  {
+    "question": "Dadi ki rasoi mein upar ka patthar ghoomta, neeche ka chup rehta. Beech se anaaj jaata aur kinaaron se aata nikalta. Kya?",
+    "category": "object-guess",
+    "answer": "Hand flour mill",
+    "choices": [
+      "Spice box",
+      "Hand flour mill",
+      "Sil batta",
+      "Okhli"
+    ]
+  },
+  {
+    "question": "Shaadi ka ye dholiya ek hi body mein do voices laata hai. Haath se ek side deep, doosri side sharp. Kya hai?",
+    "category": "object-guess",
+    "answer": "Dholak",
+    "choices": [
+      "Tabla",
+      "Tambourine",
+      "Dholak",
+      "Cajon"
+    ]
+  },
+  {
+    "question": "Main sheet ke kinaare do gol chhed banaata hoon. Dikhne mein mera kaam todna hai, par isi se files judti hain. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Hole punch",
+    "choices": [
+      "Binder clip",
+      "Hole punch",
+      "Staple remover",
+      "Stapler"
+    ]
+  },
+  {
+    "question": "Is bina sleeves waali jacket ki pattiyan khud roshni nahi deti. Gaadi ki headlight padte hi pehne waala door se dikhta hai. Kya?",
+    "category": "object-guess",
+    "answer": "Reflective vest",
+    "choices": [
+      "Windbreaker",
+      "Life jacket",
+      "Headlamp",
+      "Reflective vest"
+    ]
+  },
+  {
+    "question": "Iska muh upar hai. Ek safed patta nikaalo toh agla khud usi jagah jhaankne lagta hai. Kaunsi cheez?",
+    "category": "object-guess",
+    "answer": "Tissue box",
+    "choices": [
+      "Paper towel roll",
+      "Napkin ring",
+      "Tissue box",
+      "Envelope holder"
+    ]
+  },
+  {
+    "question": "Darwaaze ki ek aankh samjho. Andar se is chhote lens par aankh lagaakar mehmaan dekhte ho, bina darwaaza khole. Kya hai?",
+    "category": "object-guess",
+    "answer": "Peephole",
+    "choices": [
+      "Doorbell camera",
+      "Door chain",
+      "Peephole",
+      "Window latch"
+    ]
+  },
+  {
+    "question": "Ye aankhon ke liye balcony ki front row hai. Door ki chidiya paas dikhti hai aur dono aankhein khuli rakhte ho. Kya hai?",
+    "category": "object-guess",
+    "answer": "Binoculars",
+    "choices": [
+      "Magnifying glass",
+      "Sunglasses",
+      "Telescope",
+      "Binoculars"
+    ]
+  },
+  {
+    "question": "Kal raat maine wall socket se charge udhaar liya tha. Aaj train mein bina socket wahi apne phone ko de raha hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Power bank",
+    "choices": [
+      "Power bank",
+      "USB flash drive",
+      "Phone charger",
+      "Travel adapter"
+    ]
+  },
+  {
+    "question": "Darwaaza thoda kholkar saamne waale ko dekh sakte ho, par andar laga kaunsa chhota bandhan use aur khulne se rokta hai?",
+    "category": "object-guess",
+    "answer": "Door chain",
+    "choices": [
+      "Door hinge",
+      "Peephole",
+      "Doorstop",
+      "Door chain"
+    ]
+  },
+  {
+    "question": "Ye patli ribbon ghar ke furniture ka naap leti hai, phir button dabte hi poori report apni jeb mein kheench leti hai. Kya hai?",
+    "category": "object-guess",
+    "answer": "Measuring tape",
+    "choices": [
+      "Spirit level",
+      "String spool",
+      "Measuring tape",
+      "Ruler"
+    ]
+  },
+  {
+    "question": "Main awaaz ka darwaaza andar ki taraf kholta hoon. Bolo mere paas, recording ho jaayegi. Playback ke liye alag cheez chahiye. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Microphone",
+    "choices": [
+      "Speaker",
+      "Subwoofer",
+      "Headphones",
+      "Microphone"
+    ]
+  },
+  {
+    "question": "Purane kitchen mein chutney ke liye awaaz kam, haath zyada chalte the. Upar ka patthar neeche ki flat slab par ghista tha. Kya?",
+    "category": "object-guess",
+    "answer": "Sil batta",
+    "choices": [
+      "Hand flour mill",
+      "Okhli",
+      "Sil batta",
+      "Chakla"
+    ]
+  },
+  {
+    "question": "Iska address chhe faces ka hai. Ek poora floor ghumaao toh rang padosiyon ke ghar chale jaate hain. Kya hai?",
+    "category": "object-guess",
+    "answer": "Rubik's Cube",
+    "choices": [
+      "Jigsaw puzzle",
+      "Rubik's Cube",
+      "Dice cup",
+      "Building blocks"
+    ]
+  },
+  {
+    "question": "Meri nok se kapda paar hota hai, phir main usi nok ko apne chhote cover mein band kar leta hoon. Kya hoon?",
+    "category": "object-guess",
+    "answer": "Safety pin",
+    "choices": [
+      "Safety pin",
+      "Straight pin",
+      "Sewing needle",
+      "Hairpin"
+    ]
+  },
+  {
+    "question": "Shower ka sheesha geela hai. Ye us par rubber ki ek line kheenchta hai, aur paani ek taraf haar maan leta hai. Kya?",
+    "category": "object-guess",
+    "answer": "Glass wiper (squeegee)",
+    "choices": [
+      "Scrub brush",
+      "Spray bottle",
+      "Microfiber cloth",
+      "Glass wiper (squeegee)"
+    ]
+  },
+  {
+    "question": "Iski gardan hai aur muh bhi, par apna paani kabhi nahi peeti. Cap kas kar school bag mein rakhte ho. Kya hai?",
+    "category": "object-guess",
+    "answer": "Water bottle",
+    "choices": [
+      "Drinking glass",
+      "Water bottle",
+      "Sippy cup",
+      "Water jug"
+    ]
+  },
+  {
+    "question": "Music class ka geometry shape. Ek kona jaanboojhkar khula rehta hai, aur metal rod se tap karte hi patli si ring. Kya?",
+    "category": "object-guess",
+    "answer": "Triangle instrument",
+    "choices": [
+      "Triangle instrument",
+      "Chimes",
+      "Cowbell",
+      "Hand cymbals"
+    ]
+  },
+  {
+    "question": "Dahi mein dandi ghoomi aur makkhan dheere dheere alag dikha. Nani ne mixer ka switch tak nahi chhua. Kaunsi cheez chalaayi?",
+    "category": "object-guess",
+    "answer": "Mathani",
+    "choices": [
+      "Ladle",
+      "Mathani",
+      "Musal",
+      "Belan"
+    ]
+  }
+]
