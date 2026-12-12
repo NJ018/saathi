@@ -80,7 +80,7 @@ Source references for this flow are [chat routes](../backend/app/api/chat.py), [
 
 ## Play Together games
 
-Tic-Tac-Toe, Ludo and Chess are real games. The other six catalogue entries are labelled previews.
+Tic-Tac-Toe, Ludo and Chess are real games. The other five catalogue entries are labelled previews.
 
 - **Layers.** [api/games.py](../backend/app/api/games.py) → [services/games.py](../backend/app/services/games.py) (lifecycle, integrity, reactions, statistics) → [repositories/games.py](../backend/app/repositories/games.py) → the `game_*` tables. Engines in [app/games/](../backend/app/games/) are pure functions over a JSON state, so they can be tested exhaustively without a database.
 - **Engine contract.** [base.py](../backend/app/games/base.py) defines `GameEngine`: `new_state`, `validate_state`, `seat_to_move`, `legal_moves`, `parse_move`, `play` (returns the new state plus facts such as `blocked`, `threat`, `fork` and `win`), `outcome`, `choose_move(state, seat, level, style, rng)`, `view`, `describe` and `describe_move`. The service never inspects a board itself. `TableEngine` in the same file adds optional methods for dice games with two to four seats (`start`, `level_for`, `with_chance`, `describe_event`, `reaction`). The service uses them only when an engine sets `stepwise = True`; Tic-Tac-Toe implements none of them. `ThinkingEngine` (`thinks = True`) is for games where choosing a move takes real time. It splits `choose_move` into `search_for` and `choose`, so the service can run the search in between with no transaction open. Only Chess uses it.

@@ -152,7 +152,7 @@ subject listed below.
 Tic-Tac-Toe, Ludo and Chess are real games, played against the server. Choose who
 to play with, the difficulty and who goes first, and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
-companion. The other six cards only preview the setup.
+companion. The other five cards only preview the setup.
 
 Each game has a folder in `src/components/games/` and shares the setup dialog,
 table talk, history and sounds there. Rules and companions' moves come from the
@@ -162,7 +162,7 @@ API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 ### Game artwork
 
 The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
-The built-in ImageGen tool created the [other eight card illustrations](public/images/games/).
+The built-in ImageGen tool created the [other seven card illustrations](public/images/games/).
 
 The following prompt template used the subject and palette for each row.
 
@@ -174,7 +174,6 @@ Use case: illustration-story. Asset: standalone landscape 3:2 illustration for a
 | --- | --- | --- |
 | Chess | a carved plum-stained wooden knight in focus, a cream pawn and a few alternating wood squares of a chessboard below | muted lilac and pale rose |
 | Tic-Tac-Toe | a small three-by-three rounded wooden noughts-and-crosses board with a few chunky X and O tokens, overhead oblique view | dusty coral and buttery cream |
-| Carrom | a small square wooden carrom board from overhead oblique view, dark round corner pockets, several ivory and dark coins, a coral queen and a larger striker | muted moss green and cream |
 | Quiz Battle | a pair of chunky round tabletop quiz buzzers with ceramic textures, one plum and one muted gold, a small blank ivory question card with a single question mark symbol nearby | soft plum and peach |
 | Truth or Dare | two oversized blank game cards at a jaunty angle, one with a single small heart pictogram and the other with a tiny lightning bolt pictogram, a few little wooden stars | faded raspberry and pale blush |
 | Would You Rather | two miniature freestanding arched doors side by side, one warm apricot and one sage green, small pottery knobs and a little soft shadow | soft apricot and sage |

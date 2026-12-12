@@ -1198,12 +1198,12 @@ test('desktop Enter sends multiline text and typing matches only the pending tur
   assert.equal(messages().queryByRole('status'), null);
 });
 
-test('Play Together lists all nine illustrated games, labels previews and shows real history', async () => {
+test('Play Together lists all eight illustrated games, labels previews and shows real history', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Play Together' });
   const catalogue = within(screen.getByRole('region', { name: 'All games' }));
-  const names = ['Ludo', 'Chess', 'Tic-Tac-Toe', 'Carrom', 'Quiz Battle', 'Truth or Dare', 'Would You Rather', '20 Questions', 'Word Games'];
+  const names = ['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare', 'Would You Rather', '20 Questions', 'Word Games'];
   assert.deepEqual(catalogue.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent), names);
   for (const name of names) {
     const card = catalogue.getByRole('heading', { name, exact: true }).closest('article');
@@ -1212,7 +1212,7 @@ test('Play Together lists all nine illustrated games, labels previews and shows 
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
     assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe'].includes(name));
   }
-  assert.ok(catalogue.getByText('2 or 4 players', { exact: true }));
+  assert.ok(within(catalogue.getByRole('heading', { name: 'Ludo', exact: true }).closest('article')).getByText('2–4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
   assert.ok(recommended.getByText('Sample data', { exact: true }));
   assert.equal(recommended.getAllByRole('listitem').length, 2);
@@ -1229,15 +1229,24 @@ test('Play Together lists all nine illustrated games, labels previews and shows 
   assert.equal(requests.length, 0);
 });
 
-test('the Carrom preview offers singles and doubles without a three-player mode', async () => {
+test('Carrom is no longer offered, and a preview game sets up only its own player counts', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
-  fireEvent.click(await screen.findByRole('button', { name: 'Play Carrom' }));
-  const setup = within(await screen.findByRole('dialog', { name: 'Set up Carrom' }));
-  fireEvent.click(setup.getByRole('radio', { name: '4 players' }));
-  assert.equal(setup.getByRole('radio', { name: '4 players' }).checked, true);
-  assert.equal(setup.queryByRole('radio', { name: '3 players' }), null);
-  assert.equal(setup.getByRole('button', { name: 'Preview match' }).disabled, true);
+  const catalogue = within(await screen.findByRole('region', { name: 'All games' }));
+  // Booleans, because a failure message that prints a jsdom element can exhaust memory.
+  assert.equal(Boolean(catalogue.queryByRole('heading', { name: 'Carrom' })), false);
+  assert.equal(Boolean(screen.queryByRole('button', { name: /Carrom/ })), false);
+  assert.equal(Boolean(document.querySelector('img[src*="carrom"]')), false);
+  fireEvent.click(catalogue.getByRole('button', { name: 'Play 20 Questions' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up 20 Questions' }));
+  assert.deepEqual(setup.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2']);
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  fireEvent.click(catalogue.getByRole('button', { name: 'Play Would You Rather' }));
+  const group = within(await screen.findByRole('dialog', { name: 'Set up Would You Rather' }));
+  assert.deepEqual(group.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2', '3', '4']);
+  fireEvent.click(group.getByRole('radio', { name: '4 players' }));
+  assert.equal(group.getByRole('radio', { name: '4 players' }).checked, true);
+  assert.equal(group.getByRole('button', { name: 'Preview match' }).disabled, true);
 });
 
 async function startTicTacToe({ level = 'Beginner', first = 'You first', companion } = {}) {

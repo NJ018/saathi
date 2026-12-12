@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 11 December 2026.** Code baseline: `0ffce5b` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/48812674583). The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 12 December 2026.** Code baseline: `0ffce5b` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/48812674583). On top of it, Carrom's removal from Play Together isn't committed yet. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -13,7 +13,14 @@
 
 ## Completed this session
 
-All of it is pushed. The frontend, database schema and API contract didn't change.
+**Carrom removed** (12 December, not committed)
+
+- Carrom was a setup preview with no engine. Its entry in [lib/games.js](../frontend/src/lib/games.js) and `public/images/games/carrom.jpg` are gone. Nothing else in the app referred to it.
+- The backend never had a Carrom engine, so it's unchanged: a Carrom match, game, list or stats request already gets a 404, and the game tests that use `carrom` as an unknown game still pass. No saved match can be a Carrom one, and the local database has none.
+- `.game-tone-sage` and the "2 or 4 players" form of `playerCountLabel` stay. The saved-matches section uses the first, and the second is shared code.
+- On wide screens the grid's last row now has two cards and an empty place, where nine cards used to fill three rows. On narrow screens the eight cards now fill four rows. The project owner chose to keep the gap rather than change the layout.
+
+Everything below is pushed. The frontend, database schema and API contract didn't change.
 
 **Groq's refusals** (`72b282e`)
 
@@ -167,7 +174,7 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before and after removing Carrom, with the same results:
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -210,7 +217,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 134` runs everything. It uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
-- **Previews still to build.** The other six games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
+- **Previews still to build.** The other five games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
 
 ## Recommended next steps
 
