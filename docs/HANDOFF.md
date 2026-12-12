@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 12 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it change only documentation. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 13 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it add only data and documentation: Quiz Battle's question banks (`ab214db`, where CI also [passed](https://github.com/NJ018/saathi/actions/runs/49028578710)), and their move to `backend/app/games/quiz/questions/`. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -12,6 +12,13 @@
 6. Pushes to `main` and pull requests into it run [CI](CI.md). Check that it passed for the commit you start from.
 
 ## Completed this session
+
+**Quiz Battle question banks** (`ab214db`, then moved). Data only: nothing reads them, and Quiz Battle is still a preview.
+
+- Five JSON files in [quiz/questions/](../backend/app/games/quiz/questions/), each an array of `{question, category, answer, choices}` whose `category` is the file name. In Hinglish, 200 each: `movie.json` (Indian film trivia), `movie-clue.json` (a film from its plot), `nostalgia.json` (childhood games, toys and TV) and `object-guess.json` (everyday objects). In English: `brain-teasers.json`, 407. All parse, and every answer is one of its choices.
+- They were committed as `quiz_questions/` at the repository root, then moved beside the engines, because answers decide results and must stay on the server. [Decision](DECISIONS.md)
+- To fix before use: `brain-teasers.json` has five questions twice (the W-L-C-N-I-T series, the 15 delegates, the two children and the day of the week, Diophantus, and the woman with seven children), and 46 of its questions have two choices where every other has four. Where it came from, and its licence, aren't recorded. Saathi is GPL-3.0.
+- `130aff7` stopped tracking three `.DS_Store` files (macOS Finder data), and `ab214db` added `.DS_Store` to `.gitignore`.
 
 **Carrom removed** (`4c137a7`)
 
@@ -68,6 +75,10 @@ The [changelog](CHANGELOG.md) has the detail.
 ## Files created or modified
 
 `git diff --name-status 5a648f2..4c137a7` gives the full list, and `git diff --stat dd33b80..4c137a7` this session's (30 files modified, one deleted, none added). The parts to know, newest first:
+
+**Quiz Battle question banks** (`130aff7`, `ab214db` and the move). No code changed.
+
+- New: the five files in [quiz/questions/](../backend/app/games/quiz/questions/). `quiz/` has no `__init__.py` yet; the engine will add one. Modified: `.gitignore`. No longer tracked, but still on disk: `.DS_Store`, `frontend/.DS_Store` and `frontend/src/.DS_Store`.
 
 **Carrom removed** (`4c137a7`). Frontend and docs only.
 
@@ -150,6 +161,7 @@ The [changelog](CHANGELOG.md) has the detail.
 Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 
 - Engines own rules, computer moves and results. Models never touch game state, and normal play makes no provider call.
+- Quiz answers stay on the server. Send a question with its choices only, and check the reply in the engine.
 - Clients send only the intended move. Match writes use an optimistic `version` (409 returns the latest match), and `request_id`/`action_id` make retries safe.
 - The match screen never cancels a game request it has sent. StrictMode remounts screens in development, so any effect that sends a request must survive an immediate unmount and remount.
 - Only completed matches count in statistics. Table chat isn't stored.
@@ -181,7 +193,7 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, with the same results:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, with the same results, and the backend tests again on 13 December after the question banks moved:
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -189,7 +201,7 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
 | Backend tests | `python -m pytest -q` in `backend/` | 1,477 passed |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49004969051), at `4c137a7` | Passed, all three jobs |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49028578710), at `ab214db` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
@@ -224,7 +236,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 134` runs everything. It uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
-- **Previews still to build.** The other five games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
+- **Previews still to build.** The other five games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first. Quiz Battle already has its questions, with a few to [fix](#completed-this-session), and its design should say how English and Hinglish questions are offered.
 
 ## Recommended next steps
 
