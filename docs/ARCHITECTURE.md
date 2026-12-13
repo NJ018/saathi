@@ -1,6 +1,6 @@
 # Saathi architecture
 
-This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026, Chess on 11 December 2026, Quiz Battle on 13 December 2026 (`a16dac3`), Truth or Dare on 13 December 2026 (`afb136b`), and Would You Rather on 13 December 2026 (not yet committed). See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
+This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026, Chess on 11 December 2026, Quiz Battle on 13 December 2026 (`a16dac3`), Truth or Dare on 13 December 2026 (`afb136b`), and Would You Rather on 13 December 2026 (`774faed`, laid out like Ludo in `f912616`, explanations paced in `7b903cd`). See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
 
 ## Repository map
 
@@ -230,7 +230,7 @@ The work is fixed and small: at most 4 tokens × 6 rolls × 4 replies per choice
 - **Lines after the reveal** go through Truth or Dare's `speak_next` with this game's plans and limit.
 - **Behaviour.** `social.DECIDERS` gives each companion its way of weighing a choice, and `CHOICE_SCENARIOS` the moments a choice or a reaction can be in.
 - **Retention.** As in Truth or Dare: kept while unfinished, erased with every individual choice when the match ends.
-- **Screen.** [WouldYouRatherMatch](../frontend/src/components/games/wouldYouRather/WouldYouRatherMatch.jsx) lays the question card and its actions beside a Table talk panel on Ludo's `GameTable`, asks for what's due, animates the reveal and keeps the conversation as the round history.
+- **Screen.** [WouldYouRatherMatch](../frontend/src/components/games/wouldYouRather/WouldYouRatherMatch.jsx) lays the question card and its actions beside a Table talk panel on Ludo's `GameTable`, asks for what's due, animates the reveal and keeps the conversation as the round history. Companions' lines that arrive together go up one at a time, 2 to 5 seconds apart, timed in the browser only (`CHOICE_PACE` in [wouldYouRather.js](../frontend/src/lib/games/wouldYouRather.js), through Ludo's `vary`).
 
 ### Adding a game
 
