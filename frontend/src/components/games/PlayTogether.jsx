@@ -131,10 +131,10 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   }
 
   // From a finished quiz or Truth or Dare: the same companions (and quiz settings), ready to change.
-  function setUpAgain({ game: id = "quiz-battle", keys, quiz, focus }) {
+  function setUpAgain({ game: id = "quiz-battle", keys, quiz, wouldYouRather, focus }) {
     const game = gameById.get(id);
     onOpenMatch(null);
-    setSetup({ game, players: keys.length + 1, keys, quiz, focus });
+    setSetup({ game, players: keys.length + 1, keys, quiz, wouldYouRather, focus });
   }
 
   function openMatch(id, match = null, options = {}) {

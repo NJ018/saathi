@@ -16,6 +16,11 @@ Actor = Literal["human", "companion"]
 Status = Literal["active", "paused", "completed", "abandoned"]
 Outcome = Literal["win", "loss", "draw"]
 QuizCategory = Literal["mixed", "movie", "movie-clue", "object-guess", "nostalgia", "brain-teasers"]
+# Would You Rather: "mixed" is Surprise Me, which leaves out impossible_choices.
+ChoiceCategory = Literal["mixed", "love_romance", "funny_relatable", "logical_dilemmas", "emotional_choices",
+                         "family_parents", "moral_ethics", "friendship_loyalty", "career_money", "impossible_choices",
+                         "childhood_nostalgia", "travel_adventure", "entertainment_gaming", "lifestyle_everyday",
+                         "superpowers_fantasy"]
 
 
 class GameRequest(BaseModel):
@@ -55,6 +60,12 @@ class QuizSetup(GameRequest):
     length: Literal[5, 10, 20] = 10
 
 
+class WouldYouRatherSetup(GameRequest):
+    """Would You Rather only. No difficulty, scores or timer: just where the questions come from."""
+
+    category: ChoiceCategory = "mixed"
+
+
 class MatchCreate(GameRequest):
     game: str = Field(pattern=GAME_KEY_PATTERN)
     # One companion, or `opponents` for games with more seats.
@@ -64,6 +75,7 @@ class MatchCreate(GameRequest):
     colour: str | None = Field(default=None, min_length=1, max_length=16)
     first: FirstPlayer = "human"
     quiz: QuizSetup | None = None
+    would_you_rather: WouldYouRatherSetup | None = None
     # Client-generated. Repeating a request with the same id returns the match it created.
     request_id: str = Field(pattern=REQUEST_ID_PATTERN)
 
@@ -187,10 +199,58 @@ class EndAction(GameRequest):
     type: Literal["end"]
 
 
+QUESTION_CHARS, OPTION_CHARS = 300, 200
+
+
+class NextRoundAction(GameRequest):
+    """Would You Rather: the next question, from another category from now on. Without a category it is
+    the plain `next` above."""
+
+    type: Literal["next"]
+    category: ChoiceCategory
+
+
+class AskAction(GameRequest):
+    """Would You Rather: the user's own question, for one companion at the table or "everyone"."""
+
+    type: Literal["ask"]
+    question: str = Field(max_length=QUESTION_CHARS)
+    option_a: str = Field(max_length=OPTION_CHARS)
+    option_b: str = Field(max_length=OPTION_CHARS)
+    to: str = Field(min_length=1, max_length=64)
+    _given = field_validator("question", "option_a", "option_b")(words_given)
+
+
+class ChoiceAction(GameRequest):
+    """Would You Rather: the user's own choice, by the letter shown beside it."""
+
+    type: Literal["vote"]
+    option: Literal["A", "B"]
+
+
+class PassAction(GameRequest):
+    """Would You Rather: don't choose this time."""
+
+    type: Literal["pass"]
+
+
+class RetryAction(GameRequest):
+    """Would You Rather: try again for companions whose choice failed."""
+
+    type: Literal["retry"]
+
+
+class RevealAction(GameRequest):
+    """Would You Rather: go on without the companions who couldn't choose."""
+
+    type: Literal["reveal"]
+
+
 class MoveIn(GameRequest):
     action: (TicTacToeAction | RollAction | TokenAction | ChessMoveAction | ResignAction | OfferDrawAction
              | ClaimDrawAction | NextQuestionAction | QuizAnswerAction | SpinAction | ChooseAction | ChallengeAction
-             | DelegateAction | RespondAction | SayAction | SkipAction | EndAction)
+             | DelegateAction | RespondAction | SayAction | SkipAction | EndAction | NextRoundAction | AskAction
+             | ChoiceAction | PassAction | RetryAction | RevealAction)
     # The match version the client saw. A stale version is refused with the latest match.
     version: int = Field(ge=1)
     # Client-generated. Retrying a move with the same id never plays it twice.

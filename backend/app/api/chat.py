@@ -111,9 +111,10 @@ async def run_turn(*args, **options) -> ChatResponse:
 async def complete_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
                         *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
                         voice_mode: VoiceMode = "auto", game_context: str = "", group: GroupContext | None = None,
-                        transcript: tuple[dict, ...] = ()) -> tuple[ChatResponse, dict]:
+                        transcript: tuple[dict, ...] = (), choice: tuple[str, ...] = ()) -> tuple[ChatResponse, dict]:
   """One companion's reply and the graph's final state. A shared conversation passes `group` and its
-  own `transcript` in place of the request's history."""
+  own `transcript` in place of the request's history. `choice` makes the reply a Would You Rather choice
+  between those two options, made in the same request (the state's `selected_option`)."""
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
@@ -134,6 +135,7 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
     transcript=transcript if group else () if req.remember else bounded_history(req.history),
     game=game_context,
     group=group,
+    choice=choice,
   )
   graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))
@@ -203,7 +205,7 @@ async def invoke_graph(graph, messages: list, character: Character, voice_reques
       "emotion": "neutral", "intensity": 0.3, "confidence": 0.5,
       "intent": "casual", "language": "english", "topic": "unclear", "crisis": False,
       "provider_tokens": 0, "provider_calls": 0, "input_tokens": 0, "output_tokens": 0,
-      "used_fallback": False, "salvaged_output": False,
+      "used_fallback": False, "salvaged_output": False, "selected_option": None,
     },
     {"configurable": {"thread_id": thread_id}},
     context=context,

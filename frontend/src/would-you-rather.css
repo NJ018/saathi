@@ -1,0 +1,72 @@
+/* Would You Rather: the question card with its two options, the reveal, and the user's own question.
+   Seats, the conversation and the composers reuse Truth or Dare's styles. */
+.wyr-card { display: grid; gap: 10px; padding: 14px; border: 1px solid #ecdee7; border-radius: 16px; background: #fffaf7; }
+.wyr-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.wyr-card-meta span { padding: 2px 8px; border-radius: 99px; background: #f3e1ea; color: #8a3f5f; font-size: 11px; font-weight: 700; }
+.wyr-question { color: #4d3552; font: 600 clamp(18px, 2vw, 23px)/1.3 var(--serif); letter-spacing: -.01em; overflow-wrap: anywhere; }
+
+.wyr-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.wyr-options > li { display: flex; min-width: 0; }
+.wyr-option { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 9px; width: 100%; min-height: 84px; padding: 12px 13px; border: 1px solid #e5d4e1; border-radius: 14px; background: #fffdf9; color: #4e3953; font-size: 15px; line-height: 1.4; text-align: left; transition: background-color .16s ease, border-color .16s ease; }
+.wyr-option > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wyr-option small { flex-basis: 100%; padding-left: 37px; color: #653d73; font-size: 11px; font-weight: 700; }
+button.wyr-option:not(:disabled) { cursor: pointer; }
+button.wyr-option:not(:disabled):hover { border-color: #c8a7cf; background: #f8eef8; }
+button.wyr-option:focus-visible { outline: 3px solid #a875b5; outline-offset: 2px; }
+button.wyr-option:disabled { cursor: default; }
+button.wyr-option:disabled:not([aria-pressed="true"]) { opacity: .7; }
+.wyr-option[aria-pressed="true"], .wyr-option[data-mine] { border-color: #a875b5; box-shadow: inset 0 0 0 1px #a875b5; }
+.wyr-option[aria-pressed="true"] { background: #f1e3f4; }
+
+/* The reveal: shares as they are, with no side marked as the better one */
+.wyr-result { display: grid; flex-basis: 100%; gap: 6px; }
+.wyr-bar { display: block; height: 8px; overflow: hidden; border-radius: 99px; background: #f1e6ee; }
+.wyr-bar i { display: block; width: var(--wyr-share); height: 100%; border-radius: inherit; background: #b98ac4; }
+.wyr-count { color: #6a536c; font-size: 12px; font-weight: 700; }
+.wyr-voters { display: flex; flex-wrap: wrap; gap: 4px; }
+.wyr-voters .portrait, .wyr-voters .table-seat-avatar { width: 26px; height: 26px; border-radius: 50%; }
+.wyr-card[data-animate] .wyr-bar i { animation: wyr-grow .9s ease-out both; }
+.wyr-card[data-animate] .wyr-voters > * { animation: wyr-rise .35s ease-out .7s both; }
+.wyr-skip-animation { justify-self: end; font-size: 12px; }
+@keyframes wyr-grow { from { width: 0; } }
+@keyframes wyr-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .wyr-card[data-animate] .wyr-bar i, .wyr-card[data-animate] .wyr-voters > * { animation: none; }
+}
+
+.wyr-line-options, .wyr-line-picked { margin-top: 4px; color: #7a627c; font-size: 12px !important; }
+
+.wyr-ask fieldset { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wyr-ask legend { margin-bottom: 4px; color: #5b3e64; font: 600 16px/1.3 var(--serif); }
+.wyr-ask label { color: #5b3e64; font-size: 13px; font-weight: 700; }
+.wyr-ask-options { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px 9px; }
+.wyr-ask input { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid #e5d4e1; border-radius: 12px; background: #fffdf9; color: #4e3953; font: inherit; font-size: 14px; }
+.wyr-ask input:focus-visible { outline: 2px solid #a875b5; outline-offset: 1px; }
+.wyr-ask .table-talk-cast legend { margin: 0; color: #5b3e64; font-size: 13px; font-weight: 700; }
+
+.wyr-category { display: inline-flex; align-items: center; gap: 6px; color: #6a536c; font-size: 12px; font-weight: 700; }
+.wyr-category select { min-height: 36px; padding: 5px 9px; border: 1px solid #e5d4e1; border-radius: 10px; background: #fffdf9; color: #4e3953; font: inherit; font-size: 13px; }
+
+/* Scoped to outrank the history list's own span rule, which stretches it */
+.game-preview-section ul .would-you-rather-mini { display: grid; flex: 0 0 39px; place-items: center; width: 39px; height: 39px; border: 3px solid #fff8f2; border-radius: 9px; background: linear-gradient(90deg, #fde6d8 0 50%, #f1e3f4 50%); box-shadow: 0 0 0 1px #e6d4e2; color: #8a4f3f; font: 700 11px/1 var(--serif); }
+.game-preview-section ul .would-you-rather-mini::before { content: "A/B"; }
+
+@container play (max-width: 490px) {
+  .wyr-options { grid-template-columns: minmax(0, 1fr); }
+  .wyr-option { min-height: 64px; }
+  .wyr-card { padding: 11px; }
+  .wyr-category { flex: 1 1 100%; }
+  .wyr-category select { flex: 1; }
+}
+
+:root[data-theme="dark"] :where(.wyr-card, .wyr-option, .wyr-ask input, .wyr-category select) { border-color: var(--night-line); background: var(--night-panel); color: var(--night-text); }
+:root[data-theme="dark"] :where(.wyr-question, .wyr-ask legend, .wyr-ask label) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.wyr-count, .wyr-line-options, .wyr-line-picked, .wyr-category) { color: var(--night-muted) !important; }
+:root[data-theme="dark"] .wyr-card-meta span { background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] button.wyr-option:not(:disabled):hover { border-color: var(--night-accent); background: var(--night-wash); }
+:root[data-theme="dark"] :where(.wyr-option[aria-pressed="true"], .wyr-option[data-mine]) { border-color: var(--night-accent); box-shadow: inset 0 0 0 1px var(--night-accent); }
+:root[data-theme="dark"] .wyr-option[aria-pressed="true"] { background: var(--night-active); }
+:root[data-theme="dark"] .wyr-option small { color: var(--night-accent); }
+:root[data-theme="dark"] .wyr-bar { background: var(--night-wash); }
+:root[data-theme="dark"] .wyr-bar i { background: var(--night-accent); }
+:root[data-theme="dark"] .game-preview-section ul .would-you-rather-mini { border-color: var(--night-wash); background: linear-gradient(90deg, var(--night-active) 0 50%, var(--night-wash) 50%); box-shadow: 0 0 0 1px var(--night-line); color: var(--night-accent); }

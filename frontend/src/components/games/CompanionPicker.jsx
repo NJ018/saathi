@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_QUIZ, QUIZ_CATEGORIES, QUIZ_LENGTHS } from "../../lib/games/quiz";
 import { gameFailure } from "../../lib/games/tictactoe";
+import { CHOICE_CATEGORIES, DEFAULT_CATEGORY } from "../../lib/games/wouldYouRather";
 import Dialog from "../Dialog";
 import { Icon, Portrait } from "../Ui";
 
 // Playable games (`game.playable`) start a real, saved match; the others still set up a preview.
 // Quiz Battle has no difficulty or first move: everyone gets the same questions, so its setup
-// asks for a category and a length instead. Truth or Dare has neither, only who plays.
-// `setup.quiz` and `setup.focus` come from "Change category" or "Change companions" after a game.
+// asks for a category and a length instead. Truth or Dare has neither, only who plays. Would You Rather
+// asks only for a category, Surprise Me unless the user picks one.
+// `setup.quiz`, `setup.wouldYouRather` and `setup.focus` come from "Change category" or "Change companions"
+// after a game.
 export default function CompanionPicker({ setup, companions, loading, error, onRetry, onClose, onPreview,
   catalogue, catalogueError, onRetryCatalogue, onStart }) {
   const { game } = setup;
   const quiz = game.id === "quiz-battle";
   const truthOrDare = game.id === "truth-or-dare";
-  const levelless = quiz || truthOrDare;
+  const wouldYouRather = game.id === "would-you-rather";
+  const levelless = quiz || truthOrDare || wouldYouRather;
+  const [choiceCategory, setChoiceCategory] = useState(setup.wouldYouRather?.category ?? DEFAULT_CATEGORY);
   const [category, setCategory] = useState(setup.quiz?.category ?? DEFAULT_QUIZ.category);
   const [length, setLength] = useState(setup.quiz?.length ?? DEFAULT_QUIZ.length);
   const form = useRef(null);
@@ -35,6 +40,9 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   const chosenColour = colour ?? catalogue?.colours?.[0];
   const eligible = new Set(companions.map(companion => companion.key));
   const selected = picks.filter(key => eligible.has(key));
+  // Some categories are only for one companion; with more, Surprise Me takes their place.
+  const choiceFor = CHOICE_CATEGORIES.find(option => option.key === choiceCategory)?.alone && seats > 1
+    ? DEFAULT_CATEGORY : choiceCategory;
 
   useEffect(() => {
     const target = { category: ".quiz-picker-categories :checked", companions: ".game-picker-roster input:not(:disabled)" }[setup.focus];
@@ -74,7 +82,8 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
         ? { opponents: selected.map(key => ({ companion: key, ...(seats > 1 && ownLevels && { difficulty: ownLevels[key] ?? difficulty }) })),
           colour: chosenColour }
         : { companion: selected[0] };
-      const options = quiz ? { quiz: { category, length } } : truthOrDare ? {} : { first };
+      const options = quiz ? { quiz: { category, length } } : truthOrDare ? {}
+        : wouldYouRather ? { would_you_rather: { category: choiceFor } } : { first };
       await onStart({ game: game.id, ...lineup, difficulty, ...options, request_id: requestId });
     } catch (failure) {
       const text = gameFailure(failure);
@@ -96,6 +105,7 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
         <img src={game.image} alt=""/>
         <p>{quiz ? "Choose who you’d like to play with, a category and how many questions."
           : truthOrDare ? "Choose who you’d like to play with. There are no levels or scores, just questions, dares and good company."
+          : wouldYouRather ? "Choose who you’d like to play with and, if you like, a kind of question. No levels and no scores: everyone just picks a side."
           : game.playable ? "Choose who you’d like to play with and how hard the game should be."
             : "Pick your lineup to preview the match. The player count includes you."}</p>
       </div>
@@ -153,6 +163,20 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
         {startError && <p className="game-picker-error" role="alert">{startError}</p>}
       </>}
       {truthOrDare && startError && <p className="game-picker-error" role="alert">{startError}</p>}
+      {wouldYouRather && <>
+        <fieldset className="game-picker-count wyr-picker-categories" aria-describedby="wyr-category-note">
+          <legend>Category</legend>
+          <div className="game-count-options">
+            {CHOICE_CATEGORIES.map(option => <label key={option.key}>
+              <input className="sr-only" type="radio" name="wyr-category" value={option.key} checked={choiceFor === option.key}
+                disabled={option.alone && seats > 1} onChange={() => { changed(); setChoiceCategory(option.key); }}/>
+              <span>{option.name}</span>
+            </label>)}
+          </div>
+          <p id="wyr-category-note" className="game-seat-count">Love & romance and Impossible choices are for adults playing with one companion.</p>
+        </fieldset>
+        {startError && <p className="game-picker-error" role="alert">{startError}</p>}
+      </>}
       {game.playable && !levelless && <>
         <fieldset className="game-picker-levels">
           <legend>Difficulty</legend>

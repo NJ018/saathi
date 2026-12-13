@@ -162,9 +162,18 @@ def engine_for(key: str) -> GameEngine:
         raise NotFoundError("This game isn't available yet.") from None
 
 
+def talk_service(engine: GameEngine):
+    """The service module behind a talking game. Both build on this module, so they're imported late."""
+    if engine.key == "would-you-rather":
+        from app.services import would_you_rather as service
+    else:
+        from app.services import truth_or_dare as service
+    return service
+
+
 def chat_limit(engine: GameEngine) -> int:
     """Model requests a match may make: table talk messages, or a talking game's companion lines."""
-    return settings.truth_or_dare_requests_per_match if is_talking(engine) else settings.games_chat_per_match
+    return talk_service(engine).match_limit() if is_talking(engine) else settings.games_chat_per_match
 
 
 def describe_game(engine: GameEngine) -> GameOut:
@@ -383,6 +392,8 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     ensure_level(engine, body.difficulty)
     if body.quiz is not None and not is_timed(engine):
         raise AppError("Quiz settings are only for Quiz Battle.", code="invalid_setup", status_code=422)
+    if body.would_you_rather is not None and engine.key != "would-you-rather":
+        raise AppError("These settings are only for Would You Rather.", code="invalid_setup", status_code=422)
     if replay := await replay_request(db, user_id, body.request_id):
         return replay
     ensure_ready(engine)
@@ -391,11 +402,15 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     table, colour = seat_opponents(engine, choices), ensure_colour(engine, body.colour)
     profile = await authorize_table(db, user_id, [opponent.companion for opponent in table])
     rng = new_rng()
+    options = (body.quiz.model_dump() if body.quiz else
+               body.would_you_rather.model_dump() if body.would_you_rather else {})
+    if is_talking(engine) and (check := getattr(talk_service(engine), "check_table", None)):
+        check([opponent.companion for opponent in table], options, profile)
     async with setting_up(db, user_id, engine):
-        options = (body.quiz.model_dump() if body.quiz else {})
         state = await timed_setup(db, user_id, engine, options, table, rng) if is_timed(engine) else None
         if is_talking(engine):
-            state = engine.begin([opponent.companion for opponent in table], listener_of(profile).language, now_ms())
+            state = engine.begin([opponent.companion for opponent in table], listener_of(profile).language, now_ms(),
+                                 options)
         record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
                              body.request_id, listener_of(profile), rng, colour, state=state)
         try:
@@ -524,8 +539,7 @@ async def play_move(db: AsyncSession, user_id: str, match_id: str, body: MoveIn)
     if is_timed(engine):
         return await play_timed(db, record, engine, move, body.action_id, listener_of(profile))
     if is_talking(engine):
-        from app.services import truth_or_dare     # it builds on this module
-        return await truth_or_dare.play(db, user_id, record, engine, move, body.action_id, profile)
+        return await talk_service(engine).play(db, user_id, record, engine, move, body.action_id, profile)
     try:
         if is_stepwise(engine):
             move = engine.with_chance(record.match.state, HUMAN, move, roll_die)
@@ -666,6 +680,14 @@ async def change_status(db: AsyncSession, user_id: str, match_id: str, target: s
     return to_view(record)
 
 
+async def talk(db: AsyncSession, user_id: str, match_id: str, version: int, write) -> MatchOut:
+    """POST /speak: whatever a talking game's companions owe it next, written through `write`."""
+    match = await repository.get_match(db, user_id, match_id)
+    if match is None:
+        raise NotFoundError("Match not found.")
+    return await talk_service(engine_for(match.game)).speak_next(db, user_id, match_id, version, write)
+
+
 async def delete_match(db: AsyncSession, user_id: str, match_id: str) -> None:
     """Remove a match for good, whatever its status. It leaves history and statistics."""
     if not await repository.delete_match(db, user_id, match_id):
@@ -693,7 +715,8 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
         state = (await timed_setup(db, user_id, engine, engine.options_of(old.match.state), table, rng,
                                    replacing=old.match.id) if is_timed(engine) else None)
         if is_talking(engine):
-            state = engine.begin(list(old.companions.values()), listener_of(profile).language, now_ms())
+            state = engine.begin(list(old.companions.values()), listener_of(profile).language, now_ms(),
+                                 engine.options_of(old.match.state))
         if old.match.status in UNFINISHED:
             old.match.status, old.match.updated_at = ABANDONED, utcnow()
             if is_talking(engine):

@@ -101,6 +101,14 @@ class Settings(BaseSettings):
   truth_or_dare_follow_up_requests: int = Field(default=2, ge=1, le=3)   # for each message the user adds after
   truth_or_dare_follow_ups: int = Field(default=3, ge=0, le=10)          # messages the user may add to one turn
   truth_or_dare_requests_per_match: int = Field(default=90, ge=0, le=300)
+  # Would You Rather. Each companion's choice and its explanation are one model request; lines after a
+  # reveal are one each. Failed attempts count too.
+  would_you_rather_vote_attempts: int = Field(default=2, ge=1, le=3)       # for each choice: one, and a retry
+  would_you_rather_reaction_requests: int = Field(default=2, ge=0, le=3)   # lines after a reveal
+  would_you_rather_reactions: int = Field(default=1, ge=0, le=1)           # of those, planned by the game
+  would_you_rather_follow_up_requests: int = Field(default=2, ge=1, le=3)  # for each message the user adds
+  would_you_rather_follow_ups: int = Field(default=3, ge=0, le=10)         # messages the user may add to a round
+  would_you_rather_requests_per_match: int = Field(default=120, ge=0, le=400)
 
   # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
   chess_engine_path: str = ""

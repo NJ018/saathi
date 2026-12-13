@@ -110,8 +110,10 @@ async def restart(match_id: MatchId, body: RestartIn, account: SignedInAccount, 
 @router.post("/matches/{match_id}/speak", response_model=MatchOut, dependencies=[limit_account("chat")])
 async def speak(match_id: MatchId, body: VersionIn, request: Request, account: SignedInAccount,
                 db: DbSession) -> MatchOut:
-    """Truth or Dare: the next line a companion owes the game, written by the chat pipeline and saved
-    with the match. One line per request. The companion sees only the game's shared conversation."""
+    """Talking games: what companions owe the game next, written by the chat pipeline and saved with the
+    match. In Truth or Dare, and after a Would You Rather reveal, one line per request; while a Would You
+    Rather question is open, every companion's choice at once, each its own request. A companion sees only
+    the game's shared conversation."""
     user_id = account.id
 
     async def write(plan: truth_or_dare.Plan, profile: User | None) -> truth_or_dare.Said:
@@ -122,16 +124,18 @@ async def speak(match_id: MatchId, body: VersionIn, request: Request, account: S
         try:
             response, result = await chat.complete_turn(
                 request, req, user_id, character, profile, thread_id=f"{user_id}:game:{match_id}", recorder=recorder,
-                voice_mode="text", game_context=plan.game, group=plan.context, transcript=plan.transcript)
+                voice_mode="text", game_context=plan.game, group=plan.context, transcript=plan.transcript,
+                choice=plan.choice)
         except asyncio.CancelledError:
             recorder.finish("failed:provider_timeout")
             raise
         except Exception as error:
             recorder.fail(error)
             raise
-        return truth_or_dare.Said(response.reply, response.crisis, bool(result.get("used_fallback")))
+        return truth_or_dare.Said(response.reply, response.crisis, bool(result.get("used_fallback")),
+                                  result.get("selected_option") if plan.choice else None)
 
-    return await truth_or_dare.speak_next(db, user_id, match_id, body.version, write)
+    return await games.talk(db, user_id, match_id, body.version, write)
 
 
 @router.post("/matches/{match_id}/chat", response_model=GameChatOut, dependencies=[limit_account("chat")])

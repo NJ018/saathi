@@ -11,6 +11,7 @@ import "./tictactoe.css";
 import "./chess.css";
 import "./quiz.css";
 import "./truth-or-dare.css";
+import "./would-you-rather.css";
 import "./voice-lounge.css";
 import "./group-chats.css";
 import "./diary.css";

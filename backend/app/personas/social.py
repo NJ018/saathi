@@ -6,8 +6,9 @@ registry, which stay the authority: nothing here renames anyone, gives anyone a 
 shared past, or replaces a persona prompt. A pair's style comes from the two companions' categories
 (both are the user's friends, one is a parent figure, and so on), never from a story about them.
 
-Truth or Dare uses it today (app.services.truth_or_dare), and it knows nothing about games, so group
-chats can use it later. It produces instructions for the existing chat pipeline; it never writes a
+Truth or Dare and Would You Rather use it today (app.services.truth_or_dare, would_you_rather), and it
+knows nothing about games, so group chats can use it later. `DECIDERS` is the decision-making part: how
+each companion tends to weigh a choice. It produces instructions for the existing chat pipeline; it never writes a
 line itself.
 """
 from dataclasses import dataclass
@@ -154,6 +155,65 @@ SCENARIOS = {
     "tender_answer": "the user shared something tender: acknowledge it warmly and sincerely first; no joke about it",
     "conversation": "answer what the user just said, in character",
 }
+
+
+@dataclass(frozen=True)
+class Decider:
+    """How a companion tends to weigh a choice between two options. Tendencies, never rules: the
+    trade-off in front of them decides, and the same companion can choose differently in a new situation."""
+
+    weighs: str         # what they tend to give weight to
+    reasoning: str      # how they think it through
+    uncertainty: str    # how they treat risk and the unknown
+
+
+DECIDERS: dict[str, Decider] = {
+    "aarav": Decider("fun, friendship, a good story and an interesting experience, alongside what's practical",
+                     "quick and concrete, often through the funniest or most specific detail of each option",
+                     "open to a chance when it's interesting, without being careless"),
+    "meera": Decider("what each option would mean and feel like, creativity, curiosity and the people involved",
+                     "follows the detail that matters most to her and lets mixed feelings stand",
+                     "drawn to the more interesting path, after thinking it through"),
+    "arjun": Decider("independence, what is actually in your own hands, growth and long-term consequences",
+                     "calm and practical: names the part that really matters, then decides",
+                     "measured; prefers a sensible step to a gamble, and says when a risk is worth it"),
+    "ananya": Decider("what someone genuinely wants over what others expect, personal happiness, relationships "
+                      "and practicality", "kind and straight: says plainly which way she leans and why",
+                      "balanced; neither reckless nor timid"),
+    "papa": Decider("the longer view: responsibility, steady effort, security, family and independence",
+                    "patient and measured, sometimes with a dry joke", "careful, though he values what lasts over what's easy"),
+    "maa": Decider("the small, ordinary details that make life easier or happier, time with people, comfort and "
+                   "fulfilment", "concrete and down-to-earth: pictures what each option would be like day to day",
+                   "practical, with a soft spot for what brings people together"),
+    "kabir": Decider("opportunity cost, ethics, uncertainty and long-term consequences",
+                     "measured and precise; separates what would happen from how it might feel",
+                     "weighs the unknown explicitly, and says what would change his mind"),
+    "aditya": Decider("compatibility, affection, personal ambitions and independence, and small wins",
+                      "warm and direct; says the honest thing plainly", "steady; doesn't pretend a trade-off is free"),
+    "kiara": Decider("shared experiences, compatibility, growth and emotional meaning, and the fun details",
+                     "witty and quick, then sincere about what matters", "playful, but thoughtful when it counts"),
+}
+
+# Moments a Would You Rather round can create, alongside SCENARIOS.
+CHOICE_SCENARIOS = {
+    "choosing": "choose for yourself, as your persona would, not to please or to oppose anyone",
+    "hypothetical": "a hypothetical choice says nothing about anyone's real life, character or love for anyone",
+    "fictional_dilemma": "a fictional dilemma: treat it as fictional, answer thoughtfully, no jokes about death or loss, "
+                         "never as real emergency advice or a measure of anyone's love",
+    "revealed_agreement": "you and the others chose the same: say what you see in it, without just echoing them",
+    "revealed_disagreement": "you chose differently: hold your view kindly; disagreement is never rejection or "
+                             "betrayal, and nobody is judged for a choice",
+    "locked_choice": "your recorded choice doesn't change: you may find an argument interesting or say you'd choose "
+                     "differently in other circumstances, but don't claim to switch",
+}
+
+
+def decides(key: str) -> str:
+    """How one companion weighs a choice, for a system prompt."""
+    me = DECIDERS[key]
+    return (f"How {CHARACTERS[key].name} tends to weigh a choice: gives weight to {me.weighs}. Thinking it through: "
+            f"{me.reasoning}. On risk and the unknown: {me.uncertainty}. These are tendencies, not rules: the trade-off "
+            "in this question decides, and you may choose differently than you would elsewhere.")
 
 
 @dataclass(frozen=True)

@@ -3,10 +3,12 @@
 // `state.dice`, so tests can script whole games. Chess follows a script named by `state.chess`, and
 // Quiz Battle's companions answer as `state.quizPicks` says (see fakeQuiz.js). In Truth or Dare,
 // turns, picks and companion lines come from `state.truthTurns`, `truthPick` and `truthLines` (fakeTruth.js).
+// In Would You Rather, companions choose as `state.choicePicks` says and speak `state.choiceLines` (fakeWouldYouRather.js).
 import { CHESS, chessView, humanAction, newGame, playNext } from './fakeChess.js';
 import { legalTokens, LUDO, moveToken, newTable, rollDie } from './fakeLudo.js';
 import * as quiz from './fakeQuiz.js';
 import * as truth from './fakeTruth.js';
+import * as choice from './fakeWouldYouRather.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 export const LEVELS = [
@@ -16,7 +18,7 @@ export const LEVELS = [
   { key: 'hard', label: 'Hard', description: 'Never loses.' },
 ];
 const CATALOGUE = [{ key: 'tic-tac-toe', name: 'Tic-Tac-Toe', player_counts: [2], levels: LEVELS, default_level: 'medium',
-  first_player: ['human', 'companion', 'random'] }, { ...LUDO, levels: LEVELS }, CHESS, quiz.QUIZ, truth.TRUTH];
+  first_player: ['human', 'companion', 'random'] }, { ...LUDO, levels: LEVELS }, CHESS, quiz.QUIZ, truth.TRUTH, choice.CHOICE];
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -47,6 +49,8 @@ export function createGameServer() {
     truthTurns: [],   // whose Truth or Dare turns come next, by seat, before going round the table
     truthPick: 'truth', // what a companion picks on its turn
     truthLines: [],   // the next companion lines, in order
+    choicePicks: {},  // Would You Rather: each companion's choice by key (a letter, null to fail, or a list)
+    choiceLines: [],  // the next companion lines after a reveal, in order
     hold: null,       // { path, promise } delays a matching request
   };
   let created = 0;
@@ -97,8 +101,14 @@ export function createGameServer() {
       legal_moves: live ? position.moves : [], winner: null, winning_cells: null };
   }
 
+  function choiceMatchView(match, finished) {
+    const position = choice.view(match.choice, clock);
+    const live = match.status === 'active';
+    return { position, turn: finished ? null : 'human', legal_moves: live ? position.moves : [], winner: null, winning_cells: null };
+  }
+
   const views = { chess: chessView, ludo: ludoView, 'tic-tac-toe': ticTacToeView, 'quiz-battle': quizMatchView,
-    'truth-or-dare': truthMatchView };
+    'truth-or-dare': truthMatchView, 'would-you-rather': choiceMatchView };
 
   function view(match) {
     const finished = match.status === 'completed' || match.status === 'abandoned';
@@ -118,7 +128,8 @@ export function createGameServer() {
     return { id: out.id, game: out.game, companion: out.companion,
       companions: out.participants.slice(1).map(seat => seat.companion), difficulty: out.difficulty, status: out.status,
       outcome: out.outcome, position: match.game === 'quiz-battle' ? quiz.quizPreview(match.quiz)
-        : match.game === 'truth-or-dare' ? truth.preview(match.truth) : out.position,
+        : match.game === 'truth-or-dare' ? truth.preview(match.truth)
+          : match.game === 'would-you-rather' ? choice.preview(match.choice) : out.position,
       created_at: out.created_at, updated_at: out.updated_at,
       completed_at: out.completed_at };
   }
@@ -211,6 +222,19 @@ export function createGameServer() {
     const match = {
       id: nextId(), game: 'truth-or-dare', companion: companions[0], difficulty: 'standard', status: 'active', version: 1,
       truth: truth.newGame(companions, clock), moves: [], chatTurns: 0,
+      participants: [null, ...companions].map((companion, seat) => ({ seat, kind: actorOf(seat), companion, marker: '' })),
+      outcome: null, previous, created: started, updated: started, actions: new Map(),
+    };
+    state.matches.set(match.id, match);
+    return match;
+  }
+
+  function createChoice({ opponents, would_you_rather: setup, previous }) {
+    const started = now();
+    const companions = opponents.map(opponent => opponent.companion);
+    const match = {
+      id: nextId(), game: 'would-you-rather', companion: companions[0], difficulty: 'standard', status: 'active', version: 1,
+      choice: choice.newGame(companions, setup?.category ?? 'mixed', clock), moves: [], chatTurns: 0,
       participants: [null, ...companions].map((companion, seat) => ({ seat, kind: actorOf(seat), companion, marker: '' })),
       outcome: null, previous, created: started, updated: started, actions: new Map(),
     };
@@ -321,8 +345,12 @@ export function createGameServer() {
       const existing = [...state.matches.values()].find(match => match.request === body.request_id);
       if (existing) return json({ ...view(existing), replayed: true }, 201);
       if (body.game !== 'quiz-battle' && body.quiz) return json({ detail: 'Only Quiz Battle takes quiz settings.', code: 'invalid_setup' }, 422);
+      if (body.game !== 'would-you-rather' && body.would_you_rather) {
+        return json({ detail: 'Only Would You Rather takes these settings.', code: 'invalid_setup' }, 422);
+      }
       const match = body.game === 'ludo' ? createLudo(body) : body.game === 'chess' ? createChess(body)
-        : body.game === 'quiz-battle' ? createQuiz(body) : body.game === 'truth-or-dare' ? createTruth(body) : create(body);
+        : body.game === 'quiz-battle' ? createQuiz(body) : body.game === 'truth-or-dare' ? createTruth(body)
+          : body.game === 'would-you-rather' ? createChoice(body) : create(body);
       match.request = body.request_id;
       // As on the server, a companion who starts moves through POST /companion-move.
       return json(view(match), 201);
@@ -363,6 +391,18 @@ export function createGameServer() {
           action: { ...action, ...(text && { chars: text.length }) }, created_at: now() });
         bump(match);
         if (match.truth.ended) Object.assign(match, { status: 'completed', outcome: null, completedAt: now() });
+        match.actions.set(body.action_id, true);
+        return json(view(match));
+      }
+      if (match.game === 'would-you-rather') {
+        const refused = choice.play(match.choice, body.action, { now: clock });
+        if (refused?.status) return json({ detail: refused.detail, code: refused.code }, refused.status);
+        if (refused) return conflict(match, refused.code, refused.detail);
+        const { text, question, option_a: a, option_b: b, option, ...action } = body.action;
+        const chars = [text, question, a, b].filter(Boolean).join('').length;
+        match.moves.push({ seq: match.moves.length + 1, actor: 'human', seat: 0, action: { ...action, ...(chars && { chars }) }, created_at: now() });
+        bump(match);
+        if (match.choice.ended) Object.assign(match, { status: 'completed', outcome: null, completedAt: now() });
         match.actions.set(body.action_id, true);
         return json(view(match));
       }
@@ -407,12 +447,15 @@ export function createGameServer() {
       return json(view(match));
     }
     if (action === 'speak') {
-      if (match.game !== 'truth-or-dare') return json({ detail: 'Only Truth or Dare companions speak this way.', code: 'not_a_talking_game' }, 422);
+      if (!['truth-or-dare', 'would-you-rather'].includes(match.game)) {
+        return json({ detail: 'Only Truth or Dare companions speak this way.', code: 'not_a_talking_game' }, 422);
+      }
       if (body.version < match.version) return json({ ...view(match), replayed: true });
       if (match.status === 'paused') return conflict(match, 'match_paused', 'This match is paused.');
       if (match.status !== 'active') return conflict(match, 'match_finished', 'This match has already ended.');
       if (body.version !== match.version) return conflict(match, 'version_conflict');
-      const refused = truth.speak(match.truth, state.truthLines);
+      const refused = match.game === 'would-you-rather' ? choice.speak(match.choice, state.choicePicks, state.choiceLines)
+        : truth.speak(match.truth, state.truthLines);
       if (refused) return conflict(match, refused.code, refused.detail);
       bump(match);
       return json(view(match));
@@ -454,6 +497,7 @@ export function createGameServer() {
       match.status = target;
       bump(match);
       if (action === 'abandon' && match.game === 'truth-or-dare') truth.erase(match.truth);
+      else if (action === 'abandon' && match.game === 'would-you-rather') choice.erase(match.choice);
       else if (action === 'abandon') react(match, 'abandoned');
       return json(view(match));
     }
@@ -464,7 +508,14 @@ export function createGameServer() {
       if (match.status === 'active' || match.status === 'paused') {
         match.status = 'abandoned';
         if (match.game === 'truth-or-dare') truth.erase(match.truth);
+        if (match.game === 'would-you-rather') choice.erase(match.choice);
         bump(match);
+      }
+      if (match.game === 'would-you-rather') {
+        const next = createChoice({ opponents: match.participants.slice(1).map(({ companion }) => ({ companion })),
+          would_you_rather: { category: match.choice.category }, previous: match.id });
+        next.request = body.request_id;
+        return json(view(next), 201);
       }
       if (match.game === 'truth-or-dare') {
         const next = createTruth({ opponents: match.participants.slice(1).map(({ companion }) => ({ companion })), previous: match.id });
@@ -496,7 +547,7 @@ export function createGameServer() {
       return json(view(next), 201);
     }
     if (action === 'chat') {
-      if (match.game === 'truth-or-dare') return json({ detail: 'Talk in the game itself.', code: 'talk_in_game' }, 409);
+      if (['truth-or-dare', 'would-you-rather'].includes(match.game)) return json({ detail: 'Talk in the game itself.', code: 'talk_in_game' }, 409);
       if (!state.chatEnabled) return json({ detail: 'Chat during games is turned off.', code: 'game_chat_disabled' }, 403);
       if (match.chatTurns >= state.chatLimit) return json({ detail: 'Start a new match to keep chatting.', code: 'game_chat_limit' }, 429);
       if (match.game === 'quiz-battle' && match.status === 'active' && match.quiz.phase === 'question') {
@@ -513,5 +564,5 @@ export function createGameServer() {
     return json({ detail: 'Not found' }, 404);
   }
 
-  return { state, handle, create, createChess, createLudo, createQuiz, createTruth, place, view };
+  return { state, handle, create, createChess, createLudo, createQuiz, createTruth, createChoice, place, view };
 }

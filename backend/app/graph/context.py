@@ -49,6 +49,9 @@ class TurnContext:
     # Shared conversations only. `transcript` then also holds other companions' lines, under the
     # role "companion", so that they're never taken for this one's own replies.
     group: GroupContext | None = None
+    # A Would You Rather choice: the two options as shown, A then B. The reply must then pick one in
+    # `selected_option` and explain it, in the same request. Server data; a user's own options are quoted.
+    choice: tuple[str, ...] = ()
 
 
 def latest_user_text(state):

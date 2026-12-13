@@ -219,6 +219,17 @@ python -m eval.truth_or_dare --live --case papa-maa
 
 The report checks each line roughly: the planned speaker, only their own words (the group checker's verdict), Latin script for Hinglish, no stock reply, no repeated line, the earlier line seen, and the nickname remembered. Naturalness, persona, humour and relationship boundaries need a person to read every reply. Offline, `tests/test_truth_or_dare_eval.py` runs every case with a scripted model. A live run writes 12 lines, more with review retries, and uses Groq quota, so it needs the project owner's approval. It hasn't been run.
 
+## Would You Rather
+
+[`would_you_rather.py`](would_you_rather.py) holds 14 synthetic cases from the [specification](../../docs/WOULD_YOU_RATHER.md#evaluation), covering all nine companions: funny, friendship, family, emotional, logical, career, romantic (Kiara and Aditya only), moral and a heavy fictional dilemma, each on a question read from the bank; Ask Papa and a question for everyone in the user's words; and two similar job questions whose trade-offs differ. Each runs twice, with the options in both orders. Every companion's choice is planned from the same stored match before any is written, as `POST /speak` does, so none sees another's, and any planned reaction follows the reveal.
+
+```sh
+python -m eval.would_you_rather --live --output /tmp/saathi-would-you-rather.json
+python -m eval.would_you_rather --live --case family
+```
+
+Each choice and reaction is checked roughly: a letter came back, no stock reply, only the speaker's own words, Latin script for Hinglish, and no one else's choice in the prompt. The summary gives how often each companion took the first option shown and, for each case run in both orders, whether the pick followed the option's content or its position. No option counts as the right one for a persona, and the cases don't push companions apart. Whether a reason fits its choice, the persona, the language, the question's constraints and the relationship needs a person to read every reply. Offline, `tests/test_would_you_rather_eval.py` runs every case with a scripted model, which checks the cases and the report, not the choices. A live run makes 48 choices and up to 28 reactions, more with review retries, and uses Groq quota, so it needs the project owner's approval. It hasn't been run.
+
 ## Planned
 
 1. **Strategy accuracy.** Compare the model's strategy label with human labels on ESConv conversations.

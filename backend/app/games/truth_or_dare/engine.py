@@ -19,8 +19,11 @@ class TruthOrDare:
     def new_state(self, first_seat: int) -> dict:
         raise IllegalMove("invalid_setup", "Truth or Dare is set up with its companions.")
 
-    def begin(self, companions: list[str], language: str, now: int) -> dict:
+    def begin(self, companions: list[str], language: str, now: int, options: dict | None = None) -> dict:
         return rules.new_state(companions, language, now)
+
+    def options_of(self, state: dict) -> dict:
+        return {}
 
     def marker(self, state: dict, seat: int) -> str:
         return ""

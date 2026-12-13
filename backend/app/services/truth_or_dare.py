@@ -69,6 +69,7 @@ class Plan:
     transcript: tuple[dict, ...]
     game: str                       # read-only description of the match
     turn_id: str
+    choice: tuple[str, ...] = ()    # Would You Rather: the two options the line must choose between
 
 
 @dataclass(frozen=True)
@@ -76,9 +77,15 @@ class Said:
     text: str
     crisis: bool = False
     stock: bool = False             # the pipeline's stand-in reply, not the companion's own
+    option: str | None = None       # Would You Rather: the option chosen in the same reply
 
 
 Speak = Callable[[Plan, User | None], Awaitable[Said]]
+
+
+def match_limit() -> int:
+    """Model requests a whole match may make."""
+    return settings.truth_or_dare_requests_per_match
 
 
 def limits() -> rules.Limits:
@@ -375,8 +382,11 @@ def detached(profile: User | None) -> User | None:
     return User(**{column.key: getattr(profile, column.key) for column in sa_inspect(User).column_attrs})
 
 
-async def speak_next(db: AsyncSession, user_id: str, match_id: str, version: int, speak: Speak) -> MatchOut:
-    """Have the next planned companion line written and saved. See the module's docstring."""
+async def speak_next(db: AsyncSession, user_id: str, match_id: str, version: int, speak: Speak, *,
+                     plan: Callable[[dict, dict, User | None, str], Plan] = plan_for,
+                     per_match: Callable[[], int] = match_limit) -> MatchOut:
+    """Have the next planned companion line written and saved. See the module's docstring. Another talking
+    game passes its own `plan` and `per_match` limit; the engine's pending, reserve, said and drop do the rest."""
     record = await games.load(db, user_id, match_id)
     engine = GAMES[record.match.game]
     if not is_talking(engine):
@@ -397,18 +407,18 @@ async def speak_next(db: AsyncSession, user_id: str, match_id: str, version: int
             reserved = engine.reserve(state)
         except IllegalMove as error:
             raise games.MatchConflict(error.detail, error.code, games.to_view(record)) from None
-        if await repository.reserve_chat_turn(db, user_id, match_id, settings.truth_or_dare_requests_per_match) is None:
+        if await repository.reserve_chat_turn(db, user_id, match_id, per_match()) is None:
             await db.rollback()
             raise RateLimitedError(60, "This game has used all its replies. Skip ahead, or start a new game.",
                                    code="game_chat_limit")
-        plan = plan_for(reserved, pending, profile, uuid4().hex)
+        line = plan(reserved, pending, profile, uuid4().hex)
         record.match.state, record.match.updated_at = reserved, utcnow()
         try:
             await db.commit()
         except StaleDataError:
             await db.rollback()
             return games.to_view(await games.load(db, user_id, match_id), replayed=True)
-        task = asyncio.create_task(write_line(speak, plan, detached(profile), user_id, match_id, version + 1, pending))
+        task = asyncio.create_task(write_line(speak, line, detached(profile), user_id, match_id, version + 1, pending))
         _writing[key] = task
         task.add_done_callback(lambda done: (_writing.pop(key, None), done.cancelled() or done.exception()))
     await db.rollback()     # nothing is held open while the model writes

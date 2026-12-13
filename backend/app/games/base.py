@@ -211,8 +211,11 @@ class TalkingEngine(GameEngine, Protocol):
     talks: bool
     event_window: int
 
-    def begin(self, companions: list[str], language: str, now: int) -> dict:
-        """A fresh match for these companions, in seat order."""
+    def begin(self, companions: list[str], language: str, now: int, options: dict | None = None) -> dict:
+        """A fresh match for these companions, in seat order, with the game's own setup `options`."""
+
+    def options_of(self, state: dict) -> dict:
+        """The setup options a match was started with, for a restart."""
 
     def act(self, state: dict, move: Any, context: Any) -> Played:
         """The user's move, given what the service knows (time, randomness, the account's history)."""

@@ -1211,7 +1211,7 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare'].includes(name));
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare', 'Would You Rather'].includes(name));
   }
   assert.ok(within(catalogue.getByRole('heading', { name: 'Ludo', exact: true }).closest('article')).getByText('2–4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
@@ -1222,10 +1222,11 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.ok(await section.findByText(empty));
     assert.equal(section.queryByText('Sample data', { exact: true }), null);
   }
-  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record', 'Your Quiz Battle record', 'Your Truth or Dare record']) {
+  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record', 'Your Quiz Battle record', 'Your Truth or Dare record',
+    'Your Would You Rather record']) {
     assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished (matches|games) yet/));
   }
-  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats', '/stats']);
+  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
   assert.equal(requests.length, 0);
 });
@@ -1242,8 +1243,8 @@ test('Carrom is no longer offered, and a preview game sets up only its own playe
   const setup = within(await screen.findByRole('dialog', { name: 'Set up 20 Questions' }));
   assert.deepEqual(setup.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2']);
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-  fireEvent.click(catalogue.getByRole('button', { name: 'Play Would You Rather' }));
-  const group = within(await screen.findByRole('dialog', { name: 'Set up Would You Rather' }));
+  fireEvent.click(catalogue.getByRole('button', { name: 'Play Word Games' }));
+  const group = within(await screen.findByRole('dialog', { name: 'Set up Word Games' }));
   assert.deepEqual(group.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2', '3', '4']);
   fireEvent.click(group.getByRole('radio', { name: '4 players' }));
   assert.equal(group.getByRole('radio', { name: '4 players' }).checked, true);
@@ -3741,4 +3742,168 @@ test('a reopened game shows everything said so far and carries on a planned line
   await openTruth(match);
   await screen.findByText('Bahut sundar, ji.');
   assert.deepEqual(truthLines().map(([name]) => name), ['Papa', 'You', 'Papa', 'Maa']);
+});
+
+
+// --- Would You Rather -----------------------------------------------------------------------
+
+async function openChoice(match) {
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Would You Rather', level: 1 });
+}
+
+const choiceMatch = (companions = ['papa', 'maa']) => games.createChoice({ opponents: companions.map(companion => ({ companion })) });
+const choiceStatus = () => document.querySelector('.wyr-stage .tod-status h2')?.textContent;
+// What each seat says about the round, the user's first.
+const seatNotes = () => [...document.querySelectorAll('.tod-seat')].map(seat => seat.querySelector('small')?.textContent ?? '');
+const shares = () => [...document.querySelectorAll('.wyr-count')].map(item => item.textContent);
+
+test('Would You Rather sets up with companions and a category, never a difficulty', async () => {
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play Would You Rather' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Would You Rather' }));
+  await setup.findByRole('radio', { name: 'Aarav' });
+  for (const legend of ['Difficulty', 'Who goes first', 'Your colour', 'Length']) assert.equal(setup.queryByRole('group', { name: legend }), null);
+  const categories = within(setup.getByRole('group', { name: 'Category' }));
+  assert.equal(categories.getByRole('radio', { name: 'Surprise Me' }).checked, true);
+  fireEvent.click(setup.getByRole('radio', { name: '3 players' }));
+  assert.equal(categories.getByRole('radio', { name: 'Love & romance' }).disabled, true, 'only for one companion');
+  for (const name of ['Papa', 'Maa']) fireEvent.click(setup.getByRole('checkbox', { name }));
+  fireEvent.click(categories.getByRole('radio', { name: 'Family & parents' }));
+  fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
+
+  await screen.findByRole('heading', { name: 'Would You Rather', level: 1 });
+  const [create] = games.state.calls.filter(call => call.method === 'POST');
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'would-you-rather', difficulty: 'standard',
+    opponents: [{ companion: 'papa' }, { companion: 'maa' }], would_you_rather: { category: 'family_parents' }, request_id: undefined });
+  assert.equal(choiceStatus(), 'Ready when you are');
+  assert.ok(screen.getByRole('button', { name: /Show the first question/ }));
+  assert.equal(gameCalls('/speak').length, 0);
+});
+
+test('companions choose at once, nobody’s choice shows until the user has chosen, then all are revealed together', async () => {
+  games.state.choicePicks = { papa: 'A', maa: 'B' };
+  games.state.choiceLines = ['Maa ko toh pata tha!'];
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  await screen.findByRole('heading', { name: 'Question 1: which would you pick?' });
+  await waitFor(() => assert.deepEqual(seatNotes(), ['Choosing', 'Ready', 'Ready']));
+  assert.equal(gameCalls('/speak').length, 1, 'one request asks everyone at once');
+  assert.equal(screen.queryByText('Papa picks A.'), null, 'nobody’s choice shows before the reveal');
+  assert.equal(choiceStatus(), 'Your choice');
+  assert.deepEqual(shares(), []);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Second 1' }));
+  await screen.findByText('Maa ko toh pata tha!');
+  assert.deepEqual(shares(), ['1 vote · 33%', '2 votes · 67%']);
+  assert.ok(screen.getByLabelText('Chosen by Papa') && screen.getByLabelText('Chosen by you and Maa'));
+  assert.deepEqual(seatNotes(), ['Chose B', 'Chose A', 'Chose B']);
+  assert.ok(screen.getByText('Papa picks A.') && screen.getByText('Maa picks B.'));
+  assert.equal(choiceStatus(), 'Revealed');
+  assert.ok(screen.getByLabelText('Talk it over'));
+});
+
+test('a companion who couldn’t choose is never guessed: try again, or go on without them', async () => {
+  games.state.choicePicks = { papa: 'A', maa: [null, null] };
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  await waitFor(() => assert.deepEqual(seatNotes(), ['Choosing', 'Ready', 'Couldn’t choose']));
+  fireEvent.click(screen.getByRole('button', { name: 'First 1' }));
+  await waitFor(() => assert.equal(choiceStatus(), 'Almost there'));
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => assert.equal(gameCalls('/speak').length, 2));
+  await waitFor(() => assert.equal(screen.queryByRole('button', { name: 'Try again' }), null));
+  fireEvent.click(screen.getByRole('button', { name: 'Go on without them' }));
+  await screen.findByText('Couldn’t answer this one.');
+  assert.deepEqual(shares(), ['2 votes · 100%', '0 votes · 0%']);
+  assert.deepEqual(seatNotes(), ['Chose A', 'Chose A', 'Didn’t choose']);
+});
+
+test('the user can ask their own question of one companion, and the form checks it first', async () => {
+  games.state.choicePicks = { papa: 'B' };
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: 'Ask your own' }));
+  const form = within(await screen.findByRole('group', { name: 'Ask your own question' }));
+  fireEvent.change(form.getByLabelText('Would you rather…'), { target: { value: 'Papa, chai or coffee forever?' } });
+  fireEvent.change(form.getByLabelText('Option A'), { target: { value: 'Chai' } });
+  fireEvent.change(form.getByLabelText('Option B'), { target: { value: 'chai' } });
+  fireEvent.click(form.getByRole('button', { name: 'Ask' }));
+  assert.ok(await form.findByText('Give two different options.'));
+  assert.equal(gameCalls('/moves').length, 0);
+
+  fireEvent.change(form.getByLabelText('Option B'), { target: { value: 'Coffee' } });
+  fireEvent.click(form.getByRole('radio', { name: 'Just Papa' }));
+  fireEvent.click(form.getByRole('button', { name: 'Ask' }));
+  await screen.findByRole('heading', { name: 'Papa, chai or coffee forever?' });
+  assert.deepEqual(gameCalls('/moves')[0].body.action, { type: 'ask', question: 'Papa, chai or coffee forever?', option_a: 'Chai',
+    option_b: 'Coffee', to: 'papa' });
+  await screen.findByText('Maa line 1');
+  assert.ok(screen.getByText('Papa picks B.') && screen.getByLabelText('Chosen by Papa'));
+  assert.equal(screen.queryByRole('button', { name: 'Chai' }), null, 'only Papa chooses on a question for him');
+  assert.deepEqual(seatNotes(), ['', 'Chose B', '']);
+});
+
+test('Skip never waits for the choices, and a late choice never shows', async () => {
+  await openChoice(choiceMatch());
+  let release;
+  games.state.hold = { path: '/speak', promise: new Promise(resolve => { release = resolve; }) };
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  await screen.findByText('Papa and Maa are choosing…');
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  await waitFor(() => assert.equal(choiceStatus(), 'Skipped'));
+  games.state.hold = null;
+  release();
+  await waitFor(() => assert.equal(screen.queryByText('Papa and Maa are choosing…'), null));
+  assert.equal(screen.queryByText('Papa picks A.'), null, 'the late choice never shows');
+  assert.ok(screen.getByRole('button', { name: /Next question/ }));
+});
+
+test('the next question can come from another category', async () => {
+  await openChoice(choiceMatch(['papa']));
+  fireEvent.change(screen.getByRole('combobox', { name: 'From' }), { target: { value: 'travel_adventure' } });
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  await screen.findByRole('heading', { name: 'Question 1: which would you pick?' });
+  assert.deepEqual(gameCalls('/moves')[0].body.action, { type: 'next', category: 'travel_adventure' });
+  assert.ok(screen.getByText('Travel & adventure', { selector: '.wyr-card-meta span' }));
+});
+
+test('a reopened game keeps choices already made hidden and asks for nothing again', async () => {
+  const match = choiceMatch();
+  const post = (action, body) => games.handle(`http://localhost:8000/games/matches/${match.id}/${action}`,
+    { method: 'POST', body: JSON.stringify(body) }).then(response => response.json());
+  const shown = await post('moves', { action: { type: 'next' }, version: 1, action_id: 'next-1' });
+  await post('speak', { version: shown.version });
+  const asked = gameCalls('/speak').length;
+  await openChoice(match);
+  await screen.findByRole('heading', { name: 'Question 1: which would you pick?' });
+  assert.deepEqual(seatNotes(), ['Choosing', 'Ready', 'Ready']);
+  assert.equal(gameCalls('/speak').length, asked, 'choices already made are never asked for again');
+  assert.equal(screen.queryByText('Papa picks A.'), null);
+});
+
+test('ending shows a neutral summary, and the game lands in history unscored', async () => {
+  await openChoice(choiceMatch(['aarav']));
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Second 1' }));
+  await screen.findByText('Aarav line 1');
+
+  fireEvent.click(screen.getByRole('button', { name: 'End game' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'End the game?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'End game' }));
+  await screen.findByRole('heading', { name: 'Thanks for playing' });
+  const summary = document.querySelector('.wyr-result-panel').textContent;
+  assert.match(summary, /One question with Aarav: 1 answered/);
+  assert.match(summary, /The table split once\./);
+  assert.match(summary, /no right answers and no winners/);
+  assert.equal(document.querySelector('.wyr-log'), null, 'nothing chosen or said is shown once the game ends');
+  assert.ok(screen.getByRole('button', { name: 'Play again' }) && screen.getByRole('button', { name: 'Change companions' }));
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
+  const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
+  assert.ok(await recent.findByRole('button', { name: 'Open Would You Rather with Aarav, Finished' }));
+  const record = within(screen.getByRole('region', { name: 'Your Would You Rather record' }));
+  assert.ok(record.getByText(/Nobody wins Would You Rather/));
+  assert.equal(record.queryByText('Won'), null);
 });

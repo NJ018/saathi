@@ -29,3 +29,5 @@ class CompanionTurn(Understanding):
     crisis: bool
     reply: str = Field(min_length=1, max_length=2400)
     memories: list[MemoryCandidate] = Field(default_factory=list, max_length=2)
+    # Only when the turn is a Would You Rather choice: the option the reply explains.
+    selected_option: Literal["A", "B"] | None = None

@@ -7,9 +7,10 @@ import LudoMatch from "./ludo/LudoMatch";
 import QuizMatch from "./quiz/QuizMatch";
 import TicTacToeMatch from "./tictactoe/TicTacToeMatch";
 import TruthOrDareMatch from "./truthOrDare/TruthOrDareMatch";
+import WouldYouRatherMatch from "./wouldYouRather/WouldYouRatherMatch";
 
 const rooms = { chess: ChessMatch, ludo: LudoMatch, "quiz-battle": QuizMatch, "tic-tac-toe": TicTacToeMatch,
-  "truth-or-dare": TruthOrDareMatch };
+  "truth-or-dare": TruthOrDareMatch, "would-you-rather": WouldYouRatherMatch };
 
 // Opens a saved match. Loaded once per id (or on "Try again"); after that the match changes only
 // through the requests its own screen makes.
