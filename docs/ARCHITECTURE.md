@@ -1,6 +1,6 @@
 # Saathi architecture
 
-This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026, Chess on 11 December 2026, and Quiz Battle on 13 December 2026 (not yet committed). See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
+This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026, Chess on 11 December 2026, and Quiz Battle on 13 December 2026 (`a16dac3`). See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
 
 ## Repository map
 

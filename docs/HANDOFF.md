@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 13 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`, where CI also [passed](https://github.com/NJ018/saathi/actions/runs/49028578710)) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). **Quiz Battle is implemented in the working tree but not committed**; the project owner commits and pushes. The main gaps: nobody has played Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 13 December 2026.** Code baseline: `a16dac3` (playable Quiz Battle) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49079366477). Between it and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. Not tracked: `truthordare.json` at the repository root, a Truth or Dare prompt file that nothing reads yet ([pending tasks](#pending-tasks)). The main gaps: nobody has played Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -13,7 +13,7 @@
 
 ## Completed this session
 
-**Playable Quiz Battle** (not committed). Everything is in [QUIZ.md](QUIZ.md).
+**Playable Quiz Battle** (`a16dac3`). Everything is in [QUIZ.md](QUIZ.md).
 
 - The user and one to three companions answer the same questions at once. Setup has a category (Surprise Me by default) and a length (5, 10 or 20), and no difficulty. The server picks the questions, keeps a 30–45 second clock, plans companions' answers locally, marks every answer and decides places. No model call and no migration.
 - Questions come from the account's own saved quiz matches: unseen first, near-duplicates once, Surprise Me shared evenly between categories, and questions held by unfinished matches kept back. Two tabs can't start quizzes at once (`setting_up`).
@@ -85,9 +85,9 @@ The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-`git diff --name-status 5a648f2..4c137a7` gives the full list, and `git diff --stat dd33b80..4c137a7` this session's (30 files modified, one deleted, none added). The parts to know, newest first:
+`git diff --name-status 5a648f2..a16dac3` gives the full list, and `git diff --stat 4c137a7..a16dac3` this session's (26 files added, 30 modified, 5 renamed and 3 `.DS_Store` files no longer tracked). Quiz Battle alone, `git show --stat a16dac3`, added 21 files and modified 29. The parts to know, newest first:
 
-**Playable Quiz Battle** (not committed). No migration.
+**Playable Quiz Battle** (`a16dac3`). No migration.
 
 - Backend, new: [app/games/quiz/](../backend/app/games/quiz/) (`__init__.py`, `bank.py`, `review.json`, `selection.py`, `players.py`, `rules.py`, `commentary.py`, `engine.py`) and six `test_quiz_*.py` files. Modified: [base.py](../backend/app/games/base.py) (`TimedEngine`, `is_timed`), `games/__init__.py`, the games router (`ensure_talk_open` before table chat), schema (`QuizSetup`, `quiz` on `MatchCreate`, the `next` and `answer` actions), service (`setting_up`, `timed_setup`, `play_timed`, `settle_timed`, pausing, restarting and the companion's prompt for timed games) and repository (`game_states`).
 - Three existing backend tests listed every game or took the first one, and now include `quiz-battle`: `test_chess_api.py`, `test_ludo_api.py` and `test_ludo_engine.py`. Nothing was loosened.
@@ -213,7 +213,7 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, and last on 13 December in the working tree with Quiz Battle:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, and last on 13 December with Quiz Battle, before it was committed as `a16dac3`. CI then ran the tests and the build again at `a16dac3`:
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with a new warning that the 513 kB bundle is over 500 kB |
 | Backend tests | `python -m pytest -q` in `backend/` | 1,655 passed (1,477 before Quiz Battle) |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49029275613), at `9763feb` | Passed, all three jobs |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49079366477), at `a16dac3` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
@@ -251,9 +251,9 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Close the [crisis gaps](#known-bugs-and-unresolved-issues).** The cheapest step is to add the helpline to the daily-limit and outage messages. It needs no model call, but it changes what users see, so ask the project owner. Then decide whether the guardrail should check every message, which would catch what the chat model misses at one more call each time. The chat model caught all six hidden-crisis messages it was tested on, so first run both on a larger set, including Haryanvi.
 - **Decide on shorter rules for companions.** [The wording and results](../backend/eval/README.md#live-results). On today's model, an earlier version made replies less formulaic and calls a third smaller, but let in more gender slips. Adopting them needs the project owner's approval, and first a test on today's model that includes the crisis messages. Stay on that model: Qwen 3.8 did better at first, then got things wrong in whole chats.
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
-- **Commit Quiz Battle and check CI.** The work is in the working tree only.
 - **Play Quiz Battle by hand.** A whole match with one and with three companions, each category, running out of time, an answer in the last second, two tabs, reload during a question and during the reveal, pause between questions, Play again, Change category and Change companions, dark mode, 360 and 390 px, keyboard only (A–D and 1–4), a screen reader (the countdown cues and the reveal), and Safari and Firefox. A few table talk messages use quota.
 - **Check the quiz facts.** Read `movie.json`, `movie-clue.json`, `nostalgia.json` and `object-guess.json`, and exclude wrong questions in `review.json`. Find out where the banks came from and under what licence.
+- **Truth or Dare prompts.** `truthordare.json`, at the repository root and not tracked, holds Hinglish prompts for Truth or Dare. Each has an `id`, `persona`, `type` (`truth` or `dare`), `target` (`user` or `companion`), `category`, `language`, `prompt`, `group_safe` and `adults_only`. It was still growing while these notes were written (725 prompts, then 850 a minute later), so check it again before relying on any count. Nothing reads it, and Truth or Dare is still a preview. Before building the game, decide with the project owner where the file lives (the quiz banks moved beside their engine), check it like the quiz banks, and make the engine honour `group_safe` and `adults_only`.
 - **Bundle size.** The build is now 513 kB and warns. Loading each game's screen only when it opens (`React.lazy` in `MatchRoom`) would bring it back under, and would change how every game loads, so agree it first.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
 - **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound. Chess: a whole game at each level (are they the right strength, and does each companion feel different?); dragging on a real phone; a draw offer and a claim; sound; a few table talk messages, which use quota; Safari and Firefox.
@@ -264,7 +264,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. Commit Quiz Battle, check CI, and play it by hand ([pending tasks](#pending-tasks)).
+1. Play Quiz Battle by hand ([pending tasks](#pending-tasks)).
 2. Close the crisis gaps ([pending tasks](#pending-tasks)).
 3. Decide on shorter rules for companions.
 4. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
