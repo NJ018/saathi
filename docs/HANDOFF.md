@@ -34,6 +34,12 @@ To know before changing it:
 
 ## Completed this session
 
+**Would You Rather questions moved** (not committed). `wouldyourather.json`, new and untracked at the repository root, is now [would_you_rather/questions.json](../backend/app/games/would_you_rather/questions.json), byte for byte. No code reads it and Would You Rather is still a preview. [Decision](DECISIONS.md)
+
+- 2,000 records, all Hinglish, each with `id`, `persona`, `category`, `language`, `question`, `option_a`, `option_b`, `group_safe` and `adults_only`. 1,100 are `universal` and 100 belong to each of the nine companions. 14 categories, from `love_romance` (250) to `superpowers_fantasy` (50).
+- Checked locally: valid JSON, unique IDs that start with `wyr_<persona>_`, no repeated question, no question with two identical options, and true-or-false flags everywhere. 415 are adults only and 1,587 group safe. Nobody has read the content for quality or facts.
+- For the engine to come: all 200 of Kiara's and Aditya's are adults only, but unlike their Truth or Dare prompts, 61 of them (33 and 28) are also marked group safe. None is in `love_romance`. Decide whether a partner asks these at a table before using the flag as it stands. Where the file came from, and its licence, aren't recorded.
+
 **Truth or Dare prompts refined.** [prompts.json](../backend/app/games/truth_or_dare/prompts.json) now holds 1,000 user prompts for the nine companions. The rewrite kept all user prompt IDs and removed 1,000 companion entries. JSON, counts, IDs, duplicate text and eligibility flags were checked locally. The frontend tests (234), production build and backend tests (1,655) passed. [Decision](DECISIONS.md)
 
 **Playable Quiz Battle** (`a16dac3`). Everything is in [QUIZ.md](QUIZ.md).
