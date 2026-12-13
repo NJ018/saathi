@@ -118,6 +118,9 @@ Use case: illustration-story. Asset: landscape 3:2 editorial spot illustration f
 ## Character portraits
 
 Aarav, Ananya Didi, Maa, Kabir, and Kiara reuse the original category portraits.
+Their full-size PNG originals are in `art/personas/`, and smaller copies are served
+from `public/images/personas/`. Keep the originals out of `public/`: Vite copies
+everything there into the build.
 The four additional portraits are included in `public/images/personas/` as
 `meera.webp`, `arjun.webp`, `papa.webp`, and `aditya.webp`. No additional portraits
 are required for this catalog.

@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 13 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it add only data and documentation: Quiz Battle's question banks (`ab214db`, where CI also [passed](https://github.com/NJ018/saathi/actions/runs/49028578710)), and their move to `backend/app/games/quiz/questions/`. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 13 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`, where CI also [passed](https://github.com/NJ018/saathi/actions/runs/49028578710)) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/`. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -19,6 +19,8 @@
 - They were committed as `quiz_questions/` at the repository root, then moved beside the engines, because answers decide results and must stay on the server. [Decision](DECISIONS.md)
 - To fix before use: `brain-teasers.json` has five questions twice (the W-L-C-N-I-T series, the 15 delegates, the two children and the day of the week, Diophantus, and the woman with seven children), and 46 of its questions have two choices where every other has four. Where it came from, and its licence, aren't recorded. Saathi is GPL-3.0.
 - `130aff7` stopped tracking three `.DS_Store` files (macOS Finder data), and `ab214db` added `.DS_Store` to `.gitignore`.
+
+**Portrait originals moved.** `persona_image/` held the full-size PNGs of the five category portraits. The app serves smaller copies from `frontend/public/images/personas/` and never loaded the folder; only `ARCHITECTURE.md` mentioned it. It's now [frontend/art/personas/](../frontend/art/personas/), with the same file names. It must stay out of `public/`, which Vite copies whole into the build. Both test suites and the build pass, and the build has no PNG from it.
 
 **Carrom removed** (`4c137a7`)
 
@@ -79,6 +81,8 @@ The [changelog](CHANGELOG.md) has the detail.
 **Quiz Battle question banks** (`130aff7`, `ab214db` and the move). No code changed.
 
 - New: the five files in [quiz/questions/](../backend/app/games/quiz/questions/). `quiz/` has no `__init__.py` yet; the engine will add one. Modified: `.gitignore`. No longer tracked, but still on disk: `.DS_Store`, `frontend/.DS_Store` and `frontend/src/.DS_Store`.
+
+**Portrait originals moved.** No code changed. Renamed: `persona_image/*.png` to [frontend/art/personas/](../frontend/art/personas/). Modified: `ARCHITECTURE.md`, [frontend/README.md](../frontend/README.md) (Character portraits), `CHANGELOG.md`, `PROJECT_STATUS.md` and this file.
 
 **Carrom removed** (`4c137a7`). Frontend and docs only.
 
@@ -193,7 +197,7 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, with the same results, and the backend tests again on 13 December after the question banks moved:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, with the same results, and again on 13 December after the question banks and portrait originals moved:
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -201,7 +205,7 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
 | Backend tests | `python -m pytest -q` in `backend/` | 1,477 passed |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49028578710), at `ab214db` | Passed, all three jobs |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49029275613), at `9763feb` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
