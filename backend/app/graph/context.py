@@ -23,6 +23,10 @@ class GroupContext:
     said_since: tuple[dict, ...] = ()
     heard: tuple[str, ...] = ()         # companions who have said something in front of this one
     pronouns: tuple[tuple[str, str], ...] = ()  # (name, pronouns) of each other companion
+    # What this companion is to do now, when the caller decides it (a Truth or Dare step). Written by the
+    # server from its own records; anything a user wrote is quoted inside it as data. Replaces the closing
+    # "you answer it" instruction.
+    cue: str = ""
 
 
 @dataclass(frozen=True)

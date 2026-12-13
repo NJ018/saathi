@@ -208,6 +208,17 @@ Everything takes several hours, nearly all of it Expert, so use `--only`. Rating
 are rough. Run it after changing `LEVELS` in `app/games/chess/strategies.py`, and
 update the [table](../../docs/CHESS.md#levels).
 
+## Truth or Dare
+
+[`truth_or_dare.py`](truth_or_dare.py) holds five synthetic cases from the [specification](../../docs/TRUTH_OR_DARE.md#evaluation): Aarav asked about Kiara, Aarav asked about Ananya, Papa dared to tease Maa, Aarav daring Kabir, and a callback to a nickname from an earlier turn. Each plays real moves through the game's rules, then writes every planned line through the real graph the way `POST /speak` does, one at a time, so each companion reads the actual lines before its own.
+
+```sh
+python -m eval.truth_or_dare --live --output /tmp/saathi-truth-or-dare.json
+python -m eval.truth_or_dare --live --case papa-maa
+```
+
+The report checks each line roughly: the planned speaker, only their own words (the group checker's verdict), Latin script for Hinglish, no stock reply, no repeated line, the earlier line seen, and the nickname remembered. Naturalness, persona, humour and relationship boundaries need a person to read every reply. Offline, `tests/test_truth_or_dare_eval.py` runs every case with a scripted model. A live run writes 12 lines, more with review retries, and uses Groq quota, so it needs the project owner's approval. It hasn't been run.
+
 ## Planned
 
 1. **Strategy accuracy.** Compare the model's strategy label with human labels on ESConv conversations.

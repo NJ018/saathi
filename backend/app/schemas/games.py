@@ -123,9 +123,74 @@ class QuizAnswerAction(GameRequest):
     option: Literal["a", "b", "c", "d"]
 
 
+CHALLENGE_CHARS, ANSWER_CHARS = 400, 1_000
+
+
+def words_given(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Write something first.")
+    return value
+
+
+class SpinAction(GameRequest):
+    """Truth or Dare: start the next turn. The server picks whose it is."""
+
+    type: Literal["spin"]
+
+
+class ChooseAction(GameRequest):
+    """Truth or Dare: the user picks for their own turn."""
+
+    type: Literal["choose"]
+    kind: Literal["truth", "dare"]
+
+
+class ChallengeAction(GameRequest):
+    """Truth or Dare: the user's own question or dare for the companion whose turn it is."""
+
+    type: Literal["challenge"]
+    text: str = Field(max_length=CHALLENGE_CHARS)
+    _given = field_validator("text")(words_given)
+
+
+class DelegateAction(GameRequest):
+    """Truth or Dare: let another companion at the table write the challenge (any of them, if none is named)."""
+
+    type: Literal["delegate"]
+    companion: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class RespondAction(GameRequest):
+    """Truth or Dare: the user's answer to a truth, or how they did a dare."""
+
+    type: Literal["respond"]
+    text: str = Field(max_length=ANSWER_CHARS)
+    _given = field_validator("text")(words_given)
+
+
+class SayAction(GameRequest):
+    """Truth or Dare: keep talking once a turn is done. `to` is a companion at the table or "everyone"."""
+
+    type: Literal["say"]
+    text: str = Field(max_length=ANSWER_CHARS)
+    to: str | None = Field(default=None, min_length=1, max_length=64)
+    _given = field_validator("text")(words_given)
+
+
+class SkipAction(GameRequest):
+    type: Literal["skip"]
+
+
+class EndAction(GameRequest):
+    """Truth or Dare: finish the session."""
+
+    type: Literal["end"]
+
+
 class MoveIn(GameRequest):
     action: (TicTacToeAction | RollAction | TokenAction | ChessMoveAction | ResignAction | OfferDrawAction
-             | ClaimDrawAction | NextQuestionAction | QuizAnswerAction)
+             | ClaimDrawAction | NextQuestionAction | QuizAnswerAction | SpinAction | ChooseAction | ChallengeAction
+             | DelegateAction | RespondAction | SayAction | SkipAction | EndAction)
     # The match version the client saw. A stale version is refused with the latest match.
     version: int = Field(ge=1)
     # Client-generated. Retrying a move with the same id never plays it twice.

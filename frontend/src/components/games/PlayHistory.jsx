@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { gameById } from "../../lib/games";
 import { joinNames, ludoSummary } from "../../lib/games/ludo";
 import { quizSummary } from "../../lib/games/quiz";
+import { truthSummary } from "../../lib/games/truthOrDare";
 import { levelLabel, percent, summaryStatus } from "../../lib/games/tictactoe";
 import { formatChatTimestamp } from "../../lib/state";
 import { Icon } from "../Ui";
@@ -34,6 +35,7 @@ export function PlayRecords({ games, library, companions, onRetry }) {
 function PlayRecord({ game, stats, loading, companions }) {
   const favourite = companions.find(companion => companion.key === stats?.favourite_companion);
   const ranked = game.id === "ludo";
+  const unscored = game.id === "truth-or-dare";
   const titleId = `play-record-${game.id}`;
   return <section className="play-record" aria-labelledby={titleId} aria-busy={loading}>
     <div className="play-record-heading">
@@ -41,7 +43,14 @@ function PlayRecord({ game, stats, loading, companions }) {
       <h2 id={titleId}>Your {game.name} record</h2>
     </div>
     {!stats && <p role="status">Loading your games…</p>}
-    {stats && (stats.completed
+    {stats && unscored && (stats.completed
+      ? <>
+        <dl className="play-record-stats"><div><dt>Played</dt><dd>{stats.completed}</dd></div></dl>
+        <p className="play-record-note">Nobody wins Truth or Dare, so this counts the games you finished.
+          {favourite && <> Most played with <strong>{favourite.name}</strong>.</>}</p>
+      </>
+      : <p className="play-record-note">No finished games yet. Nobody wins Truth or Dare, so this will count the games you finish.</p>)}
+    {stats && !unscored && (stats.completed
       ? <>
         <dl className="play-record-stats">
           <div><dt>Played</dt><dd>{stats.completed}</dd></div>
@@ -104,12 +113,13 @@ export default function PlayHistory({ kind, library, catalogue, companions, onOp
       const game = gameById.get(item.game);
       const ludo = item.game === "ludo";
       const quiz = item.game === "quiz-battle";
-      const name = ludo || quiz ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
-      const status = quiz ? quizSummary(item, nameOf) : ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
+      const truth = item.game === "truth-or-dare" ? truthSummary(item) : null;
+      const name = ludo || quiz || truth ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
+      const status = truth ? truth.status : quiz ? quizSummary(item, nameOf) : ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
       const levels = catalogue?.find(entry => entry.key === item.game)?.levels;
       const title = `${game.name} with ${name}`;
-      // A quiz has no difficulty, so its category takes that place.
-      const kindOf = quiz ? item.position.category_name : levelLabel(levels, item.difficulty);
+      // A quiz has no difficulty, so its category takes that place; Truth or Dare shows what was played.
+      const kindOf = truth ? truth.played : quiz ? item.position.category_name : levelLabel(levels, item.difficulty);
       const detail = `${status} · ${kindOf} · ${formatChatTimestamp(item.updated_at, { dayOnly: true })}`;
       const label = kind === "saved" ? `Resume ${title}, ${status}` : `Open ${title}, ${status}`;
       return <li className="play-history-row" key={item.id}><button onClick={() => onOpen(item.id)} aria-label={label}>

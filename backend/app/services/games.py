@@ -15,7 +15,9 @@ leaves the match waiting for the next request. Dice are rolled here, on the
 server, and saved with the step that used them. In a timed game (Quiz Battle) moves
 depend on the server's clock: the user's move is saved with anything it sets off,
 and companion_move applies whatever has come due, such as a question whose time ran
-out. A new timed match is chosen from the account's earlier ones, one at a time.
+out. A new timed match is chosen from the account's earlier ones, one at a time. In a talking
+game (Truth or Dare) moves never call a model; the lines companions write for the moment come one
+at a time from app.services.truth_or_dare.
 
 Integrity:
 - Every change goes through the ORM version column (GameMatch.version), so an
@@ -53,7 +55,7 @@ from app.core.pagination import PageParams
 from app.db.models import GameMatch, GameMove, GameParticipant, User, utcnow
 from app.games import GAMES, reactions
 from app.games.base import (GameEngine, IllegalMove, Outcome, Played, TableEngine, ThinkingEngine, TimedEngine,
-                            is_stepwise, is_thinking, is_timed)
+                            is_stepwise, is_talking, is_thinking, is_timed)
 from app.games.ludo import dice
 from app.games.personalities import style_for
 from app.personas.registry import CHARACTERS, Character
@@ -160,6 +162,11 @@ def engine_for(key: str) -> GameEngine:
         raise NotFoundError("This game isn't available yet.") from None
 
 
+def chat_limit(engine: GameEngine) -> int:
+    """Model requests a match may make: table talk messages, or a talking game's companion lines."""
+    return settings.truth_or_dare_requests_per_match if is_talking(engine) else settings.games_chat_per_match
+
+
 def describe_game(engine: GameEngine) -> GameOut:
     return GameOut(key=engine.key, name=engine.name, player_counts=list(engine.player_counts),
                    levels=[LevelOut(key=level.key, label=level.label, description=level.description)
@@ -241,8 +248,8 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
         difficulty=match.difficulty, status=match.status, version=match.version,
         participants=[ParticipantOut(seat=item.seat, kind=item.kind, companion=item.companion, marker=item.marker)
                       for item in record.seats],
-        position=engine.view_at(match.state, now_ms()) if is_timed(engine) and match.status == ACTIVE
-        else engine.view(match.state), turn=actor(seat),
+        position=engine.view_at(match.state, now_ms()) if (is_timed(engine) or is_talking(engine))
+        and match.status == ACTIVE else engine.view(match.state), turn=actor(seat),
         legal_moves=engine.legal_moves(match.state) if match.status == ACTIVE and seat == HUMAN else [],
         outcome=match.outcome, winner=actor(outcome.winner),
         winning_cells=list(outcome.line) if outcome.line else None,
@@ -250,7 +257,7 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
                        created_at=as_utc(move.created_at)) for move in record.moves],
         reaction=ReactionOut(**last) if last else None,
         chat=ChatAllowance(enabled=settings.games_chat_enabled,
-                           remaining=max(0, settings.games_chat_per_match - match.chat_turns)),
+                           remaining=max(0, chat_limit(engine) - match.chat_turns)),
         previous_match_id=match.previous_match_id, created_at=as_utc(match.created_at),
         updated_at=as_utc(match.updated_at), completed_at=as_utc(match.completed_at), replayed=replayed,
     )
@@ -259,7 +266,8 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
 def summary(match: GameMatch, seats: list[GameParticipant]) -> MatchSummary:
     companions = [seat.companion for seat in seats if seat.kind == "companion"]
     engine = GAMES[match.game]
-    position = engine.preview(match.state) if is_thinking(engine) or is_timed(engine) else engine.view(match.state)
+    position = (engine.preview(match.state) if is_thinking(engine) or is_timed(engine) or is_talking(engine)
+                else engine.view(match.state))
     return MatchSummary(
         id=match.id, game=match.game, companion=companions[0], companions=companions,
         difficulty=match.difficulty, status=match.status, outcome=match.outcome,
@@ -386,6 +394,8 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     async with setting_up(db, user_id, engine):
         options = (body.quiz.model_dump() if body.quiz else {})
         state = await timed_setup(db, user_id, engine, options, table, rng) if is_timed(engine) else None
+        if is_talking(engine):
+            state = engine.begin([opponent.companion for opponent in table], listener_of(profile).language, now_ms())
         record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
                              body.request_id, listener_of(profile), rng, colour, state=state)
         try:
@@ -441,6 +451,8 @@ def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, listener
     """The match's commentary after these steps, with at most one new reaction."""
     commentary = record.match.commentary or {}
     engine = GAMES[record.match.game]
+    if is_talking(engine):
+        return commentary   # the conversation is the game: no template reactions
     if is_stepwise(engine) or is_thinking(engine) or is_timed(engine):
         speaker, event, index = engine.reaction(steps, record.companions, outcome, commentary, version, rng)
         seq = None if index is None else last_seq(record) + 1 + index
@@ -475,6 +487,8 @@ async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[P
         if is_timed(engine):
             # Shared first place is a draw only for those sharing it.
             match.outcome = engine.result(state)
+        elif is_talking(engine):
+            match.outcome = None    # nobody wins
         else:
             match.outcome = "draw" if outcome.winner is None else "win" if outcome.winner == HUMAN else "loss"
     seq = last_seq(record)
@@ -509,6 +523,9 @@ async def play_move(db: AsyncSession, user_id: str, match_id: str, body: MoveIn)
         raise AppError(error.detail, code=error.code, status_code=422) from None
     if is_timed(engine):
         return await play_timed(db, record, engine, move, body.action_id, listener_of(profile))
+    if is_talking(engine):
+        from app.services import truth_or_dare     # it builds on this module
+        return await truth_or_dare.play(db, user_id, record, engine, move, body.action_id, profile)
     try:
         if is_stepwise(engine):
             move = engine.with_chance(record.match.state, HUMAN, move, roll_die)
@@ -565,6 +582,8 @@ async def companion_move(db: AsyncSession, user_id: str, match_id: str, version:
     profile = await authorize_table(db, user_id, record.companions.values())
     ensure_playable(record, version)
     engine = engine_for(record.match.game)
+    if is_talking(engine):
+        raise MatchConflict("Companions speak through the game's conversation.", "not_companion_turn", to_view(record))
     if is_thinking(engine):
         return await think_and_move(db, user_id, record, listener_of(profile))
     if is_timed(engine):
@@ -636,6 +655,8 @@ async def change_status(db: AsyncSession, user_id: str, match_id: str, target: s
     if target == ABANDONED:
         match.commentary = speak(record.companion, "abandoned", listener_of(profile), match.commentary or {},
                                  match.version + 1, new_rng())
+        if is_talking(engine):
+            match.state = engine.erase(match.state)
     match.status, match.updated_at = target, utcnow()
     try:
         await db.commit()
@@ -671,8 +692,12 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
         # Read before the old match changes, so the query doesn't write that change early.
         state = (await timed_setup(db, user_id, engine, engine.options_of(old.match.state), table, rng,
                                    replacing=old.match.id) if is_timed(engine) else None)
+        if is_talking(engine):
+            state = engine.begin(list(old.companions.values()), listener_of(profile).language, now_ms())
         if old.match.status in UNFINISHED:
             old.match.status, old.match.updated_at = ABANDONED, utcnow()
+            if is_talking(engine):
+                old.match.state = engine.erase(old.match.state)
         record = build_match(db, user_id, engine, table, first, body.request_id, listener_of(profile), rng,
                              old.marker("human") if is_stepwise(engine) else None, previous=old, state=state)
         try:
@@ -716,8 +741,9 @@ def add_result(bucket: RecordCounts, outcome: str | None, count: int) -> None:
         bucket.wins += count
     elif outcome == "loss":
         bucket.losses += count
-    else:
+    elif outcome == "draw":
         bucket.draws += count
+    # A game nobody wins (Truth or Dare) is only played.
 
 
 async def statistics(db: AsyncSession, user_id: str, game: str) -> StatsOut:
@@ -817,6 +843,8 @@ def game_context(record: MatchRecord, character: Character) -> str:
 def ensure_talk_open(record: MatchRecord) -> None:
     """Table talk waits while a quiz question is open, so nobody can hint at the answer."""
     engine = GAMES[record.match.game]
+    if is_talking(engine):
+        raise AppError("Talk in the game itself: everything said there is shared.", code="talk_in_game", status_code=409)
     if is_timed(engine) and record.match.status == ACTIVE and not engine.talk_open(record.match.state):
         raise AppError("Table talk opens again once this question closes.", code="question_open", status_code=409)
 

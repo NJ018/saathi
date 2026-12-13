@@ -6,12 +6,14 @@ import { Icon, Portrait } from "../Ui";
 
 // Playable games (`game.playable`) start a real, saved match; the others still set up a preview.
 // Quiz Battle has no difficulty or first move: everyone gets the same questions, so its setup
-// asks for a category and a length instead. `setup.quiz` and `setup.focus` come from "Change
-// category" or "Change companions" after a quiz.
+// asks for a category and a length instead. Truth or Dare has neither, only who plays.
+// `setup.quiz` and `setup.focus` come from "Change category" or "Change companions" after a game.
 export default function CompanionPicker({ setup, companions, loading, error, onRetry, onClose, onPreview,
   catalogue, catalogueError, onRetryCatalogue, onStart }) {
   const { game } = setup;
   const quiz = game.id === "quiz-battle";
+  const truthOrDare = game.id === "truth-or-dare";
+  const levelless = quiz || truthOrDare;
   const [category, setCategory] = useState(setup.quiz?.category ?? DEFAULT_QUIZ.category);
   const [length, setLength] = useState(setup.quiz?.length ?? DEFAULT_QUIZ.length);
   const form = useRef(null);
@@ -26,7 +28,7 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState("");
-  const difficulty = quiz ? catalogue?.default_level ?? "standard" : level ?? catalogue?.default_level ?? null;
+  const difficulty = levelless ? catalogue?.default_level ?? "standard" : level ?? catalogue?.default_level ?? null;
   const seats = players - 1;
   // Games with more than two seats send a list of opponents; two-seat games send one companion.
   const table = game.players.some(count => count > 2);
@@ -72,7 +74,7 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
         ? { opponents: selected.map(key => ({ companion: key, ...(seats > 1 && ownLevels && { difficulty: ownLevels[key] ?? difficulty }) })),
           colour: chosenColour }
         : { companion: selected[0] };
-      const options = quiz ? { quiz: { category, length } } : { first };
+      const options = quiz ? { quiz: { category, length } } : truthOrDare ? {} : { first };
       await onStart({ game: game.id, ...lineup, difficulty, ...options, request_id: requestId });
     } catch (failure) {
       const text = gameFailure(failure);
@@ -93,6 +95,7 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
       <div className="game-picker-summary">
         <img src={game.image} alt=""/>
         <p>{quiz ? "Choose who you’d like to play with, a category and how many questions."
+          : truthOrDare ? "Choose who you’d like to play with. There are no levels or scores, just questions, dares and good company."
           : game.playable ? "Choose who you’d like to play with and how hard the game should be."
             : "Pick your lineup to preview the match. The player count includes you."}</p>
       </div>
@@ -149,7 +152,8 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
         </fieldset>
         {startError && <p className="game-picker-error" role="alert">{startError}</p>}
       </>}
-      {game.playable && !quiz && <>
+      {truthOrDare && startError && <p className="game-picker-error" role="alert">{startError}</p>}
+      {game.playable && !levelless && <>
         <fieldset className="game-picker-levels">
           <legend>Difficulty</legend>
           {catalogueError && <p role="alert">{catalogueError} <button type="button" className="text-button" onClick={onRetryCatalogue}>Try again</button></p>}

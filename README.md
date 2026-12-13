@@ -153,7 +153,7 @@ For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and
 play a voice note. Stop the backend while a reply is pending to see the retry
 state, then restart it and press **Retry**. Restart the backend and reopen an earlier conversation.
-In **Play Together**, play Tic-Tac-Toe, Ludo, Chess and Quiz Battle to a result, pause a match,
+In **Play Together**, play Tic-Tac-Toe, Ludo, Chess, Quiz Battle and Truth or Dare to a result, pause a match,
 reload, and resume it from **Saved matches**.
 Recording requires microphone permission and localhost or HTTPS.
 
@@ -168,8 +168,10 @@ Ludo's dice and plays the companions with local engines ([Stockfish](docs/CHESS.
 in Chess), saves every match, and keeps a record of completed games. Gameplay and reactions make no paid API calls.
 Messages the user sends in table chat go to the companion model and count toward
 the daily chat limit (`GAMES_CHAT_PER_MATCH`, default 50 per match). Companions at
-the same Ludo table hear each other, and each reply counts once. The other games
-remain labelled previews. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
+the same Ludo table hear each other, and each reply counts once. In
+[Truth or Dare](docs/TRUTH_OR_DARE.md), with one to three companions, the server runs
+the turns and picks prompts, and each companion line is one chat turn within the
+`TRUTH_OR_DARE_*` limits. The other games remain labelled previews. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
 [game API](docs/API.md#game-contracts).
 
 ## Conversation quality and memory

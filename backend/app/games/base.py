@@ -198,6 +198,45 @@ class TimedEngine(GameEngine, Protocol):
                  version: int, rng: Random) -> tuple[str | None, str | None, int | None]: ...
 
 
+class TalkingEngine(GameEngine, Protocol):
+    """Optional extras for games played in conversation, such as Truth or Dare.
+
+    The service uses these only when `talks` is true. The user's moves need no model: they may plan
+    *steps*, things a companion has to say, which the service has the chat pipeline write one at a
+    time (POST /speak) outside any transaction, then hands back through `said`. `reserve` counts an
+    attempt before it is made, so failures use up the turn's budget too. The engine keeps the public
+    conversation while the match is unfinished, and `erase` removes it when the match ends.
+    """
+
+    talks: bool
+    event_window: int
+
+    def begin(self, companions: list[str], language: str, now: int) -> dict:
+        """A fresh match for these companions, in seat order."""
+
+    def act(self, state: dict, move: Any, context: Any) -> Played:
+        """The user's move, given what the service knows (time, randomness, the account's history)."""
+
+    def pending(self, state: dict) -> dict | None:
+        """The next planned step: {"speaker": seat, "role", "to": [seats], "optional"}, or None."""
+
+    def reserve(self, state: dict) -> dict:
+        """The state with one more attempt counted for the next step, or IllegalMove."""
+
+    def said(self, state: dict, text: str, *, crisis: bool = False, named: tuple[int, ...] = ()) -> Played:
+        """The next step's speaker said `text`. `named` are seats it speaks to or about."""
+
+    def drop(self, state: dict) -> Played:
+        """Give up on an optional next step."""
+
+    def erase(self, state: dict) -> dict:
+        """The state without anything anyone wrote, for a match that has ended."""
+
+    def view_at(self, state: dict, now: int) -> dict: ...
+
+    def preview(self, state: dict) -> dict: ...
+
+
 def is_stepwise(engine: GameEngine) -> bool:
     return getattr(engine, "stepwise", False)
 
@@ -208,3 +247,7 @@ def is_thinking(engine: GameEngine) -> bool:
 
 def is_timed(engine: GameEngine) -> bool:
     return getattr(engine, "timed", False)
+
+
+def is_talking(engine: GameEngine) -> bool:
+    return getattr(engine, "talks", False)

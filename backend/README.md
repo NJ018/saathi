@@ -95,9 +95,10 @@ API keys does not remove it. Check your account's available built-in voices.
 | `USAGE_LIMITS_ENABLED`, `USAGE_DAILY_*`, `USAGE_GLOBAL_DAILY_*` | Daily per-account and all-account provider budgets (UTC); 0 disables one |
 | `METRICS_TOKEN` | Enables `GET /internal/metrics` for `Authorization: Bearer <token>`. Empty (default) disables it. Use a long random value. |
 | `COST_GROQ_INPUT_PER_MILLION`, `COST_GROQ_OUTPUT_PER_MILLION`, `COST_GROQ_PER_VOICE_NOTE`, `COST_ELEVENLABS_PER_THOUSAND_CHARACTERS` | USD prices for metric cost estimates only. 0 (default) reports cost as null. |
-| `GAMES_CHAT_ENABLED`, `GAMES_CHAT_PER_MATCH` | Optional table chat during games: `true`, 50 messages per match (0–200; 0 turns it off). Gameplay itself never calls a model. |
+| `GAMES_CHAT_ENABLED`, `GAMES_CHAT_PER_MATCH` | Optional table chat during games: `true`, 50 messages per match (0–200; 0 turns it off). Moves never call a model. |
 | `GAMES_TALK_MAX_REPLIES`, `GAMES_TALK_FOLLOW_UPS`, `GAMES_TALK_COOLDOWN` | Table chat with two or more companions: at most 3 replies to a message, 1 of them unasked, with 1 message between unasked replies. Each reply is one model call. |
 | `GAMES_TALK_EXTRA_SECONDS`, `GAMES_TALK_CONTEXT_CHARS`, `GAMES_TALK_REPLY_TOKENS` | 10 s for the replies after the first, 4,000 characters of earlier talk, 900 tokens a reply |
+| `TRUTH_OR_DARE_EXCHANGE_REQUESTS`, `TRUTH_OR_DARE_FOLLOW_UP_REQUESTS`, `TRUTH_OR_DARE_FOLLOW_UPS`, `TRUTH_OR_DARE_REQUESTS_PER_MATCH` | Truth or Dare companions' lines, each one model call: 3 for a challenge and its answer and reactions (1–3), 2 for each message the user adds after a turn (1–3), 3 such messages a turn (0–10), and 90 lines a match (0–300). [Limits](../docs/TRUTH_OR_DARE.md#limits) |
 | `CHESS_ENGINE_*` | Where Stockfish is and how much CPU, memory and time it may use. [Chess settings](../docs/CHESS.md#settings) |
 
 See [.env.example](.env.example) for every limit and its default, and

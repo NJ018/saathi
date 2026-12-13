@@ -95,6 +95,12 @@ class Settings(BaseSettings):
   games_talk_extra_seconds: float = Field(default=10, ge=1, le=60)  # for all replies after the first
   games_talk_context_chars: int = Field(default=4_000, ge=500, le=12_000)
   games_talk_reply_tokens: int = Field(default=900, ge=512, le=4096)
+  # Truth or Dare. Moves never call a model; each companion line written for the moment is one model
+  # request and one chat turn. Failed attempts count too.
+  truth_or_dare_exchange_requests: int = Field(default=3, ge=1, le=3)    # a challenge, its answer and reactions
+  truth_or_dare_follow_up_requests: int = Field(default=2, ge=1, le=3)   # for each message the user adds after
+  truth_or_dare_follow_ups: int = Field(default=3, ge=0, le=10)          # messages the user may add to one turn
+  truth_or_dare_requests_per_match: int = Field(default=90, ge=0, le=300)
 
   # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
   chess_engine_path: str = ""

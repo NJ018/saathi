@@ -3,8 +3,9 @@
 The server is the authority: clients send the move they intend, never boards,
 winners, computer moves or scores. Matches belong to the signed-in account; a
 match ID from another account answers 404. Moves and reactions make no model
-calls. Only POST /games/matches/{id}/chat reaches the companion model, and it
-goes through the usual chat checks and daily usage budget. In dice games the
+calls. Only POST /games/matches/{id}/chat and, in Truth or Dare, POST
+/games/matches/{id}/speak reach the companion model, through the usual chat checks
+and daily usage budget. In dice games the
 client asks for a roll and the server rolls. In Chess, companion-move waits for
 Stockfish (app.services.stockfish), which runs on this machine and costs nothing.
 """
@@ -26,7 +27,8 @@ from app.schemas.chat import HISTORY_ITEMS, ChatRequest
 from app.schemas.common import Ok, Page
 from app.schemas.games import (GAME_KEY_PATTERN, GameChatIn, GameChatOut, GameOut, MatchCreate, MatchOut,
                                MatchSummary, MoveIn, PgnOut, RestartIn, StatsOut, TableReply, VersionIn)
-from app.services import eligibility, games, group_talk, turns
+from app.db.models import User
+from app.services import eligibility, games, group_talk, truth_or_dare, turns
 
 router = APIRouter(prefix="/games", tags=["games"], dependencies=[AccountWriteLimit])
 MatchId = Annotated[str, Path(min_length=1, max_length=36)]
@@ -103,6 +105,33 @@ async def abandon(match_id: MatchId, account: SignedInAccount, db: DbSession) ->
 @router.post("/matches/{match_id}/restart", response_model=MatchOut, status_code=201)
 async def restart(match_id: MatchId, body: RestartIn, account: SignedInAccount, db: DbSession) -> MatchOut:
     return await games.restart(db, account.id, match_id, body)
+
+
+@router.post("/matches/{match_id}/speak", response_model=MatchOut, dependencies=[limit_account("chat")])
+async def speak(match_id: MatchId, body: VersionIn, request: Request, account: SignedInAccount,
+                db: DbSession) -> MatchOut:
+    """Truth or Dare: the next line a companion owes the game, written by the chat pipeline and saved
+    with the match. One line per request. The companion sees only the game's shared conversation."""
+    user_id = account.id
+
+    async def write(plan: truth_or_dare.Plan, profile: User | None) -> truth_or_dare.Said:
+        character = CHARACTERS[plan.speaker]
+        recorder = chat.TurnRecorder("game", character.history_key)
+        req = ChatRequest(persona=character.key, message=plan.message, remember=False, voice_replies=False,
+                          save_details=False, turn_id=plan.turn_id)
+        try:
+            response, result = await chat.complete_turn(
+                request, req, user_id, character, profile, thread_id=f"{user_id}:game:{match_id}", recorder=recorder,
+                voice_mode="text", game_context=plan.game, group=plan.context, transcript=plan.transcript)
+        except asyncio.CancelledError:
+            recorder.finish("failed:provider_timeout")
+            raise
+        except Exception as error:
+            recorder.fail(error)
+            raise
+        return truth_or_dare.Said(response.reply, response.crisis, bool(result.get("used_fallback")))
+
+    return await truth_or_dare.speak_next(db, user_id, match_id, body.version, write)
 
 
 @router.post("/matches/{match_id}/chat", response_model=GameChatOut, dependencies=[limit_account("chat")])

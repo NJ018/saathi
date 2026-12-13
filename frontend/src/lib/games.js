@@ -5,7 +5,7 @@ export const games = [
   { id: "chess", name: "Chess", description: "Think a few moves ahead in a quiet game of strategy.", players: [2], tone: "lilac", playable: true },
   { id: "tic-tac-toe", name: "Tic-Tac-Toe", description: "A quick round of Xs, Os, and trying for three in a row.", players: [2], tone: "rose", playable: true },
   { id: "quiz-battle", name: "Quiz Battle", description: "Trade answers and see who knows the most surprising facts.", players: [2, 3, 4], tone: "lilac", playable: true },
-  { id: "truth-or-dare", name: "Truth or Dare", description: "Pick a lighthearted question or a playful little challenge.", players: [2, 3, 4], tone: "rose" },
+  { id: "truth-or-dare", name: "Truth or Dare", description: "Pick a lighthearted question or a playful little challenge.", players: [2, 3, 4], tone: "rose", playable: true },
   { id: "would-you-rather", name: "Would You Rather", description: "Choose between two unlikely options and make your case.", players: [2, 3, 4], tone: "peach" },
   { id: "20-questions", name: "20 Questions", description: "Narrow down a mystery with clever yes-or-no questions.", players: [2], tone: "lilac" },
   { id: "word-games", name: "Word Games", description: "Find patterns, follow word chains, and play with language.", players: [2, 3, 4], tone: "honey" },

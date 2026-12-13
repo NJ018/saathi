@@ -128,6 +128,12 @@ export function companionMove(accountId, matchId, version, signal) {
     { ...jsonRequest("POST", { version }, accountId), signal });
 }
 
+// Truth or Dare: the next line a companion owes the game. The match comes back with it.
+export function speakMatch(accountId, matchId, version, signal) {
+  return request(`/games/matches/${encodeURIComponent(matchId)}/speak`,
+    { ...jsonRequest("POST", { version }, accountId), signal });
+}
+
 // action: "pause", "resume" or "abandon".
 export function changeMatch(accountId, matchId, action, signal) {
   return request(`/games/matches/${encodeURIComponent(matchId)}/${action}`, { method: "POST", accountId, signal });

@@ -1,0 +1,67 @@
+/* Truth or Dare: the players, the shared conversation and what the user can do next */
+.tod-page { display: grid; gap: 12px; }
+.tod-page .ludo-preview-heading { margin-bottom: 4px; }
+
+.tod-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.tod-seat { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 10px; border: 1px solid #ecdee7; border-radius: 13px; background: #fffaf7; transition: background-color .2s ease, border-color .2s ease; }
+.tod-seat .portrait, .tod-seat .table-seat-avatar { flex: 0 0 33px; width: 33px; height: 33px; border-radius: 50%; }
+.tod-seat-name { display: grid; min-width: 0; gap: 1px; }
+.tod-seat-name strong { overflow: hidden; color: #533a58; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.tod-seat-name small { color: #9a4d6b; font-size: 11px; font-weight: 700; }
+.tod-seat[aria-current="true"] { border-color: #dcb2c4; background: #fbecf1; }
+.tod-seat[data-speaking] .portrait { box-shadow: 0 0 0 2px #fffaf7, 0 0 0 4px #c77d9a; }
+
+.tod-stage { position: relative; display: grid; gap: 11px; }
+.tod-stage[data-paused] > :not(.tod-actions) { filter: saturate(.6); opacity: .5; }
+.tod-status h2 { color: #4d3552; font: 600 clamp(20px, 2.1vw, 25px)/1.25 var(--serif); letter-spacing: -.02em; }
+.tod-status p { margin-top: 3px; color: #6a536c; font-size: 13px; line-height: 1.45; }
+
+.tod-log { min-height: 180px; max-height: min(58vh, 520px); gap: 9px; }
+.tod-earlier { color: #7a627c; font-size: 11px; font-style: italic; text-align: center; }
+.tod-divider { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: #8a6a8c; font-size: 11px; font-weight: 700; }
+.tod-divider::before, .tod-divider::after { content: ""; flex: 1; height: 1px; background: #eddfe8; }
+.tod-message > div { max-width: min(88%, 560px); }
+.tod-message p { font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+.tod-message[data-challenge] > div { border-color: #e4bfd0; background: #fdf0f4; }
+.tod-message.game-table-message-you[data-challenge] > div { background: #f6e6f1; }
+.tod-prompt { margin-top: 5px !important; color: #4d3552 !important; font: 600 15px/1.4 var(--serif) !important; }
+.tod-tag { margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: #f3e1ea; color: #8a3f5f; font-size: 10px; font-weight: 700; }
+
+.tod-composer { display: grid; gap: 7px; }
+.tod-composer > label { color: #5b3e64; font-size: 13px; font-weight: 700; }
+.tod-composer textarea { width: 100%; min-height: 46px; padding: 9px 11px; border: 1px solid #e5d4e1; border-radius: 12px; background: #fffdf9; color: #4e3953; font: inherit; font-size: 14px; line-height: 1.4; resize: vertical; }
+.tod-composer textarea:focus-visible { outline: 2px solid #a875b5; outline-offset: 1px; }
+.tod-composer .table-talk-cast { margin: 0; }
+.tod-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.tod-pick { min-width: 118px; justify-content: center; }
+.tod-turn-actions { padding-top: 3px; border-top: 1px dashed #eddfe8; }
+
+.tod-result > div:first-child p { margin-top: 4px; color: #6a536c; font-size: 13px; line-height: 1.45; }
+.tod-result h2:focus { outline: none; }
+.tod-result h2:focus-visible { outline: 2px solid #a875b5; outline-offset: 3px; border-radius: 4px; }
+.tod-result > .game-result-actions { flex-wrap: wrap; }
+.tod-result-note { color: #7a627c !important; font-size: 12px !important; }
+
+/* Scoped to outrank the history list's own span rule, which stretches it */
+.game-preview-section ul .truth-or-dare-mini { display: grid; flex: 0 0 39px; place-items: center; width: 39px; height: 39px; border: 3px solid #fff8f2; border-radius: 9px; background: linear-gradient(135deg, #fbe2ea 0 50%, #f1e3f4 50%); box-shadow: 0 0 0 1px #e6d4e2; color: #8a3f5f; font: 700 15px/1 var(--serif); }
+.game-preview-section ul .truth-or-dare-mini::before { content: "T/D"; font-size: 11px; }
+
+@container play (max-width: 490px) {
+  .tod-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .tod-seat { min-height: 46px; padding: 4px 7px; border-radius: 10px; }
+  .tod-seat .portrait, .tod-seat .table-seat-avatar { flex-basis: 27px; width: 27px; height: 27px; }
+  .tod-log { min-height: 150px; max-height: 50vh; }
+  .tod-actions > .button { flex: 1 1 auto; justify-content: center; }
+}
+
+:root[data-theme="dark"] :where(.tod-seat, .tod-composer textarea) { border-color: var(--night-line); background: var(--night-panel); color: var(--night-text); }
+:root[data-theme="dark"] .tod-seat[aria-current="true"] { background: var(--night-active); }
+:root[data-theme="dark"] .tod-seat[data-speaking] .portrait { box-shadow: 0 0 0 2px var(--night-panel), 0 0 0 4px var(--night-accent); }
+:root[data-theme="dark"] :where(.tod-seat-name strong, .tod-status h2, .tod-composer > label, .tod-prompt) { color: var(--night-text) !important; }
+:root[data-theme="dark"] :where(.tod-status p, .tod-earlier, .tod-divider, .tod-result > div:first-child p, .tod-result-note) { color: var(--night-muted) !important; }
+:root[data-theme="dark"] :where(.tod-seat-name small, .tod-tag) { color: var(--night-accent); }
+:root[data-theme="dark"] .tod-tag { background: var(--night-wash); }
+:root[data-theme="dark"] .tod-divider::before, :root[data-theme="dark"] .tod-divider::after { background: var(--night-line); }
+:root[data-theme="dark"] .tod-message[data-challenge] > div { border-color: var(--night-line); background: var(--night-wash); }
+:root[data-theme="dark"] .tod-turn-actions { border-top-color: var(--night-line); }
+:root[data-theme="dark"] .game-preview-section ul .truth-or-dare-mini { border-color: var(--night-wash); background: linear-gradient(135deg, var(--night-active) 0 50%, var(--night-wash) 50%); box-shadow: 0 0 0 1px var(--night-line); color: var(--night-accent); }

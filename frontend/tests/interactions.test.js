@@ -1211,7 +1211,7 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle'].includes(name));
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare'].includes(name));
   }
   assert.ok(within(catalogue.getByRole('heading', { name: 'Ludo', exact: true }).closest('article')).getByText('2–4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
@@ -1222,10 +1222,10 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.ok(await section.findByText(empty));
     assert.equal(section.queryByText('Sample data', { exact: true }), null);
   }
-  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record', 'Your Quiz Battle record']) {
-    assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished matches yet/));
+  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record', 'Your Quiz Battle record', 'Your Truth or Dare record']) {
+    assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished (matches|games) yet/));
   }
-  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats']);
+  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
   assert.equal(requests.length, 0);
 });
@@ -3585,4 +3585,160 @@ test('a paused quiz is listed with its category and progress, and resumes at the
   fireEvent.click(matchButton('Resume'));
   assert.ok(await screen.findByRole('button', { name: /Next question/ }));
   assert.deepEqual(quizScores().map(([, points]) => points), ['100', '100', '0']);
+});
+
+
+// --- Truth or Dare --------------------------------------------------------------------------
+
+async function openTruth(match) {
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Truth or Dare', level: 1 });
+}
+
+const truthMatch = (companions = ['papa', 'maa']) => games.createTruth({ opponents: companions.map(companion => ({ companion })) });
+// Each line of the conversation as [speaker, text].
+const truthLines = () => [...document.querySelectorAll('.tod-log .game-table-message')].map(item =>
+  [item.querySelector('strong').firstChild.textContent, item.querySelector('p:last-of-type').textContent]);
+const truthStatus = () => document.querySelector('.tod-status h2')?.textContent;
+
+function challenge(label, text) {
+  return screen.findByLabelText(label).then(box => {
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: /^Give (Truth|Dare)$/ }));
+  });
+}
+
+test('Truth or Dare sets up with companions only: no difficulty, colour or first move', async () => {
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play Truth or Dare' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Truth or Dare' }));
+  await setup.findByRole('radio', { name: 'Aarav' });
+  for (const legend of ['Difficulty', 'Who goes first', 'Your colour', 'Category']) assert.equal(setup.queryByRole('group', { name: legend }), null);
+  fireEvent.click(setup.getByRole('radio', { name: '3 players' }));
+  for (const name of ['Papa', 'Maa']) fireEvent.click(setup.getByRole('checkbox', { name }));
+  fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
+
+  await screen.findByRole('heading', { name: 'Truth or Dare', level: 1 });
+  const [create] = games.state.calls.filter(call => call.method === 'POST');
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'truth-or-dare', difficulty: 'standard',
+    opponents: [{ companion: 'papa' }, { companion: 'maa' }], request_id: undefined });
+  assert.equal(truthStatus(), 'Ready when you are');
+  assert.ok(screen.getByRole('button', { name: /Start the first turn/ }));
+  assert.equal(document.querySelector('.quiz-points, .play-record-stats'), null, 'no scores anywhere');
+  assert.equal(requests.length, 0);
+});
+
+test('on the user’s turn a companion asks from the bank without a model, then answers the answer', async () => {
+  games.state.truthTurns = [0];
+  games.state.truthLines = ['Waah, that was honest!'];
+  await openTruth(truthMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Start the first turn/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Truth' }));
+  await screen.findByText('Prompt 1: tell us something?');
+  assert.ok(screen.getByText('Here’s one for you.'));
+  assert.equal(truthStatus(), 'Your turn');
+  assert.equal(gameCalls('/speak').length, 0, 'a bank prompt needs no model');
+
+  fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'I sing in the shower' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+  await screen.findByText('Waah, that was honest!');
+  assert.deepEqual(truthLines().slice(-3), [['Papa', 'Prompt 1: tell us something?'], ['You', 'I sing in the shower'],
+    ['Papa', 'Waah, that was honest!']]);
+  assert.equal(gameCalls('/speak').length, 1);
+  assert.equal(truthStatus(), 'Turn done');
+  assert.ok(screen.getByRole('button', { name: /Next turn/ }));
+  assert.ok(screen.getByLabelText('Keep talking'));
+});
+
+test('a dare that names another companion gets their reaction, each line asked for in turn', async () => {
+  games.state.truthTurns = [1];
+  games.state.truthPick = 'dare';
+  games.state.truthLines = ['Sunti ho ji, umar ho chali hai.', 'Achha ji! Aaj chai khud bana lena.'];
+  await openTruth(truthMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Start the first turn/ }));
+  await screen.findByText('Papa picks Dare.');
+  assert.equal(truthStatus(), 'Papa’s turn');
+  await challenge('Your dare for Papa', 'Tell Maa she is getting old');
+  await screen.findByText('Achha ji! Aaj chai khud bana lena.');
+  assert.deepEqual(truthLines().slice(-3), [['You', 'Tell Maa she is getting old'], ['Papa', 'Sunti ho ji, umar ho chali hai.'],
+    ['Maa', 'Achha ji! Aaj chai khud bana lena.']]);
+  assert.deepEqual(gameCalls('/speak').map(call => call.body.version), [3, 4], 'one line at a time, each from the latest match');
+});
+
+test('the user can let another companion write the challenge', async () => {
+  games.state.truthTurns = [1];
+  games.state.truthLines = ['Papa, apni pehli cycle ki kahani sunao?', 'Woh toh lambi kahani hai.', 'Phir bhi sunao!'];
+  await openTruth(truthMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Start the first turn/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Let Maa ask' }));
+  await screen.findByText('Phir bhi sunao!');
+  const asked = screen.getByText('Papa, apni pehli cycle ki kahani sunao?').closest('.game-table-message');
+  assert.equal(asked.querySelector('.tod-tag').textContent, 'Truth for Papa');
+  assert.deepEqual(truthLines().slice(-3).map(([name]) => name), ['Maa', 'Papa', 'Maa']);
+});
+
+test('a line that fails can be tried again, and Skip never waits for a line', async () => {
+  games.state.truthTurns = [1, 2];
+  await openTruth(truthMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Start the first turn/ }));
+  games.state.failures.push({ path: '/speak', status: 503,
+    body: { detail: 'They couldn’t answer just now. Try again, or skip ahead.', code: 'companion_unavailable' } });
+  await challenge('Your truth for Papa', 'Favourite song?');
+  const failed = await screen.findByText('They couldn’t answer just now. Try again, or skip ahead.');
+  fireEvent.click(within(failed.closest('.ttt-failure')).getByRole('button', { name: 'Try again' }));
+  await screen.findByText('Papa line 1');
+
+  fireEvent.click(screen.getByRole('button', { name: /Next turn/ }));
+  let release;
+  games.state.hold = { path: '/speak', promise: new Promise(resolve => { release = resolve; }) };
+  await challenge('Your truth for Maa', 'Favourite festival?');
+  await screen.findByText('Maa is answering…');
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  await waitFor(() => assert.equal(truthStatus(), 'Skipped'));
+  games.state.hold = null;
+  release();
+  await waitFor(() => assert.equal(screen.queryByText('Maa is answering…'), null));
+  assert.equal(screen.queryByText(/Maa line/), null, 'the late line never shows');
+  assert.ok(screen.getByRole('button', { name: /Next turn/ }));
+});
+
+test('ending shows a summary with nobody ranked, and the game lands in history with what was played', async () => {
+  games.state.truthTurns = [0];
+  await openTruth(truthMatch(['aarav']));
+  fireEvent.click(screen.getByRole('button', { name: /Start the first turn/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Dare' }));
+  fireEvent.change(await screen.findByLabelText('How you did the dare'), { target: { value: 'Done, in a funny voice' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+  await screen.findByText('Aarav line 1');
+
+  fireEvent.click(screen.getByRole('button', { name: 'End game' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'End the game?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'End game' }));
+  await screen.findByRole('heading', { name: 'Thanks for playing' });
+  assert.match(document.querySelector('.tod-result').textContent, /One turn with Aarav: 1 dare/);
+  assert.equal(document.querySelector('.tod-log'), null, 'nothing said is shown once the game ends');
+  assert.ok(screen.getByRole('button', { name: 'Play again' }));
+  assert.ok(screen.getByRole('button', { name: 'Change companions' }));
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
+  const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
+  assert.ok(await recent.findByRole('button', { name: 'Open Truth or Dare with Aarav, Finished' }));
+  const record = within(screen.getByRole('region', { name: 'Your Truth or Dare record' }));
+  assert.ok(record.getByText(/Nobody wins Truth or Dare/));
+  assert.equal(record.queryByText('Won'), null);
+});
+
+test('a reopened game shows everything said so far and carries on a planned line', async () => {
+  const match = truthMatch();
+  games.state.truthTurns = [1];
+  const first = await games.handle(`http://localhost:8000/games/matches/${match.id}/moves`,
+    { method: 'POST', body: JSON.stringify({ action: { type: 'spin' }, version: 1, action_id: 'spin-1' }) }).then(response => response.json());
+  await games.handle(`http://localhost:8000/games/matches/${match.id}/moves`,
+    { method: 'POST', body: JSON.stringify({ action: { type: 'challenge', text: 'Sing for Maa' }, version: first.version, action_id: 'dare-1' }) });
+  games.state.truthLines = ['La la la!', 'Bahut sundar, ji.'];
+  await openTruth(match);
+  await screen.findByText('Bahut sundar, ji.');
+  assert.deepEqual(truthLines().map(([name]) => name), ['Papa', 'You', 'Papa', 'Maa']);
 });

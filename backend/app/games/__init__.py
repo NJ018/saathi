@@ -5,8 +5,10 @@ from app.games.chess import Chess
 from app.games.ludo import Ludo
 from app.games.quiz import QuizBattle
 from app.games.tictactoe import TicTacToe
+from app.games.truth_or_dare import TruthOrDare
 
-GAMES: dict[str, GameEngine] = {engine.key: engine for engine in (TicTacToe(), Ludo(), Chess(), QuizBattle())}
+GAMES: dict[str, GameEngine] = {engine.key: engine for engine in (TicTacToe(), Ludo(), Chess(), QuizBattle(),
+                                                                  TruthOrDare())}
 
 
 def get_engine(key: str) -> GameEngine:
