@@ -1,8 +1,10 @@
 // An in-memory stand-in for the /games API, shaped like the FastAPI responses.
 // In Tic-Tac-Toe the companion always takes the lowest open square, and Ludo's dice come from
-// `state.dice`, so tests can script whole games. Chess follows a script named by `state.chess`.
+// `state.dice`, so tests can script whole games. Chess follows a script named by `state.chess`, and
+// Quiz Battle's companions answer as `state.quizPicks` says (see fakeQuiz.js).
 import { CHESS, chessView, humanAction, newGame, playNext } from './fakeChess.js';
 import { legalTokens, LUDO, moveToken, newTable, rollDie } from './fakeLudo.js';
+import * as quiz from './fakeQuiz.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 export const LEVELS = [
@@ -12,7 +14,7 @@ export const LEVELS = [
   { key: 'hard', label: 'Hard', description: 'Never loses.' },
 ];
 const CATALOGUE = [{ key: 'tic-tac-toe', name: 'Tic-Tac-Toe', player_counts: [2], levels: LEVELS, default_level: 'medium',
-  first_player: ['human', 'companion', 'random'] }, { ...LUDO, levels: LEVELS }, CHESS];
+  first_player: ['human', 'companion', 'random'] }, { ...LUDO, levels: LEVELS }, CHESS, quiz.QUIZ];
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -38,6 +40,8 @@ export function createGameServer() {
     chess: 'mate',    // which of chessGames.json a new match plays
     drawAgreed: false,
     chessReactions: [], // { event, seq } shown after each following Chess request
+    quizPicks: [],    // per question, each companion's option (null for none); by default see fakeQuiz.js
+    quizDeadline: 30000, // the time a new question gets; 0 means it has already run out
     hold: null,       // { path, promise } delays a matching request
   };
   let created = 0;
@@ -70,7 +74,18 @@ export function createGameServer() {
       winner: table.phase === 'over' ? actorOf(table.ranking[0]) : null, winning_cells: null };
   }
 
-  const views = { chess: chessView, ludo: ludoView, 'tic-tac-toe': ticTacToeView };
+  function quizMatchView(match, finished) {
+    const { quiz: table } = match;
+    const live = match.status === 'active';
+    const mine = live && table.phase !== 'over' && !(table.phase === 'question' && table.questions[table.index].answers[0]);
+    const result = table.phase === 'over' ? quiz.quizResult(table) : null;
+    return { position: quiz.quizView(table, live), turn: finished || table.phase === 'over' ? null : mine ? 'human' : 'companion',
+      legal_moves: !mine ? [] : table.phase === 'question' ? table.questions[table.index].options.map(option => ({ type: 'answer', option: option.id }))
+        : [{ type: 'next' }],
+      winner: result === 'win' ? 'human' : result === 'loss' ? 'companion' : null, winning_cells: null };
+  }
+
+  const views = { chess: chessView, ludo: ludoView, 'tic-tac-toe': ticTacToeView, 'quiz-battle': quizMatchView };
 
   function view(match) {
     const finished = match.status === 'completed' || match.status === 'abandoned';
@@ -89,7 +104,8 @@ export function createGameServer() {
     const out = view(match);
     return { id: out.id, game: out.game, companion: out.companion,
       companions: out.participants.slice(1).map(seat => seat.companion), difficulty: out.difficulty, status: out.status,
-      outcome: out.outcome, position: out.position, created_at: out.created_at, updated_at: out.updated_at,
+      outcome: out.outcome, position: match.game === 'quiz-battle' ? quiz.quizPreview(match.quiz) : out.position,
+      created_at: out.created_at, updated_at: out.updated_at,
       completed_at: out.completed_at };
   }
 
@@ -158,6 +174,35 @@ export function createGameServer() {
     react(match, previous ? 'rematch' : 'match_started');
     state.matches.set(match.id, match);
     return match;
+  }
+
+  function createQuiz({ opponents, quiz: setup, previous }) {
+    const started = now();
+    const companions = opponents.map(opponent => opponent.companion);
+    const tones = quiz.tonesFor(companions.length + 1);
+    const match = {
+      id: nextId(), game: 'quiz-battle', companion: companions[0], difficulty: 'standard', status: 'active', version: 1,
+      quiz: quiz.newQuiz({ ...setup, companions }), moves: [], chatTurns: 0,
+      participants: tones.map((marker, seat) => ({ seat, kind: actorOf(seat), companion: companions[seat - 1] ?? null, marker })),
+      outcome: null, previous, created: started, updated: started, actions: new Map(),
+    };
+    react(match, previous ? 'rematch' : 'match_started');
+    state.matches.set(match.id, match);
+    return match;
+  }
+
+  // Companions lock in and the question closes, as the server does once everyone has answered.
+  function closeQuestion(match) {
+    const table = match.quiz;
+    quiz.close(table, state.quizPicks.shift());
+    for (const [seat, given] of table.questions[table.index].answers.entries()) {
+      if (seat) match.moves.push({ seq: match.moves.length + 1, actor: 'companion', seat, action: { type: 'answer', option: given?.option ?? null }, created_at: now() });
+    }
+    bump(match);
+    if (table.phase !== 'over') return;
+    match.outcome = quiz.quizResult(table);
+    Object.assign(match, { status: 'completed', completedAt: now() });
+    react(match, { win: 'human_won', draw: 'draw', loss: 'companion_won' }[match.outcome]);
   }
 
   function chessStep(match, seat, { action, outcome }) {
@@ -248,7 +293,9 @@ export function createGameServer() {
     if (path === '/matches' && method === 'POST') {
       const existing = [...state.matches.values()].find(match => match.request === body.request_id);
       if (existing) return json({ ...view(existing), replayed: true }, 201);
-      const match = body.game === 'ludo' ? createLudo(body) : body.game === 'chess' ? createChess(body) : create(body);
+      if (body.game !== 'quiz-battle' && body.quiz) return json({ detail: 'Only Quiz Battle takes quiz settings.', code: 'invalid_setup' }, 422);
+      const match = body.game === 'ludo' ? createLudo(body) : body.game === 'chess' ? createChess(body)
+        : body.game === 'quiz-battle' ? createQuiz(body) : create(body);
       match.request = body.request_id;
       // As on the server, a companion who starts moves through POST /companion-move.
       return json(view(match), 201);
@@ -281,6 +328,24 @@ export function createGameServer() {
         ludoReaction(match);
         return json(view(match));
       }
+      if (match.game === 'quiz-battle') {
+        const table = match.quiz;
+        if (body.action.type === 'next') {
+          if (table.phase === 'question') return conflict(match, 'question_open', 'Answer this question first.');
+          quiz.openNext(table, state.quizDeadline);
+          match.moves.push({ seq: match.moves.length + 1, actor: 'human', seat: 0, action: { type: 'next' }, created_at: now() });
+          bump(match);
+        } else {
+          const item = table.questions[table.index];
+          if (table.phase !== 'question' || item.deadline === 0) return conflict(match, 'question_closed', 'Time ran out for that question.');
+          if (item.answers[0]) return conflict(match, 'already_answered', 'You already answered this question.');
+          quiz.answer(table, body.action.option);
+          match.moves.push({ seq: match.moves.length + 1, actor: 'human', seat: 0, action: body.action, created_at: now() });
+          closeQuestion(match);
+        }
+        match.actions.set(body.action_id, true);
+        return json(view(match));
+      }
       if (match.game === 'chess') {
         if (body.action.type !== 'resign' && view(match).turn !== 'human') return conflict(match, 'not_your_turn', 'It isn’t your turn.');
         const done = humanAction(match.board, body.action, state.drawAgreed);
@@ -306,6 +371,13 @@ export function createGameServer() {
     if (action === 'companion-move') {
       if (body.version < match.version) return json({ ...view(match), replayed: true });
       if (match.status === 'paused') return conflict(match, 'match_paused', 'This match is paused.');
+      if (match.game === 'quiz-battle') {
+        const table = match.quiz;
+        // Nothing is due until a question runs out of time.
+        if (table.phase !== 'question' || table.questions[table.index].deadline !== 0) return json({ ...view(match), replayed: true });
+        closeQuestion(match);
+        return json(view(match));
+      }
       if (view(match).turn !== 'companion') return conflict(match, 'not_companion_turn', 'It isn’t the companion’s turn.');
       if (match.game === 'ludo') {
         ludoCompanions(match);
@@ -327,6 +399,9 @@ export function createGameServer() {
       if (match.status === target) return json({ ...view(match), replayed: true });
       if (match.status === 'completed' || match.status === 'abandoned') return conflict(match, 'match_finished', 'This match has already ended.');
       if (action === 'resume' && match.status !== 'paused') return conflict(match, 'match_finished', 'This match has already ended.');
+      if (action === 'pause' && match.game === 'quiz-battle' && match.quiz.phase === 'question') {
+        return conflict(match, 'question_open', 'Finish this question before pausing.');
+      }
       match.status = target;
       bump(match);
       if (action === 'abandon') react(match, 'abandoned');
@@ -346,6 +421,12 @@ export function createGameServer() {
         next.request = body.request_id;
         return json(view(next), 201);
       }
+      if (match.game === 'quiz-battle') {
+        const next = createQuiz({ opponents: match.participants.slice(1).map(({ companion }) => ({ companion })),
+          quiz: { category: match.quiz.category, length: match.quiz.length }, previous: match.id });
+        next.request = body.request_id;
+        return json(view(next), 201);
+      }
       if (match.game === 'chess') {
         const next = createChess({ companion: match.companion, difficulty: match.difficulty,
           first: match.participants[0].marker === 'white' ? 'companion' : 'human', previous: match.id });
@@ -361,6 +442,9 @@ export function createGameServer() {
     if (action === 'chat') {
       if (!state.chatEnabled) return json({ detail: 'Chat during games is turned off.', code: 'game_chat_disabled' }, 403);
       if (match.chatTurns >= state.chatLimit) return json({ detail: 'Start a new match to keep chatting.', code: 'game_chat_limit' }, 429);
+      if (match.game === 'quiz-battle' && match.status === 'active' && match.quiz.phase === 'question') {
+        return json({ detail: 'Table talk opens again once this question closes.', code: 'question_open' }, 409);
+      }
       match.chatTurns += 1;
       const said = state.chatReplies.shift() ?? 'Good luck with your next move!';
       const asked = body.companion ?? match.companion;
@@ -372,5 +456,5 @@ export function createGameServer() {
     return json({ detail: 'Not found' }, 404);
   }
 
-  return { state, handle, create, createChess, createLudo, place, view };
+  return { state, handle, create, createChess, createLudo, createQuiz, place, view };
 }

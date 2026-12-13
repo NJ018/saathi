@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { personas, profile } from './fixtures.js';
 import { createGameServer } from './fakeGames.js';
+import * as fakeQuiz from './fakeQuiz.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
 for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLDialogElement', 'localStorage', 'DOMException']) {
@@ -1210,7 +1211,7 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe'].includes(name));
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), !['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle'].includes(name));
   }
   assert.ok(within(catalogue.getByRole('heading', { name: 'Ludo', exact: true }).closest('article')).getByText('2–4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
@@ -1221,10 +1222,10 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.ok(await section.findByText(empty));
     assert.equal(section.queryByText('Sample data', { exact: true }), null);
   }
-  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record']) {
+  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record', 'Your Quiz Battle record']) {
     assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished matches yet/));
   }
-  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats']);
+  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
   assert.equal(requests.length, 0);
 });
@@ -3391,4 +3392,197 @@ test('chess table talk goes to the one companion and stays off the board', async
   await waitFor(() => assert.equal(said().length, 5));
   const turns = gameCalls('/chat').slice(1).map(call => call.body.turn_id);
   assert.equal(turns[0], turns[1]);
+});
+
+async function openQuiz(match) {
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Quiz Battle', level: 1 });
+}
+
+function quizMatch(setup = {}, companions = ['aarav']) {
+  return games.createQuiz({ opponents: companions.map(companion => ({ companion })), quiz: { category: 'mixed', length: 2, ...setup } });
+}
+
+const answerList = () => within(screen.getByRole('list', { name: 'Answers' }));
+const quizHeadline = () => document.querySelector('.quiz-status .game-dice-status')?.textContent;
+// Each seat as [name, points, what it shows under the name].
+const quizScores = () => [...document.querySelectorAll('.quiz-seat')].map(seat =>
+  [seat.querySelector('strong').textContent, seat.querySelector('.quiz-points').textContent, seat.querySelector('small')?.textContent ?? '']);
+
+// Opens every question in turn and answers it with `option`, until the result shows.
+async function answerEvery(length, option = 'b') {
+  for (let number = 1; number <= length; number += 1) {
+    fireEvent.click(screen.getByRole('button', { name: number === 1 ? /Start the quiz/ : /Next question/ }));
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${option.toUpperCase()}: Choice ${option.toUpperCase()} for ${number}$`) }));
+    await waitFor(() => assert.ok(document.querySelector('.quiz-option[data-right], .quiz-result')));
+  }
+  await waitFor(() => assert.ok(document.querySelector('.quiz-result')));
+}
+
+test('Quiz Battle sets up with a category and a length instead of a difficulty', async () => {
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play Quiz Battle' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Quiz Battle' }));
+  await setup.findByRole('radio', { name: 'Aarav' });
+  for (const legend of ['Difficulty', 'Who goes first', 'Your colour']) assert.equal(setup.queryByRole('group', { name: legend }), null);
+  assert.deepEqual(within(setup.getByRole('group', { name: 'Category' })).getAllByRole('radio').map(radio => radio.getAttribute('aria-label')),
+    ['Surprise Me', 'Movie Trivia', 'Guess the Movie', 'Guess the Object', 'Back to Childhood', 'Brain Teasers']);
+  assert.equal(setup.getByRole('radio', { name: 'Surprise Me' }).checked, true);
+  assert.equal(setup.getByRole('radio', { name: 'Classic, 10 questions' }).checked, true);
+  fireEvent.click(setup.getByRole('radio', { name: '3 players' }));
+  for (const name of ['Aarav', 'Meera']) fireEvent.click(setup.getByRole('checkbox', { name }));
+  fireEvent.click(setup.getByRole('radio', { name: 'Brain Teasers' }));
+  fireEvent.click(setup.getByRole('radio', { name: 'Quick, 5 questions' }));
+  fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
+
+  await screen.findByRole('heading', { name: '5 questions from Brain Teasers' });
+  const [create] = games.state.calls.filter(call => call.method === 'POST');
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'quiz-battle', difficulty: 'standard',
+    opponents: [{ companion: 'aarav' }, { companion: 'meera' }], quiz: { category: 'brain-teasers', length: 5 }, request_id: undefined });
+  assert.equal(window.location.search, '?match=match-1');
+  assert.deepEqual(quizScores(), [['Dev (you)', '0', ''], ['Aarav', '0', ''], ['Meera', '0', '']]);
+  assert.ok(screen.getByRole('button', { name: /Start the quiz/ }));
+  assert.equal(requests.length, 0);
+});
+
+test('everyone answers the same quiz question, and the reveal, scores and result come from the server', async () => {
+  games.state.quizPicks = [['b', 'c'], ['a', null]];
+  await openQuiz(quizMatch({}, ['aarav', 'meera']));
+  assert.ok(await tableTalk().findByText('aarav: match_started'));
+  fireEvent.click(screen.getByRole('button', { name: /Start the quiz/ }));
+  await screen.findByRole('heading', { name: 'Movie Trivia question 1?' });
+  assert.equal(screen.getByRole('timer').getAttribute('aria-label'), '30 seconds left');
+  assert.equal(quizHeadline(), 'Choose an answer');
+  assert.equal(matchButton('Pause').disabled, true);
+  assert.equal(document.querySelector('.quiz-option[data-right]'), null, 'nothing marks the answer while the question is open');
+  fireEvent.click(answerList().getByRole('button', { name: 'B: Choice B for 1' }));
+
+  await waitFor(() => assert.equal(quizHeadline(), 'Right answer!'));
+  assert.equal(screen.queryByRole('timer'), null);
+  assert.equal(document.querySelector('.quiz-option[data-right]').textContent, 'Choice B for 1, the right answer, chosen by you and Aarav');
+  assert.ok(screen.getByText('The answer was B: Choice B for 1. You got it right. Aarav got it right. Meera chose C.'));
+  assert.deepEqual(quizScores(), [['Dev (you)', '100', '+100'], ['Aarav', '100', '+100'], ['Meera', '0', 'Wrong']]);
+
+  fireEvent.click(screen.getByRole('button', { name: /Next question/ }));
+  await screen.findByRole('heading', { name: 'Guess the Movie question 2?' });
+  fireEvent.keyDown(window, { key: '3' });
+  const title = await screen.findByRole('heading', { name: 'You tied with Aarav' });
+  await waitFor(() => assert.equal(document.activeElement, title));
+  assert.ok(screen.getByText('You answered 1 of 2 right.'));
+  assert.deepEqual([...document.querySelectorAll('.quiz-ranking .ludo-place')].map(place => place.textContent), ['1st', '1st', '3rd']);
+  assert.equal(document.querySelectorAll('.quiz-review li').length, 2);
+  assert.ok(await tableTalk().findByText('aarav: draw'));
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action),
+    [{ type: 'next' }, { type: 'answer', option: 'b' }, { type: 'next' }, { type: 'answer', option: 'c' }]);
+  for (const move of gameCalls('/moves')) assert.deepEqual(Object.keys(move.body).sort(), ['action', 'action_id', 'version']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Change companions' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Quiz Battle' }));
+  await waitFor(() => assert.equal(document.activeElement, setup.getByRole('checkbox', { name: 'Aarav' })));
+  assert.ok(['Aarav', 'Meera'].every(name => setup.getByRole('checkbox', { name }).checked));
+  assert.equal(setup.getByRole('radio', { name: 'Surprise Me' }).checked, true);
+  fireEvent.click(setup.getByRole('button', { name: 'Cancel' }));
+
+  const record = within(await screen.findByRole('region', { name: 'Your Quiz Battle record' }));
+  await waitFor(() => assert.equal(record.getByText('Drawn').nextSibling.textContent, '1'));
+  assert.ok(record.getByText(/Sharing first place counts as a draw\./));
+  const recent = within(screen.getByRole('region', { name: 'Recently played' }));
+  assert.ok(recent.getByRole('button', { name: 'Open Quiz Battle with Aarav and Meera, Shared first place · 100 points' }));
+  assert.equal(requests.length, 0);
+});
+
+test('a quiz question that runs out of time is closed by the server, without the user’s answer', async () => {
+  await openQuiz(quizMatch());
+  games.state.quizDeadline = 0;
+  fireEvent.click(screen.getByRole('button', { name: /Start the quiz/ }));
+  await waitFor(() => assert.equal(quizHeadline(), 'Time ran out'));
+  assert.ok(screen.getByText('Time ran out before you answered. The answer was B: Choice B for 1.'));
+  assert.deepEqual(quizScores(), [['Dev (you)', '0', 'No answer'], ['Aarav', '100', '+100']]);
+  assert.equal(gameCalls('/moves').filter(call => call.body.action.type === 'answer').length, 0);
+  assert.equal(gameCalls('/companion-move').length, 1);
+});
+
+test('quiz table talk waits while a question is open, and pausing waits for the reveal', async () => {
+  games.state.chatReplies = ['Good luck!', 'Not telling.'];
+  await openQuiz(quizMatch({ length: 3 }));
+  fireEvent.click(screen.getByRole('button', { name: /Start the quiz/ }));
+  await screen.findByRole('heading', { name: 'Movie Trivia question 1?' });
+  assert.equal(matchButton('Pause').disabled, true);
+  assert.ok(tableTalk().getByText('While a question is open, messages wait until it closes.'));
+  write('Is it B?');
+  assert.ok(await tableTalk().findByText('Sends when this question closes'));
+  assert.equal(gameCalls('/chat').length, 0);
+  fireEvent.click(answerList().getByRole('button', { name: 'A: Choice A for 1' }));
+  assert.ok(await tableTalk().findByText('Good luck!'));
+  assert.equal(tableTalk().queryByText('Sends when this question closes'), null);
+  assert.equal(gameCalls('/chat')[0].body.message, 'Is it B?');
+
+  // Another tab has opened the next question: the message waits for the match to move on.
+  games.state.failures.push({ path: '/chat', status: 409, body: { detail: 'Table talk opens again once this question closes.', code: 'question_open' } });
+  write('Was it B?');
+  await waitFor(() => assert.equal(gameCalls('/companion-move').length, 1));
+  for (let turn = 0; turn < 20; turn += 1) await act(() => new Promise(setImmediate));
+  assert.ok(tableTalk().getByText('Sends when this question closes'));
+  assert.equal(gameCalls('/chat').length, 2);
+
+  assert.equal(matchButton('Pause').disabled, false);
+  fireEvent.click(matchButton('Pause'));
+  assert.ok(await tableTalk().findByText('Not telling.'));
+  assert.equal(gameCalls('/chat').length, 3);
+  assert.ok(screen.getByText('Paused', { selector: '.ttt-paused p' }));
+  fireEvent.click(matchButton('Resume'));
+  fireEvent.click(await screen.findByRole('button', { name: /Next question/ }));
+  await screen.findByRole('heading', { name: 'Guess the Movie question 2?' });
+});
+
+test('after a quiz, Play again keeps the setup and Change category reopens it with everything chosen', async () => {
+  games.state.quizPicks = Array(5).fill(['a', 'c']);
+  await openQuiz(quizMatch({ category: 'nostalgia', length: 5 }, ['aarav', 'meera']));
+  await answerEvery(5);
+  const won = await screen.findByRole('heading', { name: 'You won!' });
+  await waitFor(() => assert.equal(document.activeElement, won));
+  assert.ok(screen.getByText('You answered 5 of 5 right, with a best run of 5.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+  await screen.findByRole('heading', { name: '5 questions from Back to Childhood' });
+  assert.deepEqual(Object.keys(gameCalls('/restart')[0].body), ['request_id']);
+  assert.equal(window.location.search, '?match=match-2');
+  assert.deepEqual(quizScores().map(([name]) => name), ['Dev (you)', 'Aarav', 'Meera']);
+
+  await answerEvery(5);
+  await screen.findByRole('heading', { name: 'You tied with Aarav' });
+  fireEvent.click(screen.getByRole('button', { name: 'Change category' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Quiz Battle' }));
+  const chosen = setup.getByRole('radio', { name: 'Back to Childhood' });
+  await waitFor(() => assert.equal(document.activeElement, chosen));
+  assert.equal(chosen.checked, true);
+  assert.equal(setup.getByRole('radio', { name: 'Quick, 5 questions' }).checked, true);
+  assert.equal(setup.getByRole('radio', { name: '3 players' }).checked, true);
+  fireEvent.click(setup.getByRole('radio', { name: 'Brain Teasers' }));
+  fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
+  await screen.findByRole('heading', { name: '5 questions from Brain Teasers' });
+  const create = games.state.calls.filter(call => call.path === '/matches' && call.method === 'POST').at(-1);
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'quiz-battle', difficulty: 'standard',
+    opponents: [{ companion: 'aarav' }, { companion: 'meera' }], quiz: { category: 'brain-teasers', length: 5 }, request_id: undefined });
+});
+
+test('a paused quiz is listed with its category and progress, and resumes at the reveal', async () => {
+  const match = quizMatch({ category: 'movie-clue', length: 5 }, ['aarav', 'meera']);
+  fakeQuiz.openNext(match.quiz, 30000);
+  fakeQuiz.answer(match.quiz, 'b');
+  fakeQuiz.close(match.quiz);
+  match.status = 'paused';
+  window.history.replaceState(null, '', '/play-together');
+  render(React.createElement(App));
+  const saved = within(await screen.findByRole('region', { name: 'Saved matches' }));
+  const row = await saved.findByRole('button', { name: 'Resume Quiz Battle with Aarav and Meera, Paused · question 1 of 5' });
+  assert.match(row.textContent, /Guess the Movie/);
+  fireEvent.click(row);
+  await screen.findByRole('heading', { name: 'Guess the Movie question 1?' });
+  assert.ok(screen.getByText('Paused', { selector: '.ttt-paused p' }));
+  assert.equal(screen.queryByRole('button', { name: /Next question/ }), null);
+  fireEvent.click(matchButton('Resume'));
+  assert.ok(await screen.findByRole('button', { name: /Next question/ }));
+  assert.deepEqual(quizScores().map(([, points]) => points), ['100', '100', '0']);
 });

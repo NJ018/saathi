@@ -15,6 +15,7 @@ FirstPlayer = Literal["human", "companion", "random"]
 Actor = Literal["human", "companion"]
 Status = Literal["active", "paused", "completed", "abandoned"]
 Outcome = Literal["win", "loss", "draw"]
+QuizCategory = Literal["mixed", "movie", "movie-clue", "object-guess", "nostalgia", "brain-teasers"]
 
 
 class GameRequest(BaseModel):
@@ -47,6 +48,13 @@ class OpponentIn(GameRequest):
     difficulty: str | None = Field(default=None, min_length=1, max_length=16)
 
 
+class QuizSetup(GameRequest):
+    """Quiz Battle only. "mixed" is Surprise Me: every category, evenly."""
+
+    category: QuizCategory = "mixed"
+    length: Literal[5, 10, 20] = 10
+
+
 class MatchCreate(GameRequest):
     game: str = Field(pattern=GAME_KEY_PATTERN)
     # One companion, or `opponents` for games with more seats.
@@ -55,6 +63,7 @@ class MatchCreate(GameRequest):
     difficulty: str = Field(min_length=1, max_length=16)
     colour: str | None = Field(default=None, min_length=1, max_length=16)
     first: FirstPlayer = "human"
+    quiz: QuizSetup | None = None
     # Client-generated. Repeating a request with the same id returns the match it created.
     request_id: str = Field(pattern=REQUEST_ID_PATTERN)
 
@@ -101,9 +110,22 @@ class ClaimDrawAction(GameRequest):
     uci: str | None = Field(default=None, pattern=UCI_PATTERN)
 
 
+class NextQuestionAction(GameRequest):
+    """Show the next quiz question."""
+
+    type: Literal["next"]
+
+
+class QuizAnswerAction(GameRequest):
+    """Lock in a quiz answer by the letter shown beside it. Whether it's right is decided on the server."""
+
+    type: Literal["answer"]
+    option: Literal["a", "b", "c", "d"]
+
+
 class MoveIn(GameRequest):
     action: (TicTacToeAction | RollAction | TokenAction | ChessMoveAction | ResignAction | OfferDrawAction
-             | ClaimDrawAction)
+             | ClaimDrawAction | NextQuestionAction | QuizAnswerAction)
     # The match version the client saw. A stale version is refused with the latest match.
     version: int = Field(ge=1)
     # Client-generated. Retrying a move with the same id never plays it twice.
@@ -162,6 +184,8 @@ class MatchOut(BaseModel):
     # The engine's public view. Tic-Tac-Toe: {"board": [9 × "X" | "O" | null]}, row by row.
     # Ludo: colours, tokens, turn, phase, dice, legal_tokens, ranking and stats per seat.
     # Chess: fen, turn, check, san, captured, claim, draw_offer and how the game ended.
+    # Quiz Battle: phase, the open question without its answer, scores, time left, and the
+    # answer and everyone's choices once a question closes.
     position: dict[str, Any]
     turn: Actor | None
     # The user's legal moves now (empty unless it is the user's turn in an active match).

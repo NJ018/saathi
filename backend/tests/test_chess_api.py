@@ -129,7 +129,7 @@ def test_the_catalogue_describes_chess(local_client):
     with local_client() as client:
         game = ok(client.get("/games/chess"))
         listed = ok(client.get("/games"))
-    assert listed[-1] == game
+    assert next(item for item in listed if item["key"] == "chess") == game
     assert (game["key"], game["name"], game["player_counts"], game["default_level"]) == ("chess", "Chess", [2], "medium")
     assert [level["key"] for level in game["levels"]] == ["easy", "medium", "hard", "expert"]
     assert game["colours"] == []

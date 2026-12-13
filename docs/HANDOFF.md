@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 13 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`, where CI also [passed](https://github.com/NJ018/saathi/actions/runs/49028578710)) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/`. The main gaps: a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 13 December 2026.** Code baseline: `4c137a7` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49004969051). Commits after it add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`, where CI also [passed](https://github.com/NJ018/saathi/actions/runs/49028578710)) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). **Quiz Battle is implemented in the working tree but not committed**; the project owner commits and pushes. The main gaps: nobody has played Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -13,11 +13,20 @@
 
 ## Completed this session
 
-**Quiz Battle question banks** (`ab214db`, then moved). Data only: nothing reads them, and Quiz Battle is still a preview.
+**Playable Quiz Battle** (not committed). Everything is in [QUIZ.md](QUIZ.md).
+
+- The user and one to three companions answer the same questions at once. Setup has a category (Surprise Me by default) and a length (5, 10 or 20), and no difficulty. The server picks the questions, keeps a 30–45 second clock, plans companions' answers locally, marks every answer and decides places. No model call and no migration.
+- Questions come from the account's own saved quiz matches: unseen first, near-duplicates once, Surprise Me shared evenly between categories, and questions held by unfinished matches kept back. Two tabs can't start quizzes at once (`setting_up`).
+- The banks load with checks, stable IDs, duplicate handling and `review.json`, which excludes 26 Brain Teasers on review. 1,172 of the 1,207 questions are playable.
+- Pausing and table talk wait while a question is open. The screen holds a message written during a question and sends it after.
+- Results show places, points, right answers, best run, average time and a review, with Play again, Change category, Change companions and Back to games. History rows show the category and progress.
+- Found and fixed while writing the frontend tests: if another tab opened a question, a held message would have been resent at once, over and over. It now waits for a newer match.
+
+**Quiz Battle question banks** (`ab214db`, then moved). Data at the time: nothing read them until the engine above.
 
 - Five JSON files in [quiz/questions/](../backend/app/games/quiz/questions/), each an array of `{question, category, answer, choices}` whose `category` is the file name. In Hinglish, 200 each: `movie.json` (Indian film trivia), `movie-clue.json` (a film from its plot), `nostalgia.json` (childhood games, toys and TV) and `object-guess.json` (everyday objects). In English: `brain-teasers.json`, 407. All parse, and every answer is one of its choices.
 - They were committed as `quiz_questions/` at the repository root, then moved beside the engines, because answers decide results and must stay on the server. [Decision](DECISIONS.md)
-- To fix before use: `brain-teasers.json` has five questions twice (the W-L-C-N-I-T series, the 15 delegates, the two children and the day of the week, Diophantus, and the woman with seven children), and 46 of its questions have two choices where every other has four. Where it came from, and its licence, aren't recorded. Saathi is GPL-3.0.
+- Found then, and now handled by the loader and `review.json`: `brain-teasers.json` has five questions twice (the W-L-C-N-I-T series, the 15 delegates, the two children and the day of the week, Diophantus, and the woman with seven children), and 46 of its questions have two choices where every other has four. Where it came from, and its licence, aren't recorded. Saathi is GPL-3.0.
 - `130aff7` stopped tracking three `.DS_Store` files (macOS Finder data), and `ab214db` added `.DS_Store` to `.gitignore`.
 
 **Portrait originals moved.** `persona_image/` held the full-size PNGs of the five category portraits. The app serves smaller copies from `frontend/public/images/personas/` and never loaded the folder; only `ARCHITECTURE.md` mentioned it. It's now [frontend/art/personas/](../frontend/art/personas/), with the same file names. It must stay out of `public/`, which Vite copies whole into the build. Both test suites and the build pass, and the build has no PNG from it.
@@ -78,9 +87,15 @@ The [changelog](CHANGELOG.md) has the detail.
 
 `git diff --name-status 5a648f2..4c137a7` gives the full list, and `git diff --stat dd33b80..4c137a7` this session's (30 files modified, one deleted, none added). The parts to know, newest first:
 
+**Playable Quiz Battle** (not committed). No migration.
+
+- Backend, new: [app/games/quiz/](../backend/app/games/quiz/) (`__init__.py`, `bank.py`, `review.json`, `selection.py`, `players.py`, `rules.py`, `commentary.py`, `engine.py`) and six `test_quiz_*.py` files. Modified: [base.py](../backend/app/games/base.py) (`TimedEngine`, `is_timed`), `games/__init__.py`, the games router (`ensure_talk_open` before table chat), schema (`QuizSetup`, `quiz` on `MatchCreate`, the `next` and `answer` actions), service (`setting_up`, `timed_setup`, `play_timed`, `settle_timed`, pausing, restarting and the companion's prompt for timed games) and repository (`game_states`).
+- Three existing backend tests listed every game or took the first one, and now include `quiz-battle`: `test_chess_api.py`, `test_ludo_api.py` and `test_ludo_engine.py`. Nothing was loosened.
+- Frontend, new: [components/games/quiz/](../frontend/src/components/games/quiz/) (`QuizMatch.jsx`, `QuizResult.jsx`), [lib/games/quiz.js](../frontend/src/lib/games/quiz.js), [quiz.css](../frontend/src/quiz.css), `tests/quiz.test.js` and `tests/fakeQuiz.js`. Modified: `CompanionPicker.jsx` (category and length instead of difficulty), `MatchRoom.jsx`, `PlayHistory.jsx`, `PlayTogether.jsx` (`setUpAgain`), `TableTalk.jsx` (`hint`, waiting messages), `lib/games.js` (`playable`), `lib/games/tictactoe.js` (passes on the `not_enough_questions` message), `main.jsx`, `fakeGames.js` and `interactions.test.js` (the catalogue test now expects Quiz Battle to be playable and has a fourth record).
+
 **Quiz Battle question banks** (`130aff7`, `ab214db` and the move). No code changed.
 
-- New: the five files in [quiz/questions/](../backend/app/games/quiz/questions/). `quiz/` has no `__init__.py` yet; the engine will add one. Modified: `.gitignore`. No longer tracked, but still on disk: `.DS_Store`, `frontend/.DS_Store` and `frontend/src/.DS_Store`.
+- New: the five files in [quiz/questions/](../backend/app/games/quiz/questions/). Modified: `.gitignore`. No longer tracked, but still on disk: `.DS_Store`, `frontend/.DS_Store` and `frontend/src/.DS_Store`.
 
 **Portrait originals moved.** No code changed. Renamed: `persona_image/*.png` to [frontend/art/personas/](../frontend/art/personas/). Modified: `ARCHITECTURE.md`, [frontend/README.md](../frontend/README.md) (Character portraits), `CHANGELOG.md`, `PROJECT_STATUS.md` and this file.
 
@@ -165,7 +180,8 @@ The [changelog](CHANGELOG.md) has the detail.
 Full records are in [DECISIONS.md](DECISIONS.md). These constrain new work:
 
 - Engines own rules, computer moves and results. Models never touch game state, and normal play makes no provider call.
-- Quiz answers stay on the server. Send a question with its choices only, and check the reply in the engine.
+- Quiz answers stay on the server. Send a question with its choices only, and check the reply in the engine. Never show the answer, anyone else's choice or a companion's plan before the question closes, and keep table talk closed until then.
+- Quiz deadlines come from the server's clock (`now_ms`), never the browser. Question history comes from saved quiz matches; don't add a table for it without an approved migration. Exclude bad questions in `review.json` rather than editing the banks.
 - Clients send only the intended move. Match writes use an optimistic `version` (409 returns the latest match), and `request_id`/`action_id` make retries safe.
 - The match screen never cancels a game request it has sent. StrictMode remounts screens in development, so any effect that sends a request must survive an immediate unmount and remount.
 - Only completed matches count in statistics. Table chat isn't stored.
@@ -185,7 +201,7 @@ No known failing behavior in the code. Open issues:
 
 1. **Local data.** The local backend uses `backend/saathi.db` and `backend/checkpoints.db` (moved there on 10 December, confirmed on 11 December), and the 20 matches from its temporary database were copied in. Both databases as they were before are in `backend/backups/2026-12-10/` (ignored by Git). Conversation checkpoints and usage counts from the temporary database were not copied.
 2. **Python versions drift.** `requirements.txt` sets minimum versions only, so CI installs newer packages than `backend/.venv` has (19 differed on 11 December, and both pass). A new release could fail CI with no change here. [CI limitations](CI.md#known-limitations)
-3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). Chess is untimed, has [other limits](CHESS.md#known-limits), and by default answers about one Expert move a second. In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
+3. **Game limits.** Matches have no expiry, and can only be deleted one at a time. Reopening the library asks for at most 100 matches per list before **Show more**. Table chat is lost on reload. Reactions are text only. In Ludo, very fast play can reach the 120 writes/minute limit (**Try again** recovers), the board isn't turned to face the user's colour, a lone legal token still needs a click, and all companions at a table share one chat allowance. In shared table talk, companions speak only after the user writes (or in a game reaction), the first reply waits up to 10 seconds for the others, and the checks on who is addressed or absent are patterns that can miss unusual wording. Three companions typically take 10 seconds between the user's turns at Normal speed, and 16 or more one time in ten, when they earn bonus rolls (5 and 8 at Fast). Chess is untimed, has [other limits](CHESS.md#known-limits), and by default answers about one Expert move a second. Quiz Battle has [its own](QUIZ.md#known-limits): unchecked facts in four banks, history lost with a deleted match, and every saved quiz read to start a new one. In any game, a seated partner shows as "Your companion" in a browser set to the other partner.
 4. **Turn limits.** The turn guard (chat and table chat), rate limits and metrics are per process. Replays have no audio, and only work while the answered message is among the last `HISTORY_MESSAGE_LIMIT` checkpoint messages. Temporary-chat retries generate a new reply. After **Stop waiting**, the next message's context includes a reply the user hasn't seen. **Remove** clears a failed message from the browser only.
 5. **Budget edges.** A race can exceed the token budget by one turn. Voice notes count once transcribed, even if the turn then fails. The global budget defaults are placeholders.
 6. **Gender limits.** Neutral Hindi is hard. In each of the last three [live runs](../backend/eval/README.md#live-results), three of the 15 Hindi or Hinglish users with no chosen address were still given a gender, after six to eight of the first drafts did it. Stronger wording in the prompt didn't help, so the review does the work, at one extra call each time. A slip in that retry is let through. The review knows many more patterns now, but they caught nothing extra in the fourth run, and it still misses unusual wording, garbled Hindi, other people's gender in private chats, English "he" and "she", and other scripts. It doesn't check "tum" in group talk. A companion with no voice of its own uses the default one, which may not match its gender.
@@ -193,17 +209,17 @@ No known failing behavior in the code. Open issues:
 8. **Crisis gaps.** A typed set phrase such as "want to die" gets the crisis reply without a model. A hinted crisis needs a model, so it goes without the helpline if the chat model misjudges it, if Groq is down (the user sees an error), or once the daily chat budget is spent (the user sees the limit message). The live tests were small, with six hidden-crisis messages and no Haryanvi.
 9. **Groq may still refuse some replies.** It rejected 11 of 152 calls in the first three live runs with `json_validate_failed`, mostly when the model copied earlier replies and answered in plain text. With the reminder it rejected none of 105. The retry that sends the chat as data worked all three times it was needed, in a trial of Qwen 3.8. A refusal still uses up the one retry, so a slip in the next draft can get through.
 10. **Long chats are formulaic.** Most replies hand the user's message back in other words, often as "X ho sakta hai, especially jab Y", although the prompt says not to. Telling the model not to, twice, and changing the venting instruction didn't help. A [comparison](../backend/eval/README.md#live-results) found no large effect from the reasoning effort, the strategy labels, its own earlier replies or the example replies, and a second one suggests that both the model and the rules in `base_rules.md` and `turn_contract.md` contribute. The review only notices five shared words in a row, or the same last four.
-11. **Unverified.** Identity in live group talk and games, most of the 112 evaluation scenarios that aren't about identity, the quality of live table-chat replies (shared table talk has never been run against Groq), PostgreSQL migrations and advisory lock (and Ludo's concurrent writes there), Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, and deployment.
+11. **Unverified.** Identity in live group talk and games, most of the 112 evaluation scenarios that aren't about identity, the quality of live table-chat replies (shared table talk has never been run against Groq), PostgreSQL migrations and advisory locks (the turn guard and Quiz Battle's setup lock, and Ludo's concurrent writes there), Quiz Battle in any browser, Safari and Firefox, physical phones, screen readers, game sounds, live OTP and voice, real-device recording, and deployment.
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, with the same results, and again on 13 December after the question banks and portrait originals moved:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, and last on 13 December in the working tree with Quiz Battle:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 220 passed |
-| Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory) |
-| Backend tests | `python -m pytest -q` in `backend/` | 1,477 passed |
+| Frontend tests | `npm test` in `frontend/` | 234 passed (220 before Quiz Battle) |
+| Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with a new warning that the 513 kB bundle is over 500 kB |
+| Backend tests | `python -m pytest -q` in `backend/` | 1,655 passed (1,477 before Quiz Battle) |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
 | CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49029275613), at `9763feb` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
@@ -235,23 +251,28 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Close the [crisis gaps](#known-bugs-and-unresolved-issues).** The cheapest step is to add the helpline to the daily-limit and outage messages. It needs no model call, but it changes what users see, so ask the project owner. Then decide whether the guardrail should check every message, which would catch what the chat model misses at one more call each time. The chat model caught all six hidden-crisis messages it was tested on, so first run both on a larger set, including Haryanvi.
 - **Decide on shorter rules for companions.** [The wording and results](../backend/eval/README.md#live-results). On today's model, an earlier version made replies less formulaic and calls a third smaller, but let in more gender slips. Adopting them needs the project owner's approval, and first a test on today's model that includes the crisis messages. Stay on that model: Qwen 3.8 did better at first, then got things wrong in whole chats.
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
+- **Commit Quiz Battle and check CI.** The work is in the working tree only.
+- **Play Quiz Battle by hand.** A whole match with one and with three companions, each category, running out of time, an answer in the last second, two tabs, reload during a question and during the reveal, pause between questions, Play again, Change category and Change companions, dark mode, 360 and 390 px, keyboard only (A–D and 1–4), a screen reader (the countdown cues and the reveal), and Safari and Firefox. A few table talk messages use quota.
+- **Check the quiz facts.** Read `movie.json`, `movie-clue.json`, `nostalgia.json` and `object-guess.json`, and exclude wrong questions in `review.json`. Find out where the banks came from and under what licence.
+- **Bundle size.** The build is now 513 kB and warns. Loading each game's screen only when it opens (`React.lazy` in `MatchRoom`) would bring it back under, and would change how every game loads, so agree it first.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
 - **Manual game checks.** Tic-Tac-Toe: a draw on Hard; pause, reload and resume from "Saved matches"; the same match open in two tabs; **Try again** after stopping the backend mid-move; dark mode; a narrow mobile width; keyboard only. Ludo: a full match on a real phone; how Relaxed, Normal and Fast feel over a whole four-player match; a screen reader; Safari and Firefox; sound. Chess: a whole game at each level (are they the right strength, and does each companion feel different?); dragging on a real phone; a draw offer and a claim; sound; a few table talk messages, which use quota; Safari and Firefox.
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 134` runs everything. It uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
-- **Previews still to build.** The other five games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first. Quiz Battle already has its questions, with a few to [fix](#completed-this-session), and its design should say how English and Hinglish questions are offered.
+- **Previews still to build.** The other four games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
 
 ## Recommended next steps
 
-1. Close the crisis gaps ([pending tasks](#pending-tasks)).
-2. Decide on shorter rules for companions.
-3. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
-4. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
-5. Get answers to the [open questions](#open-questions).
-6. [Protect `main`](CI.md#protecting-main).
-7. Finish the manual game checks.
-8. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
-9. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
+1. Commit Quiz Battle, check CI, and play it by hand ([pending tasks](#pending-tasks)).
+2. Close the crisis gaps ([pending tasks](#pending-tasks)).
+3. Decide on shorter rules for companions.
+4. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
+5. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+6. Get answers to the [open questions](#open-questions).
+7. [Protect `main`](CI.md#protecting-main).
+8. Finish the manual game checks.
+9. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+10. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.

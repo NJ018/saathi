@@ -1,12 +1,20 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DEFAULT_QUIZ, QUIZ_CATEGORIES, QUIZ_LENGTHS } from "../../lib/games/quiz";
 import { gameFailure } from "../../lib/games/tictactoe";
 import Dialog from "../Dialog";
 import { Icon, Portrait } from "../Ui";
 
 // Playable games (`game.playable`) start a real, saved match; the others still set up a preview.
+// Quiz Battle has no difficulty or first move: everyone gets the same questions, so its setup
+// asks for a category and a length instead. `setup.quiz` and `setup.focus` come from "Change
+// category" or "Change companions" after a quiz.
 export default function CompanionPicker({ setup, companions, loading, error, onRetry, onClose, onPreview,
   catalogue, catalogueError, onRetryCatalogue, onStart }) {
   const { game } = setup;
+  const quiz = game.id === "quiz-battle";
+  const [category, setCategory] = useState(setup.quiz?.category ?? DEFAULT_QUIZ.category);
+  const [length, setLength] = useState(setup.quiz?.length ?? DEFAULT_QUIZ.length);
+  const form = useRef(null);
   const [players, setPlayers] = useState(setup.players);
   const [picks, setPicks] = useState(setup.keys);
   const [level, setLevel] = useState(null);
@@ -18,13 +26,18 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState("");
-  const difficulty = level ?? catalogue?.default_level ?? null;
+  const difficulty = quiz ? catalogue?.default_level ?? "standard" : level ?? catalogue?.default_level ?? null;
   const seats = players - 1;
   // Games with more than two seats send a list of opponents; two-seat games send one companion.
   const table = game.players.some(count => count > 2);
   const chosenColour = colour ?? catalogue?.colours?.[0];
   const eligible = new Set(companions.map(companion => companion.key));
   const selected = picks.filter(key => eligible.has(key));
+
+  useEffect(() => {
+    const target = { category: ".quiz-picker-categories :checked", companions: ".game-picker-roster input:not(:disabled)" }[setup.focus];
+    if (target) form.current.querySelector(target)?.focus();
+  }, []);
 
   function changePlayers(count) {
     changed();
@@ -59,7 +72,8 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
         ? { opponents: selected.map(key => ({ companion: key, ...(seats > 1 && ownLevels && { difficulty: ownLevels[key] ?? difficulty }) })),
           colour: chosenColour }
         : { companion: selected[0] };
-      await onStart({ game: game.id, ...lineup, difficulty, first, request_id: requestId });
+      const options = quiz ? { quiz: { category, length } } : { first };
+      await onStart({ game: game.id, ...lineup, difficulty, ...options, request_id: requestId });
     } catch (failure) {
       const text = gameFailure(failure);
       if (text) setStartError(text);
@@ -75,11 +89,12 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
   const ready = selected.length === seats && (!game.playable || Boolean(difficulty)) && !starting;
 
   return <Dialog title={`Set up ${game.name}`} onClose={onClose} className="game-picker">
-    <form onSubmit={submit} className="game-picker-form">
+    <form ref={form} onSubmit={submit} className="game-picker-form">
       <div className="game-picker-summary">
         <img src={game.image} alt=""/>
-        <p>{game.playable ? "Choose who you’d like to play with and how hard the game should be."
-          : "Pick your lineup to preview the match. The player count includes you."}</p>
+        <p>{quiz ? "Choose who you’d like to play with, a category and how many questions."
+          : game.playable ? "Choose who you’d like to play with and how hard the game should be."
+            : "Pick your lineup to preview the match. The player count includes you."}</p>
       </div>
       <fieldset className="game-picker-count">
         <legend>Total players</legend>
@@ -111,7 +126,30 @@ export default function CompanionPicker({ setup, companions, loading, error, onR
           })}
         </ul>}
       </fieldset>
-      {game.playable && <>
+      {quiz && <>
+        <fieldset className="game-picker-count quiz-picker-categories">
+          <legend>Category</legend>
+          <div className="quiz-category-options">
+            {QUIZ_CATEGORIES.map(option => <label key={option.key}>
+              <input className="sr-only" type="radio" name="quiz-category" value={option.key} checked={category === option.key}
+                onChange={() => { changed(); setCategory(option.key); }} aria-label={option.name} aria-describedby={`quiz-category-${option.key}`}/>
+              <span><strong>{option.name}</strong><small id={`quiz-category-${option.key}`}>{option.description}</small></span>
+            </label>)}
+          </div>
+        </fieldset>
+        <fieldset className="game-picker-count">
+          <legend>Length</legend>
+          <div className="game-count-options">
+            {QUIZ_LENGTHS.map(option => <label key={option.value}>
+              <input className="sr-only" type="radio" name="quiz-length" value={option.value} checked={length === option.value}
+                onChange={() => { changed(); setLength(option.value); }} aria-label={`${option.name}, ${option.detail}`}/>
+              <span>{option.name} · {option.value}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        {startError && <p className="game-picker-error" role="alert">{startError}</p>}
+      </>}
+      {game.playable && !quiz && <>
         <fieldset className="game-picker-levels">
           <legend>Difficulty</legend>
           {catalogueError && <p role="alert">{catalogueError} <button type="button" className="text-button" onClick={onRetryCatalogue}>Try again</button></p>}

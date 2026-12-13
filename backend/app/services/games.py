@@ -12,7 +12,10 @@ COMPANION_STEPS stored steps at a time. In a thinking game (Chess) the user's
 move is saved by itself and companion_move has Stockfish look for the reply.
 Nothing runs between requests, so a closed browser or a restarted server only
 leaves the match waiting for the next request. Dice are rolled here, on the
-server, and saved with the step that used them.
+server, and saved with the step that used them. In a timed game (Quiz Battle) moves
+depend on the server's clock: the user's move is saved with anything it sets off,
+and companion_move applies whatever has come due, such as a question whose time ran
+out. A new timed match is chosen from the account's earlier ones, one at a time.
 
 Integrity:
 - Every change goes through the ORM version column (GameMatch.version), so an
@@ -28,13 +31,17 @@ Integrity:
 """
 import asyncio
 import logging
+import time
+import weakref
 from collections.abc import Iterable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from random import Random
 from typing import NamedTuple
 from uuid import uuid4
 
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -45,8 +52,8 @@ from app.core.logging import log_event
 from app.core.pagination import PageParams
 from app.db.models import GameMatch, GameMove, GameParticipant, User, utcnow
 from app.games import GAMES, reactions
-from app.games.base import (GameEngine, IllegalMove, Outcome, Played, TableEngine, ThinkingEngine, is_stepwise,
-                            is_thinking)
+from app.games.base import (GameEngine, IllegalMove, Outcome, Played, TableEngine, ThinkingEngine, TimedEngine,
+                            is_stepwise, is_thinking, is_timed)
 from app.games.ludo import dice
 from app.games.personalities import style_for
 from app.personas.registry import CHARACTERS, Character
@@ -85,10 +92,18 @@ EVENT_NOTES = {
     "chess_user_slip": "the user's last move helped you",
     "chess_draw_declined": "the user just offered a draw and you said no",
     "chess_resigned": "the user just resigned",
+    "quiz_user_only": "the user got the last question right and you didn't",
+    "quiz_me_only": "you got the last question right and the user didn't",
+    "quiz_streak": "the user has answered several questions in a row correctly",
+    "quiz_user_lead": "the user just took the lead",
+    "quiz_ahead": "you just took the lead",
+    "quiz_comeback": "the user just caught up after being well behind",
 }
 
 # Engine searches under way, by match and version. A second tab waits for the first one's answer.
 _searches: dict[tuple[str, int], asyncio.Task] = {}
+# Timed-match setups under way, by account. See setting_up.
+_setups: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
 def new_rng() -> Random:
@@ -99,6 +114,11 @@ def new_rng() -> Random:
 def roll_die() -> int:
     """The die for every seat at the table. Tests replace it with scripted rolls."""
     return dice.roll()
+
+
+def now_ms() -> int:
+    """The server's clock in epoch milliseconds, for games with deadlines. Tests replace it."""
+    return time.time_ns() // 1_000_000
 
 
 @dataclass
@@ -221,7 +241,8 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
         difficulty=match.difficulty, status=match.status, version=match.version,
         participants=[ParticipantOut(seat=item.seat, kind=item.kind, companion=item.companion, marker=item.marker)
                       for item in record.seats],
-        position=engine.view(match.state), turn=actor(seat),
+        position=engine.view_at(match.state, now_ms()) if is_timed(engine) and match.status == ACTIVE
+        else engine.view(match.state), turn=actor(seat),
         legal_moves=engine.legal_moves(match.state) if match.status == ACTIVE and seat == HUMAN else [],
         outcome=match.outcome, winner=actor(outcome.winner),
         winning_cells=list(outcome.line) if outcome.line else None,
@@ -238,7 +259,7 @@ def to_view(record: MatchRecord, *, replayed: bool = False) -> MatchOut:
 def summary(match: GameMatch, seats: list[GameParticipant]) -> MatchSummary:
     companions = [seat.companion for seat in seats if seat.kind == "companion"]
     engine = GAMES[match.game]
-    position = engine.preview(match.state) if is_thinking(engine) else engine.view(match.state)
+    position = engine.preview(match.state) if is_thinking(engine) or is_timed(engine) else engine.view(match.state)
     return MatchSummary(
         id=match.id, game=match.game, companion=companions[0], companions=companions,
         difficulty=match.difficulty, status=match.status, outcome=match.outcome,
@@ -281,13 +302,13 @@ def ensure_colour(engine: GameEngine, colour: str | None) -> str | None:
 
 def build_match(db: AsyncSession, user_id: str, engine: GameEngine, table: list[Opponent], first: int,
                 request_id: str, listener: Listener, rng: Random, colour: str | None = None,
-                previous: MatchRecord | None = None) -> MatchRecord:
-    """Add a new active match to the session (not yet committed)."""
+                previous: MatchRecord | None = None, state: dict | None = None) -> MatchRecord:
+    """Add a new active match to the session (not yet committed). Timed games pass their `state`."""
     now = utcnow()
     levels = [opponent.level for opponent in table]
-    if is_stepwise(engine):
+    if state is None and is_stepwise(engine):
         state = engine.start(first, colour=colour or engine.colours[0], levels=(None, *levels))
-    else:
+    elif state is None:
         state = engine.new_state(first)
     difficulty = levels[0] if len(set(levels)) == 1 else MIXED
     earlier = {"recent": list((previous.match.commentary or {}).get("recent", []))} if previous else {}
@@ -321,9 +342,39 @@ def first_seat(choice: str, rng: Random, previous_first: int | None = None, seat
     return rng.choice(range(seats))
 
 
+@asynccontextmanager
+async def setting_up(db: AsyncSession, user_id: str, engine: GameEngine):
+    """For timed games, one new match at a time per account until the transaction ends, so two tabs
+    can't pick the same questions. Other games need no lock."""
+    if not is_timed(engine):
+        yield
+        return
+    lock = _setups.setdefault(user_id, asyncio.Lock())
+    async with lock:
+        if db.get_bind().dialect.name == "postgresql":
+            # The same, across server processes. Released when the transaction commits or rolls back.
+            await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"game-setup:{user_id}"})
+        yield
+
+
+async def timed_setup(db: AsyncSession, user_id: str, engine: TimedEngine, options: dict, table: list[Opponent],
+                      rng: Random, replacing: str | None = None) -> dict:
+    """A new timed match's state, chosen from the account's earlier matches of the game. The match
+    `replacing` is about to end, so it counts as ended. Call inside setting_up."""
+    matches = [(ABANDONED if match_id == replacing else status, state)
+               for match_id, status, state in await repository.game_states(db, user_id, engine.key)]
+    try:
+        return engine.setup(matches, options, [opponent.companion for opponent in table], rng)
+    except IllegalMove as error:
+        status = 409 if error.code == "not_enough_questions" else 422
+        raise AppError(error.detail, code=error.code, status_code=status) from None
+
+
 async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> MatchOut:
     engine = engine_for(body.game)
     ensure_level(engine, body.difficulty)
+    if body.quiz is not None and not is_timed(engine):
+        raise AppError("Quiz settings are only for Quiz Battle.", code="invalid_setup", status_code=422)
     if replay := await replay_request(db, user_id, body.request_id):
         return replay
     ensure_ready(engine)
@@ -332,16 +383,19 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     table, colour = seat_opponents(engine, choices), ensure_colour(engine, body.colour)
     profile = await authorize_table(db, user_id, [opponent.companion for opponent in table])
     rng = new_rng()
-    record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
-                         body.request_id, listener_of(profile), rng, colour)
-    try:
-        await db.commit()
-    except IntegrityError:
-        # A concurrent request with the same request_id won.
-        await db.rollback()
-        if replay := await replay_request(db, user_id, body.request_id):
-            return replay
-        raise
+    async with setting_up(db, user_id, engine):
+        options = (body.quiz.model_dump() if body.quiz else {})
+        state = await timed_setup(db, user_id, engine, options, table, rng) if is_timed(engine) else None
+        record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
+                             body.request_id, listener_of(profile), rng, colour, state=state)
+        try:
+            await db.commit()
+        except IntegrityError:
+            # A concurrent request with the same request_id won.
+            await db.rollback()
+            if replay := await replay_request(db, user_id, body.request_id):
+                return replay
+            raise
     log_event(logger, "game_match_created", game=engine.key, difficulty=record.match.difficulty,
               companion=record.companion, companions=len(table))
     return to_view(record)
@@ -387,7 +441,7 @@ def comment(record: MatchRecord, steps: list[Played], outcome: Outcome, listener
     """The match's commentary after these steps, with at most one new reaction."""
     commentary = record.match.commentary or {}
     engine = GAMES[record.match.game]
-    if is_stepwise(engine) or is_thinking(engine):
+    if is_stepwise(engine) or is_thinking(engine) or is_timed(engine):
         speaker, event, index = engine.reaction(steps, record.companions, outcome, commentary, version, rng)
         seq = None if index is None else last_seq(record) + 1 + index
         return speak(speaker or record.companion, event, listener, commentary, version, rng, seq)
@@ -418,7 +472,11 @@ async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[P
     match.state, match.commentary, match.updated_at = state, commentary, now
     if outcome.finished:
         match.status, match.completed_at = COMPLETED, now
-        match.outcome = "draw" if outcome.winner is None else "win" if outcome.winner == HUMAN else "loss"
+        if is_timed(engine):
+            # Shared first place is a draw only for those sharing it.
+            match.outcome = engine.result(state)
+        else:
+            match.outcome = "draw" if outcome.winner is None else "win" if outcome.winner == HUMAN else "loss"
     seq = last_seq(record)
     new_moves = [GameMove(match_id=match.id, seq=seq + index, seat=item.seat,
                           action=item.event or engine.action_for(item.move), action_id=key, created_at=now)
@@ -449,6 +507,8 @@ async def play_move(db: AsyncSession, user_id: str, match_id: str, body: MoveIn)
     except IllegalMove as error:
         # A move that belongs to a different game.
         raise AppError(error.detail, code=error.code, status_code=422) from None
+    if is_timed(engine):
+        return await play_timed(db, record, engine, move, body.action_id, listener_of(profile))
     try:
         if is_stepwise(engine):
             move = engine.with_chance(record.match.state, HUMAN, move, roll_die)
@@ -462,9 +522,39 @@ async def play_move(db: AsyncSession, user_id: str, match_id: str, body: MoveIn)
     return await save_moves(db, record, played, listener_of(profile), rng, action_id=body.action_id)
 
 
+async def play_timed(db: AsyncSession, record: MatchRecord, engine: TimedEngine, move: object, action_id: str,
+                     listener: Listener) -> MatchOut:
+    """The user's move in a game against the clock, saved with anything it sets off. If time ran
+    out first, what came due is saved and the move is refused with the match as it now stands."""
+    now, rng = now_ms(), new_rng()
+    try:
+        steps = engine.play_at(record.match.state, move, now, rng)
+    except IllegalMove as error:
+        due = engine.settle(record.match.state, now)
+        latest = await save_moves(db, record, [(step, None) for step in due], listener, rng) if due else to_view(record)
+        raise MatchConflict(error.detail, error.code, latest) from None
+    played = [(steps[0], action_id), *((step, None) for step in steps[1:])]
+    return await save_moves(db, record, played, listener, rng, action_id=action_id)
+
+
+async def settle_timed(db: AsyncSession, user_id: str, record: MatchRecord, engine: TimedEngine,
+                       listener: Listener) -> MatchOut:
+    """Apply whatever the clock has made due, such as a question whose time ran out. With nothing
+    due, the match is returned unchanged; its view says when to ask again."""
+    steps = engine.settle(record.match.state, now_ms())
+    if not steps:
+        return to_view(record, replayed=True)
+    match_id = record.match.id
+    try:
+        return await save_moves(db, record, [(step, None) for step in steps], listener, new_rng())
+    except MatchConflict:
+        # Another tab or request got there first.
+        return to_view(await load(db, user_id, match_id), replayed=True)
+
+
 async def companion_move(db: AsyncSession, user_id: str, match_id: str, version: int) -> MatchOut:
     """Let companions play when it is their turn: an opening move, a chess reply, or Ludo turns until
-    the user's.
+    the user's. In a quiz, close a question whose time is up.
 
     The request only asks for progress. Dice and moves are chosen here, and a repeat
     with an older version returns the match without playing anything."""
@@ -477,6 +567,8 @@ async def companion_move(db: AsyncSession, user_id: str, match_id: str, version:
     engine = engine_for(record.match.game)
     if is_thinking(engine):
         return await think_and_move(db, user_id, record, listener_of(profile))
+    if is_timed(engine):
+        return await settle_timed(db, user_id, record, engine, listener_of(profile))
     rng = new_rng()
     if is_stepwise(engine):
         steps = advance_companions(engine, record, rng)
@@ -533,6 +625,9 @@ async def change_status(db: AsyncSession, user_id: str, match_id: str, target: s
         return to_view(record, replayed=True)
     if target not in TRANSITIONS[match.status]:
         raise MatchConflict("This match has ended.", "match_finished", to_view(record))
+    engine = GAMES[match.game]
+    if target == PAUSED and is_timed(engine) and not engine.can_pause(match.state):
+        raise MatchConflict("Finish this question before pausing.", "question_open", to_view(record))
     if target == ACTIVE:
         # Resuming continues play, so every companion must still be available to this account.
         profile = await authorize_table(db, user_id, record.companions.values())
@@ -572,17 +667,21 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
     profile = await authorize_table(db, user_id, old.companions.values())
     rng = new_rng()
     first = first_seat(body.first, rng, old.match.state.get("first"), len(old.seats))
-    if old.match.status in UNFINISHED:
-        old.match.status, old.match.updated_at = ABANDONED, utcnow()
-    record = build_match(db, user_id, engine, table, first, body.request_id, listener_of(profile), rng,
-                         old.marker("human") if is_stepwise(engine) else None, previous=old)
-    try:
-        await db.commit()
-    except (StaleDataError, IntegrityError):
-        await db.rollback()
-        if replay := await replay_request(db, user_id, body.request_id):
-            return replay
-        raise conflict(await load(db, user_id, match_id)) from None
+    async with setting_up(db, user_id, engine):
+        # Read before the old match changes, so the query doesn't write that change early.
+        state = (await timed_setup(db, user_id, engine, engine.options_of(old.match.state), table, rng,
+                                   replacing=old.match.id) if is_timed(engine) else None)
+        if old.match.status in UNFINISHED:
+            old.match.status, old.match.updated_at = ABANDONED, utcnow()
+        record = build_match(db, user_id, engine, table, first, body.request_id, listener_of(profile), rng,
+                             old.marker("human") if is_stepwise(engine) else None, previous=old, state=state)
+        try:
+            await db.commit()
+        except (StaleDataError, IntegrityError):
+            await db.rollback()
+            if replay := await replay_request(db, user_id, body.request_id):
+                return replay
+            raise conflict(await load(db, user_id, match_id)) from None
     log_event(logger, "game_match_created", game=engine.key, difficulty=record.match.difficulty,
               companion=record.companion, companions=len(table), rematch=True)
     return to_view(record)
@@ -650,7 +749,9 @@ async def statistics(db: AsyncSession, user_id: str, game: str) -> StatsOut:
 
 def table_group(record: MatchRecord, profile: User | None, lines: Iterable[Line] = ()) -> Group:
     """Who is at the table, from the saved match, and what they've said."""
-    marks = {seat.seat: f"plays {seat.marker}" for seat in record.seats}
+    # Quiz seats have a colour on screen but nothing to play with it.
+    timed = is_timed(GAMES[record.match.game])
+    marks = {seat.seat: "" if timed else f"plays {seat.marker}" for seat in record.seats}
     members = (CHARACTERS[key] for key in record.companions.values())
     return Group(activity=f"a game of {GAMES[record.match.game].name}", lines=tuple(lines),
                  members=tuple(Member(character.key, character.name, character.role, marks[seat])
@@ -677,8 +778,19 @@ def game_context(record: MatchRecord, character: Character) -> str:
         status = "ended early"
     elif match.status == PAUSED:
         status = "paused"
+    elif is_timed(engine):
+        status = "in progress"
     else:
         status = "in progress, " + ("your turn" if turn == mine else f"{who(turn)}'s turn")
+    last = (match.commentary or {}).get("last") or {}
+    note = EVENT_NOTES.get(last.get("event"))
+    latest = f"Latest event: {note}." if note and last.get("companion", character.key) == character.key else ""
+    if is_timed(engine):
+        rivals = " and ".join(["the user", *others.values()])
+        names = {seat.seat: who(seat.seat) for seat in record.seats}
+        return " ".join(part for part in (f"Game: {engine.name} with {rivals}. You are {character.name}.",
+                                          engine.describe_for(match.state, names) + ".", f"Status: {status}.",
+                                          latest) if part)
     level = engine.level_for(match.state, mine) if is_stepwise(engine) else match.difficulty
 
     def did(move: GameMove) -> str:
@@ -690,7 +802,6 @@ def game_context(record: MatchRecord, character: Character) -> str:
 
     # A round at a full table is at least twice as long as one between two players.
     moves = "; ".join(f"{who(move.seat)} {did(move)}" for move in record.moves[-8 if others else -4:])
-    last = (match.commentary or {}).get("last") or {}
     marks = {seat.seat: seat.marker for seat in record.seats}
     rivals = " and ".join(["the user", *others.values()])
     plays = "".join(f", {name} plays {marks[seat]}" for seat, name in others.items())
@@ -698,10 +809,16 @@ def game_context(record: MatchRecord, character: Character) -> str:
              f"You are {character.name} and play {marks[mine]}; the user plays {marks[HUMAN]}{plays}.",
              engine.describe(match.state) + ".", f"Status: {status}.",
              f"Recent moves: {moves or 'none yet'}."]
-    note = EVENT_NOTES.get(last.get("event"))
-    if note and last.get("companion", character.key) == character.key:
-        parts.append(f"Latest event: {note}.")
+    if latest:
+        parts.append(latest)
     return " ".join(parts)
+
+
+def ensure_talk_open(record: MatchRecord) -> None:
+    """Table talk waits while a quiz question is open, so nobody can hint at the answer."""
+    engine = GAMES[record.match.game]
+    if is_timed(engine) and record.match.status == ACTIVE and not engine.talk_open(record.match.state):
+        raise AppError("Table talk opens again once this question closes.", code="question_open", status_code=409)
 
 
 async def reserve_chat_turn(db: AsyncSession, user_id: str, match_id: str) -> int:

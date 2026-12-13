@@ -1,0 +1,188 @@
+{
+  "reviewed": "2026-12-13",
+  "scope": "brain-teasers.json was read in full and its puzzles worked through. The other four files have had structural checks only; their facts are not verified.",
+  "exclude": [
+    {
+      "id": "q856b258f6d807955",
+      "file": "brain-teasers.json",
+      "index": 0,
+      "excerpt": "Which of these is true about the sleep of zebras?",
+      "reason": "Doubtful fact: zebras also sleep lying down, and 'All of these' can be argued."
+    },
+    {
+      "id": "qecdf46270786b886",
+      "file": "brain-teasers.json",
+      "index": 19,
+      "excerpt": "Lets suppose that I offer you a bet under the following conditions: I …",
+      "reason": "Ambiguous: the bet's terms don't lead clearly to the given answer."
+    },
+    {
+      "id": "q83b413b5d5c50193",
+      "file": "brain-teasers.json",
+      "index": 33,
+      "excerpt": "Which letter behaves as a selfish friend?",
+      "reason": "Ambiguous: no recognisable reason why P is the answer."
+    },
+    {
+      "id": "q3c4fa577c52e0786",
+      "file": "brain-teasers.json",
+      "index": 35,
+      "excerpt": "12 candles were alight. The wind blew out 5 of them. How many candles …",
+      "reason": "Ambiguous: the usual answer to this riddle is 5, not 12."
+    },
+    {
+      "id": "q1606e3a87b1d831f",
+      "file": "brain-teasers.json",
+      "index": 40,
+      "excerpt": "A butcher had to stick a total number of 50 sheep in a week. Every day…",
+      "reason": "Ambiguous (50 sheep in 7 equal days isn't possible) and grim for a casual game."
+    },
+    {
+      "id": "q17bc8b401e644ea5",
+      "file": "brain-teasers.json",
+      "index": 49,
+      "excerpt": "A man is carrying three croquet balls across a bridge. The bridge has …",
+      "reason": "Wrong: juggling doesn't reduce the load on a bridge."
+    },
+    {
+      "id": "q00ec6300d245188f",
+      "file": "brain-teasers.json",
+      "index": 52,
+      "excerpt": "Suppose youre taking a multiple-choice quiz. One question has three ch…",
+      "reason": "Wrong: the announcement doesn't depend on your guess, so switching doesn't help."
+    },
+    {
+      "id": "q0b55a9a6426b36c8",
+      "file": "brain-teasers.json",
+      "index": 56,
+      "excerpt": "Three hunters, different in height, got stuck in a pit. They tried to …",
+      "reason": "Ambiguous: the puzzle gives no reason the answer is yes."
+    },
+    {
+      "id": "qd0b3f27349b68d96",
+      "file": "brain-teasers.json",
+      "index": 64,
+      "excerpt": "One kid has a toy car with a strange remote control- it has only one b…",
+      "reason": "Ambiguous: three quick presses turn the car round, so 3 is also defensible."
+    },
+    {
+      "id": "q202fb130cc5d949c",
+      "file": "brain-teasers.json",
+      "index": 68,
+      "excerpt": "Two dice are randomly thrown. What is the possibility that the number,…",
+      "reason": "Unverified: the stated probability doesn't match a direct count."
+    },
+    {
+      "id": "q48ab96d13c3691ff",
+      "file": "brain-teasers.json",
+      "index": 69,
+      "excerpt": "Yesterday I heard an interesting conversation in a shop: Client: How m…",
+      "reason": "Unverifiable: the pricing rule behind the answer is never given."
+    },
+    {
+      "id": "q79fbbf99f15c39f4",
+      "file": "brain-teasers.json",
+      "index": 71,
+      "excerpt": "A man buys a horse for $60. After a while he sells it for 70$. Some ti…",
+      "reason": "Wrong: the trades give a $20 profit, not $10."
+    },
+    {
+      "id": "q68772c8624d54325",
+      "file": "brain-teasers.json",
+      "index": 76,
+      "excerpt": "In what country can your spouse be jailed along with you if you are ca…",
+      "reason": "Unverified claim about another country's law."
+    },
+    {
+      "id": "q7c9cd14bbd5e4859",
+      "file": "brain-teasers.json",
+      "index": 77,
+      "excerpt": "Approximately how much money does the taxpayer spend on a prisoner ser…",
+      "reason": "Unverified and dated cost figure."
+    },
+    {
+      "id": "q311e0258a2a4ea2d",
+      "file": "brain-teasers.json",
+      "index": 80,
+      "excerpt": "Is it possible to test positive on a breathalyzer after drinking only …",
+      "reason": "Unverified health claim."
+    },
+    {
+      "id": "q8f85f8f25a5db661",
+      "file": "brain-teasers.json",
+      "index": 82,
+      "excerpt": "Why do Chinese people eat more rice than Japanese people?",
+      "reason": "Relies on a national generalisation."
+    },
+    {
+      "id": "q36d9529d6539a6e1",
+      "file": "brain-teasers.json",
+      "index": 84,
+      "excerpt": "Which is the month that allows women to talk the least?",
+      "reason": "Gender stereotype."
+    },
+    {
+      "id": "q3962bd78f128f111",
+      "file": "brain-teasers.json",
+      "index": 117,
+      "excerpt": "A peasant buys a pregnant sheep, which gave birth to a lamb. At the ag…",
+      "reason": "Ambiguous: whether the first ewe keeps having lambs changes the answer."
+    },
+    {
+      "id": "qc755bac224473227",
+      "file": "brain-teasers.json",
+      "index": 127,
+      "excerpt": "Jack grabbed Janets hand and they began to GAMBOL in the sunshine. The…",
+      "reason": "Adult wording in the choices."
+    },
+    {
+      "id": "qa8678d68bf569374",
+      "file": "brain-teasers.json",
+      "index": 130,
+      "excerpt": "The name of what is coded in the following: 86,smopuim?",
+      "reason": "Unverifiable: the code is never explained."
+    },
+    {
+      "id": "qbd0502e09ef2c437",
+      "file": "brain-teasers.json",
+      "index": 140,
+      "excerpt": "A bar of soap is placed on one of the sides of a pair of scales. On th…",
+      "reason": "Damaged text (mis-encoded character)."
+    },
+    {
+      "id": "q33d24d4902621572",
+      "file": "brain-teasers.json",
+      "index": 149,
+      "excerpt": "A magician had a water glass filled to the top. Holding the glass abov…",
+      "reason": "Ambiguous: no explanation fits the stated answer."
+    },
+    {
+      "id": "q6d085775137e2618",
+      "file": "brain-teasers.json",
+      "index": 164,
+      "excerpt": "Were X-rays at one time proposed to be called RÃ¶ntgen rays?",
+      "reason": "Damaged text (mis-encoded name)."
+    },
+    {
+      "id": "q20084a216d882002",
+      "file": "brain-teasers.json",
+      "index": 168,
+      "excerpt": "We know very little about the life of the mathematician Diophantus (ca…",
+      "reason": "Wrong fact in the setup: Diophantus lived around AD 250, not 250 BC."
+    },
+    {
+      "id": "q0e21b7c215a29cd7",
+      "file": "brain-teasers.json",
+      "index": 177,
+      "excerpt": "A man burst into a police station soaking wet and started screaming My…",
+      "reason": "Graphic description of a death."
+    },
+    {
+      "id": "q30c59e53cc3d7a97",
+      "file": "brain-teasers.json",
+      "index": 356,
+      "excerpt": "An alarm flashes red on every third pulse and green on every other pul…",
+      "reason": "Contradictory rules for the colours."
+    }
+  ]
+}

@@ -35,6 +35,14 @@ async def latest_moves(db: AsyncSession, match_id: str, limit: int) -> list[Game
     return list(rows)[::-1]
 
 
+async def game_states(db: AsyncSession, user_id: str, game: str) -> list[tuple[str, str, dict]]:
+    """(id, status, state) for each of the account's matches of one game, for games that choose a
+    new match from earlier ones."""
+    rows = await db.execute(select(GameMatch.id, GameMatch.status, GameMatch.state)
+                            .where(GameMatch.user_id == user_id, GameMatch.game == game))
+    return [(match_id, status, state) for match_id, status, state in rows]
+
+
 async def page(db: AsyncSession, user_id: str, statuses: tuple[str, ...], game: str | None,
                params: PageParams) -> tuple[list[GameMatch], str | None]:
     statement = select(GameMatch).where(GameMatch.user_id == user_id, GameMatch.status.in_(statuses))

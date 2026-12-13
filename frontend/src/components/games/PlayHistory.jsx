@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { gameById } from "../../lib/games";
 import { joinNames, ludoSummary } from "../../lib/games/ludo";
+import { quizSummary } from "../../lib/games/quiz";
 import { levelLabel, percent, summaryStatus } from "../../lib/games/tictactoe";
 import { formatChatTimestamp } from "../../lib/state";
 import { Icon } from "../Ui";
@@ -51,6 +52,7 @@ function PlayRecord({ game, stats, loading, companions }) {
         </dl>
         <p className="play-record-note">
           {ranked && "First place counts as a win. "}
+          {game.id === "quiz-battle" && "Sharing first place counts as a draw. "}
           {favourite && <>Most played with <strong>{favourite.name}</strong>. </>}
           {stats.abandoned > 0 && `${stats.abandoned} ended early and ${stats.abandoned === 1 ? "isn’t" : "aren’t"} counted.`}
         </p>
@@ -101,11 +103,14 @@ export default function PlayHistory({ kind, library, catalogue, companions, onOp
     {items.length > 0 && <ul ref={list}>{items.map(item => {
       const game = gameById.get(item.game);
       const ludo = item.game === "ludo";
-      const name = ludo ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
-      const status = ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
+      const quiz = item.game === "quiz-battle";
+      const name = ludo || quiz ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
+      const status = quiz ? quizSummary(item, nameOf) : ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
       const levels = catalogue?.find(entry => entry.key === item.game)?.levels;
       const title = `${game.name} with ${name}`;
-      const detail = `${status} · ${levelLabel(levels, item.difficulty)} · ${formatChatTimestamp(item.updated_at, { dayOnly: true })}`;
+      // A quiz has no difficulty, so its category takes that place.
+      const kindOf = quiz ? item.position.category_name : levelLabel(levels, item.difficulty);
+      const detail = `${status} · ${kindOf} · ${formatChatTimestamp(item.updated_at, { dayOnly: true })}`;
       const label = kind === "saved" ? `Resume ${title}, ${status}` : `Open ${title}, ${status}`;
       return <li className="play-history-row" key={item.id}><button onClick={() => onOpen(item.id)} aria-label={label}>
         {item.position.board ? <MiniBoard board={item.position.board}/> : <span className={`${item.game}-mini`} aria-hidden="true"/>}

@@ -114,6 +114,7 @@ async def table_chat(match_id: MatchId, body: GameChatIn, request: Request, acco
     if not settings.games_chat_enabled or settings.games_chat_per_match == 0:
         raise AppError("Chat during games is turned off.", code="game_chat_disabled", status_code=403)
     record = await games.load(db, account.id, match_id)
+    games.ensure_talk_open(record)
     if len(record.companions) > 1:
         return await shared_table_chat(record, body, request, account.id, db)
     character, profile = await games.authorize(db, account.id, body.companion or record.companion)

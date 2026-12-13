@@ -4,7 +4,7 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** has three real games and five labelled previews. **Mood Insights**
+**Play Together** has four real games and four labelled previews. **Mood Insights**
 and **Relax Together** show labelled previews.
 
 **Relax Together** supports eight activity previews across five illustrated
@@ -152,15 +152,16 @@ subject listed below.
 
 ## Play Together
 
-Tic-Tac-Toe, Ludo and Chess are real games, played against the server. Choose who
-to play with, the difficulty and who goes first, and the match opens at
+Tic-Tac-Toe, Ludo, Chess and Quiz Battle are real games, played against the
+server. Choose who to play with, the difficulty and who goes first (for Quiz
+Battle, a category and a length instead), and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
-companion. The other five cards only preview the setup.
+companion. The other four cards only preview the setup.
 
 Each game has a folder in `src/components/games/` and shares the setup dialog,
 table talk, history and sounds there. Rules and companions' moves come from the
 API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
-[Chess](../docs/CHESS.md).
+[Chess](../docs/CHESS.md) and [Quiz Battle](../docs/QUIZ.md).
 
 ### Game artwork
 

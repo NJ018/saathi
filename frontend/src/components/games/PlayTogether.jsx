@@ -130,6 +130,13 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
     setSetup({ game, players, keys: companion ? [companion.key] : [] });
   }
 
+  // From a finished quiz: the same companions, category and length, ready to change.
+  function setUpAgain({ keys, quiz, focus }) {
+    const game = gameById.get("quiz-battle");
+    onOpenMatch(null);
+    setSetup({ game, players: keys.length + 1, keys, quiz, focus });
+  }
+
   function openMatch(id, match = null, options = {}) {
     remember();
     opened.current = match;
@@ -152,7 +159,8 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   if (matchId) {
     content = <MatchRoom key={matchId} accountId={accountId} matchId={matchId}
       initial={opened.current?.id === matchId ? opened.current : null} companions={companions}
-      catalogue={catalogue} profileName={profileName} speed={gameSpeed} onSpeed={onGameSpeed} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}/>;
+      catalogue={catalogue} profileName={profileName} speed={gameSpeed} onSpeed={onGameSpeed} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}
+      onSetUp={setUpAgain}/>;
   } else if (preview) {
     content = <MatchPreview match={preview} companions={companions} profileName={profileName}
       onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>;
@@ -181,7 +189,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       </section>
       <PlayRecords games={playable} library={library} companions={companions} onRetry={() => setLibraryLoad(value => value + 1)}/>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Ludo, Chess and Tic-Tac-Toe are ready to play. The others open a setup preview.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Ludo, Chess, Tic-Tac-Toe and Quiz Battle are ready to play. The others open a setup preview.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <div className="game-preview-sections">

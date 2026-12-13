@@ -153,7 +153,7 @@ For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and
 play a voice note. Stop the backend while a reply is pending to see the retry
 state, then restart it and press **Retry**. Restart the backend and reopen an earlier conversation.
-In **Play Together**, play Tic-Tac-Toe, Ludo and Chess to a result, pause a match,
+In **Play Together**, play Tic-Tac-Toe, Ludo, Chess and Quiz Battle to a result, pause a match,
 reload, and resume it from **Saved matches**.
 Recording requires microphone permission and localhost or HTTPS.
 

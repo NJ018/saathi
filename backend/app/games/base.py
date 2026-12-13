@@ -152,9 +152,59 @@ class ThinkingEngine(GameEngine, Protocol):
                  version: int, rng: Random) -> tuple[str | None, str | None, int | None]: ...
 
 
+class TimedEngine(GameEngine, Protocol):
+    """Optional extras for games played against a clock, such as Quiz Battle.
+
+    The service uses these only when `timed` is true. Moves then depend on the server's time,
+    which the service passes in as epoch milliseconds, and a match is set up from the account's
+    earlier matches of the same game. Everything that happens between requests (a deadline
+    passing) is applied by `settle` at the next request.
+    """
+
+    timed: bool
+    event_window: int
+
+    def setup(self, matches: list[tuple[str, dict]], options: dict, companions: list[str], rng: Random) -> dict:
+        """A fresh match. `matches` are the account's earlier (status, state) pairs for this game."""
+
+    def options_of(self, state: dict) -> dict:
+        """The setup options a rematch of this match repeats."""
+
+    def play_at(self, state: dict, move: Any, now: int, rng: Random) -> list[Played]:
+        """The user's move and whatever it sets off at once, or IllegalMove."""
+
+    def settle(self, state: dict, now: int) -> list[Played]:
+        """What the clock has made due by `now`, as stored steps. Empty when nothing is due."""
+
+    def view_at(self, state: dict, now: int) -> dict:
+        """The public view, with times counted from `now`."""
+
+    def result(self, state: dict, seat: int = 0) -> str:
+        """"win", "draw" or "loss" for `seat` in a finished match."""
+
+    def can_pause(self, state: dict) -> bool: ...
+
+    def talk_open(self, state: dict) -> bool:
+        """Whether table talk may run now."""
+
+    def preview(self, state: dict) -> dict: ...
+
+    def describe_event(self, event: dict) -> str: ...
+
+    def describe_for(self, state: dict, names: dict[int, str]) -> str:
+        """The match for optional companion chat, naming seats with `names`."""
+
+    def reaction(self, steps: list[Played], companions: dict[int, str], outcome: Outcome, commentary: dict,
+                 version: int, rng: Random) -> tuple[str | None, str | None, int | None]: ...
+
+
 def is_stepwise(engine: GameEngine) -> bool:
     return getattr(engine, "stepwise", False)
 
 
 def is_thinking(engine: GameEngine) -> bool:
     return getattr(engine, "thinks", False)
+
+
+def is_timed(engine: GameEngine) -> bool:
+    return getattr(engine, "timed", False)

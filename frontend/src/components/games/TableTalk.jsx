@@ -7,7 +7,7 @@ import { Icon, Portrait } from "../Ui";
 // With several companions, `cast` lists them and `name` is the one being written to, or EVERYONE.
 // They all read every message, and `typing` is the name of whoever is about to answer.
 // A `tall` panel fills its column, and a new line doesn't pull it away from an older one being read.
-export default function TableTalk({ tall = false, name, image, cast = [], onSpeakTo, entries, chat, sending, typing = name, onSend, onRetry }) {
+export default function TableTalk({ tall = false, name, image, cast = [], onSpeakTo, entries, chat, sending, typing = name, onSend, onRetry, hint = null }) {
   const [draft, setDraft] = useState("");
   const log = useRef(null);
   const atEnd = useRef(true);
@@ -48,6 +48,7 @@ export default function TableTalk({ tall = false, name, image, cast = [], onSpea
           <div>
             <strong>{entry.from !== "you" ? speaker(entry).name : table ? `You to ${entry.companion === EVERYONE ? EVERYONE : speaker(entry).name}` : "You"}</strong>
             <p>{entry.text}</p>
+            {entry.status === "waiting" && <p className="ttt-talk-waiting">Sends when this question closes</p>}
             {entry.status === "failed" && <p className="ttt-talk-failed" role="alert">{entry.error}{" "}
               <button type="button" className="text-button" disabled={sending} onClick={() => onRetry(entry)}>Retry</button></p>}
           </div>
@@ -75,6 +76,7 @@ export default function TableTalk({ tall = false, name, image, cast = [], onSpea
         <button className="button primary game-primary" type="submit" disabled={sending || !draft.trim() || !remaining}>Send</button>
       </form>
       : <p className="ttt-talk-note">Chat during games is turned off.</p>}
+    {chat?.enabled && hint && <p className="ttt-talk-note" role="status">{hint}</p>}
     {chat?.enabled && <p className="ttt-talk-note">{table && "Whoever you write to, everyone at the table can read it. "}Messages you send here aren’t saved.</p>}
   </section>;
 }

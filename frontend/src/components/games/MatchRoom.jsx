@@ -4,9 +4,10 @@ import { gameFailure } from "../../lib/games/tictactoe";
 import { Icon } from "../Ui";
 import ChessMatch from "./chess/ChessMatch";
 import LudoMatch from "./ludo/LudoMatch";
+import QuizMatch from "./quiz/QuizMatch";
 import TicTacToeMatch from "./tictactoe/TicTacToeMatch";
 
-const rooms = { chess: ChessMatch, ludo: LudoMatch, "tic-tac-toe": TicTacToeMatch };
+const rooms = { chess: ChessMatch, ludo: LudoMatch, "quiz-battle": QuizMatch, "tic-tac-toe": TicTacToeMatch };
 
 // Opens a saved match. Loaded once per id (or on "Try again"); after that the match changes only
 // through the requests its own screen makes.
