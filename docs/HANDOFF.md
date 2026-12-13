@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 13 December 2026.** Code baseline: `c223858` on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49119465591). It moved the Would You Rather questions beside their engine. Before it, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. Since `c223858`, [Would You Rather](#would-you-rather-built-not-yet-committed) has been built in the working tree and is waiting to be committed. The main gaps: nobody has played Truth or Dare or Would You Rather in a browser or with the live model, nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 13 December 2026.** Code baseline: `774faed` (playable Would You Rather) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49135507208). Before it, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. Since then, [Would You Rather's screen](#would-you-rather-774faed) has moved to Ludo's side-by-side layout in the working tree, waiting to be committed. The main gaps: nobody has played Truth or Dare or Would You Rather by hand or with the live model (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -11,9 +11,9 @@
 5. For a new backend feature, follow the [layout](API.md#response-conventions). Get approval before adding an Alembic revision ([workflow](DATABASE.md#migrations)), and reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
 6. Pushes to `main` and pull requests into it run [CI](CI.md). Check that it passed for the commit you start from.
 
-## Would You Rather: built, not yet committed
+## Would You Rather (`774faed`)
 
-Built from `would_you_rather_prompt.md` (repository root, not tracked) in its seven phases. Everything is in the working tree; the project owner commits. How it works is in [WOULD_YOU_RATHER.md](WOULD_YOU_RATHER.md).
+Built from `would_you_rather_prompt.md` (repository root, committed with it) in its seven phases. Committed as `774faed`, where CI passed. How it works is in [WOULD_YOU_RATHER.md](WOULD_YOU_RATHER.md).
 
 | Phase | State |
 | --- | --- |
@@ -34,11 +34,12 @@ To know before changing it:
 - **Frontend.** Choices are hidden until the reveal, which animates the bars for 2.4 seconds (skippable, off with reduced motion) and labels each portrait "Chosen by …". A failed companion can be tried again or left out. **Ask your own** sends a question to one companion or everyone; **Talk it over** sends a message after the reveal. Every move is tried once more on `version_conflict` if it is still legal. The summary shows questions played and how often everyone agreed, with no winner.
 - **Shared code touched**, each kept backward compatible: `base.py` and Truth or Dare's engine (`begin(options)`, `options_of`), `services/games.py` (`talk` and `talk_service`; the old `speak` name shadowed the commentary function), `services/truth_or_dare.py` (`speak_next` takes `plan` and `per_match`), `api/games.py` and `api/chat.py`, the chat graph (`context.py`, `state.py`, `nodes/understand.py`, `respond.py`, `checker.py`; nothing changes without `TurnContext.choice`), `personas/social.py`, `schemas/games.py`, `config.py` and `.env.example`. On the frontend, `CompanionPicker.jsx`, `PlayTogether.jsx`, `PlayHistory.jsx`, `MatchRoom.jsx`, `lib/games.js` and `main.jsx`. Ludo's two catalogue tests now list `would-you-rather`, and two interaction tests that used it as the preview example or listed playable games were updated; nothing was loosened. Every other game's tests pass.
 - **AGENTS.md exception.** The model chooses each companion's side, the one place a model picks a move. It decides no result, and the choice is accepted only as A or B for the round and try asked for. AGENTS.md and [DECISIONS.md](DECISIONS.md) record it.
-- **Not done:** a browser session, the live evaluation, CI on a commit, and reading explanations aloud (the spec's optional voice playback). Deduplicating two requests for the same choices is per process.
+- **Layout like Ludo (not committed).** A follow-up request moved the match onto Ludo's `GameTable`: seats, status, the question card and every action for the question in the left column, and the conversation in a Table talk panel on the right that scrolls on its own, follows new lines only when the reader is at the end, and keeps the recipients and message box at its bottom. The panel reuses Ludo's classes (`game-conversation-tall`, `ttt-talk-form`, `table-talk-cast`), not `TableTalk`, which can't show question lines, round dividers or the choosing indicator. A finished game still shows only the summary, because its conversation is erased. Presentation only: handlers, state, requests and retention are unchanged, and no shared component or other game's file changed.
+- **Not done:** play by hand against the real backend, the live evaluation, CI on the layout change, and reading explanations aloud (the spec's optional voice playback). Deduplicating two requests for the same choices is per process.
 
 ## Truth or Dare (`afb136b`)
 
-Built from `Saathi_Truth_or_Dare_Complete_Implementation_Prompt.md` (repository root, committed in `afb136b`, deleted in the working tree since) in its seven phases, with its "Mandatory Architecture Refinements" taking precedence. Committed as `afb136b`, where CI passed. How it works is in [TRUTH_OR_DARE.md](TRUTH_OR_DARE.md).
+Built from `Saathi_Truth_or_Dare_Complete_Implementation_Prompt.md` (repository root, committed in `afb136b`, deleted in `774faed`) in its seven phases, with its "Mandatory Architecture Refinements" taking precedence. Committed as `afb136b`, where CI passed. How it works is in [TRUTH_OR_DARE.md](TRUTH_OR_DARE.md).
 
 | Phase | State |
 | --- | --- |
@@ -59,7 +60,9 @@ To know before changing it:
 
 ## Completed this session
 
-**Playable Would You Rather** (not committed). Everything is in [WOULD_YOU_RATHER.md](WOULD_YOU_RATHER.md), and the build notes [above](#would-you-rather-built-not-yet-committed).
+**Would You Rather laid out like Ludo** (not committed). The question and its actions sit beside a Table talk panel, as in Ludo ([notes](#would-you-rather-774faed)). Frontend tests 267 passed (one new), the build passed, and a headless Chrome run covered every state at four sizes ([validation](#validation-baseline)).
+
+**Playable Would You Rather** (`774faed`). Everything is in [WOULD_YOU_RATHER.md](WOULD_YOU_RATHER.md), and the build notes [above](#would-you-rather-774faed).
 
 - The user and one to three companions answer the same two-option question. Companions choose at once, through the chat pipeline, and nobody's choice shows until every choice is in. No winner, score or timer. Questions come from the bank (unseen first, by category) or from the user, to one companion or to everyone.
 - A companion whose reply has no valid `selected_option` is never given a guessed one: the user tries again or goes on without them.
@@ -145,9 +148,11 @@ The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-**Playable Would You Rather** (not committed). No migration. `git status --short` lists it all.
+**Would You Rather laid out like Ludo** (not committed). [WouldYouRatherMatch.jsx](../frontend/src/components/games/wouldYouRather/WouldYouRatherMatch.jsx), [would-you-rather.css](../frontend/src/would-you-rather.css) and one new test in `tests/interactions.test.js`; docs `WOULD_YOU_RATHER.md`, `ARCHITECTURE.md`, `FEATURES.md`, `DECISIONS.md`, `CHANGELOG.md`, `PROJECT_STATUS.md` and this file.
 
-- Backend, new: [would_you_rather/](../backend/app/games/would_you_rather/) `__init__.py`, `bank.py`, `selection.py`, `rules.py`, `engine.py`; [services/would_you_rather.py](../backend/app/services/would_you_rather.py); [eval/would_you_rather.py](../backend/eval/would_you_rather.py); five `tests/test_would_you_rather_*.py`. Modified: the shared files listed [above](#would-you-rather-built-not-yet-committed), and the catalogue lists in `test_ludo_api.py` and `test_ludo_engine.py`. `questions.json` is unchanged.
+**Playable Would You Rather** (`774faed`). No migration. `git show --stat 774faed` lists it all.
+
+- Backend, new: [would_you_rather/](../backend/app/games/would_you_rather/) `__init__.py`, `bank.py`, `selection.py`, `rules.py`, `engine.py`; [services/would_you_rather.py](../backend/app/services/would_you_rather.py); [eval/would_you_rather.py](../backend/eval/would_you_rather.py); five `tests/test_would_you_rather_*.py`. Modified: the shared files listed [above](#would-you-rather-774faed), and the catalogue lists in `test_ludo_api.py` and `test_ludo_engine.py`. `questions.json` is unchanged.
 - Frontend, new: [components/games/wouldYouRather/](../frontend/src/components/games/wouldYouRather/), [lib/games/wouldYouRather.js](../frontend/src/lib/games/wouldYouRather.js), [would-you-rather.css](../frontend/src/would-you-rather.css), `tests/wouldYouRather.test.js` and `tests/fakeWouldYouRather.js`. Modified: `lib/games.js`, `CompanionPicker.jsx`, `MatchRoom.jsx`, `PlayTogether.jsx`, `PlayHistory.jsx`, `main.jsx`, `tests/fakeGames.js` and `tests/interactions.test.js`.
 - Docs: new [WOULD_YOU_RATHER.md](WOULD_YOU_RATHER.md); modified `AGENTS.md`, `README.md`, `frontend/README.md`, `backend/README.md`, `eval/README.md`, `API.md`, `ARCHITECTURE.md`, `DATABASE.md`, `DECISIONS.md`, `FEATURES.md`, `CHANGELOG.md`, `PROJECT_STATUS.md` and this file.
 
@@ -285,15 +290,15 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, on 13 December with Quiz Battle, before it was committed as `a16dac3`, on 13 December with Truth or Dare, before it was committed as `afb136b`, and last on 13 December with Would You Rather in the working tree. CI ran the tests and the build at `c223858`, not yet on Would You Rather:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, on 13 December with Quiz Battle, before it was committed as `a16dac3`, on 13 December with Truth or Dare, before it was committed as `afb136b`, on 13 December with Would You Rather, before it was committed as `774faed`, and last on 13 December with its Ludo layout in the working tree (frontend checks only; the backend wasn't touched). CI ran the tests and the build at `774faed`, not yet on the layout:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 266 passed (249 before Would You Rather, 234 before Truth or Dare) |
+| Frontend tests | `npm test` in `frontend/` | 267 passed (266 before the Would You Rather layout, 249 before Would You Rather) |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with the warning that the bundle, now 553 kB (159 kB gzipped), is over 500 kB |
 | Backend tests | `python -m pytest -q` in `backend/` | 1,952 passed with `-W error` (1,800 before Would You Rather, 1,655 before Truth or Dare) |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
-| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49119465591), at `c223858` | Passed, all three jobs |
+| CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49135507208), at `774faed` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
 
 - `backend/.venv` has no pytest. Run `python -m pip install -r requirements-dev.txt`, or use `uv run --no-project --python .venv/bin/python --with 'pytest>=9.2' python -m pytest -p no:cacheprovider -q -W error`.
@@ -302,6 +307,7 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 - The frontend test `fetch` rejects cancelled requests like a browser does. Keep it that way: ignoring cancellation hid the opening-move bug.
 - After each `find` or `waitFor`, the interaction tests let React finish its queued effects (`asyncWrapper`). Without that they failed about once in 25 runs on a busy machine.
 - In the running local app (Vite and Uvicorn), matches have been played to a win and a loss. Matches the companion opened after the fix were completed, and table-chat turns were answered in both games. Nobody has reviewed the table-chat replies for quality.
+- Would You Rather's layout was checked on 13 December in headless Chrome against the tests' fake `/games` server (a scratch harness, not kept): 1440×900, 1024×768, 820×1180 and 390×844, with one, two and three companions, through a new game, companions choosing, the user's choice, the reveal, a follow-up, five rounds of long lines, a failed choice tried again and left out, a failed request retried, the user's own question, pause, reopening, the end, and dark mode. No console errors or sideways scrolling, no choice shown before the reveal, a reader scrolled up kept their place, and resizing or reopening made no `/speak` request. Side by side at 1440 and 1024 px, stacked at 820 and 390 (Ludo's 660 px play-area breakpoint).
 - Shared table talk was run in headless Chrome on 10 December against the real API with a scripted model in place of Groq: recipients, one reply after another, a false claim of absence put right, rolling while companions answer, leaving mid-answer, and 390, 1,100 and 1,440 px.
 - Ludo and Chess were also played in headless Chrome against a scratch API and database. [What was covered](PROJECT_STATUS.md#verification-results)
 
@@ -325,8 +331,8 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
 - **Play Quiz Battle by hand.** A whole match with one and with three companions, each category, running out of time, an answer in the last second, two tabs, reload during a question and during the reveal, pause between questions, Play again, Change category and Change companions, dark mode, 360 and 390 px, keyboard only (A–D and 1–4), a screen reader (the countdown cues and the reveal), and Safari and Firefox. A few table talk messages use quota.
 - **Check the quiz facts.** Read `movie.json`, `movie-clue.json`, `nostalgia.json` and `object-guess.json`, and exclude wrong questions in `review.json`. Find out where the banks came from and under what licence.
-- **Commit Would You Rather and check CI.** [Files](#files-created-or-modified). Nothing of it has run in CI yet. `Saathi_Truth_or_Dare_Complete_Implementation_Prompt.md`, committed in `afb136b`, is deleted in the working tree; decide whether that deletion belongs in the commit.
-- **Play Would You Rather by hand, then live.** In a browser with a scripted or real model: one and three companions, each category and Surprise Me, a failed choice tried again and left out, Ask your own to one companion and to everyone, Talk it over, Next question while choices are being made, reload mid-choice, two tabs, pause, restart, end, the summary and history, dark mode, 360 and 390 px, keyboard, reduced motion and a screen reader (the reveal). Then, with approval, `python -m eval.would_you_rather --live` (14 cases, each run with the options in both orders) and a read of every explanation: are the choices in character, and does any companion always take the first option?
+- **Commit the Would You Rather layout and check CI.** [Files](#files-created-or-modified).
+- **Play Would You Rather by hand, then live.** In a browser against the real backend, with a scripted or real model (the headless run used the tests' fake API): one and three companions, each category and Surprise Me, a failed choice tried again and left out, Ask your own to one companion and to everyone, Talk it over, Next question while choices are being made, reload mid-choice, two tabs, pause, restart, end, the summary and history, dark mode, 360 and 390 px, keyboard, reduced motion and a screen reader (the reveal). Then, with approval, `python -m eval.would_you_rather --live` (14 cases, each run with the options in both orders) and a read of every explanation: are the choices in character, and does any companion always take the first option?
 - **Play Truth or Dare by hand, then live.** In a browser with a scripted or real model: one and three companions, the user's turn and a companion's, delegating, a dare naming another companion, Skip while a line is being written, reload mid-line, two tabs, pause, restart, end, the result and history, dark mode, 360 and 390 px, keyboard and a screen reader. Then, with approval, `python -m eval.truth_or_dare --live` (five cases, about a dozen Groq calls) and a read of every line: do companions stay in character, answer what was actually said and differ from each other?
 - **Bundle size.** The build is now 553 kB and warns. Loading each game's screen only when it opens (`React.lazy` in `MatchRoom`) would bring it back under, and would change how every game loads, so agree it first.
 - **Protect `main`.** The first run has passed, so GitHub now offers both checks. [Steps](CI.md#protecting-main)
@@ -338,7 +344,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. Commit Would You Rather, check CI, then play it and Truth or Dare by hand and ask about their live evaluations ([pending tasks](#pending-tasks)).
+1. Commit the Would You Rather layout, check CI, then play Would You Rather and Truth or Dare by hand and ask about their live evaluations ([pending tasks](#pending-tasks)).
 2. Play Quiz Battle by hand ([pending tasks](#pending-tasks)).
 3. Close the crisis gaps ([pending tasks](#pending-tasks)).
 4. Decide on shorter rules for companions.

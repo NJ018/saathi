@@ -3805,6 +3805,30 @@ test('companions choose at once, nobody’s choice shows until the user has chos
   assert.ok(screen.getByLabelText('Talk it over'));
 });
 
+test('Would You Rather is laid out like Ludo: the question and its actions beside a single Table talk panel', async () => {
+  games.state.choicePicks = { papa: 'A', maa: 'B' };
+  games.state.choiceLines = ['Maa ko toh pata tha!'];
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Second 1' }));
+  await screen.findByText('Maa ko toh pata tha!');
+
+  const table = within(screen.getByRole('region', { name: 'Would You Rather table' }));
+  const talk = within(screen.getByRole('region', { name: 'Table talk' }));
+  assert.ok(table.getByRole('heading', { name: 'Question 1: which would you pick?' }));
+  for (const name of [/Next question/, /Ask your own/]) {
+    assert.ok(table.getByRole('button', { name }));
+    assert.equal(talk.queryByRole('button', { name }), null);
+  }
+  assert.equal(screen.getAllByRole('log').length, 1, 'the conversation is shown once');
+  assert.ok(talk.getByRole('log', { name: 'The game so far' }));
+  assert.equal(screen.getAllByText('Maa picks B.').length, 1);
+  assert.equal(table.queryByText('Maa picks B.'), null);
+  assert.ok(talk.getByLabelText('Talk it over') && talk.getByRole('button', { name: 'Send' }));
+  const recipients = within(talk.getByRole('group', { name: 'Who to talk to' }));
+  assert.deepEqual(recipients.getAllByRole('radio').map(radio => radio.value), ['everyone', 'papa', 'maa']);
+});
+
 test('a companion who couldn’t choose is never guessed: try again, or go on without them', async () => {
   games.state.choicePicks = { papa: 'A', maa: [null, null] };
   await openChoice(choiceMatch());

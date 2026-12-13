@@ -1,5 +1,6 @@
 /* Would You Rather: the question card with its two options, the reveal, and the user's own question.
-   Seats, the conversation and the composers reuse Truth or Dare's styles. */
+   The page is Ludo's table (`GameTable`): seats, question and actions on the left, Table talk on the right.
+   Seats, messages and the question form reuse Truth or Dare's styles. */
 .wyr-card { display: grid; gap: 10px; padding: 14px; border: 1px solid #ecdee7; border-radius: 16px; background: #fffaf7; }
 .wyr-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .wyr-card-meta span { padding: 2px 8px; border-radius: 99px; background: #f3e1ea; color: #8a3f5f; font-size: 11px; font-weight: 700; }
@@ -36,6 +37,11 @@ button.wyr-option:disabled:not([aria-pressed="true"]) { opacity: .7; }
 
 .wyr-line-options, .wyr-line-picked { margin-top: 4px; color: #7a627c; font-size: 12px !important; }
 
+/* Ludo's message box, as a textarea so a message can run over a few lines */
+.wyr-say textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 132px; padding: 8px 11px; border: 1px solid #e5d6e2; border-radius: 12px; background: #fffaf6; color: #4e3953; font: inherit; font-size: 13px; line-height: 1.4; resize: none; field-sizing: content; }
+.wyr-say textarea:focus-visible { outline: 2px solid #a875b5; outline-offset: 1px; }
+.wyr-say .button { align-self: flex-end; }
+
 .wyr-ask fieldset { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .wyr-ask legend { margin-bottom: 4px; color: #5b3e64; font: 600 16px/1.3 var(--serif); }
 .wyr-ask label { color: #5b3e64; font-size: 13px; font-weight: 700; }
@@ -70,3 +76,4 @@ button.wyr-option:disabled:not([aria-pressed="true"]) { opacity: .7; }
 :root[data-theme="dark"] .wyr-bar { background: var(--night-wash); }
 :root[data-theme="dark"] .wyr-bar i { background: var(--night-accent); }
 :root[data-theme="dark"] .game-preview-section ul .would-you-rather-mini { border-color: var(--night-wash); background: linear-gradient(90deg, var(--night-active) 0 50%, var(--night-wash) 50%); box-shadow: 0 0 0 1px var(--night-line); color: var(--night-accent); }
+:root[data-theme="dark"] .wyr-say textarea { border-color: var(--night-line); background: var(--night-field); color: var(--night-text); }

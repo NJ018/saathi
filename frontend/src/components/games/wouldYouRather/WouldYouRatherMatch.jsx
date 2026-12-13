@@ -8,6 +8,7 @@ import { CHOICE_CATEGORIES, LETTERS, categoryName, due, line, nameOf, results, r
 import Dialog from "../../Dialog";
 import { Icon, Portrait } from "../../Ui";
 import { GameNotices } from "../GameDice";
+import GameTable from "../GameTable";
 import GameSoundSettings from "../GameSoundSettings";
 import useGameAudio from "../useGameAudio";
 import WouldYouRatherResult from "./WouldYouRatherResult";
@@ -232,6 +233,19 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
   const whoAsked = round && (round.source === "custom" ? (asked ? `You asked ${nameOf(players, round.to)}` : "Your question")
     : round.by ? `From ${nameOf(players, round.by)}` : "");
 
+  const seats = <ul className="tod-seats" aria-label="Players">
+    {players.map(player => {
+      const note = seatNote(player.seat);
+      const next = speaking && !voting && round?.steps[0]?.speaker === player.seat;
+      const choosing = speaking && voting && voterOf[player.seat]?.status === "thinking";
+      return <li key={player.seat} className="tod-seat" data-speaking={next || choosing || undefined}>
+        {player.image ? <Portrait image={player.image}/> : <span className="table-seat-avatar"><Icon name="user" size={19}/></span>}
+        <span className="tod-seat-name"><strong>{player.name}{player.seat === 0 && <span className="sr-only"> (you)</span>}</strong>
+          {note && <small>{note}</small>}</span>
+      </li>;
+    })}
+  </ul>;
+
   return <div className="wyr-page tod-page ludo-page" data-status={match.status}>
     <header className="ludo-preview-heading">
       <div>
@@ -250,73 +264,116 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
       </div>
     </header>
 
-    <ul className="tod-seats" aria-label="Players">
-      {players.map(player => {
-        const note = seatNote(player.seat);
-        const next = speaking && !voting && round?.steps[0]?.speaker === player.seat;
-        const choosing = speaking && voting && voterOf[player.seat]?.status === "thinking";
-        return <li key={player.seat} className="tod-seat" data-speaking={next || choosing || undefined}>
-          {player.image ? <Portrait image={player.image}/> : <span className="table-seat-avatar"><Icon name="user" size={19}/></span>}
-          <span className="tod-seat-name"><strong>{player.name}{player.seat === 0 && <span className="sr-only"> (you)</span>}</strong>
-            {note && <small>{note}</small>}</span>
-        </li>;
-      })}
-    </ul>
+    {over && <>
+      {seats}
+      <WouldYouRatherResult match={match} players={players} busy={Boolean(pending)} onRematch={restart} onExit={onExit}
+        onChangeCompanions={() => onSetUp?.({ game: "would-you-rather", keys: cast.map(companion => companion.key),
+          wouldYouRather: { category: position.category }, focus: "companions" })}/>
+    </>}
 
-    {over && <WouldYouRatherResult match={match} players={players} busy={Boolean(pending)} onRematch={restart} onExit={onExit}
-      onChangeCompanions={() => onSetUp?.({ game: "would-you-rather", keys: cast.map(companion => companion.key),
-        wouldYouRather: { category: position.category }, focus: "companions" })}/>}
+    {/* Ludo's table: the question and everything that moves the game on beside the conversation, which scrolls on its own. */}
+    {!over && <GameTable boardTitle="Would You Rather table" board={<>
+      {seats}
+      <section className="tod-stage wyr-stage" data-paused={paused || undefined} aria-labelledby="wyr-status">
+        <div className="tod-status">
+          <h2 id="wyr-status">{status.title}</h2>
+          {status.detail && <p role="status">{status.detail}</p>}
+        </div>
 
-    {!over && <section className="tod-stage wyr-stage" data-paused={paused || undefined} aria-labelledby="wyr-status">
-      <div className="tod-status">
-        <h2 id="wyr-status">{status.title}</h2>
-        {status.detail && <p role="status">{status.detail}</p>}
-      </div>
-
-      {round && round.result !== "skipped" && <div className="wyr-card" data-animate={animating || undefined}>
-        <p className="wyr-card-meta">
-          <span>{round.source === "custom" ? "Your own question" : categoryName(round.question.category) || "Question"}</span>
-          {whoAsked && <span>{whoAsked}</span>}
-        </p>
-        <h3 className="wyr-question" id="wyr-question">{round.question.text}</h3>
-        <ul className="wyr-options" aria-labelledby="wyr-question">
-          {round.question.options.map((text, index) => {
-            const letter = LETTERS[index];
-            const mine = round.my_choice === letter;
-            const result = tally[index];
-            if (!round.revealed && round.user_votes) {
-              return <li key={letter}><button type="button" className="wyr-option" aria-pressed={mine}
-                disabled={!canVote} onClick={() => act({ type: "vote", option: letter })}>
+        {round && round.result !== "skipped" && <div className="wyr-card" data-animate={animating || undefined}>
+          <p className="wyr-card-meta">
+            <span>{round.source === "custom" ? "Your own question" : categoryName(round.question.category) || "Question"}</span>
+            {whoAsked && <span>{whoAsked}</span>}
+          </p>
+          <h3 className="wyr-question" id="wyr-question">{round.question.text}</h3>
+          <ul className="wyr-options" aria-labelledby="wyr-question">
+            {round.question.options.map((text, index) => {
+              const letter = LETTERS[index];
+              const mine = round.my_choice === letter;
+              const result = tally[index];
+              if (!round.revealed && round.user_votes) {
+                return <li key={letter}><button type="button" className="wyr-option" aria-pressed={mine}
+                  disabled={!canVote} onClick={() => act({ type: "vote", option: letter })}>
+                  <span className="quiz-letter" aria-hidden="true">{letter}</span><span>{text}</span>
+                  {mine && <small>Your choice</small>}
+                </button></li>;
+              }
+              return <li key={letter} className="wyr-option" data-mine={mine || undefined}>
                 <span className="quiz-letter" aria-hidden="true">{letter}</span><span>{text}</span>
-                {mine && <small>Your choice</small>}
-              </button></li>;
-            }
-            return <li key={letter} className="wyr-option" data-mine={mine || undefined}>
-              <span className="quiz-letter" aria-hidden="true">{letter}</span><span>{text}</span>
-              {result && <span className="wyr-result">
-                <span className="wyr-bar" aria-hidden="true"><i style={{ "--wyr-share": `${result.percent}%` }}/></span>
-                <span className="wyr-count">{result.count} {result.count === 1 ? "vote" : "votes"} · {result.percent}%</span>
-                {result.seats.length > 0 && <span className="wyr-voters" aria-label={`Chosen by ${joinNames(result.seats.map(seat => nameOf(players, seat, { you: "you" })))}`}>
-                  {result.seats.map(seat => players[seat]?.image
-                    ? <Portrait key={seat} image={players[seat].image}/>
-                    : <span key={seat} className="table-seat-avatar"><Icon name="user" size={13}/></span>)}
+                {result && <span className="wyr-result">
+                  <span className="wyr-bar" aria-hidden="true"><i style={{ "--wyr-share": `${result.percent}%` }}/></span>
+                  <span className="wyr-count">{result.count} {result.count === 1 ? "vote" : "votes"} · {result.percent}%</span>
+                  {result.seats.length > 0 && <span className="wyr-voters" aria-label={`Chosen by ${joinNames(result.seats.map(seat => nameOf(players, seat, { you: "you" })))}`}>
+                    {result.seats.map(seat => players[seat]?.image
+                      ? <Portrait key={seat} image={players[seat].image}/>
+                      : <span key={seat} className="table-seat-avatar"><Icon name="user" size={13}/></span>)}
+                  </span>}
                 </span>}
-              </span>}
-            </li>;
-          })}
-        </ul>
-        {animating && <button type="button" className="text-button wyr-skip-animation" onClick={() => setAnimating(false)}>Skip animation</button>}
-        {(moves.includes("pass") || moves.includes("retry") || moves.includes("reveal")) && <div className="tod-actions">
-          {moves.includes("pass") && <button className="button soft" onClick={() => act({ type: "pass" })} disabled={Boolean(pending)}>
-            {pending === "pass" ? "Passing…" : "Pass on this one"}</button>}
-          {moves.includes("retry") && <button className="button soft" onClick={() => act({ type: "retry" })} disabled={busy}>
-            {pending === "retry" ? "Trying…" : "Try again"}</button>}
-          {moves.includes("reveal") && <button className="button soft" onClick={() => act({ type: "reveal" })} disabled={busy}>
-            {pending === "reveal" ? "Revealing…" : "Go on without them"}</button>}
+              </li>;
+            })}
+          </ul>
+          {animating && <button type="button" className="text-button wyr-skip-animation" onClick={() => setAnimating(false)}>Skip animation</button>}
+          {(moves.includes("pass") || moves.includes("retry") || moves.includes("reveal")) && <div className="tod-actions">
+            {moves.includes("pass") && <button className="button soft" onClick={() => act({ type: "pass" })} disabled={Boolean(pending)}>
+              {pending === "pass" ? "Passing…" : "Pass on this one"}</button>}
+            {moves.includes("retry") && <button className="button soft" onClick={() => act({ type: "retry" })} disabled={busy}>
+              {pending === "retry" ? "Trying…" : "Try again"}</button>}
+            {moves.includes("reveal") && <button className="button soft" onClick={() => act({ type: "reveal" })} disabled={busy}>
+              {pending === "reveal" ? "Revealing…" : "Go on without them"}</button>}
+          </div>}
         </div>}
-      </div>}
 
-      <div ref={log} className="game-conversation-log tod-log wyr-log" role="log" aria-label="The game so far" tabIndex={0}
+        {paused && <div className="tod-actions"><button className="button primary game-primary" onClick={() => setStatus("resume")}
+          disabled={Boolean(pending)}><Icon name="play" size={16}/>Resume</button></div>}
+
+        {active && <div className="tod-actions tod-turn-actions">
+          {moves.includes("next") && <>
+            <button className="button primary game-primary" onClick={() => act({ type: "next", category })} disabled={Boolean(pending)}>
+              {pending === "next" ? "Finding one…" : round ? "Next question" : "Show the first question"} <Icon name="arrow" size={16}/></button>
+            <label className="wyr-category"><span>From</span>
+              <select value={category} disabled={Boolean(pending)} onChange={event => setCategory(event.target.value)}>
+                {CHOICE_CATEGORIES.filter(option => !option.alone || cast.length === 1).map(option =>
+                  <option key={option.key} value={option.key}>{option.name}</option>)}
+              </select></label>
+          </>}
+          {moves.includes("ask") && !asking && <button className="button soft" onClick={() => setAsking(true)} disabled={Boolean(pending)}>
+            Ask your own</button>}
+          {moves.includes("skip") && <button className="button soft" onClick={() => act({ type: "skip" })} disabled={Boolean(pending)}>
+            {pending === "skip" ? "Skipping…" : "Skip"}</button>}
+        </div>}
+        <GameNotices notice={notice} failure={failure} busy={busy}/>
+
+        {asking && moves.includes("ask") && <form className="tod-composer wyr-ask" onSubmit={askOwn} noValidate>
+          <fieldset disabled={Boolean(pending)}>
+            <legend>Ask your own question</legend>
+            <label htmlFor="wyr-own-question">Would you rather…</label>
+            <textarea id="wyr-own-question" rows={2} value={own.question} maxLength={QUESTION_CHARS}
+              placeholder="Would you rather…" onChange={event => setOwn({ ...own, question: event.target.value })}/>
+            <div className="wyr-ask-options">
+              <label htmlFor="wyr-own-a">Option A</label>
+              <input id="wyr-own-a" value={own.a} maxLength={OPTION_CHARS} onChange={event => setOwn({ ...own, a: event.target.value })}/>
+              <label htmlFor="wyr-own-b">Option B</label>
+              <input id="wyr-own-b" value={own.b} maxLength={OPTION_CHARS} onChange={event => setOwn({ ...own, b: event.target.value })}/>
+            </div>
+            <fieldset className="table-talk-cast">
+              <legend>Who answers</legend>
+              {[{ key: EVERYONE, name: "Everyone" }, ...cast.map(player => ({ ...player, name: `Just ${player.name}` }))].map(player => <label key={player.key}>
+                <input className="sr-only" type="radio" name="wyr-own-to" value={player.key} checked={own.to === player.key}
+                  onChange={() => setOwn({ ...own, to: player.key })}/>
+                <span className={player.image ? undefined : "table-talk-everyone"}>{player.image ? <Portrait image={player.image}/> : <Icon name="people" size={15}/>}{player.name}</span>
+              </label>)}
+            </fieldset>
+            {ownError && <p className="game-picker-error" role="alert">{ownError}</p>}
+            <div className="tod-actions">
+              <button className="button primary game-primary" type="submit">{pending === "ask" ? "Asking…" : "Ask"}</button>
+              <button className="button soft" type="button" onClick={() => { setAsking(false); setOwnError(""); }}>Cancel</button>
+            </div>
+          </fieldset>
+        </form>}
+      </section>
+    </>} conversation={<section className="game-conversation ttt-talk game-conversation-tall wyr-talk" aria-labelledby="wyr-talk-title">
+      <div className="game-panel-heading"><h2 id="wyr-talk-title">Table talk</h2></div>
+      <div ref={log} className="game-conversation-log wyr-log" role="log" aria-label="The game so far" tabIndex={0}
         onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => { atEnd.current = scrollHeight - scrollTop - clientHeight < 40; }}>
         {position.earlier && <p className="tod-earlier">Earlier questions are shortened here, and everyone still remembers them.</p>}
         {!lines.length && <p className="ttt-talk-empty">Questions, everyone’s choices and what they say about them show here once they’re revealed.</p>}
@@ -335,72 +392,21 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
         </div>)}
         {speaking && <p className="ttt-talk-typing" role="status">{thinking(match, players)}</p>}
       </div>
-      <GameNotices notice={notice} failure={failure} busy={busy}/>
-
-      {paused && <div className="tod-actions"><button className="button primary game-primary" onClick={() => setStatus("resume")}
-        disabled={Boolean(pending)}><Icon name="play" size={16}/>Resume</button></div>}
-
-      {moves.includes("say") && <form className="tod-composer" onSubmit={say}>
-        <label htmlFor="wyr-say">Talk it over</label>
-        {cast.length > 1 && <fieldset className="table-talk-cast" disabled={busy}>
-          <legend className="sr-only">Who to talk to</legend>
-          {[{ key: EVERYONE, name: "Everyone" }, ...cast].map(player => <label key={player.key}>
-            <input className="sr-only" type="radio" name="wyr-to" value={player.key} checked={talkTo === player.key}
-              onChange={() => setTalkTo(player.key)}/>
-            <span className={player.image ? undefined : "table-talk-everyone"}>{player.image ? <Portrait image={player.image}/> : <Icon name="people" size={15}/>}{player.name}</span>
-          </label>)}
-        </fieldset>}
+      {moves.includes("say") && cast.length > 1 && <fieldset className="table-talk-cast" disabled={busy}>
+        <legend className="sr-only">Who to talk to</legend>
+        {[{ key: EVERYONE, name: "Everyone" }, ...cast].map(player => <label key={player.key}>
+          <input className="sr-only" type="radio" name="wyr-to" value={player.key} checked={talkTo === player.key}
+            onChange={() => setTalkTo(player.key)}/>
+          <span className={player.image ? undefined : "table-talk-everyone"}>{player.image ? <Portrait image={player.image}/> : <Icon name="people" size={15}/>}{player.name}</span>
+        </label>)}
+      </fieldset>}
+      {moves.includes("say") && <form className="ttt-talk-form wyr-say" onSubmit={say}>
+        <label className="sr-only" htmlFor="wyr-say">Talk it over</label>
         <textarea id="wyr-say" rows={1} value={draft} maxLength={MESSAGE_CHARS} disabled={busy}
           placeholder="Say something about it…" onChange={event => setDraft(event.target.value)}/>
-        <div className="tod-actions">
-          <button className="button soft" type="submit" disabled={busy || !draft.trim()}>{pending === "say" ? "Sending…" : "Send"}</button>
-        </div>
+        <button className="button primary game-primary" type="submit" disabled={busy || !draft.trim()}>{pending === "say" ? "Sending…" : "Send"}</button>
       </form>}
-
-      {asking && moves.includes("ask") && <form className="tod-composer wyr-ask" onSubmit={askOwn} noValidate>
-        <fieldset disabled={Boolean(pending)}>
-          <legend>Ask your own question</legend>
-          <label htmlFor="wyr-own-question">Would you rather…</label>
-          <textarea id="wyr-own-question" rows={2} value={own.question} maxLength={QUESTION_CHARS}
-            placeholder="Would you rather…" onChange={event => setOwn({ ...own, question: event.target.value })}/>
-          <div className="wyr-ask-options">
-            <label htmlFor="wyr-own-a">Option A</label>
-            <input id="wyr-own-a" value={own.a} maxLength={OPTION_CHARS} onChange={event => setOwn({ ...own, a: event.target.value })}/>
-            <label htmlFor="wyr-own-b">Option B</label>
-            <input id="wyr-own-b" value={own.b} maxLength={OPTION_CHARS} onChange={event => setOwn({ ...own, b: event.target.value })}/>
-          </div>
-          <fieldset className="table-talk-cast">
-            <legend>Who answers</legend>
-            {[{ key: EVERYONE, name: "Everyone" }, ...cast.map(player => ({ ...player, name: `Just ${player.name}` }))].map(player => <label key={player.key}>
-              <input className="sr-only" type="radio" name="wyr-own-to" value={player.key} checked={own.to === player.key}
-                onChange={() => setOwn({ ...own, to: player.key })}/>
-              <span className={player.image ? undefined : "table-talk-everyone"}>{player.image ? <Portrait image={player.image}/> : <Icon name="people" size={15}/>}{player.name}</span>
-            </label>)}
-          </fieldset>
-          {ownError && <p className="game-picker-error" role="alert">{ownError}</p>}
-          <div className="tod-actions">
-            <button className="button primary game-primary" type="submit">{pending === "ask" ? "Asking…" : "Ask"}</button>
-            <button className="button soft" type="button" onClick={() => { setAsking(false); setOwnError(""); }}>Cancel</button>
-          </div>
-        </fieldset>
-      </form>}
-
-      {active && <div className="tod-actions tod-turn-actions">
-        {moves.includes("next") && <>
-          <button className="button primary game-primary" onClick={() => act({ type: "next", category })} disabled={Boolean(pending)}>
-            {pending === "next" ? "Finding one…" : round ? "Next question" : "Show the first question"} <Icon name="arrow" size={16}/></button>
-          <label className="wyr-category"><span>From</span>
-            <select value={category} disabled={Boolean(pending)} onChange={event => setCategory(event.target.value)}>
-              {CHOICE_CATEGORIES.filter(option => !option.alone || cast.length === 1).map(option =>
-                <option key={option.key} value={option.key}>{option.name}</option>)}
-            </select></label>
-        </>}
-        {moves.includes("ask") && !asking && <button className="button soft" onClick={() => setAsking(true)} disabled={Boolean(pending)}>
-          Ask your own</button>}
-        {moves.includes("skip") && <button className="button soft" onClick={() => act({ type: "skip" })} disabled={Boolean(pending)}>
-          {pending === "skip" ? "Skipping…" : "Skip"}</button>}
-      </div>}
-    </section>}
+    </section>}/>}
 
     {dialog === "sound" && <GameSoundSettings audio={audio} onClose={() => setDialog(null)}/>}
     {dialog === "restart" && <Dialog title="Start over?" onClose={() => setDialog(null)} className="game-preview-dialog">

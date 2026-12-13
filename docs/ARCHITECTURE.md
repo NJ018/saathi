@@ -230,7 +230,7 @@ The work is fixed and small: at most 4 tokens × 6 rolls × 4 replies per choice
 - **Lines after the reveal** go through Truth or Dare's `speak_next` with this game's plans and limit.
 - **Behaviour.** `social.DECIDERS` gives each companion its way of weighing a choice, and `CHOICE_SCENARIOS` the moments a choice or a reaction can be in.
 - **Retention.** As in Truth or Dare: kept while unfinished, erased with every individual choice when the match ends.
-- **Screen.** [WouldYouRatherMatch](../frontend/src/components/games/wouldYouRather/WouldYouRatherMatch.jsx) shows the question card, asks for what's due, animates the reveal and keeps the conversation as the round history.
+- **Screen.** [WouldYouRatherMatch](../frontend/src/components/games/wouldYouRather/WouldYouRatherMatch.jsx) lays the question card and its actions beside a Table talk panel on Ludo's `GameTable`, asks for what's due, animates the reveal and keeps the conversation as the round history.
 
 ### Adding a game
 
