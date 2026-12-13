@@ -1,4 +1,5 @@
 import { joinNames } from "./ludo.js";
+import { vary } from "./ludoPace.js";
 import { gameFailure } from "./tictactoe.js";
 
 // Would You Rather: the server keeps the question, everyone's choices and every rule. The page shows them,
@@ -105,6 +106,19 @@ export function line(event, players) {
     ? (event.to[0] === "everyone" ? "everyone" : nameOf(players, event.to[0], { you: "you" })) : "";
   return { ...base, text: event.text, tag: to ? `To ${to}` : "", crisis: Boolean(event.crisis) };
 }
+
+// How companions' words are paced in the conversation, in milliseconds. Presentation only: the server
+// already has every line (the choices are asked for all at once), and the page only holds them back.
+// Each companion line goes up a while after the line before it, somewhere in `gap`.
+export const CHOICE_PACE = { gap: [2000, 5000] };
+
+// Whether a line waits its turn: a companion's own words do. Questions, the user's lines and a
+// companion who couldn't choose (no words) show at once.
+export const paced = event => event.speaker !== 0 && event.type !== "question" && Boolean(event.text);
+
+// How long after the line before it this one goes up. Like Ludo's pauses it comes from the line's
+// number, so lines differ from one another without any randomness in the browser.
+export const lineDelay = seq => vary(CHOICE_PACE.gap, seq);
 
 // Who chose what this round, once it's revealed: [{ letter, text, count, percent, seats }].
 export function results(round) {

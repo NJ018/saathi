@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHOICE_CATEGORIES, agreementText, categoryName, choiceSummary, countsText, due, line, playedText, results, roundStatus,
-  talkFailure, thinking } from '../src/lib/games/wouldYouRather.js';
+import { CHOICE_CATEGORIES, agreementText, categoryName, choiceSummary, countsText, due, line, lineDelay, paced, playedText, results,
+  roundStatus, talkFailure, thinking } from '../src/lib/games/wouldYouRather.js';
 
 const players = [{ seat: 0, key: 'you', name: 'Dev' }, { seat: 1, key: 'papa', name: 'Papa' }, { seat: 2, key: 'maa', name: 'Maa' }];
 const counts = (fields = {}) => ({ rounds: 0, answered: 0, skipped: 0, custom: 0, talk: 0, agreed: 0, split: 0, ...fields });
@@ -99,4 +99,21 @@ test('a history row says where the game got to', () => {
 test('failures that explain themselves are shown as the server wrote them', () => {
   const error = Object.assign(new Error('There are no questions in that category for this table. Choose another one.'), { code: 'no_questions' });
   assert.equal(talkFailure(error), error.message);
+});
+
+test('a companion’s words wait their turn; questions, the user’s lines and a companion with nothing to say don’t', () => {
+  assert.equal(paced({ seq: 3, speaker: 1, type: 'vote', text: 'Papa picks A.' }), true);
+  assert.equal(paced({ seq: 6, speaker: 2, type: 'reaction', text: 'Haha, pata tha!' }), true);
+  assert.equal(paced({ seq: 1, speaker: 1, type: 'question', text: 'Chai or coffee?' }), false);
+  assert.equal(paced({ seq: 2, speaker: 0, type: 'choice', text: '' }), false);
+  assert.equal(paced({ seq: 7, speaker: 0, type: 'message', text: 'Sach mein?' }), false);
+  assert.equal(paced({ seq: 4, speaker: 2, type: 'vote', text: '', unavailable: true }), false);
+});
+
+test('the pause before a companion line is 2 to 5 seconds and differs from line to line', () => {
+  const delays = Array.from({ length: 40 }, (_, index) => lineDelay(index + 1));
+  assert.ok(delays.every(ms => ms >= 2000 && ms <= 5000));
+  assert.ok(new Set(delays).size > 30);
+  assert.ok(Math.min(...delays) < 2300 && Math.max(...delays) > 4700, 'spread across the range');
+  assert.equal(lineDelay(7), lineDelay(7), 'the same line always waits the same');
 });

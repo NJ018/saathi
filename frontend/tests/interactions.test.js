@@ -35,6 +35,7 @@ let server;
 let App;
 let VoiceRecorder;
 let ludoSpeeds;
+let choicePaceSettings;
 let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
@@ -79,6 +80,8 @@ before(async () => {
   App = (await server.ssrLoadModule('/src/App.jsx')).default;
   VoiceRecorder = (await server.ssrLoadModule('/src/components/VoiceRecorder.jsx')).default;
   ludoSpeeds = (await server.ssrLoadModule('/src/lib/games/ludoPace.js')).SPEEDS;
+  choicePaceSettings = (await server.ssrLoadModule('/src/lib/games/wouldYouRather.js')).CHOICE_PACE;
+  choicePace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
     if (url.endsWith('/auth/me')) return currentAccount
@@ -141,7 +144,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); ludoPace(1); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); ludoPace(1); choicePace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -3753,6 +3756,9 @@ async function openChoice(match) {
   await screen.findByRole('heading', { name: 'Would You Rather', level: 1 });
 }
 
+// Would You Rather's companions' lines go up without a pause unless a test is about their pacing.
+function choicePace(gap) { choicePaceSettings.gap = gap; }
+
 const choiceMatch = (companions = ['papa', 'maa']) => games.createChoice({ opponents: companions.map(companion => ({ companion })) });
 const choiceStatus = () => document.querySelector('.wyr-stage .tod-status h2')?.textContent;
 // What each seat says about the round, the user's first.
@@ -3827,6 +3833,67 @@ test('Would You Rather is laid out like Ludo: the question and its actions besid
   assert.ok(talk.getByLabelText('Talk it over') && talk.getByRole('button', { name: 'Send' }));
   const recipients = within(talk.getByRole('group', { name: 'Who to talk to' }));
   assert.deepEqual(recipients.getAllByRole('radio').map(radio => radio.value), ['everyone', 'papa', 'maa']);
+});
+
+test('companions’ explanations go up one at a time, each after a typing pause, with no extra requests', async () => {
+  choicePace([400, 400]);
+  games.state.choicePicks = { papa: 'A', maa: 'B' };
+  games.state.choiceLines = ['Maa ko toh pata tha!'];
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Second 1' }));
+
+  await screen.findByText('Papa is typing…');
+  assert.deepEqual(shares(), ['1 vote · 33%', '2 votes · 67%'], 'the card still reveals everyone together');
+  assert.equal(screen.queryByText('Papa picks A.'), null);
+  await screen.findByText('Papa picks A.');
+  assert.ok(screen.getByText('Maa is typing…'));
+  assert.equal(screen.queryByText('Maa picks B.'), null);
+  await screen.findByText('Maa picks B.');
+  await screen.findByText('Maa ko toh pata tha!');
+  assert.equal(screen.queryByText(/is typing…/), null);
+
+  const log = screen.getByRole('log', { name: 'The game so far' });
+  assert.deepEqual([...log.querySelectorAll('.game-table-message strong')].map(name => name.firstChild.textContent),
+    ['Papa', 'You', 'Papa', 'Maa', 'Maa'], 'in the order they were said');
+  assert.equal(screen.getAllByText('Papa picks A.').length, 1);
+  assert.equal(gameCalls('/speak').length, 2, 'one request for every choice and one for the reaction, as before');
+});
+
+test('moving on shows the explanations still waiting at once, each only once', async () => {
+  choicePace([5000, 5000]);
+  games.state.choicePicks = { papa: 'A', maa: 'B' };
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Second 1' }));
+  await screen.findByText('Papa is typing…');
+  assert.equal(screen.queryByText('Papa picks A.'), null);
+
+  fireEvent.click(screen.getByRole('button', { name: /Next question/ }));
+  await screen.findByRole('heading', { name: 'Question 2: which would you pick?' });
+  assert.ok(screen.getByText('Papa picks A.') && screen.getByText('Maa picks B.'), 'nothing said is lost');
+  assert.equal(screen.queryByText(/is typing…/), null);
+  assert.equal(screen.getAllByText('Papa picks A.').length, 1);
+  assert.equal(screen.getAllByText('Maa picks B.').length, 1);
+});
+
+test('a paused game holds the next explanation until it resumes', async () => {
+  choicePace([300, 300]);
+  games.state.choicePicks = { papa: 'A', maa: 'B' };
+  await openChoice(choiceMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first question/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Second 1' }));
+  await screen.findByText('Papa is typing…');
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  await screen.findByRole('heading', { name: 'Paused' });
+  await new Promise(done => setTimeout(done, 500));
+  assert.equal(screen.queryByText('Papa picks A.'), null);
+  assert.equal(screen.queryByText(/is typing…/), null);
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Resume' })[0]);
+  await screen.findByText('Papa is typing…');
+  await screen.findByText('Papa picks A.');
+  await screen.findByText('Maa picks B.');
 });
 
 test('a companion who couldn’t choose is never guessed: try again, or go on without them', async () => {

@@ -3,7 +3,7 @@ import { changeMatch, playMove, restartMatch, speakMatch } from "../../../api/cl
 import { joinNames, tablePlayers } from "../../../lib/games/ludo";
 import { EVERYONE } from "../../../lib/games/tableTalk";
 import { conflictNotice } from "../../../lib/games/tictactoe";
-import { CHOICE_CATEGORIES, LETTERS, categoryName, due, line, nameOf, results, roundStatus, talkFailure, thinking }
+import { CHOICE_CATEGORIES, LETTERS, categoryName, due, line, lineDelay, nameOf, paced, results, roundStatus, talkFailure, thinking }
   from "../../../lib/games/wouldYouRather";
 import Dialog from "../../Dialog";
 import { Icon, Portrait } from "../../Ui";
@@ -23,11 +23,15 @@ const NOTICES = {
   questions_exhausted: "There are no new questions of that kind for this table. Try another category.",
 };
 const SEAT_STATUS = { thinking: "Thinking…", ready: "Ready", failed: "Couldn’t choose", unavailable: "Couldn’t choose" };
+const newest = events => events.at(-1)?.seq ?? 0;
 
 // The server's match is the whole game: the question, the options in the order shown, everyone's
 // choices and what may happen next. The page sends the user's moves; while companions owe a choice or a
 // line it asks for them (POST /speak). Choices stay hidden until the server reveals them together.
 // Every move means the same whatever a companion did meanwhile, so a stale version is retried once.
+// Companions' words that arrive together, such as everyone's explanations at a reveal, go up one at a
+// time after a "typing" pause (`CHOICE_PACE`). The server already has them all; the page only holds
+// them back, and shows the rest at once when the user moves the game on.
 export default function WouldYouRatherMatch({ accountId, initial, companions, profileName, onExit, onOpenMatch, onSetUp }) {
   const [match, setMatch] = useState(initial);
   const [pending, setPending] = useState(null);       // the user's move being sent
@@ -51,6 +55,8 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
   const atEnd = useRef(true);
   const heard = useRef(initial.position.round?.number ?? 0);
   const shown = useRef(initial.position.round?.revealed ? initial.position.round.number : 0);
+  const [upTo, setUpTo] = useState(() => newest(initial.position.events));   // lines on screen, by seq
+  const lineAt = useRef(Date.now());   // when the last line went up, or play resumed
 
   const { position } = match;
   const players = tablePlayers(match, companions, profileName);
@@ -64,7 +70,11 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
   const voting = round?.phase === "voting";
   const choiceOf = Object.fromEntries((round?.choices ?? []).map(choice => [choice.seat, choice]));
   const voterOf = Object.fromEntries((round?.voters ?? []).map(voter => [voter.seat, voter]));
-  const lines = position.events.map(event => line(event, players));
+  const lines = position.events.filter(event => event.seq <= upTo).map(event => line(event, players));
+  const upcoming = position.events.find(event => event.seq > upTo);
+  // The companion whose line is next, shown as typing until it goes up. Nothing plays while paused.
+  const typist = upcoming && paced(upcoming) && !paused ? upcoming.speaker : null;
+  const typing = typist != null ? `${nameOf(players, typist)} is typing…` : speaking ? thinking(match, players) : "";
 
   useEffect(() => {
     live.current = true;
@@ -79,7 +89,26 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
   // New lines scroll into view, unless the user has scrolled up to read.
   useEffect(() => {
     if (log.current && atEnd.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [position.events.length, speaking]);
+  }, [lines.length, typing]);
+
+  // After a pause, the next line gets its whole wait again.
+  useEffect(() => { if (!paused) lineAt.current = Date.now(); }, [paused]);
+
+  // One line at a time, in order: a companion's words wait until long enough after the line before
+  // them, which covers any time the server took to write them; anything else goes up at once.
+  useEffect(() => {
+    if (!upcoming) return undefined;
+    if (!paced(upcoming)) {
+      showUpTo(upcoming.seq);
+      return undefined;
+    }
+    if (paused) return undefined;
+    const timer = setTimeout(() => showUpTo(upcoming.seq), Math.max(0, lineDelay(upcoming.seq) - (Date.now() - lineAt.current)));
+    return () => clearTimeout(timer);
+  }, [upcoming?.seq, paused]);
+
+  // A new question shows whatever is still waiting from the last one.
+  useEffect(() => catchUp(), [round?.number]);
 
   // What was typed belongs to the round it was typed for.
   useEffect(() => setDraft(""), [round?.number]);
@@ -100,6 +129,17 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
     const timer = setTimeout(() => setAnimating(false), REVEAL_MS);
     return () => clearTimeout(timer);
   }, [round?.revealed, round?.number]);
+
+  function showUpTo(seq) {
+    lineAt.current = Date.now();
+    setUpTo(current => Math.max(current, seq));
+  }
+
+  // Everything the server has sent goes up now, and the line being waited for stops waiting.
+  function catchUp() {
+    const last = newest(latest.current.position.events);
+    if (last > upTo) showUpTo(last);
+  }
 
   function adopt(next) {
     const previous = latest.current;
@@ -158,6 +198,7 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
 
   function act(action) {
     atEnd.current = true;
+    catchUp();
     // A retry resends the same action_id, so the server applies it only once.
     const actionId = crypto.randomUUID();
     const send = version => playMove(accountId, match.id, { action, version, action_id: actionId });
@@ -238,7 +279,8 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
       const note = seatNote(player.seat);
       const next = speaking && !voting && round?.steps[0]?.speaker === player.seat;
       const choosing = speaking && voting && voterOf[player.seat]?.status === "thinking";
-      return <li key={player.seat} className="tod-seat" data-speaking={next || choosing || undefined}>
+      const lit = typist != null ? typist === player.seat : next || choosing;
+      return <li key={player.seat} className="tod-seat" data-speaking={lit || undefined}>
         {player.image ? <Portrait image={player.image}/> : <span className="table-seat-avatar"><Icon name="user" size={19}/></span>}
         <span className="tod-seat-name"><strong>{player.name}{player.seat === 0 && <span className="sr-only"> (you)</span>}</strong>
           {note && <small>{note}</small>}</span>
@@ -390,7 +432,7 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
             </div>
           </div>
         </div>)}
-        {speaking && <p className="ttt-talk-typing" role="status">{thinking(match, players)}</p>}
+        {typing && <p className="ttt-talk-typing" role="status">{typing}</p>}
       </div>
       {moves.includes("say") && cast.length > 1 && <fieldset className="table-talk-cast" disabled={busy}>
         <legend className="sr-only">Who to talk to</legend>
