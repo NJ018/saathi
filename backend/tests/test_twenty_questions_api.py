@@ -212,8 +212,10 @@ def test_no_mystery_for_the_table_is_refused(local_client, monkeypatch):
 
 def play_scripted(client, table, match, script=SCRIPT, answers=ANSWERS):
     """Companions ask `script` in turn and the user, hosting, answers each."""
-    table.moves += [{"action_type": "question", "question": text, "guess": None, "reply": f"Achha... {text}"}
-                    for text in script]
+    # Each reply opens its own way: the same opener twice, or a reply that only repeats the question, is
+    # written again once (GameAction.style), which would take the next scripted move.
+    table.moves += [{"action_type": "question", "question": text, "guess": None,
+                     "reply": f"Sawaal {number}: yeh clue kaam aayega."} for number, text in enumerate(script, 1)]
     for answer in answers:
         assert owed(match)["kind"] == "action"
         seat = owed(match)["seat"]
@@ -312,8 +314,59 @@ def test_a_refused_move_is_written_again_in_the_same_request(local_client, table
         table.moves += [{"action_type": "question", "question": "Is it red or blue?", "guess": None},
                         {"action_type": "question", "question": "Is it found in a kitchen?", "guess": None}]
         match = spoken(client, match)
-    assert len(table.actions()) == 2 and "not two at once" in table.heard[-1]
+    assert len(table.actions()) == 2 and "Ask about one thing only" in table.heard[-1]
     assert match["position"]["turn"]["question"]["text"] == "Is it found in a kitchen?"
+
+
+def test_a_reply_that_opens_like_an_earlier_line_is_written_again_once_and_never_refused(local_client, table):
+    with local_client() as client:
+        client.put("/profile", json=ADULT)
+        match = setup(client, "kabir", "meera")
+        table.moves.append({"action_type": "question", "question": "Is it alive?", "guess": None,
+                            "reply": "Thoda aur narrow karte hain, shuru se."})
+        match = move(client, spoken(client, match), {"type": "host_answer", "answer": "no"})
+        table.moves += [{"action_type": "question", "question": "Is it found in a kitchen?", "guess": None,
+                         "reply": "Thoda aur narrow karte hain, ab."},
+                        {"action_type": "question", "question": "Does it need electricity?", "guess": None,
+                         "reply": "Thoda aur narrow karte hain, phir se."}]
+        match = lines_through(client, match)
+        match = spoken(client, match)
+    # Sent back once for the opener; the retry opens the same way and is kept, since the check is first-try only.
+    assert len(table.actions()) == 3 and "already began “thoda aur narrow”" in table.heard[-1]
+    turn = match["position"]["turn"]
+    assert turn["question"]["text"] == "Does it need electricity?" and turn["status"] != "failed"
+    assert events(match, "question")[-1]["text"] == "Thoda aur narrow karte hain, phir se."
+
+
+def test_the_style_check_reads_companions_lines_and_replies_that_only_repeat_the_question():
+    state = {"events": [{"speaker": 0, "type": "message", "text": "Chalo ek quick clue lete hain"},
+                        {"speaker": 1, "type": "question", "text": "Hmm, ab dekhte hain."}]}
+    ask = {"action_type": "question", "question": "Is it alive?"}
+    assert twenty_questions.style_problem(state, ask, "Chalo ek quick clue lete hain.") == ""   # only the user said it
+    assert "already began" in twenty_questions.style_problem(state, ask, "Hmm, ab dekhte hain kya hota hai.")
+    assert "add a few words of your own" in twenty_questions.style_problem(state, ask, "Is it alive?")
+    assert "add a few words of your own" in twenty_questions.style_problem(state, ask, "Accha, is it alive?")
+    assert twenty_questions.style_problem(state, ask, "Pehle yeh pakka kar lete hain. Is it alive?") == ""
+    assert twenty_questions.style_problem(state, {"action_type": "guess", "guess": "Fridge"}, "Fridge!") == ""
+
+
+def test_a_games_style_check_asks_for_one_more_try_only():
+    style = GameAction(fields=("action_type",), style=lambda fields, reply: "begin differently" if "same" in reply else "")
+    runtime = type("Runtime", (), {"context": TurnContext(action=style)})()
+    state = {"draft": "Ek hi same opener phir se.", "game_action": {"action_type": "question"}, "messages": [],
+             "persona": "kabir", "intent": "casual", "retries": 0}
+    assert checker.check_reply(state, runtime)["check_feedback"] == "begin differently"
+    assert checker.check_reply({**state, "retries": 1}, runtime)["check_feedback"] == ""
+    assert checker.game_style(state, TurnContext()) == ""
+
+
+def test_guessers_are_told_one_thing_per_question_and_not_to_repeat_it(local_client, table):
+    with local_client() as client:
+        client.put("/profile", json=ADULT)
+        spoken(client, setup(client, "kabir"))
+    (_, prompt), *_ = table.actions()
+    assert 'never join two options with "or" or "ya"' in prompt
+    assert "The question is shown on its own, so don't just repeat it" in prompt
 
 
 def test_a_question_already_answered_isnt_asked_again(local_client, table):

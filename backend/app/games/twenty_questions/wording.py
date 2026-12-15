@@ -210,7 +210,8 @@ FACTS: dict[str, tuple[str, str | None]] = {
     "sweet": (r"\b(?:sweet|meetha|meethi|mitha|mithi|sugary)\b|मीठा|मीठी", None),
     "sour": (r"\b(?:sour|khatta|khatti|tangy)\b|खट्टा|खट्टी", None),
     "fried": (r"\b(?:fried|deep[- ]fried|tala hua|tali hui|talte)\b", None),
-    "served_hot": (r"\b(?:served hot|eaten hot|garam|garma[- ]garam)\b|गरम|गर्म", None),
+    # Not "garam karna": heating something isn't being served hot.
+    "served_hot": (r"\b(?:served hot|eaten hot|garma[- ]garam|garam(?! kar))\b|गरम(?! कर)|गर्म(?! कर)", None),
     "cold": (r"\b(?:cold|thanda|thandi|thande|chilled)\b|ठंडा|ठंडी", None),
     "fruit": (r"\b(?:fruits?|phal)\b|फल", None),
     "vegetable": (r"\b(?:vegetables?|veggies?|sabzi|sabji|subzi|tarkari)\b|सब्ज़ी|सब्जी", None),
@@ -278,7 +279,9 @@ FACTS: dict[str, tuple[str, str | None]] = {
     "glass": (r"\b(?:glass|kaanch|kanch)\b|काँच|कांच", None),
     "sharp": (r"\b(?:sharp|dhaardaar|dhardar)\b|धारदार", None),
     "soft": (r"\b(?:soft|naram|mulayam)\b|नरम|मुलायम", None),
-    "stores_food": (r"\b(?:stores? food|keeps? food|preserves? food|food (?:fresh|preserve\w*)|khana (?:rakh|store|preserve))\b", None),
+    "stores_food": (r"\b(?:stores? food|keeps? food|preserves? food|food (?:fresh|preserve\w*)|khana (?:rakh|store|preserve)|"
+                    r"(?:food|khana|khaana|khane|drinks?|liquids?|doodh|milk)(?: \w+){0,2} (?:store|stored|storing|rakh\w*|preserve\w*)|"
+                    r"(?:store|storing|rakh\w*|preserve\w*)(?: \w+){0,2} (?:food|khana|khaana|khane|drinks?|liquids?|doodh|milk))\b", None),
     "used_daily": (r"\b(?:every ?day|daily|regularly|roz|rozana|har din)\b|रोज़|रोज", None),
     "sound": (r"\b(?:sounds?|noise|awaaz|aawaz|awaz)\b|आवाज़", None),
     "pet": (r"\b(?:pets?|paaltu|paltu)\b|पालतू", None),
@@ -305,6 +308,8 @@ NARROWER = {"from_movie": {"movie"}, "about_animals": {"animal"}, "grows_on_tree
             "indoor": {"sport"}, "dessert": {"sweet"}, "human_made": {"person"}, "large": {"person"},
             "athlete": {"sport"}}
 COMPILED = {fact: (_pattern(yes), _pattern(no) if no else None) for fact, (yes, no) in FACTS.items()}
+# "Is it mainly...", "sirf...": a fact says whether something is so, not whether it's the main thing about it.
+QUALIFIED = re.compile(r"\b(?:main (?:use|purpose|kaam)|primar\w*|mainly|mostly|zyada ?tar|only|sirf|keval|exclusively)\b")
 NEGATION = re.compile(r"\b(?:not|never|no|nahi|nahin|nhi|na|isn t|isnt|doesn t|doesnt|don t|dont|can t|cant|cannot|without|"
                       r"bina)\b|नहीं|नही")
 
@@ -314,7 +319,7 @@ def read(question: str) -> tuple[str, bool] | None:
     opposite ("Is it fictional?" asks about `real`). None for anything less clear, including negated or
     compound questions."""
     text = plain(question)
-    if not text or NEGATION.search(text) or compound(question):
+    if not text or NEGATION.search(text) or QUALIFIED.search(text) or compound(question):
         return None
     found: dict[str, bool] = {}
     for fact, (yes, no) in COMPILED.items():
@@ -356,7 +361,9 @@ def question_problem(question: object, asked: list[tuple[str, str]], names: froz
     if len(text) > QUESTION_CHARS:
         return "Keep the question short: one clear question"
     if compound(text):
-        return "Ask exactly one thing, not two at once"
+        # Said plainly, because "one thing" alone didn't stop the model keeping its "ya" on the retry.
+        return ('Ask about one thing only: take out "or" ("ya", "aur") and the second option, even if the two '
+                "mean nearly the same, and ask about just one of them")
     for earlier, answer in asked:
         if same_question(text, earlier) and answer in ("yes", "no"):
             return f"That was already asked and answered ({answer}): ask something new"

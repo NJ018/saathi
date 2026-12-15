@@ -43,6 +43,9 @@ class GameAction:
     keys: str = ""                      # how those keys read in the JSON contract
     review: Callable[[dict, str], str] | None = None    # (the move's keys, the reply) -> what's wrong, or ""
     asks: bool = False                  # the move is a question each time, so ending on one isn't a habit
+    # A softer review, checked on the first try only, like repeated words: it never refuses a reply by itself,
+    # though the retry it asks for uses the turn's one retry.
+    style: Callable[[dict, str], str] | None = None
 
 
 @dataclass(frozen=True)

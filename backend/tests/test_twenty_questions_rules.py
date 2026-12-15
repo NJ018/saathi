@@ -170,15 +170,28 @@ def test_different_questions_are_not_duplicates():
     ("Kya ye usually kitchen mein hoti hai?", ("kitchen", True)), ("Is it made by humans?", ("human_made", True)),
     ("Is it larger than a human?", ("large", True)), ("Is it from a movie?", ("from_movie", True)),
     ("Kya ise aasani se carry kar sakte hain?", ("portable", True)),
+    ("Kya isme khana store karte hain?", ("stores_food", True)), ("Does it keep food fresh?", ("stores_food", True)),
+    ("Kya ismein doodh rakhte hain?", ("stores_food", True)), ("Kya ye garam hota hai?", ("served_hot", True)),
+    ("Kya main ise kha sakta hoon?", ("edible", True)),     # "main" is "I" here, not "mainly"
 ])
 def test_a_plain_question_reads_as_one_fact(question, fact):
     assert wording.read(question) == fact
 
 
 @pytest.mark.parametrize("question", ["Is it not alive?", "Is it red or green?", "Does it have shelves inside?",
-                                      "Kya ye bada hai aur kitchen mein hai?", "Can you tell me the answer?"])
+                                      "Kya ye bada hai aur kitchen mein hai?", "Can you tell me the answer?",
+                                      # "Mainly" claims more than a fact records.
+                                      "Kya is object ka primary use dry food store karna hai?",
+                                      "Kya is object ka main use liquids store karna hai?", "Is it only found in India?",
+                                      # Heating water isn't being served hot.
+                                      "Kya is object ka use paani garam karne ke liye hota hai?"])
 def test_a_negated_compound_or_unknown_question_is_left_to_the_host(question):
     assert wording.read(question) is None
+
+
+def test_two_options_in_one_question_are_refused_with_a_plain_way_out():
+    problem = wording.question_problem("Kya is object ka cord ya power cable hota hai?", [], frozenset(), False)
+    assert problem.startswith("Ask about one thing only") and '"ya"' in problem
 
 
 def test_answers_come_from_recorded_facts_only():

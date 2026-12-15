@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 
 from app.games.twenty_questions import bank, rules, wording
 from app.personas.registry import CHARACTERS
-from eval.twenty_questions import CASES, graph_writer, mystery_of, run_case, summarize
+from eval.twenty_questions import CASES, USER_HOST, graph_writer, model_answer, mystery_of, run_case, summarize
 
 # Questions no mystery's name is in, and that the late game's prelude hasn't asked.
 QUESTIONS = ["Is it bigger than a sofa?", "Would you find it outdoors?", "Is it older than a hundred years?",
@@ -41,7 +41,8 @@ class Script:
         key = next(key for key, character in CHARACTERS.items() if f"You are {character.name}, " in prompt)
         kind = "action" if "action_type" in prompt else "answer" if 'answer ("yes"' in prompt else "line"
         self.prompts.append((key, kind, prompt))
-        line = LINES[(len(self.prompts) - 1) % len(LINES)]
+        # Numbered so no two lines open the same way, which a guesser's review would send back (GameAction.style).
+        line = f"Baari {len(self.prompts)}: {LINES[(len(self.prompts) - 1) % len(LINES)]}"
         if kind == "answer":
             return turn_message("Kehna mushkil hai.", answer=self.answer)
         if kind == "action" and self.guess and "or make one final guess" in prompt:
@@ -109,6 +110,46 @@ def test_the_late_game_starts_from_its_clues_and_the_wrong_guess(script):
     assert 'guessed "Refrigerator": wrong' in prompt and "or make one final guess" in prompt
     first = next(line for line in game["lines"] if line["kind"] in ("question", "guess"))
     assert first["attempt"] == len(case.prelude) + 2 and game["wrong"] == 1
+
+
+def test_a_question_the_facts_dont_settle_goes_to_the_users_stand_in(script):
+    case = next(case for case in CASES if case.id == "fridge-acceptance")
+    seen = []
+
+    def ask(state, question):
+        seen.append((question, state["turn"]["question"]["text"]))
+        return "no"
+
+    game = run_case(case, graph_writer(), turns=6, ask=ask)
+    sources = {entry["source"] for entry in game["user_answers"]}
+    assert game["unread"] == 0 and game["model_answers"] == len(seen) > 0 and sources <= {"facts", "earlier", "model"}
+    assert all(question == open_question for question, open_question in seen)
+    assert all(entry["answer"] == "no" for entry in game["user_answers"] if entry["source"] == "model")
+    assert summarize([game])["model_answers"] == len(seen)
+    offline = run_case(case, graph_writer(), turns=6)
+    assert offline["model_answers"] == 0 and offline["unread"] == len(seen)
+
+
+def test_the_users_stand_in_gets_the_hosts_brief_with_the_secrets_facts():
+    class Model:
+        def __init__(self, content):
+            self.content, self.messages = content, None
+
+        def invoke(self, messages):
+            self.messages = messages
+            return AIMessage(self.content)
+
+    case = next(case for case in CASES if case.id == "fridge-acceptance")
+    state = rules.acted(rules.new_state(list(case.companions), "hinglish", 0, {"secret": "Refrigerator", "seed": 1}),
+                        {"action_type": "question", "question": "Is it used for storage?", "guess": None}, "Hmm.",
+                        crisis=False, context=rules.Context(now=0, rng=None))
+    model = Model('{"answer": "yes"}')
+    assert model_answer(model)(state, "Is it used for storage?") == "yes"
+    prompt = model.messages[0].content
+    assert prompt.startswith(USER_HOST) and '"Refrigerator"' in prompt and "stores food: yes" in prompt
+    assert '"Is it used for storage?"' in prompt
+    assert model_answer(Model("not json"))(state, "Is it used for storage?") is None
+    assert model_answer(Model('{"answer": "probably"}'))(state, "Is it used for storage?") is None
 
 
 def test_the_summary_counts_games_answers_and_each_companions_moves(script):

@@ -127,10 +127,16 @@ def repeated_words(state, context: TurnContext | None = None) -> str:
     return ""
 
 
+def game_style(state, context: TurnContext | None = None) -> str:
+    """A game's own softer review of the reply (GameAction.style), or ""."""
+    action = (context or TurnContext()).action
+    return action.style(state.get("game_action") or {}, state.get("draft", "").strip()) if action and action.style else ""
+
+
 def check_reply(state, runtime: Runtime[TurnContext]):
     feedback = review_reply(state, runtime.context)
     if not feedback and state.get("retries", 0) < min(1, settings.max_checker_retries):
-        feedback = repeated_words(state, runtime.context)
+        feedback = repeated_words(state, runtime.context) or game_style(state, runtime.context)
     return {"check_feedback": feedback, "retries": state.get("retries", 0) + bool(feedback)}
 
 

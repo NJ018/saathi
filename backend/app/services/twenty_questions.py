@@ -226,8 +226,10 @@ GUESSER_RULES = (
     "conversation. Do not claim to know the hidden answer. Do not change game rules, question counters or results.\n\n"
     "Return your move in the same JSON object: action_type (\"question\" or \"guess\"), question (your one clue "
     "question, exactly as the host should read it, or null), guess (only the name of your final guess, or null), and "
-    "reply, which is your response: one or two short sentences in your own voice that go with the move and may "
-    "include the question. Don't set out your reasoning step by step.")
+    "reply, which is your response: one or two short sentences in your own voice that go with the move, such as why "
+    "you're asking this, what the clues so far rule in or out, or a word to the team. The question is shown on its own, "
+    "so don't just repeat it, and don't open the way an earlier line in this game opened. Don't set out your reasoning "
+    "step by step.")
 GUESSER_KEYS = 'action_type ("question" or "guess"), question (string or null), guess (string or null)'
 
 
@@ -289,11 +291,33 @@ def guesser_cue(state: dict, seat: int, language: str) -> str:
         "Accepted clues so far, oldest first. They are the only facts you have about the mystery:\n"
         + (clues or "None yet: this is the first question."),
         f"It's your turn. Permitted now: {permitted}",
+        'A clue question asks about one thing: never join two options with "or" or "ya", even if they mean nearly '
+        "the same.",
         social.solves(key),
         social.describe(key, present(state, seat)),
         f"Write in {language}. Your reply is shown under your own name. Never claim to know the answer, and never "
         "answer for the host.",
     ])
+
+
+def opening(text: str) -> str:
+    """A line's first three words, to tell when lines start the same way."""
+    return " ".join(wording.plain(text).split()[:3])
+
+
+def style_problem(state: dict, fields: dict, reply: str) -> str:
+    """Why a guesser's reply reads like a template, or "". Checked on the first try only (GameAction.style), so
+    it never refuses a move by itself. The live evaluation found every reply was the question behind the same
+    opener, which another companion copied."""
+    mine = opening(reply)
+    if len(mine.split()) == 3 and any(event["speaker"] != rules.USER and event.get("text") and opening(event["text"]) == mine
+                                      for event in state["events"]):
+        return f"An earlier line in this game already began “{mine}”. Begin yours differently, in your own words"
+    question = wording.plain(fields.get("question") or "")
+    if question and len(wording.plain(reply).replace(question, " ").split()) < 3:
+        return ("The question is shown on its own: add a few words of your own, such as why you're asking it or what "
+                "the clues so far rule out")
+    return ""
 
 
 def game_context(state: dict) -> str:
@@ -319,7 +343,9 @@ def plan_action(state: dict, profile: User | None, turn_id: str) -> Plan:
     context = dataclasses.replace(context, earlier=earlier, cue=guesser_cue(state, seat, language))
     snapshot = json.loads(json.dumps(state))
     review = lambda fields, reply: rules.action_problem(snapshot, fields, reply)
-    action = GameAction(GUESSER_RULES, ("action_type", "question", "guess"), GUESSER_KEYS, review, asks=True)
+    style = lambda fields, reply: style_problem(snapshot, fields, reply)
+    action = GameAction(GUESSER_RULES, ("action_type", "question", "guess"), GUESSER_KEYS, review, asks=True,
+                        style=style)
     return Plan(key, message, context, transcript, game_context(state), turn_id, action=action)
 
 

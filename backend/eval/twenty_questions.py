@@ -7,9 +7,11 @@ Each case plays a whole game through the game's rules, one turn at a time, as PO
 turn is planned from the stored match (`plan_action`) and written through the real graph, which checks the move
 against the rules and asks again within the same request if they refuse it. A companion host answers from its
 mystery's facts when they settle the question and otherwise through the graph (`plan_answer`). When the user
-hosts, the eval answers for them from the same checked facts, and "Not sure" when the facts don't settle a
-question; those are counted (`unread`), so a live run's solve rate understates what a person answering every
-question would give. The user passes their own turns as a guesser. Reactions the rules plan are written too.
+hosts, the eval answers for them from the same checked facts; a question the facts don't settle goes, live, to
+the model with the brief a companion host gets (`host_cue`, plus the bank's facts for the user's secret), and
+offline it is "Not sure". Every answer is reported with where it came from, and "Not sure" given because nothing
+settled the question is counted (`unread`). The user passes their own turns as a guesser. Reactions the rules
+plan are written too.
 
 Offline, tests/test_twenty_questions_eval.py runs every case with a scripted model. Live uses Groq quota, so
 --live is required:
@@ -35,6 +37,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from random import Random
 from unittest.mock import patch
+
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.db.models import User
 from app.games.base import IllegalMove
@@ -77,6 +81,7 @@ CASES = (
 )
 
 Write = Callable[[twenty_questions.Plan, User], dict]
+Ask = Callable[[dict, str], str | None]     # the hosting user's answer to a question, or None
 
 
 def profile(case: Case) -> User:
@@ -109,15 +114,41 @@ def started(case: Case) -> dict:
     return state
 
 
-def user_answer(state: dict, question: str) -> tuple[str, bool]:
-    """The user's answer as host: the same as before for a question already asked, else from the checked facts,
-    else "unknown". True when the facts didn't settle it."""
+def user_answer(state: dict, question: str, ask: Ask | None = None) -> tuple[str, str]:
+    """The user's answer as host and where it came from: "earlier" for a question already asked, "facts" from
+    the checked facts, "model" from `ask` when they don't settle it, else "unknown" and "unread"."""
     known = rules.host_answer_for(state, question)
     if known is not None:
-        return known, False
+        return known, "earlier"
     found = bank.load().named(state["mystery"]["answer"])
     answer = wording.answer_from(found.facts, wording.read(question)) if found else None
-    return (answer, False) if answer else ("unknown", True)
+    if answer:
+        return answer, "facts"
+    answer = ask(state, question) if ask else None
+    return (answer, "model") if answer in rules.ANSWERS else ("unknown", "unread")
+
+
+USER_HOST = ("You are answering for the person hosting this game of 20 Questions, who knows the mystery. Answer as "
+             "they would, truthfully, using the brief below. Return only a JSON object with one key, answer: "
+             '"yes", "no", "sometimes" or "unknown".')
+
+
+def model_answer(model) -> Ask:
+    """Live, the hosting user's answer to a question the facts don't settle: the brief a companion host gets
+    (`host_cue`), with the bank's facts for the user's secret, in one request with no conversation."""
+    def ask(state: dict, question: str) -> str | None:
+        mystery = state["mystery"]
+        found = bank.load().named(mystery["answer"])
+        briefed = {**state, "mystery": {**mystery, "id": found.id if found else mystery["id"]}}
+        prompt = f"{USER_HOST}\n\n{twenty_questions.host_cue(briefed, 'english')}"
+        content = model.invoke([SystemMessage(prompt), HumanMessage("Answer the question now.")]).content
+        try:
+            answer = json.loads(content).get("answer")
+        except (TypeError, ValueError, AttributeError):
+            return None
+        return answer if answer in rules.ANSWERS else None
+
+    return ask
 
 
 def user_judges(state: dict) -> bool:
@@ -168,13 +199,13 @@ def spoken(case: Case, plan: twenty_questions.Plan, result: dict) -> dict:
     }
 
 
-def run_case(case: Case, write: Write, *, turns: int = rules.MAX_ATTEMPTS) -> dict:
+def run_case(case: Case, write: Write, *, turns: int = rules.MAX_ATTEMPTS, ask: Ask | None = None) -> dict:
     """Play the case to its end, or until guessers have had `turns` turns; every move, answer and line with its
-    checks, and how the game ended."""
+    checks, every answer the user gave as host, and how the game ended."""
     user = profile(case)
     state = play_prelude(case, started(case))
     names = rules.names(state)
-    lines, unread, requests, steps = [], 0, 0, 0
+    lines, answered, requests, steps = [], [], 0, 0
     while state["result"] is None and steps < 10 * rules.MAX_ATTEMPTS:
         steps += 1
         due = rules.owed(state)
@@ -183,8 +214,9 @@ def run_case(case: Case, write: Write, *, turns: int = rules.MAX_ATTEMPTS) -> di
         turn = state["turn"]
         number = f"eval-{case.id}-{len(lines)}"
         if due is None and turn["phase"] == rules.ANSWERING:          # the user hosts
-            answer, unsettled = user_answer(state, turn["question"]["text"])
-            unread += unsettled
+            answer, source = user_answer(state, turn["question"]["text"], ask)
+            answered.append({"attempt": state["attempts"] + 1, "question": turn["question"]["text"], "answer": answer,
+                             "source": source})
             state = rules.play(state, rules.HostAnswer(answer), context(case))
         elif due is None and turn["phase"] == rules.JUDGING:
             state = rules.play(state, rules.Judge(user_judges(state)), context(case))
@@ -244,9 +276,11 @@ def run_case(case: Case, write: Write, *, turns: int = rules.MAX_ATTEMPTS) -> di
     return {"case": case.id, "mystery": case.mystery, "threshold": state["threshold"], "result": state["result"],
             "solved_by": state["players"][state["solved_by"]] if state["solved_by"] is not None else None,
             "attempts": state["attempts"], "clues": state["clues"], "wrong": state["counts"]["wrong"],
-            "unread": unread, "prelude": len(case.prelude) + bool(case.wrong),
+            "unread": sum(entry["source"] == "unread" for entry in answered),
+            "model_answers": sum(entry["source"] == "model" for entry in answered),
+            "prelude": len(case.prelude) + bool(case.wrong),
             "answers": dict(Counter(entry["answer"] for entry in state["log"] if entry["kind"] == "question")),
-            "lines": lines}
+            "user_answers": answered, "lines": lines}
 
 
 def write_line(case: Case, state: dict, write: Write, user: User, number: str, lines: list) -> dict:
@@ -279,6 +313,7 @@ def summarize(games: list[dict]) -> dict:
         "average_attempts_when_solved": round(sum(game["attempts"] for game in solved) / len(solved), 1) if solved else None,
         "answers": dict(sum((Counter(game["answers"]) for game in games), Counter())),
         "unread_answers": sum(game["unread"] for game in games),
+        "model_answers": sum(game["model_answers"] for game in games),
         "by_companion": {key: dict(counts) for key, counts in sorted(by.items())},
         "guesses_before_threshold": sum(line["kind"] == "guess" and not line["guessing_open"] for line in moves),
         "host_requests": sum(line["kind"] == "host_answer" for line in lines),
@@ -302,7 +337,8 @@ def main() -> None:
     games, start = [], time.monotonic()
     with patch("app.graph.nodes.respond.chat_model", lambda: model):
         write = graph_writer()
-        games = [run_case(case, write, turns=args.turns) for case in CASES if args.case in (None, case.id)]
+        ask = model_answer(model.bind(response_format={"type": "json_object"}))
+        games = [run_case(case, write, turns=args.turns, ask=ask) for case in CASES if args.case in (None, case.id)]
     summary = {**summarize(games), "model_calls": calls.count, "total_tokens": calls.tokens,
                "seconds": round(time.monotonic() - start, 1)}
     text = json.dumps({"summary": summary, "games": games}, ensure_ascii=False, indent=2)
