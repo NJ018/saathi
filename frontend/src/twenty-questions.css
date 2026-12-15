@@ -1,0 +1,74 @@
+/* 20 Questions: the mystery card with the attempt meter, the question waiting for an answer, the user's
+   question box, the clue list and the secret form. The page is Ludo's table (`GameTable`): seats, card and
+   actions on the left, Table talk on the right. Seats, messages and buttons reuse Truth or Dare's styles. */
+.tq-card { display: grid; gap: 11px; padding: 14px; border: 1px solid #ecdee7; border-radius: 16px; background: #fffaf7; }
+.tq-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.tq-card-meta span { padding: 2px 8px; border-radius: 99px; background: #ece3f4; color: #5f4378; font-size: 11px; font-weight: 700; }
+
+.tq-mystery { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px dashed #cdb8dc; border-radius: 13px; background: #f6f0fa; }
+.tq-mystery-icon { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #e7daf1; color: #5f4378; }
+.tq-mystery p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0; color: #4d3552; font-size: 14px; }
+.tq-mystery small { display: block; margin-top: 2px; color: #6a536c; font-size: 12px; }
+.tq-secret-text { font: 600 16px/1.3 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; }
+
+.tq-attempts { display: grid; gap: 5px; }
+.tq-attempts p { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: #6a536c; font-size: 12px; font-weight: 700; }
+.tq-meter { height: 9px; overflow: hidden; border-radius: 99px; background: #efe5f2; }
+.tq-meter i { display: block; width: var(--tq-used); height: 100%; border-radius: inherit; background: #9b7bbf; transition: width .4s ease; }
+
+.tq-current { display: grid; gap: 7px; padding-top: 3px; border-top: 1px dashed #eddfe8; }
+.tq-current-label { margin: 0; color: #8a6a8c; font-size: 12px; font-weight: 700; }
+.tq-question { color: #4d3552; font: 600 clamp(17px, 1.9vw, 21px)/1.35 var(--serif); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tq-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 7px; }
+.tq-answers .button { justify-content: center; }
+
+.tq-ask { display: grid; gap: 7px; padding-top: 3px; border-top: 1px dashed #eddfe8; }
+.tq-ask label, .tq-secret label { color: #5b3e64; font-size: 13px; font-weight: 700; }
+.tq-ask input, .tq-secret input, .tq-secret select { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid #e5d4e1; border-radius: 12px; background: #fffdf9; color: #4e3953; font: inherit; font-size: 14px; }
+.tq-ask input:focus-visible, .tq-secret input:focus-visible, .tq-secret select:focus-visible { outline: 2px solid #a875b5; outline-offset: 1px; }
+.tq-hint { margin: 0; color: #7a627c; font-size: 12px; line-height: 1.45; }
+.tq-optional { color: #8a738c; font-weight: 400; }
+
+.tq-secret fieldset { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.tq-secret legend { margin-bottom: 4px; color: #5b3e64; font: 600 18px/1.3 var(--serif); }
+
+.tq-clues h3 { margin-bottom: 6px; color: #5b3e64; font: 600 15px/1.3 var(--serif); }
+.tq-clues ol { display: grid; gap: 5px; margin: 0; padding: 0 0 0 26px; max-height: 260px; overflow-y: auto; }
+.tq-clues li { color: #8a6a8c; font-size: 12px; }
+.tq-clues li > span { vertical-align: baseline; }
+.tq-clue-who { margin-right: 6px; color: #6a536c; font-weight: 700; }
+.tq-clue-text { color: #4e3953; font-size: 13px; overflow-wrap: anywhere; }
+.tq-clue-answer { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #f1e6ee; color: #6a536c; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.tq-clue-answer[data-answer="yes"], .tq-clue-answer[data-answer="right"] { background: #e3f0e4; color: #2f6b3a; }
+.tq-clue-answer[data-answer="no"], .tq-clue-answer[data-answer="wrong"] { background: #f7e2e2; color: #8a3a3a; }
+
+.tq-result-answer strong { font: 600 18px/1.3 var(--serif); }
+.tq-result-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 7px; margin: 8px 0 4px; }
+.tq-result-facts > div { padding: 7px 9px; border-radius: 11px; background: #f6f0fa; }
+.tq-result-facts dt { color: #7a627c; font-size: 11px; font-weight: 700; }
+.tq-result-facts dd { margin: 1px 0 0; color: #4d3552; font: 600 16px/1.3 var(--serif); }
+
+/* Scoped to outrank the history list's own span rule, which stretches it. The class starts with a digit. */
+.game-preview-section ul .\32 0-questions-mini { display: grid; flex: 0 0 39px; place-items: center; width: 39px; height: 39px; border: 3px solid #fff8f2; border-radius: 9px; background: #ece3f4; box-shadow: 0 0 0 1px #e0d4ea; color: #5f4378; font: 700 13px/1 var(--serif); }
+.game-preview-section ul .\32 0-questions-mini::before { content: "20?"; }
+
+@container play (max-width: 490px) {
+  .tq-card { padding: 11px; }
+  .tq-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tq-clues ol { max-height: 200px; }
+}
+
+:root[data-theme="dark"] :where(.tq-card, .tq-ask input, .tq-secret input, .tq-secret select) { border-color: var(--night-line); background: var(--night-panel); color: var(--night-text); }
+:root[data-theme="dark"] :where(.tq-mystery, .tq-result-facts > div) { border-color: var(--night-line); background: var(--night-wash); }
+:root[data-theme="dark"] :where(.tq-mystery p, .tq-question, .tq-ask label, .tq-secret label, .tq-secret legend, .tq-clues h3, .tq-clue-text, .tq-result-facts dd) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.tq-mystery small, .tq-attempts p, .tq-current-label, .tq-hint, .tq-optional, .tq-clues li, .tq-clue-who, .tq-result-facts dt) { color: var(--night-muted); }
+:root[data-theme="dark"] :where(.tq-card-meta span, .tq-mystery-icon, .tq-clue-answer) { background: var(--night-active); color: var(--night-accent); }
+:root[data-theme="dark"] .tq-meter { background: var(--night-wash); }
+:root[data-theme="dark"] .tq-meter i { background: var(--night-accent); }
+:root[data-theme="dark"] .game-preview-section ul .\32 0-questions-mini { border-color: var(--night-wash); background: var(--night-active); box-shadow: 0 0 0 1px var(--night-line); color: var(--night-accent); }
+
+/* The setup dialog's category, as a select beside the mode cards */
+.tq-picker-category { display: grid; gap: 5px; color: #5b3e64; font-size: 13px; font-weight: 700; }
+.tq-picker-category select { min-height: 40px; padding: 7px 10px; border: 1px solid #e5d4e1; border-radius: 12px; background: #fffdf9; color: #4e3953; font: inherit; font-size: 14px; }
+:root[data-theme="dark"] .tq-picker-category { color: var(--night-text); }
+:root[data-theme="dark"] .tq-picker-category select { border-color: var(--night-line); background: var(--night-panel); color: var(--night-text); }

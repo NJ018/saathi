@@ -53,7 +53,8 @@ def build_system_prompt(state, context: TurnContext | None = None):
         "intent (one string: " + "|".join(Intent.__args__) + "), language (english|hindi|hinglish|other), "
         "topic (short string), strategy (one string: " + "|".join(Strategy.__args__)
         + "), memories (array of objects with kind=preference|goal|event and quote=exact user text)"
-        + (', selected_option ("A" or "B")' if context.choice else "") + ". No other keys.",
+        + (', selected_option ("A" or "B")' if context.choice else "")
+        + (f", {context.action.keys}" if context.action and context.action.keys else "") + ". No other keys.",
         f"Current local time: {now}. Treat dates relative to when the user said them, not as timeless facts.",
     ]
     if context.preferred_name:
@@ -113,6 +114,8 @@ def build_system_prompt(state, context: TurnContext | None = None):
             "third option or change the scenario merely to avoid making a decision. Do not invent personal memories, "
             "real-world experiences or private information about other participants. Put the letter of your choice in "
             "selected_option and your explanation in reply; the game records the choice exactly as you give it.")
+    if context.action and context.action.instruction:
+        parts.append(context.action.instruction)
     recent_bot = previous_replies(state, context)[-3:]
     if recent_bot:
         asked = [question.strip() for reply in recent_bot for question in QUESTION.findall(reply)][-3:]
@@ -177,6 +180,19 @@ def reported_usage(response) -> tuple[int, int, int]:
     return values[0], values[1], values[2] or values[0] + values[1]
 
 
+def split_action(content, fields: tuple[str, ...]) -> tuple[str, dict]:
+    """(the output without a game move's own keys, those keys). Taking them out first keeps the turn's
+    usual contract strict. Output that isn't a JSON object is returned as it is, with no move."""
+    try:
+        data = json.loads(content)
+    except (TypeError, ValueError):
+        return content, {}
+    if not isinstance(data, dict):
+        return content, {}
+    move = {key: data.pop(key, None) for key in fields}
+    return json.dumps(data, ensure_ascii=False), move
+
+
 def parse_turn(content) -> tuple[CompanionTurn | None, bool]:
     """Validate the combined output. Keep a valid reply when only metadata is malformed.
 
@@ -219,7 +235,7 @@ def respond(state, runtime: Runtime[TurnContext]):
     context = runtime.context or TurnContext()
     calls = state.get("provider_calls", 0) + 1
     failed = {"draft": "", "generation_failed": True, "memory_candidates": [], "crisis": False, "provider_calls": calls,
-              "selected_option": None}
+              "selected_option": None, "game_action": None}
     try:
         # Lines in a shared conversation are short, and there may be several to pay for.
         bounds = {"max_tokens": settings.games_talk_reply_tokens} if context.group else {}
@@ -241,7 +257,10 @@ def respond(state, runtime: Runtime[TurnContext]):
     usage = {"provider_tokens": state.get("provider_tokens", 0) + total,
              "input_tokens": state.get("input_tokens", 0) + input_tokens,
              "output_tokens": state.get("output_tokens", 0) + output_tokens}
-    turn, salvaged = parse_turn(response.content)
+    content, move = response.content, None
+    if context.action:
+        content, move = split_action(content, context.action.fields)
+    turn, salvaged = parse_turn(content)
     if turn is None:
         logger.warning("Combined turn output could not be validated")
         return {**failed, **usage}
@@ -250,6 +269,7 @@ def respond(state, runtime: Runtime[TurnContext]):
     result = turn.model_dump(exclude={"reply", "memories"})
     if not context.choice:
         result["selected_option"] = None
+    result["game_action"] = move
     if intent := explicit_intent(latest_user_text(state)):
         result["intent"] = intent
         if intent == "venting":

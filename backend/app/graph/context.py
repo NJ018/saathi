@@ -1,5 +1,6 @@
 """Small, deterministic context helpers; no emotion inference from audio."""
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.config import settings
@@ -30,6 +31,21 @@ class GroupContext:
 
 
 @dataclass(frozen=True)
+class GameAction:
+    """A game move proposed in the same reply, as a 20 Questions guesser or host makes one.
+
+    The server writes `instruction` and decides what is acceptable through `review`, which sees the move's
+    own keys and the reply; anything it refuses is written again, like any other reply the review rejects.
+    The model only proposes: the game checks the move again before recording anything."""
+
+    instruction: str = ""
+    fields: tuple[str, ...] = ()        # extra JSON keys the reply carries, returned as the state's `game_action`
+    keys: str = ""                      # how those keys read in the JSON contract
+    review: Callable[[dict, str], str] | None = None    # (the move's keys, the reply) -> what's wrong, or ""
+    asks: bool = False                  # the move is a question each time, so ending on one isn't a habit
+
+
+@dataclass(frozen=True)
 class TurnContext:
     """Account data and consented notes for one invocation, outside graph checkpoints."""
 
@@ -52,6 +68,8 @@ class TurnContext:
     # A Would You Rather choice: the two options as shown, A then B. The reply must then pick one in
     # `selected_option` and explain it, in the same request. Server data; a user's own options are quoted.
     choice: tuple[str, ...] = ()
+    # A game move made in the same reply (20 Questions). Server data; anything a user wrote is quoted in it.
+    action: GameAction | None = None
 
 
 def latest_user_text(state):

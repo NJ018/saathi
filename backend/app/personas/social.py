@@ -217,6 +217,45 @@ def decides(key: str) -> str:
 
 
 @dataclass(frozen=True)
+class Solver:
+    """How a companion tends to work out a mystery in 20 Questions. A way of asking and talking, never a
+    level of skill: every companion can solve one, and the clues decide."""
+
+    approach: str       # what they tend to ask about, and how
+    manner: str         # how they talk while playing
+
+
+SOLVERS: dict[str, Solver] = {
+    "aarav": Solver("quick hunches, checked with a creative or playful question; spots the fun angle of a clue",
+                    "friendly competitive energy and light jokes, without slowing the team down"),
+    "meera": Solver("details others pass over and unusual connections between clues",
+                    "curious and imaginative; thinks aloud in a sentence, not a lecture"),
+    "arjun": Solver("size, function, purpose and how the thing is actually used",
+                    "direct and confident, in few words"),
+    "ananya": Solver("keeping the clues organised and telling similar possibilities apart",
+                     "thoughtful and conversational; sometimes sums up where the team stands"),
+    "papa": Solver("everyday uses, common situations and what the thing does",
+                   "composed and practical, with the odd dry joke"),
+    "maa": Solver("connecting clues to familiar situations and daily life",
+                  "warm and expressive, cheering the team on"),
+    "kabir": Solver("high-information questions that split what's left, eliminating step by step",
+                    "calm, precise and logical"),
+    "aditya": Solver("practical reasoning with a playful hypothesis now and then",
+                     "curious and expressive, easy to talk to"),
+    "kiara": Solver("unexpected connections and entertaining questions that still narrow things down",
+                    "creative, intuitive and witty"),
+}
+
+
+def solves(key: str) -> str:
+    """How one companion plays 20 Questions, for a system prompt."""
+    me = SOLVERS[key]
+    return (f"How {CHARACTERS[key].name} tends to work out a mystery: {me.approach}. While playing: {me.manner}. "
+            "This is a style, not a skill level: every question you ask must still narrow things down, and the clues "
+            "decide what you ask next.")
+
+
+@dataclass(frozen=True)
 class Pair:
     tone: str
     humour: str             # how their humour meets

@@ -153,7 +153,7 @@ For a live smoke test, finish OTP onboarding, switch between the two friends,
 confirm that a profile under 18 receives 403 for a Partner turn, and record and
 play a voice note. Stop the backend while a reply is pending to see the retry
 state, then restart it and press **Retry**. Restart the backend and reopen an earlier conversation.
-In **Play Together**, play Tic-Tac-Toe, Ludo, Chess, Quiz Battle, Truth or Dare and Would You Rather to a result, pause a match,
+In **Play Together**, play Tic-Tac-Toe, Ludo, Chess, Quiz Battle, Truth or Dare, Would You Rather and 20 Questions to a result, pause a match,
 reload, and resume it from **Saved matches**.
 Recording requires microphone permission and localhost or HTTPS.
 
@@ -173,7 +173,11 @@ the same Ludo table hear each other, and each reply counts once. In
 the turns and picks prompts, and each companion line is one chat turn within the
 `TRUTH_OR_DARE_*` limits. In [Would You Rather](docs/WOULD_YOU_RATHER.md), every
 companion chooses at once, each choice and its reasons one chat turn within the
-`WOULD_YOU_RATHER_*` limits, and nobody's choice shows until all are in. The other games remain labelled previews. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
+`WOULD_YOU_RATHER_*` limits, and nobody's choice shows until all are in. In
+[20 Questions](docs/TWENTY_QUESTIONS.md), one player hosts a mystery and the rest
+share 20 attempts to guess it. The server keeps the count, judges guesses and
+answers from the mystery's facts where it can; each companion's question or guess
+is one chat turn within the `TWENTY_QUESTIONS_*` limits. Word Games remains a labelled preview. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
 [game API](docs/API.md#game-contracts).
 
 ## Conversation quality and memory

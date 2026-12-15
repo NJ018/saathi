@@ -152,18 +152,20 @@ subject listed below.
 
 ## Play Together
 
-Tic-Tac-Toe, Ludo, Chess, Quiz Battle, Truth or Dare and Would You Rather are real
-games, played against the server. Choose who to play with, the difficulty and who goes first
+Tic-Tac-Toe, Ludo, Chess, Quiz Battle, Truth or Dare, Would You Rather and 20 Questions
+are real games, played against the server. Choose who to play with, the difficulty and who goes first
 (for Quiz Battle, a category and a length instead; for Truth or Dare, only the
-companions; for Would You Rather, an optional category), and the match opens at
+companions; for Would You Rather, an optional category; for 20 Questions, the way
+to play, who hosts and an optional category), and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
-companion. The other two cards only preview the setup.
+companion. The Word Games card only previews the setup.
 
 Each game has a folder in `src/components/games/` and shares the setup dialog,
 table talk, history and sounds there. Rules and companions' moves come from the
 API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 [Chess](../docs/CHESS.md), [Quiz Battle](../docs/QUIZ.md),
-[Truth or Dare](../docs/TRUTH_OR_DARE.md) and [Would You Rather](../docs/WOULD_YOU_RATHER.md).
+[Truth or Dare](../docs/TRUTH_OR_DARE.md), [Would You Rather](../docs/WOULD_YOU_RATHER.md) and
+[20 Questions](../docs/TWENTY_QUESTIONS.md).
 
 ### Game artwork
 

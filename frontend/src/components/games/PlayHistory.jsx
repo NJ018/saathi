@@ -3,6 +3,7 @@ import { gameById } from "../../lib/games";
 import { joinNames, ludoSummary } from "../../lib/games/ludo";
 import { quizSummary } from "../../lib/games/quiz";
 import { truthSummary } from "../../lib/games/truthOrDare";
+import { mysterySummary } from "../../lib/games/twentyQuestions";
 import { choiceSummary } from "../../lib/games/wouldYouRather";
 import { levelLabel, percent, summaryStatus } from "../../lib/games/tictactoe";
 import { formatChatTimestamp } from "../../lib/state";
@@ -36,7 +37,7 @@ export function PlayRecords({ games, library, companions, onRetry }) {
 function PlayRecord({ game, stats, loading, companions }) {
   const favourite = companions.find(companion => companion.key === stats?.favourite_companion);
   const ranked = game.id === "ludo";
-  const unscored = game.id === "truth-or-dare" || game.id === "would-you-rather";
+  const unscored = ["truth-or-dare", "would-you-rather", "20-questions"].includes(game.id);
   const titleId = `play-record-${game.id}`;
   return <section className="play-record" aria-labelledby={titleId} aria-busy={loading}>
     <div className="play-record-heading">
@@ -115,7 +116,8 @@ export default function PlayHistory({ kind, library, catalogue, companions, onOp
       const ludo = item.game === "ludo";
       const quiz = item.game === "quiz-battle";
       // Unscored games say where they got to and what was played.
-      const unscored = item.game === "truth-or-dare" ? truthSummary(item) : item.game === "would-you-rather" ? choiceSummary(item) : null;
+      const unscored = item.game === "truth-or-dare" ? truthSummary(item) : item.game === "would-you-rather" ? choiceSummary(item)
+        : item.game === "20-questions" ? mysterySummary(item) : null;
       const name = ludo || quiz || unscored ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
       const status = unscored ? unscored.status : quiz ? quizSummary(item, nameOf) : ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
       const levels = catalogue?.find(entry => entry.key === item.game)?.levels;

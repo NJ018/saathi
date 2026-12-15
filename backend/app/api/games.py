@@ -3,9 +3,9 @@
 The server is the authority: clients send the move they intend, never boards,
 winners, computer moves or scores. Matches belong to the signed-in account; a
 match ID from another account answers 404. Moves and reactions make no model
-calls. Only POST /games/matches/{id}/chat and, in Truth or Dare, POST
-/games/matches/{id}/speak reach the companion model, through the usual chat checks
-and daily usage budget. In dice games the
+calls. Only POST /games/matches/{id}/chat and, in talking games (Truth or Dare, Would
+You Rather, 20 Questions), POST /games/matches/{id}/speak reach the companion model,
+through the usual chat checks and daily usage budget. In dice games the
 client asks for a roll and the server rolls. In Chess, companion-move waits for
 Stockfish (app.services.stockfish), which runs on this machine and costs nothing.
 """
@@ -28,7 +28,7 @@ from app.schemas.common import Ok, Page
 from app.schemas.games import (GAME_KEY_PATTERN, GameChatIn, GameChatOut, GameOut, MatchCreate, MatchOut,
                                MatchSummary, MoveIn, PgnOut, RestartIn, StatsOut, TableReply, VersionIn)
 from app.db.models import User
-from app.services import eligibility, games, group_talk, truth_or_dare, turns
+from app.services import eligibility, games, group_talk, truth_or_dare, turns, twenty_questions
 
 router = APIRouter(prefix="/games", tags=["games"], dependencies=[AccountWriteLimit])
 MatchId = Annotated[str, Path(min_length=1, max_length=36)]
@@ -112,8 +112,9 @@ async def speak(match_id: MatchId, body: VersionIn, request: Request, account: S
                 db: DbSession) -> MatchOut:
     """Talking games: what companions owe the game next, written by the chat pipeline and saved with the
     match. In Truth or Dare, and after a Would You Rather reveal, one line per request; while a Would You
-    Rather question is open, every companion's choice at once, each its own request. A companion sees only
-    the game's shared conversation."""
+    Rather question is open, every companion's choice at once, each its own request. In 20 Questions, one
+    line, guesser's turn or host's answer per request. A companion sees only the game's shared conversation,
+    except a 20 Questions host answering, which sees its own mystery and nothing else."""
     user_id = account.id
 
     async def write(plan: truth_or_dare.Plan, profile: User | None) -> truth_or_dare.Said:
@@ -121,17 +122,21 @@ async def speak(match_id: MatchId, body: VersionIn, request: Request, account: S
         recorder = chat.TurnRecorder("game", character.history_key)
         req = ChatRequest(persona=character.key, message=plan.message, remember=False, voice_replies=False,
                           save_details=False, turn_id=plan.turn_id)
+        action = getattr(plan, "action", None)
         try:
             response, result = await chat.complete_turn(
                 request, req, user_id, character, profile, thread_id=f"{user_id}:game:{match_id}", recorder=recorder,
                 voice_mode="text", game_context=plan.game, group=plan.context, transcript=plan.transcript,
-                choice=plan.choice)
+                choice=plan.choice, action=action)
         except asyncio.CancelledError:
             recorder.finish("failed:provider_timeout")
             raise
         except Exception as error:
             recorder.fail(error)
             raise
+        if action is not None:
+            return twenty_questions.Said(response.reply, response.crisis, bool(result.get("used_fallback")),
+                                         action=result.get("game_action"))
         return truth_or_dare.Said(response.reply, response.crisis, bool(result.get("used_fallback")),
                                   result.get("selected_option") if plan.choice else None)
 

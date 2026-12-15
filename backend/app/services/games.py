@@ -54,8 +54,8 @@ from app.core.logging import log_event
 from app.core.pagination import PageParams
 from app.db.models import GameMatch, GameMove, GameParticipant, User, utcnow
 from app.games import GAMES, reactions
-from app.games.base import (GameEngine, IllegalMove, Outcome, Played, TableEngine, ThinkingEngine, TimedEngine,
-                            is_stepwise, is_talking, is_thinking, is_timed)
+from app.games.base import (GameEngine, IllegalMove, Outcome, Played, TableEngine, TalkingEngine, ThinkingEngine,
+                            TimedEngine, is_stepwise, is_talking, is_thinking, is_timed)
 from app.games.ludo import dice
 from app.games.personalities import style_for
 from app.personas.registry import CHARACTERS, Character
@@ -163,9 +163,11 @@ def engine_for(key: str) -> GameEngine:
 
 
 def talk_service(engine: GameEngine):
-    """The service module behind a talking game. Both build on this module, so they're imported late."""
+    """The service module behind a talking game. They build on this module, so they're imported late."""
     if engine.key == "would-you-rather":
         from app.services import would_you_rather as service
+    elif engine.key == "20-questions":
+        from app.services import twenty_questions as service
     else:
         from app.services import truth_or_dare as service
     return service
@@ -394,6 +396,8 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
         raise AppError("Quiz settings are only for Quiz Battle.", code="invalid_setup", status_code=422)
     if body.would_you_rather is not None and engine.key != "would-you-rather":
         raise AppError("These settings are only for Would You Rather.", code="invalid_setup", status_code=422)
+    if body.twenty_questions is not None and engine.key != "20-questions":
+        raise AppError("These settings are only for 20 Questions.", code="invalid_setup", status_code=422)
     if replay := await replay_request(db, user_id, body.request_id):
         return replay
     ensure_ready(engine)
@@ -403,14 +407,17 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     profile = await authorize_table(db, user_id, [opponent.companion for opponent in table])
     rng = new_rng()
     options = (body.quiz.model_dump() if body.quiz else
-               body.would_you_rather.model_dump() if body.would_you_rather else {})
+               body.would_you_rather.model_dump() if body.would_you_rather else
+               body.twenty_questions.model_dump() if body.twenty_questions else {})
     if is_talking(engine) and (check := getattr(talk_service(engine), "check_table", None)):
         check([opponent.companion for opponent in table], options, profile)
+    if is_talking(engine) and (prepare := getattr(talk_service(engine), "prepare", None)):
+        # Server-side setup a game needs before it begins, such as its draw and the account's history.
+        options = await prepare(db, user_id, engine, [opponent.companion for opponent in table], options, profile)
     async with setting_up(db, user_id, engine):
         state = await timed_setup(db, user_id, engine, options, table, rng) if is_timed(engine) else None
         if is_talking(engine):
-            state = engine.begin([opponent.companion for opponent in table], listener_of(profile).language, now_ms(),
-                                 options)
+            state = begin(engine, [opponent.companion for opponent in table], listener_of(profile).language, options)
         record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
                              body.request_id, listener_of(profile), rng, colour, state=state)
         try:
@@ -424,6 +431,14 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     log_event(logger, "game_match_created", game=engine.key, difficulty=record.match.difficulty,
               companion=record.companion, companions=len(table))
     return to_view(record)
+
+
+def begin(engine: TalkingEngine, companions: list[str], language: str, options: dict) -> dict:
+    """A talking game's first state. A setup its rules refuse is the client's to fix."""
+    try:
+        return engine.begin(companions, language, now_ms(), options)
+    except IllegalMove as error:
+        raise AppError(error.detail, code=error.code, status_code=422) from None
 
 
 def companion_reply(engine: GameEngine, record: MatchRecord, state: dict, rng: Random) -> Played | None:
@@ -710,13 +725,15 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
     profile = await authorize_table(db, user_id, old.companions.values())
     rng = new_rng()
     first = first_seat(body.first, rng, old.match.state.get("first"), len(old.seats))
+    options = engine.options_of(old.match.state) if is_talking(engine) else {}
+    if is_talking(engine) and (prepare := getattr(talk_service(engine), "prepare", None)):
+        options = await prepare(db, user_id, engine, list(old.companions.values()), options, profile)
     async with setting_up(db, user_id, engine):
         # Read before the old match changes, so the query doesn't write that change early.
         state = (await timed_setup(db, user_id, engine, engine.options_of(old.match.state), table, rng,
                                    replacing=old.match.id) if is_timed(engine) else None)
         if is_talking(engine):
-            state = engine.begin(list(old.companions.values()), listener_of(profile).language, now_ms(),
-                                 engine.options_of(old.match.state))
+            state = begin(engine, list(old.companions.values()), listener_of(profile).language, options)
         if old.match.status in UNFINISHED:
             old.match.status, old.match.updated_at = ABANDONED, utcnow()
             if is_talking(engine):

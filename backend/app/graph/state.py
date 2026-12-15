@@ -35,6 +35,8 @@ class ChatState(TypedDict,total=False):
   salvaged_output: bool
   # A Would You Rather choice made in this turn's reply: "A", "B" or None.
   selected_option: str | None
+  # A game move proposed in this turn's reply (TurnContext.action): its own keys, or None.
+  game_action: dict | None
   # Persisted across turns in checkpointed chats: the last three tentative
   # assessments (no message text), used for continuity, never shown to users.
   context_trail: list[dict]

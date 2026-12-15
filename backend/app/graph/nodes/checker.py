@@ -58,6 +58,8 @@ def review_reply(state, context: TurnContext | None = None):
         return "Return only natural conversation in reply, never internal metadata or JSON"
     if context.choice and state.get("selected_option") not in ("A", "B"):
         return 'Choose one of the two options: put exactly "A" or "B" in selected_option, and explain that choice in reply'
+    if context.action and context.action.review and (problem := context.action.review(state.get("game_action") or {}, draft)):
+        return problem
     if context.group and (feedback := group_feedback(draft, context.group)):
         return feedback
     if persona := state.get("persona"):
@@ -92,7 +94,8 @@ def review_reply(state, context: TurnContext | None = None):
     if any(len(draft.split()) >= 6 and SequenceMatcher(None, normalize(draft), normalize(old)).ratio() > .88 for old in previous):
         return "Do not repeat the earlier reply; respond to the new detail or leave some space"
     # Only a reply that ENDS on a question puts the user on the spot; a question mid-reply is fine.
-    if len(previous) >= 2 and ends_with_question(draft) and all(ends_with_question(old) for old in previous[-2:]):
+    asks = bool(context.action and context.action.asks)
+    if not asks and len(previous) >= 2 and ends_with_question(draft) and all(ends_with_question(old) for old in previous[-2:]):
         return "Avoid another automatic follow-up question; let the user lead this turn"
     return ""
 

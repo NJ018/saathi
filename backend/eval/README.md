@@ -230,6 +230,17 @@ python -m eval.would_you_rather --live --case family
 
 Each choice and reaction is checked roughly: a letter came back, no stock reply, only the speaker's own words, Latin script for Hinglish, and no one else's choice in the prompt. The summary gives how often each companion took the first option shown and, for each case run in both orders, whether the pick followed the option's content or its position. No option counts as the right one for a persona, and the cases don't push companions apart. Whether a reason fits its choice, the persona, the language, the question's constraints and the relationship needs a person to read every reply. Offline, `tests/test_would_you_rather_eval.py` runs every case with a scripted model, which checks the cases and the report, not the choices. A live run makes 48 choices and up to 28 reactions, more with review retries, and uses Groq quota, so it needs the project owner's approval. It hasn't been run.
 
+## 20 Questions
+
+[`twenty_questions.py`](twenty_questions.py) holds eight synthetic cases from the [specification](../../docs/TWENTY_QUESTIONS.md#evaluation), covering all nine companions, a user and a companion hosting, English, Hindi and Hinglish, and seven categories. `fridge-acceptance` is the specification's acceptance case: Aarav, Meera and Kabir guess the user's Refrigerator. `late-recovery` starts at attempt 12, after ten questions and a wrong guess, with companions already allowed to guess. Each case plays real moves through the game's rules and writes every companion request through the real graph the way `POST /speak` does, one at a time, so each guesser asks from the latest answer.
+
+```sh
+python -m eval.twenty_questions --live --output /tmp/saathi-twenty-questions.json
+python -m eval.twenty_questions --live --case fridge-acceptance --turns 20
+```
+
+When the user hosts, the script answers from the mystery's recorded facts, plays Not sure when they don't settle a question and counts those as unread, so a low score can mean the facts were thin rather than the question bad. Each request is checked roughly: no stock reply, only the speaker's own words, Latin script for Hinglish, no mystery in a guesser's prompt, no guess before the hidden threshold, no question asked twice, the move accepted by the rules, a valid host answer, and no mystery name in what the host says. The summary counts solves and the average attempts a solve took, answers of each kind and unread ones, each companion's questions, guesses, correct guesses and refused moves, guesses before the threshold, host requests and failed checks. Whether the questions narrow things down sensibly, fit the persona and read naturally needs a person to read every reply. Offline, `tests/test_twenty_questions_eval.py` runs every case with a scripted model, which checks the cases and the report, not the play. A live run makes up to 20 requests per case (`--turns`), plus host answers the facts don't cover, lines and review retries, and uses Groq quota, so it needs the project owner's approval. It hasn't been run.
+
 ## Planned
 
 1. **Strategy accuracy.** Compare the model's strategy label with human labels on ESConv conversations.

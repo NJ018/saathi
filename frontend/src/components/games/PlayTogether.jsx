@@ -131,10 +131,10 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   }
 
   // From a finished quiz or Truth or Dare: the same companions (and quiz settings), ready to change.
-  function setUpAgain({ game: id = "quiz-battle", keys, quiz, wouldYouRather, focus }) {
+  function setUpAgain({ game: id = "quiz-battle", keys, quiz, wouldYouRather, twentyQuestions, focus }) {
     const game = gameById.get(id);
     onOpenMatch(null);
-    setSetup({ game, players: keys.length + 1, keys, quiz, wouldYouRather, focus });
+    setSetup({ game, players: keys.length + 1, keys, quiz, wouldYouRather, twentyQuestions, focus });
   }
 
   function openMatch(id, match = null, options = {}) {
@@ -189,7 +189,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       </section>
       <PlayRecords games={playable} library={library} companions={companions} onRetry={() => setLibraryLoad(value => value + 1)}/>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Ludo, Chess, Tic-Tac-Toe, Quiz Battle and Truth or Dare are ready to play. The others open a setup preview.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Word Games opens a setup preview. Every other game is ready to play.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <div className="game-preview-sections">

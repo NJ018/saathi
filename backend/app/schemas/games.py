@@ -1,6 +1,6 @@
 """Request and response bodies for /games."""
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -21,6 +21,13 @@ ChoiceCategory = Literal["mixed", "love_romance", "funny_relatable", "logical_di
                          "family_parents", "moral_ethics", "friendship_loyalty", "career_money", "impossible_choices",
                          "childhood_nostalgia", "travel_adventure", "entertainment_gaming", "lifestyle_everyday",
                          "superpowers_fantasy"]
+# 20 Questions: "any" leaves the category open and undisclosed.
+MysteryCategory = Literal["any", "animals", "everyday_objects", "food_drinks", "fruits_vegetables",
+                          "famous_personalities", "movie_characters", "cartoon_characters", "movies", "places",
+                          "technology", "sports", "vehicles", "childhood_nostalgia", "musical_instruments",
+                          "fantasy_characters"]
+SECRET_CHARS, SECRET_ALIASES = 60, 8
+Alias = Annotated[str, Field(min_length=1, max_length=SECRET_CHARS)]
 
 
 class GameRequest(BaseModel):
@@ -66,6 +73,21 @@ class WouldYouRatherSetup(GameRequest):
     category: ChoiceCategory = "mixed"
 
 
+class TwentyQuestionsSetup(GameRequest):
+    """20 Questions only. No difficulty or timer: who hosts, and where the mystery comes from.
+
+    `host` is "user", a companion at the table or "random". When the user hosts, `secret` (with any other
+    names in `aliases`) locks their own mystery, `from_bank` has the game pick one, and neither lets them
+    choose in the match."""
+
+    mode: Literal["companions_guess", "guess_companion", "group"] = "companions_guess"
+    host: str | None = Field(default=None, min_length=1, max_length=64)
+    category: MysteryCategory = "any"
+    secret: str | None = Field(default=None, max_length=SECRET_CHARS)
+    aliases: list[Alias] = Field(default_factory=list, max_length=SECRET_ALIASES)
+    from_bank: bool = False
+
+
 class MatchCreate(GameRequest):
     game: str = Field(pattern=GAME_KEY_PATTERN)
     # One companion, or `opponents` for games with more seats.
@@ -76,6 +98,7 @@ class MatchCreate(GameRequest):
     first: FirstPlayer = "human"
     quiz: QuizSetup | None = None
     would_you_rather: WouldYouRatherSetup | None = None
+    twenty_questions: TwentyQuestionsSetup | None = None
     # Client-generated. Repeating a request with the same id returns the match it created.
     request_id: str = Field(pattern=REQUEST_ID_PATTERN)
 
@@ -246,11 +269,55 @@ class RevealAction(GameRequest):
     type: Literal["reveal"]
 
 
+CLUE_CHARS, GUESS_CHARS = 200, 60
+
+
+class SecretAction(GameRequest):
+    """20 Questions: the user, hosting, locks their mystery once the match has started."""
+
+    type: Literal["secret"]
+    text: str | None = Field(default=None, max_length=SECRET_CHARS)
+    aliases: list[Alias] = Field(default_factory=list, max_length=SECRET_ALIASES)
+    category: MysteryCategory = "any"
+    from_bank: bool = False
+
+
+class ClueQuestionAction(GameRequest):
+    """20 Questions: the user's clue question for the host, on their turn."""
+
+    type: Literal["question"]
+    text: str = Field(max_length=CLUE_CHARS)
+    _given = field_validator("text")(words_given)
+
+
+class FinalGuessAction(GameRequest):
+    """20 Questions: the user's final guess, on their turn."""
+
+    type: Literal["guess"]
+    text: str = Field(max_length=GUESS_CHARS)
+    _given = field_validator("text")(words_given)
+
+
+class HostAnswerAction(GameRequest):
+    """20 Questions: the user, hosting, answers the open question. "unknown" is Not sure."""
+
+    type: Literal["host_answer"]
+    answer: Literal["yes", "no", "sometimes", "unknown"]
+
+
+class JudgeAction(GameRequest):
+    """20 Questions: the user, hosting, says whether a guess the game couldn't judge names their secret."""
+
+    type: Literal["judge"]
+    correct: bool = Field(strict=True)
+
+
 class MoveIn(GameRequest):
     action: (TicTacToeAction | RollAction | TokenAction | ChessMoveAction | ResignAction | OfferDrawAction
              | ClaimDrawAction | NextQuestionAction | QuizAnswerAction | SpinAction | ChooseAction | ChallengeAction
              | DelegateAction | RespondAction | SayAction | SkipAction | EndAction | NextRoundAction | AskAction
-             | ChoiceAction | PassAction | RetryAction | RevealAction)
+             | ChoiceAction | PassAction | RetryAction | RevealAction | SecretAction | ClueQuestionAction
+             | FinalGuessAction | HostAnswerAction | JudgeAction)
     # The match version the client saw. A stale version is refused with the latest match.
     version: int = Field(ge=1)
     # Client-generated. Retrying a move with the same id never plays it twice.
