@@ -4,8 +4,8 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** has four real games and four labelled previews. **Mood Insights**
-and **Relax Together** show labelled previews.
+**Play Together** has seven real games. **Mood Insights** and **Relax Together**
+show labelled previews.
 
 **Relax Together** supports eight activity previews across five illustrated
 settings. Choose an eligible companion or preview an activity on your own. The
@@ -48,7 +48,8 @@ Home greets the signed-in user using the device's local time. Its recent chat
 rows and companion cards open the same conversations as Chats. The optional
 daily mood check-in stores the latest choice per account on this device, and
 **Clear mood** removes the choice. Home links to existing voice notes through
-Chats and shows labelled previews for games, relaxation, and Ludo.
+Chats, to Play Together and its featured Ludo, and to the labelled Relax
+Together preview.
 
 **Your companions** lists individual characters with previews and timestamps for
 chat activity. Search by name or relationship. Desktop restores the most recent
@@ -158,7 +159,7 @@ are real games, played against the server. Choose who to play with, the difficul
 companions; for Would You Rather, an optional category; for 20 Questions, one
 companion and a category), and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
-companion. The Word Games card only previews the setup.
+companion.
 
 Each game has a folder in `src/components/games/` and shares the setup dialog,
 table talk, history and sounds there. Rules and companions' moves come from the
@@ -170,7 +171,7 @@ API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 ### Game artwork
 
 The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
-The built-in ImageGen tool created the [other seven card illustrations](public/images/games/).
+The built-in ImageGen tool created the [other six card illustrations](public/images/games/).
 
 The following prompt template used the subject and palette for each row.
 
@@ -186,7 +187,6 @@ Use case: illustration-story. Asset: standalone landscape 3:2 illustration for a
 | Truth or Dare | two oversized blank game cards at a jaunty angle, one with a single small heart pictogram and the other with a tiny lightning bolt pictogram, a few little wooden stars | faded raspberry and pale blush |
 | Would You Rather | two miniature freestanding arched doors side by side, one warm apricot and one sage green, small pottery knobs and a little soft shadow | soft apricot and sage |
 | 20 Questions | a curved brass magnifying glass resting beside a covered mystery object under a small muted violet cloth, with a small question-mark-shaped wooden token | dusty violet and periwinkle |
-| Word Games | several cream wooden letter tiles on a shallow wooden rack, clearly showing the letters P L A Y, with two extra blank tiles slightly misaligned | buttery ochre and toasted cream |
 
 ### Relax Together artwork
 

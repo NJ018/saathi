@@ -8,7 +8,6 @@ export const games = [
   { id: "truth-or-dare", name: "Truth or Dare", description: "Pick a lighthearted question or a playful little challenge.", players: [2, 3, 4], tone: "rose", playable: true },
   { id: "would-you-rather", name: "Would You Rather", description: "Choose between two unlikely options and make your case.", players: [2, 3, 4], tone: "peach", playable: true },
   { id: "20-questions", name: "20 Questions", description: "Take turns with a companion to guess each other’s secret word.", players: [2], tone: "lilac", playable: true },
-  { id: "word-games", name: "Word Games", description: "Find patterns, follow word chains, and play with language.", players: [2, 3, 4], tone: "honey" },
 ].map(game => ({ ...game, image: game.image ?? `${imageBase}/games/${game.id}.jpg` }));
 
 export const gameById = new Map(games.map(game => [game.id, game]));

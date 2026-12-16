@@ -16,7 +16,7 @@ const playable = games.filter(game => game.playable).map(game => game.id);
 const PAGE = 5;
 const MOST = 100;   // the largest page the API serves
 const recommended = { id: "recommended-games", title: "Recommended games", icon: "star", tone: "lilac",
-  examples: [["would-you-rather", "A light conversation starter", 2], ["word-games", "A quick round with words", 2]] };
+  examples: [["would-you-rather", "A light conversation starter", 2]] };
 
 function Recommended({ onPlay }) {
   return <section className={`game-preview-section game-tone-${recommended.tone}`} aria-labelledby={recommended.id}>
@@ -170,7 +170,6 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       <p className="sr-only" role="status">{notice}</p>
       <header className="play-heading">
         <div><h1>Play Together</h1><p>Unwind with a game and a companion of your choice.</p></div>
-        <span className="game-tag">More games in preview</span>
       </header>
       {companion && <div className="play-companion-context">
         <Portrait image={companion.image}/><p>Game ideas with <strong>{companion.name}</strong></p>
@@ -189,7 +188,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
         <div className="game-feature-art"><img src={featured.image} alt="" fetchPriority="high"/></div>
       </section>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Word Games opens a setup preview. Every other game is ready to play.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Every game here is ready to play.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <PlayRecords games={playable} chosen={recordGame} onChoose={setRecordGame} library={library} companions={companions}

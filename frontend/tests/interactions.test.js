@@ -669,7 +669,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(window.location.pathname, href);
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
-    assert.ok(screen.getByText(label === 'Play Together' ? 'More games in preview' : label === 'Voice Lounge' ? 'Voice-message mode'
+    assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.' : label === 'Voice Lounge' ? 'Voice-message mode'
       : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data'
       : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured preview' : 'Preview', { exact: true }));
     if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
@@ -1124,7 +1124,11 @@ test('Home routes its feature previews and active voice-note card through the ex
   assert.ok(screen.getByRole('heading', { name: 'Today’s reflection' }));
   const activities = within(screen.getByRole('region', { name: 'Make some time for you' }));
   assert.equal(activities.getAllByRole('link').length, 4);
-  assert.equal(activities.getAllByText('Preview').length, 2);
+  assert.equal(activities.getAllByText('Preview').length, 1, 'only Relax together');
+  const play = activities.getByRole('link', { name: /Play together/ });
+  assert.equal(play.getAttribute('href'), '/play-together');
+  assert.ok(within(play).getByText('Ludo, chess, quizzes and more'));
+  assert.equal(Boolean(within(play).queryByText('Preview')), false);
   fireEvent.click(activities.getByRole('link', { name: /Write in your diary/ }));
   assert.equal(window.location.pathname, '/my-diary');
   assert.ok(screen.getByRole('heading', { name: 'My Diary' }));
@@ -1155,7 +1159,7 @@ test('the companion panel and Play shortcut preserve context and return to the s
   assert.equal(play.getAttribute('href'), '/play-together?companion=aarav');
   fireEvent.click(play);
   assert.equal(window.location.search, '?companion=aarav');
-  assert.ok(screen.getByText('More games in preview', { exact: true }));
+  assert.ok(screen.getByText('Unwind with a game and a companion of your choice.', { exact: true }));
   assert.ok(screen.getByText('Game ideas with', { exact: false }));
   fireEvent.click(screen.getByRole('button', { name: 'Play Now' }));
   const setup = within(await screen.findByRole('dialog', { name: 'Set up Ludo' }));
@@ -1214,24 +1218,24 @@ async function recordOf(name) {
   return within(panel);
 }
 
-test('Play Together lists all eight illustrated games, labels previews and shows real history', async () => {
+test('Play Together lists exactly the seven playable games and shows real history', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Play Together' });
   const catalogue = within(screen.getByRole('region', { name: 'All games' }));
-  const names = ['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare', 'Would You Rather', '20 Questions', 'Word Games'];
+  const names = ['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare', 'Would You Rather', '20 Questions'];
   assert.deepEqual(catalogue.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent), names);
   for (const name of names) {
     const card = catalogue.getByRole('heading', { name, exact: true }).closest('article');
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), name === 'Word Games');
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), false, `${name} is playable`);
   }
   assert.ok(within(catalogue.getByRole('heading', { name: 'Ludo', exact: true }).closest('article')).getByText('2–4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
   assert.ok(recommended.getByText('Sample data', { exact: true }));
-  assert.equal(recommended.getAllByRole('listitem').length, 2);
+  assert.deepEqual(recommended.getAllByRole('listitem').map(item => item.querySelector('strong').textContent), ['Would You Rather']);
   for (const [label, empty] of [['Recently played', 'Finished matches appear here.'], ['Saved matches', 'Matches you pause or leave unfinished appear here.']]) {
     const section = within(screen.getByRole('region', { name: label }));
     assert.ok(await section.findByText(empty));
@@ -1245,10 +1249,10 @@ test('Play Together lists all eight illustrated games, labels previews and shows
   assert.ok(panel.compareDocumentPosition(screen.getByRole('region', { name: 'Recently played' })) & after);
   assert.equal(screen.getAllByRole('region', { name: /record$/ }).length, 1);
   const picker = within(panel).getByRole('combobox', { name: 'Game' });
-  assert.deepEqual([...picker.options].map(option => option.textContent), names.slice(0, 7));
+  assert.deepEqual([...picker.options].map(option => option.textContent), names);
   assert.equal(picker.value, 'ludo', 'the first playable game');
   assert.ok(within(panel).getByText('Your wins and losses will show here after your first game.'));
-  for (const name of names.slice(0, 7)) {
+  for (const name of names) {
     const record = await recordOf(name);
     const unscored = ['Truth or Dare', 'Would You Rather'].includes(name);
     assert.ok(record.getByText(unscored ? 'No finished games yet' : 'No finished matches yet'));
@@ -1261,7 +1265,7 @@ test('Play Together lists all eight illustrated games, labels previews and shows
   assert.equal(requests.length, 0);
 });
 
-test('Carrom is no longer offered, and a preview game sets up only its own player counts', async () => {
+test('Carrom and Word Games are no longer offered, and a recommended game sets up only its own player counts', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
   const catalogue = within(await screen.findByRole('region', { name: 'All games' }));
@@ -1269,12 +1273,21 @@ test('Carrom is no longer offered, and a preview game sets up only its own playe
   assert.equal(Boolean(catalogue.queryByRole('heading', { name: 'Carrom' })), false);
   assert.equal(Boolean(screen.queryByRole('button', { name: /Carrom/ })), false);
   assert.equal(Boolean(document.querySelector('img[src*="carrom"]')), false);
-  fireEvent.click(catalogue.getByRole('button', { name: 'Play Word Games' }));
-  const group = within(await screen.findByRole('dialog', { name: 'Set up Word Games' }));
+  assert.equal(Boolean(catalogue.queryByRole('heading', { name: 'Word Games' })), false);
+  assert.equal(Boolean(screen.queryByRole('button', { name: /Word Games/ })), false, 'no card or recommendation');
+  assert.equal(Boolean(document.querySelector('img[src*="word-games"]')), false);
+  const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
+  assert.equal(Boolean(recommended.queryByText(/Word Games/i)), false);
+  const picker = within(await screen.findByRole('region', { name: 'Your game record' })).getByRole('combobox', { name: 'Game' });
+  assert.equal(Boolean(within(picker).queryByRole('option', { name: 'Word Games' })), false);
+  assert.equal(Boolean(screen.queryByText(/Word Games|setup preview|More games in preview/i)), false);
+  fireEvent.click(recommended.getByRole('button', { name: 'Preview Would You Rather setup from Recommended games' }));
+  const group = within(await screen.findByRole('dialog', { name: 'Set up Would You Rather' }));
   assert.deepEqual(group.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2', '3', '4']);
+  assert.equal(group.getByRole('radio', { name: '2 players' }).checked, true, 'the recommendation’s count');
   fireEvent.click(group.getByRole('radio', { name: '4 players' }));
   assert.equal(group.getByRole('radio', { name: '4 players' }).checked, true);
-  assert.equal(group.getByRole('button', { name: 'Preview match' }).disabled, true);
+  assert.equal(group.getByRole('button', { name: 'Start match' }).disabled, true, 'until three companions are chosen');
 });
 
 async function startTicTacToe({ level = 'Beginner', first = 'You first', companion } = {}) {

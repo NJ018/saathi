@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 16 December 2026.** Code baseline: `588b577` (the [one game record panel](#one-game-record-panel-588b577) on Play Together) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49790152040). Before it, `0db5625` made [20 Questions for two](#20-questions-for-two-0db5625) (CI [passed](https://github.com/NJ018/saathi/actions/runs/49746224448)), `b212862` fixed what 20 Questions' first live evaluation found, and `5fe6f87` made [20 Questions](#20-questions-5fe6f87) playable, and all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49642521460) for it. Before it, `0ecde61` recorded the pacing rule, `7b903cd` paced Would You Rather's explanations, `f912616` laid Would You Rather out like Ludo, `774faed` made Would You Rather playable, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. The main gaps: nobody has played 20 Questions, Truth or Dare or Would You Rather by hand or with the live model (20 Questions has been tested in jsdom only) (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 16 December 2026.** Code baseline: `588b577` (the [one game record panel](#one-game-record-panel-588b577) on Play Together) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49790152040). Uncommitted on top of it: [Word Games removed](#word-games-removed-uncommitted) from Play Together. Before it, `0db5625` made [20 Questions for two](#20-questions-for-two-0db5625) (CI [passed](https://github.com/NJ018/saathi/actions/runs/49746224448)), `b212862` fixed what 20 Questions' first live evaluation found, and `5fe6f87` made [20 Questions](#20-questions-5fe6f87) playable, and all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49642521460) for it. Before it, `0ecde61` recorded the pacing rule, `7b903cd` paced Would You Rather's explanations, `f912616` laid Would You Rather out like Ludo, `774faed` made Would You Rather playable, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. The main gaps: nobody has played 20 Questions, Truth or Dare or Would You Rather by hand or with the live model (20 Questions has been tested in jsdom only) (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -10,6 +10,15 @@
 4. **Check which database the local backend is using** (see [unresolved issues](#known-bugs-and-unresolved-issues)). Starting the backend applies pending migrations, so use a scratch `DATABASE_URL` and `CHECKPOINT_PATH` for schema experiments.
 5. For a new backend feature, follow the [layout](API.md#response-conventions). Get approval before adding an Alembic revision ([workflow](DATABASE.md#migrations)), and reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
 6. Pushes to `main` and pull requests into it run [CI](CI.md). Check that it passed for the commit you start from.
+
+## Word Games removed (uncommitted)
+
+Done on 16 December from a pasted request, not committed yet. Word Games was a setup preview with no backend engine. Removed: its entry in `lib/games.js`, its row in Recommended games (`PlayTogether.jsx`, which now lists only Would You Rather), the "More games in preview" tag beside the Play Together heading, the All games line that called it a setup preview (now "Every game here is ready to play."), and `public/images/games/word-games.jpg`, which nothing else referred to. Home's Play together shortcut now reads "Ludo, chess, quizzes and more" with no Preview badge, and still goes to `/play-together`.
+
+- **Kept.** Setup's preview path (the Preview tag in `GameCard.jsx`, Preview match in `CompanionPicker.jsx`, `MatchPreview.jsx` and `showPreview`), which no game reaches now ([decision](DECISIONS.md)); `.game-tone-honey` and `.play-heading > .game-tag` in the CSS, now unused; the three-column grid, whose last row on wide screens now holds one card; routes, the record panel and every API contract. The Recommended button's label still says "Preview Would You Rather setup", as before.
+- **Backend.** Unchanged. It never registered `word-games`, so a request for it gets 404 `not_found` like any unknown game (the Carrom cases in `test_games_api.py` cover that), and no saved match can be a Word Games one.
+- **Tests.** In `tests/interactions.test.js`, the catalogue test expects exactly the seven playable games, none tagged Preview, Recommended games holding only Would You Rather, and the same seven in the record dropdown. The Carrom test also checks that Word Games has no card, button, picture, recommendation, dropdown option or copy on the page, then opens Would You Rather from its recommendation and checks its 2, 3 and 4 player counts where it used to check Word Games' setup. The Home test expects one Preview badge and the shortcut's new text and link. Two tests that recognised Play Together by "More games in preview" now use its subtitle.
+- **Validation.** Frontend 300 passed; build passed (583.4 kB, 166.8 kB gzipped, the same size warning, and no Word Games picture in the output); backend 2,120 passed with `-W error`. Not checked in a browser.
 
 ## One game record panel (`588b577`)
 
@@ -106,6 +115,8 @@ To know before changing it:
 - **Not done:** a browser session and the live evaluation. Deduplicating two requests for one line is per process.
 
 ## Completed this session
+
+**Word Games removed** (uncommitted). Play Together lists only its seven playable games, and Home's shortcut no longer calls it a preview ([notes](#word-games-removed-uncommitted)).
 
 **One game record panel** (`588b577`). Play Together shows one game's record at a time, chosen from a Game dropdown, below All games ([notes](#one-game-record-panel-588b577)).
 
@@ -206,6 +217,8 @@ The frontend, database schema and API contract didn't change in the work below.
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
+
+**Word Games removed** (uncommitted). Frontend: `lib/games.js`, `PlayTogether.jsx`, `HomeScreen.jsx` and `tests/interactions.test.js`; deleted `public/images/games/word-games.jpg`. Docs: `README.md`, `frontend/README.md`, and in `docs/` `ARCHITECTURE.md`, `CHANGELOG.md`, `DECISIONS.md`, `FEATURES.md`, `PROJECT_STATUS.md` and this file.
 
 **One game record panel** (`588b577`): listed in [its notes](#one-game-record-panel-588b577).
 
@@ -361,13 +374,13 @@ No known failing behavior in the code. Open issues:
 
 ## Validation baseline
 
-Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, on 13 December with Quiz Battle, before it was committed as `a16dac3`, on 13 December with Truth or Dare, before it was committed as `afb136b`, on 13 December with Would You Rather, before it was committed as `774faed`, with its Ludo layout before it was committed as `f912616`, on 13 December with its paced explanations, before they were committed as `7b903cd` (frontend checks only; the backend wasn't touched), on 16 December with 20 Questions before it was committed as `5fe6f87`, and last after the fixes from its live evaluation (backend only; the frontend wasn't touched). CI ran the tests and the build at `7b903cd`:
+Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, except the migrations. The first three were run again on 12 December, before removing Carrom and at `4c137a7`, again on 13 December after the question banks and portrait originals moved, on 13 December with Quiz Battle, before it was committed as `a16dac3`, on 13 December with Truth or Dare, before it was committed as `afb136b`, on 13 December with Would You Rather, before it was committed as `774faed`, with its Ludo layout before it was committed as `f912616`, on 13 December with its paced explanations, before they were committed as `7b903cd` (frontend checks only; the backend wasn't touched), on 16 December with 20 Questions before it was committed as `5fe6f87`, after the fixes from its live evaluation (backend only; the frontend wasn't touched), and last on 16 December with Word Games removed, before it was committed. CI ran the tests and the build at `7b903cd`:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 300 passed with the record panel (`588b577`) and 20 Questions for two (`0db5625`), locally and in CI (294 before it, 272 before 20 Questions, 249 before Would You Rather) |
-| Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with the warning that the bundle, now 584 kB (167 kB gzipped) with the record panel, is over 500 kB |
-| Backend tests | `python -m pytest -q` in `backend/` | 2,120 passed with `-W error` with 20 Questions for two (`0db5625`, also in CI) (2,112 after the live-evaluation fixes, 2,096 before them, 1,952 before 20 Questions, 1,800 before Would You Rather) |
+| Frontend tests | `npm test` in `frontend/` | 300 passed with Word Games removed (uncommitted, locally), and with the record panel (`588b577`) and 20 Questions for two (`0db5625`), locally and in CI (294 before it, 272 before 20 Questions, 249 before Would You Rather) |
+| Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with the warning that the bundle, now 583 kB (167 kB gzipped) with Word Games removed, is over 500 kB |
+| Backend tests | `python -m pytest -q` in `backend/` | 2,120 passed with `-W error` with Word Games removed (no backend change) and with 20 Questions for two (`0db5625`, also in CI) (2,112 after the live-evaluation fixes, 2,096 before them, 1,952 before 20 Questions, 1,800 before Would You Rather) |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
 | CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49642521460), at `5fe6f87` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
@@ -412,7 +425,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Live evaluation.** `python -m eval.run --live --suite scenarios --limit 134` runs everything. It uses Groq quota, so it needs the project owner's approval and a manual review of the replies.
 - **Before deployment.** Verify `python -m app.db.migrate` on a disposable PostgreSQL database, set `USAGE_GLOBAL_*` from the provider plans, run Uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`, and test OTP, text and voice at the HTTPS origin.
 - **Data lifecycle.** Define checkpoint retention, and account-wide export and deletion. Account deletion must include `provider_usage_daily` and the three game tables.
-- **Previews still to build.** Word Games, Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
+- **Previews still to build.** Group Chats, Mood Insights history, Diary sync, memory editing and Relax Together audio. Each needs an approved design first.
 
 ## Recommended next steps
 
