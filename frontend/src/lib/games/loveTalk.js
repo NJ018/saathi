@@ -4,6 +4,7 @@
 // shared history, an offline life, jealousy or exclusivity.
 
 export const LOVE_TALK_PACE = { reveal: 1400 };   // ms the partner "thinks" before the sample reveal; tests set 0
+const art = `${import.meta.env?.BASE_URL ?? "/"}images/games/love-talk/`;
 
 const TWO = {
   "bare-minimum": ["Bare minimum", "Special treatment"],
@@ -17,7 +18,7 @@ export const LOVE_LANGUAGES = ["Words of affirmation", "Quality time", "Acts of 
 
 // `pick` is the option each partner's sample answer takes, by index into `options`.
 export const MODES = [
-  { key: "bare-minimum", name: "Bare Minimum or Special Treatment", icon: "gift",
+  { key: "bare-minimum", name: "Bare Minimum or Special Treatment",
     description: "Is a romantic gesture a basic expectation, or something extra special?", options: TWO["bare-minimum"],
     samples: [
       { text: "Remembering exactly how someone takes their chai.", pick: { kiara: 0, aditya: 1 },
@@ -27,7 +28,7 @@ export const MODES = [
         lines: { kiara: "Special treatment, ekdum. Birthdays are expected. A random Tuesday surprise is pure style.",
           aditya: "Special. Nobody owes anyone a Tuesday surprise, which is exactly why it lands." } },
     ] },
-  { key: "flags", name: "Red Flag or Green Flag", icon: "flag",
+  { key: "flags", name: "Red Flag or Green Flag",
     description: "Weigh up relationship habits, big and small.", options: TWO.flags,
     samples: [
       { text: "Texting to check someone got home safe.", pick: { kiara: 1, aditya: 1 },
@@ -37,7 +38,7 @@ export const MODES = [
         lines: { kiara: "Red-ish flag. A breather is fair, but a day of silence turns a small thing into a saga.",
           aditya: "Red flag if it’s a habit. Taking time is fine. Saying that you’re taking time is the part that matters." } },
     ] },
-  { key: "cute-cringe", name: "Cute or Cringe", icon: "smile",
+  { key: "cute-cringe", name: "Cute or Cringe",
     description: "React to the funny, the cheesy and the sweet.", options: TWO["cute-cringe"],
     samples: [
       { text: "Matching outfits for a day out.", pick: { kiara: 1, aditya: 0 },
@@ -47,7 +48,7 @@ export const MODES = [
         lines: { kiara: "Cute, if it’s a good one. If it’s “babu”, wait, seriously, we need to talk.",
           aditya: "A little cringe in public, I’ll admit. Some names sound better without an audience." } },
     ] },
-  { key: "romantic-overrated", name: "Romantic or Overrated", icon: "star",
+  { key: "romantic-overrated", name: "Romantic or Overrated",
     description: "Share what you really think of the classic gestures.", options: TWO["romantic-overrated"],
     samples: [
       { text: "A candlelit dinner at a fancy restaurant.", pick: { kiara: 1, aditya: 0 },
@@ -57,7 +58,7 @@ export const MODES = [
         lines: { kiara: "Romantic, no contest. Crossed-out lines and messy handwriting only make it better.",
           aditya: "Romantic. Achha lagta hai when someone takes the slow way to say something." } },
     ] },
-  { key: "sweet-too-much", name: "Sweet or Too Much", icon: "heart",
+  { key: "sweet-too-much", name: "Sweet or Too Much",
     description: "Find the line between affectionate and a bit much.", options: TWO["sweet-too-much"],
     samples: [
       { text: "A good-morning text every single day.", pick: { kiara: 0, aditya: 0 },
@@ -67,7 +68,7 @@ export const MODES = [
         lines: { kiara: "Too much mid-meeting. A text saying “call when you’re free” is the sweeter move.",
           aditya: "Too much, unless they’ve said they’d like it. Respecting someone’s day is affectionate too." } },
     ] },
-  { key: "love-language", name: "Love Language", icon: "chat",
+  { key: "love-language", name: "Love Language",
     description: "Compare the ways you like to give and receive affection.", options: LOVE_LANGUAGES,
     samples: [
       { text: "After a long, tiring week, what would mean the most?", pick: { kiara: 1, aditya: 2 },
@@ -77,7 +78,7 @@ export const MODES = [
         lines: { kiara: "Thoughtful gifts, but tiny ones. A keychain from a trip beats anything expensive.",
           aditya: "Words of affirmation. Saying it plainly is still the clearest way." } },
     ] },
-];
+].map(mode => ({ ...mode, image: `${art}${mode.key}.webp` }));   // a 1200×428 WebP of the root PNG for each mode
 
 export const modeByKey = new Map(MODES.map(mode => [mode.key, mode]));
 

@@ -1341,6 +1341,10 @@ test('Love Talk opens straight to its six modes with the user’s own partner, a
     const radios = modes.getAllByRole('radio');
     assert.deepEqual(radios.map(radio => radio.getAttribute('aria-label')), MODE_NAMES);
     for (const radio of radios) assert.ok(document.getElementById(radio.getAttribute('aria-describedby')).textContent.length > 20);
+    const art = radios.map(radio => radio.closest('label').querySelector('img'));
+    assert.deepEqual(art.map(img => img.getAttribute('src').match(/\/images\/games\/love-talk\/([\w-]+)\.webp$/)?.[1]),
+      radios.map(radio => radio.value), 'each card shows its own picture');
+    assert.ok(art.every(img => img.getAttribute('alt') === ''), 'the pictures are decoration; the radio names the mode');
     const start = screen.getByRole('button', { name: 'Start Game' });
     assert.equal(start.disabled, true);
     fireEvent.click(modes.getByRole('radio', { name: 'Love Language' }));

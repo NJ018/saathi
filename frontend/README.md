@@ -178,7 +178,11 @@ API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
 The built-in ImageGen tool created six of the [other card illustrations](public/images/games/).
 Love Talk's card is a 768×512 crop of `love talk.png`, which the project owner
-added at the repository root; where it came from isn't recorded.
+added at the repository root; where it came from isn't recorded. Its six mode
+cards use 1200×428 WebP copies of the owner's `love-talk-<mode>.png` files, in
+[public/images/games/love-talk/](public/images/games/love-talk/). The PNG
+originals were removed from the root once the copies were made; `love talk.png`
+is still in Git history (`6b8b1ae`), and the six mode PNGs were never committed.
 
 The following prompt template used the subject and palette for each row.
 

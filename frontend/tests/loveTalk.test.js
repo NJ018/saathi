@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { LOVE_LANGUAGES, MODES, opener, partnerOf, scenario } from '../src/lib/games/loveTalk.js';
 
 const PARTNERS = ['kiara', 'aditya'];
 
-test('the six modes each have their own icon, two to five answers, and samples for both partners', () => {
+test('the six modes each have their own picture, two to five answers, and samples for both partners', () => {
   assert.deepEqual(MODES.map(mode => mode.name), ['Bare Minimum or Special Treatment', 'Red Flag or Green Flag', 'Cute or Cringe',
     'Romantic or Overrated', 'Sweet or Too Much', 'Love Language']);
   assert.equal(new Set(MODES.map(mode => mode.key)).size, 6);
-  assert.equal(new Set(MODES.map(mode => mode.icon)).size, 6);
+  assert.deepEqual(MODES.map(mode => mode.image), MODES.map(mode => `/images/games/love-talk/${mode.key}.webp`));
+  for (const mode of MODES) assert.ok(existsSync(new URL(`../public${mode.image}`, import.meta.url)), `${mode.key} has its picture`);
   for (const mode of MODES) {
     assert.ok(mode.description.length > 20, mode.key);
     assert.equal(mode.options.length, mode.key === 'love-language' ? 5 : 2, mode.key);

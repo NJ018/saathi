@@ -83,9 +83,11 @@ function ModeCard({ mode, checked, onChoose }) {
   return <label className="love-talk-mode" data-mode={mode.key}>
     <input className="sr-only" type="radio" name="love-talk-mode" value={mode.key} checked={checked}
       aria-label={mode.name} aria-describedby={about} onChange={() => onChoose(mode.key)}/>
-    <span className="love-talk-mode-icon"><Icon name={mode.icon} size={20}/></span>
-    <strong>{mode.name}</strong>
-    <small id={about}>{mode.description}</small>
+    <img className="love-talk-mode-art" src={mode.image} alt="" width="1200" height="428" decoding="async"/>
+    <span className="love-talk-mode-copy">
+      <strong>{mode.name}</strong>
+      <small id={about}>{mode.description}</small>
+    </span>
     <span className="love-talk-mode-check" aria-hidden="true"><Icon name="check" size={12}/></span>
   </label>;
 }

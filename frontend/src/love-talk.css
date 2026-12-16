@@ -21,21 +21,29 @@
 
 .love-talk-modes fieldset { min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
 .love-talk-modes legend { padding: 0; }
-.love-talk-mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.love-talk-mode { --mode-tint: #f8e6ec; --mode-ink: #8a3f5f; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4px 11px; min-height: 112px; padding: 14px 14px 15px; border: 1px solid #ecdde5; border-radius: 18px; background: linear-gradient(165deg, var(--mode-tint), #fffaf6 72%); box-shadow: 0 3px 10px #63506806; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
-.love-talk-mode[data-mode="bare-minimum"] { --mode-tint: #fbe9e1; --mode-ink: #8a4b3e; }
-.love-talk-mode[data-mode="flags"] { --mode-tint: #f9e2e8; --mode-ink: #8c3d55; }
-.love-talk-mode[data-mode="cute-cringe"] { --mode-tint: #f6e5f1; --mode-ink: #7d4472; }
-.love-talk-mode[data-mode="romantic-overrated"] { --mode-tint: #eee6f8; --mode-ink: #634a8f; }
-.love-talk-mode[data-mode="sweet-too-much"] { --mode-tint: #fce8ee; --mode-ink: #93445e; }
-.love-talk-mode[data-mode="love-language"] { --mode-tint: #f1e6f2; --mode-ink: #6f4766; }
+/* Mode cards. Each picture is as tall as its card and anchored right, so its subject is never cut at the top or
+   bottom. The copy sits on the open space to the left, over a wash of the picture's own background colour
+   (--mode-wash), so the picture's faded edge has no seam. The art and wash sit behind the copy (isolation), and
+   the selected ring is drawn above them. */
+.love-talk-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.love-talk-mode { --mode-wash: #f8e9dc; --copy: 52%; --art-cap: 100%; --fade-from: 0%; --fade-to: 32%; --fade-top: 0%; position: relative; isolation: isolate; display: flex; align-items: center; min-height: 128px; padding: 16px 18px; overflow: hidden; border: 1px solid #ecdde5; border-radius: 18px; background: var(--mode-wash); box-shadow: 0 3px 10px #63506806; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.love-talk-mode[data-mode="bare-minimum"] { --mode-wash: #f8e7d4; }
+.love-talk-mode[data-mode="flags"] { --mode-wash: #faeddd; }
+.love-talk-mode[data-mode="cute-cringe"] { --mode-wash: #f9e8e0; }
+.love-talk-mode[data-mode="romantic-overrated"] { --mode-wash: #f9eae1; }
+.love-talk-mode[data-mode="sweet-too-much"] { --mode-wash: #f9eae1; }
+.love-talk-mode[data-mode="love-language"] { --mode-wash: #f4e8de; }
+.love-talk-mode-art { position: absolute; z-index: -2; right: 0; bottom: 0; width: auto; max-width: none; height: min(100%, var(--art-cap)); aspect-ratio: 1200 / 428; pointer-events: none; user-select: none; --fade: linear-gradient(90deg, transparent var(--fade-from), #000 var(--fade-to)), linear-gradient(transparent, #000 var(--fade-top)); -webkit-mask-image: var(--fade); -webkit-mask-composite: source-in; mask-image: var(--fade); mask-composite: intersect; }
+.love-talk-mode::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--mode-wash) calc(var(--copy) - 12%), transparent calc(var(--copy) + 12%)); content: ""; pointer-events: none; }
+.love-talk-mode::before { position: absolute; z-index: 1; inset: 0; border-radius: inherit; content: ""; pointer-events: none; transition: box-shadow .2s ease; }
 .love-talk-mode:hover { border-color: #dcc1d4; }
-.love-talk-mode:has(:checked) { border-color: #b98ac4; box-shadow: inset 0 0 0 1px #b98ac4, 0 6px 16px #8a3f5f12; }
+.love-talk-mode:has(:checked) { border-color: #b98ac4; box-shadow: 0 6px 16px #8a3f5f12; }
+.love-talk-mode:has(:checked)::before { box-shadow: inset 0 0 0 1px #b98ac4; }
 .love-talk-mode:has(:focus-visible) { outline: 2px solid #a875b5; outline-offset: 2px; }
-.love-talk-mode-icon { grid-row: span 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: #fffaf6; color: var(--mode-ink); box-shadow: 0 2px 6px #8a3f5f14; }
-.love-talk-mode strong { padding-right: 24px; color: #4a3350; font: 600 17px/1.25 var(--serif); letter-spacing: -.01em; }
-.love-talk-mode small { color: #6d576f; font-size: 12.5px; line-height: 1.45; }
-.love-talk-mode-check { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #e2cfdc; border-radius: 50%; background: #fffaf6; color: transparent; }
+.love-talk-mode-copy { display: grid; gap: 5px; max-width: var(--copy); }
+.love-talk-mode strong { color: #4a3350; font: 600 17px/1.25 var(--serif); letter-spacing: -.01em; text-wrap: balance; }
+.love-talk-mode small { color: #6d576f; font-size: 12.5px; line-height: 1.45; text-wrap: pretty; }
+.love-talk-mode-check { position: absolute; z-index: 2; top: 12px; right: 12px; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #e2cfdc; border-radius: 50%; background: #fffaf6; color: transparent; box-shadow: 0 1px 4px #4a335024; }
 .love-talk-mode:has(:checked) .love-talk-mode-check { border-color: #8b55a1; background: #8b55a1; color: #fff; }
 .love-talk-start { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; }
 .love-talk-start p { flex: 1 1 280px; max-width: 70ch; color: #6d576f; font-size: 12.5px; line-height: 1.45; }
@@ -85,12 +93,15 @@
 .love-talk-log-question small { color: var(--love-ink); font: 700 10px/1.2 'DM Sans', sans-serif; }
 .love-talk-typing { display: flex; align-items: center; gap: 6px; }
 
-@container play (max-width: 760px) {
-  .love-talk-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container play (max-width: 640px) {
+  .love-talk-mode-grid { grid-template-columns: minmax(0, 1fr); }
 }
+/* Phones: the picture's height follows the screen's width instead of the card's, sitting at the bottom right
+   with its top faded into the wash, so copy that wraps to more lines never pushes the subject under it. */
 @container play (max-width: 490px) {
-  .love-talk-mode-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .love-talk-mode { min-height: 0; padding: 12px; }
+  .love-talk-mode-grid { gap: 8px; }
+  .love-talk-mode { --copy: 56%; --art-cap: 33cqi; --fade-top: 24%; min-height: 33cqi; padding: 14px 15px; }
+  .love-talk-mode strong { font-size: 16px; }
   .love-talk-start .button { flex: 1 1 100%; }
   .love-talk-options { grid-template-columns: minmax(0, 1fr); }
   .love-talk-option { min-height: 58px; padding: 11px 13px; font-size: 16px; }
@@ -99,13 +110,18 @@
 
 :root[data-theme="dark"] .love-talk { --love-ink: var(--night-accent); --seat-wash: var(--night-wash); --seat-deep: var(--night-accent); }
 :root[data-theme="dark"] .love-talk-hero { border-color: var(--night-line); background: linear-gradient(150deg, var(--night-panel), var(--night-wash)); }
-:root[data-theme="dark"] :where(.love-talk-person, .love-talk-mode, .love-talk-option, .love-talk-log-question, .love-talk-card, .love-talk-mode-icon, .love-talk-pick) {
+:root[data-theme="dark"] :where(.love-talk-person, .love-talk-mode, .love-talk-option, .love-talk-log-question, .love-talk-card, .love-talk-pick) {
   border-color: var(--night-line); background: var(--night-panel); color: var(--night-text); }
-:root[data-theme="dark"] .love-talk-mode { background: linear-gradient(165deg, var(--night-wash), var(--night-panel) 72%); }
+/* At night the wash is the panel colour and the picture is dimmed, so the light artwork doesn't glare. */
+:root[data-theme="dark"] .love-talk-mode { --mode-wash: var(--night-panel); --fade-from: 6%; --fade-to: 60%; }
+:root[data-theme="dark"] .love-talk-mode-art { filter: brightness(.66) saturate(.88); }
+:root[data-theme="dark"] .love-talk-mode::after { background: linear-gradient(90deg, var(--mode-wash) calc(var(--copy) - 6%), transparent calc(var(--copy) + 20%)); }
 :root[data-theme="dark"] :where(.love-talk-person strong, .love-talk-mode strong, .love-talk-option, .love-talk-log-question) { color: var(--night-text); }
 :root[data-theme="dark"] :where(.love-talk-mode small, .love-talk-start p, .love-talk-hint, .love-talk-reveal-note, .love-talk-thinking, .love-talk-sample) { color: var(--night-muted); }
-:root[data-theme="dark"] :where(.love-talk-mode-icon, .love-talk-heart) { background: var(--night-wash); color: var(--night-accent); }
-:root[data-theme="dark"] :where(.love-talk-mode:has(:checked), .love-talk-option[aria-pressed="true"]) { border-color: var(--night-accent); box-shadow: inset 0 0 0 1px var(--night-accent); }
+:root[data-theme="dark"] .love-talk-heart { background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] .love-talk-option[aria-pressed="true"] { border-color: var(--night-accent); box-shadow: inset 0 0 0 1px var(--night-accent); }
+:root[data-theme="dark"] .love-talk-mode:has(:checked) { border-color: var(--night-accent); box-shadow: none; }
+:root[data-theme="dark"] .love-talk-mode:has(:checked)::before { box-shadow: inset 0 0 0 1px var(--night-accent); }
 :root[data-theme="dark"] .love-talk-mode-check { border-color: var(--night-line); background: var(--night-panel); }
 :root[data-theme="dark"] .love-talk-mode:has(:checked) .love-talk-mode-check { border-color: var(--night-accent); background: var(--night-accent); color: var(--night-base); }
 :root[data-theme="dark"] .love-talk-option[aria-pressed="true"] { background: var(--night-active); }
