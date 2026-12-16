@@ -4,8 +4,8 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** has seven real games. **Mood Insights** and **Relax Together**
-show labelled previews.
+**Play Together** has seven real games and a Love Talk preview. **Mood Insights**
+and **Relax Together** show labelled previews.
 
 **Relax Together** supports eight activity previews across five illustrated
 settings. Choose an eligible companion or preview an activity on your own. The
@@ -161,6 +161,11 @@ companion and a category), and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
 companion.
 
+Love Talk is a design preview for the user and their own Partner companion, with
+no setup screen: six modes, then a sample table and conversation in
+`src/components/games/loveTalk/`. Its questions and the partner's lines are
+written samples in `src/lib/games/loveTalk.js`, and it sends no request.
+
 Each game has a folder in `src/components/games/` and shares the setup dialog,
 table talk, history and sounds there. Rules and companions' moves come from the
 API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
@@ -171,7 +176,9 @@ API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 ### Game artwork
 
 The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
-The built-in ImageGen tool created the [other six card illustrations](public/images/games/).
+The built-in ImageGen tool created six of the [other card illustrations](public/images/games/).
+Love Talk's card is a 768×512 crop of `love talk.png`, which the project owner
+added at the repository root; where it came from isn't recorded.
 
 The following prompt template used the subject and palette for each row.
 

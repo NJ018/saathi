@@ -8,7 +8,7 @@ export default function GameCard({ game, onPlay }) {
       <div className="game-card-title"><h3>{game.name}</h3>{!game.playable && <span className="game-tag">Preview</span>}</div>
       <p>{game.description}</p>
       <div className="game-card-footer">
-        <span className="game-players"><Icon name="people" size={16}/>{playerCountLabel(game.players)}</span>
+        <span className="game-players"><Icon name="people" size={16}/>{game.playersLabel ?? playerCountLabel(game.players)}</span>
         <button className="game-card-play" aria-label={`Play ${game.name}`} onClick={() => onPlay(game)}>
           Play <Icon name="arrow" size={15}/>
         </button>

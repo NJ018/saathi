@@ -175,6 +175,19 @@ export function mergeEvents(kept, incoming) {
   return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
+// Ending also blanks the text of every question and guess. The page keeps the words it was shown, in the
+// clue lists and the result's guesses, until the user leaves, as it keeps the conversation.
+export function keepWritten(next, shown) {
+  if (!next.erased || isLegacy(next) || !shown?.log?.length) return next;
+  const said = new Map(shown.log.map(entry => [`${entry.seat}:${entry.n}`, entry.text]));
+  const log = next.log.map(entry => entry.text ? entry : { ...entry, text: said.get(`${entry.seat}:${entry.n}`) ?? "" });
+  if (!next.result) return { ...next, log };
+  const made = log.filter(entry => entry.kind === "guess");
+  const guesses = next.result.guesses.map((guess, i) => guess.text ? guess : { ...guess, text: made[i]?.text ?? "" });
+  const winning = next.result.winning_guess ?? guesses.find(guess => guess.correct)?.text;
+  return { ...next, log, result: { ...next.result, guesses, winning_guess: winning || null } };
+}
+
 // What the counters and clue lists may show while answers and verdicts are still waiting to go up: each
 // player's attempts without those, and their clues before the first one held back.
 export function shownSoFar(position, waiting) {

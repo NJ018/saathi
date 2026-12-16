@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createMatch, getGames, getGameStats, getMatches } from "../../api/client";
 import { gameById, games, playerCountLabel } from "../../lib/games";
+import { partnerOf } from "../../lib/games/loveTalk";
 import { gameFailure } from "../../lib/games/tictactoe";
 import { Icon, Portrait } from "../Ui";
 import CompanionPicker from "./CompanionPicker";
 import DeleteMatch from "./DeleteMatch";
 import GameCard from "./GameCard";
 import GameLayout from "./GameLayout";
+import LoveTalkPreview from "./loveTalk/LoveTalkPreview";
 import MatchPreview from "./MatchPreview";
 import MatchRoom from "./MatchRoom";
 import PlayHistory, { PlayRecords } from "./PlayHistory";
@@ -36,6 +38,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   onReturnToChat }) {
   const [setup, setSetup] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [loveTalk, setLoveTalk] = useState(false);   // the Love Talk design preview, in local state only
   const [library, setLibrary] = useState({ status: "loading" });
   const [libraryLoad, setLibraryLoad] = useState(0);
   const [removing, setRemoving] = useState(null);   // the match being confirmed for deletion
@@ -51,7 +54,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   const librarySignal = useRef(null);
   const wanted = useRef({ saved: PAGE, recent: PAGE });   // a longer list stays that long when it reloads
   const returnTo = useRef(null);
-  const showingMatch = Boolean(preview || matchId);
+  const showingMatch = Boolean(preview || loveTalk || matchId);
 
   useLayoutEffect(() => {
     if (showingMatch !== wasMatch.current) {
@@ -124,6 +127,10 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
 
   function openPicker(game, players = game.players[0]) {
     remember();
+    if (game.opens === "love-talk") {
+      setLoveTalk(true);
+      return;
+    }
     if (game.playable && catalogueError) {
       setCatalogueError("");
       setCatalogueLoad(value => value + 1);
@@ -143,6 +150,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
     opened.current = match;
     setSetup(null);
     setPreview(null);
+    setLoveTalk(false);
     onOpenMatch(id, options);
   }
 
@@ -162,6 +170,9 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       initial={opened.current?.id === matchId ? opened.current : null} companions={companions}
       catalogue={catalogue} profileName={profileName} speed={gameSpeed} onSpeed={onGameSpeed} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}
       onSetUp={setUpAgain}/>;
+  } else if (loveTalk) {
+    content = <LoveTalkPreview partner={partnerOf(companions)} profileName={profileName} loading={loading} error={error}
+      onRetry={onRetry} onBack={() => setLoveTalk(false)}/>;
   } else if (preview) {
     content = <MatchPreview match={preview} companions={companions} profileName={profileName}
       onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>;
@@ -188,7 +199,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
         <div className="game-feature-art"><img src={featured.image} alt="" fetchPriority="high"/></div>
       </section>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Every game here is ready to play.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Love Talk is a preview. Every other game is ready to play.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <PlayRecords games={playable} chosen={recordGame} onChoose={setRecordGame} library={library} companions={companions}

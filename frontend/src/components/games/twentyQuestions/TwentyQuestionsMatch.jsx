@@ -3,7 +3,7 @@ import { changeMatch, playMove, restartMatch, speakMatch } from "../../../api/cl
 import { tablePlayers } from "../../../lib/games/ludo";
 import { conflictNotice } from "../../../lib/games/tictactoe";
 import { ANSWERS, COMPANION, GUESS_CHARS, QUESTION_CHARS, SECRET_ALIASES, SECRET_CHARS, SURPRISE, TWENTY_QUESTIONS, YOU, categoryName,
-  cluesAbout, due, isLegacy, line, lineDelay, mergeEvents, nameOf, paced, seatNote, secretPlaceholder, shownSoFar, talkFailure, thinking,
+  cluesAbout, due, isLegacy, keepWritten, line, lineDelay, mergeEvents, nameOf, paced, seatNote, secretPlaceholder, shownSoFar, talkFailure, thinking,
   turnStatus } from "../../../lib/games/twentyQuestions";
 import Dialog from "../../Dialog";
 import { Icon, Portrait } from "../../Ui";
@@ -138,6 +138,7 @@ export default function TwentyQuestionsMatch({ accountId, initial, companions, p
   function adopt(next) {
     const previous = latest.current;
     if (next.id === previous.id && next.version < previous.version) return;   // overtaken by a newer answer
+    if (next.id === previous.id) next = { ...next, position: keepWritten(next.position, previous.position) };
     latest.current = next;
     mine.current = next.position.secret?.answer ?? next.position.result?.answers?.[YOU] ?? mine.current;
     // Ending erases the conversation on the server; what this page was shown stays until the user leaves.

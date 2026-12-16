@@ -177,7 +177,7 @@ companion chooses at once, each choice and its reasons one chat turn within the
 [20 Questions](docs/TWENTY_QUESTIONS.md), the user and one companion each keep a secret word
 from one category and take turns guessing the other's, with 20 attempts each. The server
 keeps the counts, judges guesses and answers from the companion's secret's facts where it
-can; each of its questions or guesses is one chat turn within the `TWENTY_QUESTIONS_*` limits. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
+can; each of its questions or guesses is one chat turn within the `TWENTY_QUESTIONS_*` limits. Love Talk is a labelled design preview with sample content and no backend. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
 [game API](docs/API.md#game-contracts).
 
 ## Conversation quality and memory

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWERS, MYSTERY_CATEGORIES, SURPRISE, categoryName, cluesAbout, due, isLegacy, line, lineDelay, mergeEvents, mysterySummary,
+import { ANSWERS, MYSTERY_CATEGORIES, SURPRISE, categoryName, cluesAbout, due, isLegacy, keepWritten, line, lineDelay, mergeEvents, mysterySummary,
   paced, resultFacts, resultTitle, seatNote, secretOf, secretPlaceholder, shownSoFar, talkFailure, thinking, turnStatus }
   from '../src/lib/games/twentyQuestions.js';
 
@@ -112,6 +112,26 @@ test('events the page has seen are kept, in order and once each, when newer ones
   const kept = [{ seq: 1, text: 'a' }, { seq: 2, text: 'b' }];
   assert.deepEqual(mergeEvents(kept, [{ seq: 2, text: 'b' }, { seq: 3, text: 'c' }]).map(event => event.seq), [1, 2, 3]);
   assert.deepEqual(mergeEvents(kept, []).map(event => event.text), ['a', 'b']);
+});
+
+test('the questions and guesses the page was shown stay once ending erases them on the server', () => {
+  const log = [{ n: 1, seat: 0, kind: 'question', text: 'Is it big?', answer: 'no' }, { n: 1, seat: 1, kind: 'question', text: 'Is it cold?', answer: 'yes' },
+    { n: 2, seat: 0, kind: 'guess', text: 'Lion', correct: false }, { n: 2, seat: 1, kind: 'guess', text: 'Fridge', correct: true }];
+  const guesses = [{ seat: 0, text: 'Lion', correct: false }, { seat: 1, text: 'Fridge', correct: true }];
+  const shown = { erased: false, log, result: { outcome: 'loss', winner: 1, winning_guess: 'Fridge', guesses } };
+  const blank = items => items.map(item => ({ ...item, text: '' }));
+  const erased = { erased: true, log: blank(log), result: { outcome: 'loss', winner: 1, winning_guess: null, guesses: blank(guesses) } };
+
+  const kept = keepWritten(erased, shown);
+  assert.deepEqual(kept.log, log);
+  assert.deepEqual(kept.result, shown.result);
+  assert.deepEqual(keepWritten(kept, kept), kept, 'a later erased answer keeps them too');
+  assert.equal(keepWritten(erased, { log: [] }), erased, 'a page that never saw them has nothing to put back');
+  assert.equal(keepWritten(shown, erased), shown, 'only an erased answer is filled in');
+  const early = keepWritten({ ...erased, result: null }, shown);
+  assert.deepEqual(early.log.map(entry => entry.text), ['Is it big?', 'Is it cold?', 'Lion', 'Fridge']);
+  const legacy = { legacy: true, erased: true, log: [], result: { outcome: 'solved' } };
+  assert.equal(keepWritten(legacy, shown), legacy);
 });
 
 test('the counters and clues wait for the answer that announces them, each player’s on its own', () => {
