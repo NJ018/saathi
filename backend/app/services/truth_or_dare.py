@@ -320,7 +320,7 @@ def instruction(state: dict, pending: dict, language: str, away: tuple[str, ...]
         f"Read the tone of what was just said and let it shape your line. Possible signals: {signals}. They're signals "
         "for the conversation, not feelings you have. Don't laugh, praise, agree or flirt by default, and don't repeat a "
         "joke or catchphrase already used here.",
-        social.describe(key, present),
+        social.describe(key, present, language),
         f"Write in {language}. Your line is shown under your own name: write only your words, one to three sentences.",
     ])
 

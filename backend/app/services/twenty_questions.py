@@ -291,7 +291,7 @@ def guesser_cue(state: dict, language: str) -> str:
         'A clue question asks about one thing: never join two options with "or" or "ya", even if they mean nearly '
         "the same.",
         social.solves(key),
-        social.describe(key, []),
+        social.describe(key, [], language),
         f"Write in {language}. Your reply is shown under your own name. Never claim to know the user's secret, and "
         "never answer for them. Don't talk about your own secret: the game keeps it, and only your answers to the "
         "user's questions say anything about it.",
@@ -434,7 +434,7 @@ def line_cue(state: dict, pending: dict, language: str) -> str:
         f"Read the tone of what was just said and let it shape your line. Possible signals: {signals}. They're signals "
         "for the conversation, not feelings you have. Don't repeat a joke already used here. Nobody is made to feel "
         "bad about a result, and nobody's cleverness is judged.",
-        social.describe(key, []),
+        social.describe(key, [], language),
         f"Write in {language}. Your line is shown under your own name: write only your words.",
     ])
 

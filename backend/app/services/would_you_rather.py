@@ -216,7 +216,7 @@ def choice_cue(state: dict, seat: int, language: str) -> str:
         "the others will choose.",
         social.decides(key),
         f"What fits this moment: {'; '.join(situations)}.",
-        social.describe(key, present(state, seat)),
+        social.describe(key, present(state, seat), language),
         f"Write in {language}. Your explanation is shown under your own name with your choice: one to three "
         "sentences, a little more for an emotional, ethical or logical dilemma. No lists, no disclaimers.",
     ])
@@ -281,7 +281,7 @@ def line_cue(state: dict, pending: dict, language: str, away: tuple[str, ...]) -
         f"Read the tone of what was just said and let it shape your line. Possible signals: {signals}. They're signals "
         "for the conversation, not feelings you have. Don't agree, praise or tease by default, and don't repeat a "
         "joke or catchphrase already used here.",
-        social.describe(key, present(state, me)),
+        social.describe(key, present(state, me), language),
         f"Write in {language}. Your line is shown under your own name: write only your words.",
     ])
 

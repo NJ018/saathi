@@ -135,7 +135,8 @@ def test_personas_have_different_modular_prompts_and_few_shots():
     assert len(set(prompts.values())) == 9
     for key, prompt in prompts.items():
         assert f"You are {CHARACTERS[key].name}," in prompt
-        assert prompt.count("User:") >= 3
+        # Only the example in this turn's language; the persona file keeps all three (tests/test_persona_language.py).
+        assert prompt.count("User:") == 1
         assert "Emotions are possibilities" in prompt
         assert "Do not expose the internal JSON" in prompt
     assert "equal-to-equal" in prompts["aarav"]

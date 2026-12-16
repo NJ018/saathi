@@ -1,4 +1,5 @@
 """Public character catalog and compatibility mapping for conversation storage."""
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -138,6 +139,16 @@ def supports_voice(key: str) -> bool:
 @lru_cache
 def load_prompt(name: str) -> str:
     return (PROMPT_DIR / f"{name}.md").read_text(encoding="utf-8")
+
+
+@lru_cache
+def character_prompt(key: str, language: str) -> str:
+    """A companion's prompt for one turn: its personality, which holds in every language, then only the
+    examples under the heading for the turn's language (`## english`, `## hinglish`, `## hindi`).
+    Examples in other languages would pull the reply towards them."""
+    personality, *sections = re.split(r"^## ", load_prompt(f"characters/{key}"), flags=re.M)
+    examples = dict(section.split("\n", 1) for section in sections)
+    return personality.strip() + "\n\n" + examples.get(language, examples["english"]).strip()
 
 
 class _KeepMissing(dict):

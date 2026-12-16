@@ -17,7 +17,7 @@ from app.graph.group import group_prompt, own_words
 from app.graph.nodes.understand import CompanionTurn, Emotion, Intent, MemoryCandidate, Strategy, Understanding
 from app.llm import chat_model
 from app.personas.identity import child_word, identity_prompt
-from app.personas.registry import get_character, load_prompt
+from app.personas.registry import character_prompt, get_character, load_prompt
 
 logger = logging.getLogger(__name__)
 FALLBACK = "I'm here. We can take this at your pace."
@@ -41,7 +41,7 @@ def build_system_prompt(state, context: TurnContext | None = None):
     now = datetime.now(ZoneInfo(settings.conversation_timezone)).isoformat(timespec="minutes")
     parts = [
         load_prompt("base_rules"),
-        load_prompt(f"characters/{character.key}"),
+        character_prompt(character.key, language),
         load_prompt("turn_contract"),
         "JSON keys: reply (natural text), crisis (boolean), emotion (one string: "
         + "|".join(Emotion.__args__) + "), intensity (number 0–1), confidence (number 0–1), "

@@ -15,7 +15,7 @@
 - **Superseded runs.** A new push to a pull request cancels the run it replaces. A run on `main` is left to finish, though only the newest one waits behind it.
 - **Caches.** npm's is keyed on `package-lock.json`, pip's on `requirements*.txt`. They are separate, and a pull request can't write to the one `main` uses.
 - **Versions.** All jobs use `ubuntu-24.04`. Node 24 is the LTS used in development; `jsdom` needs 22.22, 24.15, 26 or newer. The backend needs Python 3.13.
-- **Not covered.** [saathi/](../saathi/) is an unused starter. The live evaluation (`python -m eval.run --live`) uses paid quota and is never run here; its 134 offline scenarios are part of the backend tests.
+- **Not covered.** [saathi/](../saathi/) is an unused starter. The live evaluation (`python -m eval.run --live`) uses paid quota and is never run here; its 143 offline scenarios are part of the backend tests.
 
 ## Security and isolation
 
