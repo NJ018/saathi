@@ -150,8 +150,10 @@ def test_the_cue_carries_the_step_the_moment_and_the_pair_styles():
     plan = truth_or_dare.plan_for(rules.reserve(state), rules.step(state), None, "turn-0001")
     cue = plan.context.cue
     assert plan.speaker == "maa" and "Papa just spoke" in cue and "warm humour that never degrades" in cue
-    assert "With Papa (call them “ji” or their name" in cue and "Write in hinglish" in cue
-    assert plan.message.startswith("[From the game, not the user") and "Reply in Hinglish" in plan.message
+    # The user wrote the dare in English, so the table speaks English though the match began in Hinglish.
+    assert "With Papa (call them “ji” or their name" in cue and "Write in english" in cue
+    assert plan.message.startswith("[From the game, not the user") and "Reply in English" in plan.message
+    assert plan.language == "english"
     assert plan.transcript[-1] == {"role": "companion", "speaker": "Papa", "text": "Sunti ho ji, umar ho chali hai."}
 
 

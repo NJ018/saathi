@@ -127,7 +127,7 @@ async def speak(match_id: MatchId, body: VersionIn, request: Request, account: S
             response, result = await chat.complete_turn(
                 request, req, user_id, character, profile, thread_id=f"{user_id}:game:{match_id}", recorder=recorder,
                 voice_mode="text", game_context=plan.game, group=plan.context, transcript=plan.transcript,
-                choice=plan.choice, action=action)
+                choice=plan.choice, action=action, language=plan.language or None)
         except asyncio.CancelledError:
             recorder.finish("failed:provider_timeout")
             raise

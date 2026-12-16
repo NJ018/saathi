@@ -145,7 +145,7 @@ def test_personas_have_different_modular_prompts_and_few_shots():
 
 
 @pytest.mark.parametrize("text,preference,expected", [
-    ("Hi", "hindi", "hindi"), ("How was the weather?", "hinglish", "hinglish"),
+    ("Hi", "hindi", "hindi"), ("How was the weather?", "hinglish", "english"), ("Okay", "hinglish", "hinglish"),
     ("The sun is out", "english", "english"), ("Aaj ka din kaafi lamba tha", "english", "hinglish"),
     ("आज बहुत सर्दी है", "english", "hindi"), ("Reply in English, aaj bahut thakan hai", "hindi", "english"),
 ])

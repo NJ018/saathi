@@ -184,8 +184,10 @@ can; each of its questions or guesses is one chat turn within the `TWENTY_QUESTI
 
 The companion now combines emotional context and reply generation into one
 normal model request, with distinct character prompts and English, Hindi and
-Hinglish examples. The saved language is the default and can be overridden in
-the conversation. Local review checks explicit boundary violations and applies
+Hinglish examples. Companions reply in the language the user writes (English,
+Roman Hinglish or Hindi in Devanagari), follow an explicit request such as
+"reply in English", and keep the conversation's language for a brief "ok". The
+saved language is the fallback when a message shows none. Local review checks explicit boundary violations and applies
 style checks to other intents while preserving valid casual drafts. Voice
 delivery varies with the character and context.
 

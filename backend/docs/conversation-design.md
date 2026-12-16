@@ -53,7 +53,7 @@ The prompt now carries more of the conversation without extra model calls:
 - a tentative context trail of the last three assessments (emotion, intensity, intent,
   strategy, short topic), persisted in the checkpoint and framed as estimates;
 - a continuation hint for brief messages ("ok", "hmm", an emoji), whose language
-  follows the most recent substantive message;
+  follows the user's latest message that showed one;
 - for temporary chats, up to 12 recent turns supplied by the device as untrusted context.
 
 Parsing keeps a valid reply when only metadata is malformed, provided the crisis flag

@@ -343,7 +343,7 @@ def plan_action(state: dict, profile: User | None, turn_id: str) -> Plan:
     style = lambda fields, reply: style_problem(snapshot, fields, reply)
     action = GameAction(GUESSER_RULES, ("action_type", "question", "guess"), GUESSER_KEYS, review, asks=True,
                         style=style)
-    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action, language=language)
 
 
 # --- What the companion is told when it answers --------------------------------------------------
@@ -392,7 +392,7 @@ def plan_answer(state: dict, profile: User | None, turn_id: str) -> Plan:
     snapshot = json.loads(json.dumps(state))
     review = lambda fields, reply: rules.host_problem(snapshot, fields.get("answer"), reply)
     action = GameAction("", ("answer",), HOST_KEYS, review)
-    return Plan(key, question["text"], context, (), game_context(state), turn_id, action=action)
+    return Plan(key, question["text"], context, (), game_context(state), turn_id, action=action, language=language)
 
 
 # --- Lines -----------------------------------------------------------------------------------------
@@ -478,7 +478,7 @@ def plan_line(state: dict, pending: dict, profile: User | None, turn_id: str) ->
     context = dataclasses.replace(context, earlier=earlier, cue=line_cue(state, pending, language))
     snapshot = json.loads(json.dumps(state))
     action = GameAction(review=lambda _fields, reply: line_problem(snapshot, reply))
-    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action, language=language)
 
 
 # --- Requests ----------------------------------------------------------------------------------------

@@ -70,6 +70,7 @@ class Plan:
     game: str                       # read-only description of the match
     turn_id: str
     choice: tuple[str, ...] = ()    # Would You Rather: the two options the line must choose between
+    language: str = ""               # the table's language (turn_language), so the cue isn't read for one
 
 
 @dataclass(frozen=True)
@@ -364,7 +365,7 @@ def plan_for(state: dict, pending: dict, profile: User | None, turn_id: str) -> 
         context_chars=settings.games_talk_context_chars))
     earlier = " / ".join(filter(None, (state["digest"], context.earlier)))
     context = dataclasses.replace(context, earlier=earlier, cue=instruction(state, pending, language, context.away))
-    return Plan(key, message, context, transcript, game_context(state), turn_id)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, language=language)
 
 
 # --- Writing a line -------------------------------------------------------------------------

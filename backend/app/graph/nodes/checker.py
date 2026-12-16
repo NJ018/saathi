@@ -10,7 +10,7 @@ from unicodedata import normalize
 from langgraph.runtime import Runtime
 
 from app.config import settings
-from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, reply_language
+from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, turn_language
 from app.graph.group import group_feedback
 from app.graph.identity import H, QUOTED, identity_feedback
 from app.personas.registry import get_character
@@ -82,7 +82,7 @@ def review_reply(state, context: TurnContext | None = None):
     if state.get("intent") == "venting" and ADVICE.search(draft):
         return "They want to vent: acknowledge the specific experience without offering unsolicited solutions"
     text = latest_user_text(state)
-    if text and reply_language(text, context.preferred_language, previous_user_texts(state, context)) != "hindi" and re.search(r"[\u0900-\u097f]", draft):
+    if text and turn_language(state, context) != "hindi" and re.search(r"[\u0900-\u097f]", draft):
         return "Keep the user's script: Roman Hinglish stays in Latin letters; don't switch to Devanagari"
     detailed = bool(re.search(r"(?:detail|list|steps|bullet|विस्तार|कदम)", text, re.I))
     if len(draft.split()) > (230 if detailed else 110):

@@ -73,51 +73,183 @@ class TurnContext:
     choice: tuple[str, ...] = ()
     # A game move made in the same reply (20 Questions). Server data; anything a user wrote is quoted in it.
     action: GameAction | None = None
+    # The reply language when the caller has already settled it: a game's line, whose message may be the
+    # game's own cue rather than anything the user said. Otherwise it comes from the user (reply_language).
+    language: str | None = None
 
 
 def latest_user_text(state):
     return next((m.content for m in reversed(state.get("messages", [])) if m.type == "human"), "")
 
 
-# Roman-script Hindi words that rarely occur in English sentences. Words that are
-# also common English ("main", "sun", "to", "par", "lag") are deliberately excluded.
-HINGLISH_WORDS = re.compile(
-    r"\b(?:yaar|yar|aaj|mujhe|mujhko|mera|meri|mere|nahi|nahin|nhi|bahut|bohot|bhot|kaise|kaisa|kaisi|"
-    r"kya|kyun|kyu|bas|hai|hain|hoon|hun|karu|karun|karna|raha|rahi|rahe|tha|thi|achha|accha|acha|"
-    r"theek|thik|kuch|kabhi|abhi|zyada|jyada|thoda|pata|lagta|lagti|gaya|gayi|dost|ghar|dimaag|khushi|"
-    r"dukh|pareshan|samajh|batao|chahiye|chahta|chahti|sakta|sakti|tumhe|tumhein|aap|maine|apna|apni|"
-    r"wala|wali|kahan|kaun|phir|matlab|bilkul|haan|khana)\b", re.I)
+# The languages a reply can be in, which are also the values a profile's preference may hold. "hindi" means
+# Devanagari and "hinglish" Roman script.
+LANGUAGES = ("english", "hindi", "hinglish")
+RECENT_MESSAGES = 6     # earlier user messages read when the latest one doesn't show a language
+
+DEVANAGARI = re.compile(r"[ऀ-ॿ]")
+LATIN_WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?")
+# Quoted words are someone else's: "My mom said 'reply in Hindi'" asks for nothing.
+QUOTED = re.compile(r"“[^”]*”|\"[^\"]*\"|‘[^’]*’(?!\w)|(?<!\w)'[^'\n]*'(?!\w)|`[^`]*`|«[^»]*»")
+
+# Roman-script Hindi words that rarely occur in English sentences. Words that are also common English
+# ("main", "me", "to", "the", "par", "do", "is", "us", "in", "so", "hi", "sun", "lag", "log", "mat", "are",
+# "or", "din", "tab") are left out, as are names, places, food and kinship words ("chai", "Delhi", "nani"),
+# which an English sentence uses as freely as a Hindi one.
+ROMAN_HINDI = frozenset("""
+yaar yar aaj kal abhi phir fir kabhi jab kab kahan kidhar idhar udhar yahan wahan waha yaha
+mujhe mujhko mera meri mere tera teri tere tumhe tumhein tumko tumhara tumhari tumhare tum tu aap aapka aapki aapke
+hum humein hume hamara hamari hamare humko unka unki unke uska uski uske usko unko isko woh wo vo yeh ye
+kya kyun kyu kyon kaise kaisa kaisi kese kaun kitna kitni kitne
+nahi nahin nhi nai bahut bohot bhot bohat bahot zyada jyada thoda thodi thode kuch koi sab sabko bas bilkul ekdum
+hai hain hoon hun hu ho tha thi raha rahi rahe rha rhi rhe gaya gayi gaye gya hua hui hue maine tumne humne
+karna karo karu karun karunga karungi karenge kar kr karke karta karti karte kiya kiye
+lagta lagti lagte laga lagi chahiye chahta chahti chahte sakta sakti sakte pata matlab samajh samjha samjhi
+batao bata bolo bol suno dekho chalo chal achha accha acha theek thik haan ji arre arey waise
+wala wali wale apna apni apne dost ghar khana khushi dukh pareshan dimaag dil mann baat baatein kaam
+ka ki ke ko se mein mai pe toh na bhi jo ab badhiya sahi shukriya
+""".split())
+# English words that a Hinglish sentence rarely needs: articles, pronouns, auxiliaries and the like.
+ENGLISH_WORDS = frozenset("""
+i i'm im i've i'll i'd you you're your yours we we're our they they're their them he she his her him
+it it's its this that these those there here a an the and but if because than then also just only really very
+of for with from at on in into about after before by am was were be been being have has had will would can could
+should may might must don't dont didn't didnt can't cant won't isn't wasn't doesn't not what when where who why how
+which some any every much many more most my
+""".split())
+# Replies that agree, react or greet in any language: on their own they don't show which one the user is in.
+ACKNOWLEDGEMENTS = frozenset("""
+ok okay okk okie k kk yes yeah yea yep yup ya no nope nah sure fine cool nice great good wow oh ohh ah oops
+lol lmao rofl thanks thank thx ty welcome right true really alright hi hello hey bye haan haa han ha ji
+achha accha acha theek thik yaar yar arre arey oho wah waah
+""".split())
+SOUNDS = re.compile(r"(?:h[aeiou]){2,}h?|h+m+|a+h+|o+h+|o+k+|lo+l", re.I)   # haha, hmmm, aah, okkk, lool
+
+_NAMES = {"english": r"english|angrezi|angreji|इंग्लिश|अंग्रेज़ी|अंग्रेजी",
+          "hinglish": r"hinglish|roman(?:\s+(?:hindi|script|letters))?|हिंग्लिश|रोमन",
+          "hindi": r"hindi|devanagari|हिंदी|हिन्दी|देवनागरी"}
+_LANGUAGE = (r"(?<![\wऀ-ॿ])(?:" + "|".join(f"(?P<{name}>{words})" for name, words in _NAMES.items())
+             + r")(?![\wऀ-ॿ])")
+# "Please reply in English", "Can we talk in Hinglish?", "switch to English": a request, not a mention, so it
+# starts a sentence or follows words that ask. "I watched a Hindi movie" and "I speak Hindi at home" don't ask.
+_ASKING = (r"(?:^|[,.;:!?]\s*|\b(?:please|pls|plz|kindly|just|only|now|ok|okay|start|let'?s|let\s+us"
+           r"|(?:can|could|will|would|shall|should)\s+(?:you|u|we)(?:\s+please)?"
+           r"|(?:i\s+want|i'?d\s+like|i\s+would\s+like)\s+(?:you|u)\s+to|you\s+(?:should|must|can))\s+)")
+_VERB = (r"(?:reply|respond|answer|talk|speak|write|chat|text|type|continue|switch|change|explain|tell\s+me"
+         r"|say\s+(?:it|that|this|everything)|keep\s+(?:it|talking|going)|stick|go|use)")
+ASKED_IN_ENGLISH = re.compile(
+    rf"{_ASKING}{_VERB}\b(?:(?:\s+\S+){{0,3}}?\s+(?:in|into|to|with|using))?\s+(?:only\s+)?{_LANGUAGE}", re.I)
+ASKED_POLITELY = re.compile(rf"\b(?:in\s+)?{_LANGUAGE}\s+(?:please|pls|plz)\b", re.I)    # "Hindi please"
+# "Hinglish mein baat karo", "Hindi me bolo", "हिंदी में जवाब दो": the language, "in", then a request.
+ASKED_IN_HINDI = re.compile(
+    rf"{_LANGUAGE}\s+(?:mein|me|mai|mei|main|में)(?:\s+\S+){{0,2}}?\s+"
+    r"(?:bol(?:o|iye|ein|en|na\s+(?:hai|padega)|\s+(?:na|do|sakte|sakti))|bol(?=\W*$)"
+    r"|baat\s+(?:karo|kariye|kijiye|karein|karen|karenge|karte\s+hain|kar\s+(?:na|lo|sakte|sakti))|baat\s+kar(?=\W*$)"
+    r"|(?:jawab|javab)\s+(?:do|dena|dijiye|dein|de)|reply\s+(?:karo|kariye|kijiye|karna|do|dena)|reply\s+kar(?=\W*$)"
+    r"|likh(?:o|iye|na\s+hai|\s+(?:do|na))|samjha(?:o|iye|\s+do)|bata(?:o|iye|\s+do|\s+na)|bata(?=\W*$)"
+    r"|kaho|kahiye|chat\s+(?:karo|kariye)|बोलो|बोलिए|बोलिये|बात\s+(?:करो|कीजिए|करिए|करें|करते\s+हैं)"
+    r"|जवाब\s+(?:दो|दीजिए|दें)|लिखो|लिखिए|बताओ|बताइए|समझाओ|समझाइए|कहो|कहिए)(?![\wऀ-ॿ])", re.I)
+# The message is only the language: "English please", "In Hindi?", "Hinglish mein".
+ASKED_ALONE = re.compile(
+    r"^\W*(?:(?:ok|okay|please|pls|plz|now|only|just|in|from\s+now\s+on)\W+)*" + _LANGUAGE
+    + r"(?:\W+(?:please|pls|plz|only|now|ok|na|yaar|ji|mein|me|में))*\W*$", re.I)
+# A question about a word or a translation names a language without asking to switch to it.
+ABOUT_WORDS = re.compile(
+    r"\b(?:mean|means|meaning|meant|translat\w*|word\s+for|called|spell\w*|pronounc\w*|matlab)\b"
+    r"|\bhow\s+(?:do|would|can|should|does|to)\s+(?:\w+\s+)?say\b|\bkaise\s+(?:kehte|bolte|likhte)\b|मतलब|अर्थ", re.I)
+
+
+def own_words(text: str) -> str:
+    """The text without anything in quotes, unless that leaves nothing."""
+    return QUOTED.sub(" ", text).strip() or text
+
+
+def known_preference(value: str | None) -> str | None:
+    """A stored language preference as one of LANGUAGES, or None when it is missing or unknown."""
+    value = value.strip().lower() if isinstance(value, str) else None
+    return value if value in LANGUAGES else None
+
+
+def content_language(preferred_language: str | None) -> str:
+    """The language of game content (questions, options and instructions) for an account's preference.
+
+    English stays English, and Hindi and Hinglish both get Roman Hinglish; a missing or unknown preference
+    gets English. Unlike reply_language it never reads messages, so a game's text stays the same while the
+    table talks in another language. No question bank uses it yet."""
+    return "hinglish" if known_preference(preferred_language) in ("hindi", "hinglish") else "english"
+
+
+def requested_language(text: str) -> str | None:
+    """The language the message explicitly asks for ("Please reply in English", "Hinglish mein baat karo",
+    "हिंदी में जवाब दो"), or None. Quoted words, mentions ("a Hindi movie") and questions about words ("How do
+    you say thank you in Hindi?") ask for nothing."""
+    own = own_words(text)
+    match = (ASKED_IN_HINDI.search(own) or ASKED_ALONE.search(own) or ASKED_POLITELY.search(own)
+             or (None if ABOUT_WORDS.search(own) else ASKED_IN_ENGLISH.search(own)))
+    return next(name for name in _NAMES if match.group(name)) if match else None
+
+
+def says_little(text: str) -> bool:
+    """True when a message is too slight to show a language: no words ("😂", "👍"), only acknowledgements in
+    any language ("ok", "Haan", "hmm", "ok yaar", "Really?"), or a word or two with nothing Hindi in them
+    ("Nice one", "Thank you"). Devanagari always shows one, and so does a Hindi word that isn't just an
+    acknowledgement ("Thik hai", "Kya?")."""
+    if DEVANAGARI.search(text):
+        return False
+    words = [word.casefold().replace("’", "'") for word in LATIN_WORD.findall(text)]
+    if all(word in ACKNOWLEDGEMENTS or SOUNDS.fullmatch(word) for word in words):
+        return True
+    return len(words) <= 2 and not any(word in ROMAN_HINDI for word in words)
+
+
+def detected_language(text: str) -> str | None:
+    """The language a message is written in, from its own words, or None when it shows none.
+
+    Devanagari is Hindi. Roman script is Hinglish when its Hindi words outnumber its English function words
+    (or match them, two or more each), and English when it has English function words; a Hindi word or two in
+    an English sentence ("I'm so tired yaar") leaves it English. Quoted words don't count."""
+    own = own_words(text)
+    if DEVANAGARI.search(own):
+        return "hindi"
+    words = [word.casefold().replace("’", "'") for word in LATIN_WORD.findall(own)]
+    hindi = sum(word in ROMAN_HINDI for word in words)
+    english = sum(word in ENGLISH_WORDS for word in words)
+    if hindi > english or (hindi >= 2 and hindi == english):
+        return "hinglish"
+    return "english" if english else None
 
 
 def language_hint(text):
-    if re.search(r"[\u0900-\u097f]", text):
+    """The language a text looks to be in, English when nothing shows. Any Devanagari counts as Hindi, as
+    the evaluations' script checks expect."""
+    if DEVANAGARI.search(text):
         return "hindi"
-    if HINGLISH_WORDS.search(text):
-        return "hinglish"
-    return "english"
+    return detected_language(text) or "english"
 
 
 def carries_little_language(text: str) -> bool:
     """True for replies such as "ok", "hmm", "😂" or a name, which don't establish a language."""
-    return len(re.findall(r"[A-Za-z\u0900-\u097f']+", text)) <= 2
+    return len(re.findall(r"[A-Za-zऀ-ॿ']+", text)) <= 2
 
 
 def reply_language(text: str, preferred_language: str | None = None, previous: tuple[str, ...] | list[str] = ()) -> str:
-    """Pick the reply language: explicit request, then the message's own signal,
-    then (for brief messages) the conversation's recent language, then the profile."""
-    explicit = re.search(r"\bin\s+(english|hindi|hinglish)\b|\b(english|hindi|hinglish)\s+(?:mein|me)\b|\bdevanagari\b", text, re.I)
-    if explicit:
-        return (explicit.group(1) or explicit.group(2) or "hindi").lower()
-    indicated = language_hint(text)
-    if indicated != "english":
-        return indicated
-    if carries_little_language(text):
-        for earlier in reversed(previous):
-            if (hint := language_hint(earlier)) != "english":
-                return hint
-            if not carries_little_language(earlier):
-                break
-    return preferred_language or indicated
+    """The language to reply in, following the user.
+
+    1. An explicit request in the latest message ("Please reply in English").
+    2. The language the latest message is written in.
+    3. When it shows none ("ok", "😂"), the most recent earlier user message that does, by request or by its
+       words, among the last RECENT_MESSAGES. Only the user's messages count, so a reply in the wrong
+       language can't carry on by itself.
+    4. The profile's preference, then English.
+
+    A request lasts only as long as later messages show no language of their own, and it never changes the
+    saved preference."""
+    for said in (text, *reversed(list(previous)[-RECENT_MESSAGES:])):
+        if language := requested_language(said):
+            return language
+        if not says_little(said) and (language := detected_language(said)):
+            return language
+    return known_preference(preferred_language) or "english"
 
 
 def previous_user_texts(state, context: "TurnContext | None" = None) -> list[str]:
@@ -133,6 +265,15 @@ def previous_replies(state, context: "TurnContext | None" = None) -> list[str]:
     if not replies and context:
         replies = [item["text"] for item in context.transcript if item.get("role") == "assistant"]
     return replies
+
+
+def turn_language(state, context: "TurnContext | None" = None) -> str:
+    """The one reply language for this turn, used by the prompt, the review, the safety reply and the
+    fallback alike, so retries and stand-ins agree with the reply they replace."""
+    context = context or TurnContext()
+    if context.language in LANGUAGES:
+        return context.language
+    return reply_language(latest_user_text(state), context.preferred_language, previous_user_texts(state, context))
 
 
 def explicit_intent(text):

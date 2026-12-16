@@ -313,7 +313,8 @@ def plan_choice(state: dict, seat: int, profile: User | None, turn_id: str) -> P
                                            group_talk.Limits(context_chars=settings.games_talk_context_chars))
     earlier = " / ".join(filter(None, (state["digest"], context.earlier)))
     context = dataclasses.replace(context, earlier=earlier, cue=choice_cue(state, seat, language))
-    return Plan(key, message, context, transcript, game_context(state), turn_id, tuple(turn["options"]))
+    return Plan(key, message, context, transcript, game_context(state), turn_id, tuple(turn["options"]),
+                language=language)
 
 
 def plan_line(state: dict, pending: dict, profile: User | None, turn_id: str) -> Plan:
@@ -342,7 +343,7 @@ def plan_line(state: dict, pending: dict, profile: User | None, turn_id: str) ->
         context_chars=settings.games_talk_context_chars))
     earlier = " / ".join(filter(None, (state["digest"], context.earlier)))
     context = dataclasses.replace(context, earlier=earlier, cue=line_cue(state, pending, language, context.away))
-    return Plan(key, message, context, transcript, game_context(state), turn_id)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, language=language)
 
 
 # --- Choosing -------------------------------------------------------------------------------------

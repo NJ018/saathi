@@ -10,7 +10,7 @@ from app.graph.state import ChatState
 from app.graph.nodes.respond import reported_usage
 from app.llm import guard_model
 from app.personas.registry import load_prompt, render_prompt
-from app.graph.context import TurnContext, latest_user_text, previous_user_texts, reply_language
+from app.graph.context import TurnContext, latest_user_text, previous_user_texts, turn_language
 from app.services.turns import CRISIS_METADATA
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ def guard(state: ChatState, runtime: Runtime[TurnContext])-> dict:
 def crisis_reply(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   # Fixed text on purpose. No persona, no LLM, no voice note.
   context = runtime.context or TurnContext()
-  language = reply_language(latest_user_text(state), context.preferred_language, previous_user_texts(state, context))
+  language = turn_language(state, context)
   name = "crisis_reply" if language == "english" else f"crisis_reply_{language}"
   text= render_prompt(name,helpline=settings.helpline)
   # Tagged so a retried request can recover the reply with its crisis styling.

@@ -191,8 +191,9 @@ phrases, unwanted lists and advice during venting, with a bounded retry. Valid
 casual replies bypass the style checks. The model gets the saved name, age band,
 reply language, gender (if given) and grammatical form through per-turn runtime
 context. Email and exact age stay in the application. Hindi and Hinglish address
-defaults to neutral phrasing. [Who is who](../docs/ARCHITECTURE.md#who-is-who) An explicit language request or clear Hindi or
-Hinglish wording can override the saved language for a turn.
+defaults to neutral phrasing. [Who is who](../docs/ARCHITECTURE.md#who-is-who) Replies follow an explicit language request or the
+language of the user's messages, and fall back to the saved language
+([precedence](../docs/ARCHITECTURE.md#companion-response-pipeline)).
 
 Character prompts and multilingual examples live in `app/personas/prompts/characters/`.
 To add a character, add its entry to `app/personas/registry.py`, its prompt under
