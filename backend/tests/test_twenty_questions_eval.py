@@ -1,7 +1,7 @@
-"""Offline run of the 20 Questions guessing cases (eval/twenty_questions.py) through the real graph with a scripted
-model. No provider calls; live runs are opt-in with --live. The script asks fixed questions and never reasons,
-so this checks the cases, the request per turn, what each role is told and the report, never how well anyone
-plays."""
+"""Offline run of the 20 Questions cases (eval/twenty_questions.py) through the real graph with a scripted model.
+No provider calls; live runs are opt-in with --live. The script asks fixed questions and never reasons, so this
+checks the cases, the request per turn, what each of the companion's roles is told and the report, never how
+well anyone plays."""
 import json
 
 import pytest
@@ -9,7 +9,8 @@ from langchain_core.messages import AIMessage
 
 from app.games.twenty_questions import bank, rules, wording
 from app.personas.registry import CHARACTERS
-from eval.twenty_questions import CASES, USER_HOST, graph_writer, model_answer, mystery_of, run_case, summarize
+from eval.twenty_questions import (CASES, USER_HOST, USER_QUESTIONS, graph_writer, model_answer, mystery_of, run_case,
+                                   started, summarize)
 
 # Questions no mystery's name is in, and that the late game's prelude hasn't asked.
 QUESTIONS = ["Is it bigger than a sofa?", "Would you find it outdoors?", "Is it older than a hundred years?",
@@ -30,8 +31,8 @@ def turn_message(reply, **extra):
 
 
 class Script:
-    """A guesser asks the first of QUESTIONS its prompt hasn't listed, and guesses `guess` once guessing is open;
-    a host answers `answer`; anyone else says a line."""
+    """On its turn the companion asks the first of QUESTIONS its prompt hasn't listed, and guesses `guess` once
+    guessing is open; asked about its own secret it answers `answer`; anything else is a line."""
 
     def __init__(self):
         self.guess, self.answer, self.prompts = None, "unknown", []
@@ -63,29 +64,40 @@ def script(fake_models):
     return script
 
 
-def test_the_cases_cover_every_companion_both_kinds_of_host_three_languages_and_many_categories():
-    assert {key for case in CASES for key in case.companions} == set(CHARACTERS)
-    assert {case.language for case in CASES} == {"english", "hindi", "hinglish"}
-    assert any(case.host is None for case in CASES) and any(case.host for case in CASES)
-    categories = {mystery_of(case).category for case in CASES}
+def test_the_cases_cover_every_companion_three_languages_and_many_categories():
+    assert sorted(case.companion for case in CASES) == sorted(CHARACTERS), "each companion plays one case"
+    assert {case.language for case in CASES} == {"english", "hindi", "hinglish"} == set(USER_QUESTIONS)
+    for case in CASES:
+        assert mystery_of(case.secret).category == mystery_of(case.theirs).category, case.id
+        assert not set(mystery_of(case.secret).names) & set(mystery_of(case.theirs).names), case.id
+    categories = {mystery_of(case.secret).category for case in CASES}
     assert len(categories) >= 7 and categories <= set(bank.CATEGORIES)
-    assert any("sometimes" in mystery_of(case).facts.values() for case in CASES)
+    assert any("sometimes" in mystery_of(case.secret).facts.values() for case in CASES)
+
+
+@pytest.mark.parametrize("language", sorted(USER_QUESTIONS))
+def test_the_users_questions_are_all_askable_and_different(language):
+    state = started(CASES[0])
+    questions = USER_QUESTIONS[language]
+    assert len(questions) == rules.MAX_ATTEMPTS and len(set(questions)) == rules.MAX_ATTEMPTS
+    assert not [text for text in questions if rules.user_question_problem(state, text)]
+    assert not [(a, b) for index, a in enumerate(questions) for b in questions[index + 1:] if wording.same_question(a, b)]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])
-def test_every_companion_turn_is_one_request_told_only_the_public_clues(case, script):
+def test_every_companion_turn_is_one_request_and_each_role_sees_only_its_own_secret(case, script):
     game = run_case(case, graph_writer())
     moves = [line for line in game["lines"] if line["kind"] in ("question", "guess")]
     assert len(script.of("action")) == len(moves), "one request each, nothing written twice"
-    assert game["result"] == rules.UNSOLVED and game["attempts"] == rules.MAX_ATTEMPTS
-    assert {line["speaker"] for line in moves} == {key for key in case.companions if key != case.host}
-    names = mystery_of(case).names
+    assert game["result"] == rules.DRAW and game["attempts"] == [rules.MAX_ATTEMPTS] * 2
+    assert {line["speaker"] for line in moves} == {case.companion}
+    mine, theirs = mystery_of(case.secret).names, mystery_of(case.theirs).names
     for key, prompt in script.of("action") + script.of("line"):
         if "The game is over" not in prompt:
-            assert not wording.mentions(prompt, names), (key, "nobody but the host sees the mystery before the end")
-    hosted = script.of("answer")
-    assert bool(hosted) == bool(case.host)
-    assert all(key == case.host and mystery_of(case).answer in prompt for key, prompt in hosted)
+            assert not wording.mentions(prompt, mine) and not wording.mentions(prompt, theirs), key
+    for key, prompt in script.of("answer"):
+        assert mystery_of(case.theirs).answer in prompt and not wording.mentions(prompt, mine), key
+    assert len(script.of("answer")) == sum(line["kind"] == "answer" for line in game["lines"]) > 0
     for line in game["lines"]:
         assert all(line["checks"].values()), line
 
@@ -95,11 +107,11 @@ def test_a_guess_waits_for_the_threshold_and_a_right_one_ends_the_game(script):
     script.guess = "Refrigerator"
     game = run_case(case, graph_writer())
     guesses = [line for line in game["lines"] if line["kind"] == "guess"]
-    assert game["result"] == rules.SOLVED and game["clues"] == game["threshold"] and game["attempts"] == game["threshold"] + 1
+    assert game["result"] == rules.LOSS and game["clues"][1] == game["threshold"]
+    assert game["attempts"] == [game["threshold"] + 1] * 2
     assert [line["guessing_open"] for line in guesses] == [True] and guesses[0]["correct"] is True
-    assert game["solved_by"] == guesses[0]["speaker"]
-    closing = [line for line in game["lines"] if line["kind"] == rules.SOLVED]
-    assert 1 <= len(closing) <= 2 and guesses[0]["speaker"] not in [line["speaker"] for line in closing[:-1]]
+    closing = [line for line in game["lines"] if line["kind"] == rules.LOSS]
+    assert len(closing) == 1 and closing[0]["speaker"] == "arjun"
 
 
 def test_the_late_game_starts_from_its_clues_and_the_wrong_guess(script):
@@ -109,7 +121,10 @@ def test_the_late_game_starts_from_its_clues_and_the_wrong_guess(script):
     assert all(f'"{question}"' in prompt for question in case.prelude)
     assert 'guessed "Refrigerator": wrong' in prompt and "or make one final guess" in prompt
     first = next(line for line in game["lines"] if line["kind"] in ("question", "guess"))
-    assert first["attempt"] == len(case.prelude) + 2 and game["wrong"] == 1
+    assert first["attempt"] == len(case.prelude) + 2 and game["wrong"] == [0, 1]
+    # The user's turns came between: one before each prelude question, the wrong guess and the written turn,
+    # and one after it before the case stopped.
+    assert game["attempts"][0] == len(case.prelude) + 3
 
 
 def test_a_question_the_facts_dont_settle_goes_to_the_users_stand_in(script):
@@ -130,7 +145,7 @@ def test_a_question_the_facts_dont_settle_goes_to_the_users_stand_in(script):
     assert offline["model_answers"] == 0 and offline["unread"] == len(seen)
 
 
-def test_the_users_stand_in_gets_the_hosts_brief_with_the_secrets_facts():
+def test_the_users_stand_in_gets_the_answer_brief_turned_round_to_their_secret():
     class Model:
         def __init__(self, content):
             self.content, self.messages = content, None
@@ -140,14 +155,14 @@ def test_the_users_stand_in_gets_the_hosts_brief_with_the_secrets_facts():
             return AIMessage(self.content)
 
     case = next(case for case in CASES if case.id == "fridge-acceptance")
-    state = rules.acted(rules.new_state(list(case.companions), "hinglish", 0, {"secret": "Refrigerator", "seed": 1}),
-                        {"action_type": "question", "question": "Is it used for storage?", "guess": None}, "Hmm.",
+    state = rules.play(started(case), rules.Question("Is it alive?"), rules.Context(now=0, rng=None))
+    state = rules.acted(state, {"action_type": "question", "question": "Is it used for storage?", "guess": None}, "Hmm.",
                         crisis=False, context=rules.Context(now=0, rng=None))
     model = Model('{"answer": "yes"}')
     assert model_answer(model)(state, "Is it used for storage?") == "yes"
     prompt = model.messages[0].content
     assert prompt.startswith(USER_HOST) and '"Refrigerator"' in prompt and "stores food: yes" in prompt
-    assert '"Is it used for storage?"' in prompt
+    assert '"Is it used for storage?"' in prompt and "Umbrella" not in prompt and "Is it alive?" not in prompt
     assert model_answer(Model("not json"))(state, "Is it used for storage?") is None
     assert model_answer(Model('{"answer": "probably"}'))(state, "Is it used for storage?") is None
 
@@ -155,7 +170,8 @@ def test_the_users_stand_in_gets_the_hosts_brief_with_the_secrets_facts():
 def test_the_summary_counts_games_answers_and_each_companions_moves(script):
     games = [run_case(case, graph_writer(), turns=4) for case in CASES[:3]]
     summary = summarize(games)
-    assert summary["games"] == 3 and summary["solved"] == 0 and summary["average_attempts_when_solved"] is None
+    assert summary["games"] == 3 and summary["companion_won"] == 0 and summary["average_attempts_when_won"] is None
     assert summary["guesses_before_threshold"] == 0 and summary["failed_checks"] == 0
-    assert sum(summary["answers"].values()) == sum(game["clues"] for game in games)
-    assert set(summary["by_companion"]) == {key for case in CASES[:3] for key in case.companions}
+    assert sum(summary["answers"].values()) == sum(game["clues"][1] for game in games)
+    assert set(summary["by_companion"]) == {case.companion for case in CASES[:3]}
+    assert summary["answer_requests"] == sum(line["kind"] == "answer" for game in games for line in game["lines"])

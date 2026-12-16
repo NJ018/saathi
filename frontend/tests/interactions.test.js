@@ -4010,12 +4010,12 @@ async function openMystery(match) {
 // 20 Questions' companion lines go up without a pause unless a test is about their pacing.
 function cluePace(gap) { cluePaceSettings.gap = gap; }
 
-const SECRET = { mode: 'companions_guess', secret: 'Refrigerator', aliases: ['Fridge'], category: 'everyday_objects' };
-const mysteryMatch = (companions = ['aarav', 'meera'], setup = SECRET) =>
-  games.createMystery({ opponents: companions.map(companion => ({ companion })), twenty_questions: setup });
+// A match against Aarav with the user's fridge already locked; Aarav's secret is Tiger.
+const FRIDGE = { secret: 'Refrigerator', aliases: ['Fridge'], category: 'everyday_objects' };
+const mysteryMatch = (setup = FRIDGE, companion = 'aarav') => games.createMystery({ companion, twenty_questions: setup });
 const mysteryStatus = () => document.querySelector('.tq-stage .tod-status h2')?.textContent;
-const clueRows = () => [...document.querySelectorAll('.tq-clues li')].map(item => item.textContent);
-const attemptLine = () => document.querySelector('.tq-attempts p')?.textContent;
+const counters = () => [...document.querySelectorAll('.tq-player-count')].map(item => item.textContent);
+const cluesAbout = holder => [...document.querySelectorAll(`.tq-secret-card[data-holder="${holder}"] .tq-clues li`)].map(item => item.textContent);
 
 async function answerAs(question, answer) {
   const buttons = within(await screen.findByRole('group', { name: question }));
@@ -4023,195 +4023,257 @@ async function answerAs(question, answer) {
   await waitFor(() => assert.equal(Boolean(screen.queryByRole('group', { name: question })), false));
 }
 
-test('20 Questions sets up with a way to play, a host and a category, never a difficulty', async () => {
+async function askAs(text, button = 'Ask question') {
+  const box = await screen.findByRole('textbox', { name: /Ask about .*’s secret, or type your guess/ });
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: button }));
+}
+
+test('20 Questions sets up with one companion and a category below them, never a difficulty or a mode', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
   fireEvent.click(await screen.findByRole('button', { name: 'Play 20 Questions' }));
   const setup = within(await screen.findByRole('dialog', { name: 'Set up 20 Questions' }));
   await setup.findByRole('radio', { name: 'Aarav' });
-  assert.deepEqual(setup.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2', '3', '4']);
-  for (const legend of ['Difficulty', 'Who goes first', 'Your colour']) assert.equal(Boolean(setup.queryByRole('group', { name: legend })), false);
-  const modes = within(setup.getByRole('group', { name: 'How to play' }));
-  assert.equal(modes.getByRole('radio', { name: 'They guess' }).checked, true);
-  assert.equal(Boolean(setup.queryByRole('group', { name: 'Who hosts' })), false, 'the user hosts their own secret');
-  assert.ok(setup.getByText(/Only you and the game will know it/));
+  assert.deepEqual(setup.getAllByRole('radio', { name: /players$/ }).map(radio => radio.value), ['2']);
+  assert.equal(setup.queryAllByRole('checkbox').length, 0, 'one companion, chosen like a radio button');
+  for (const legend of ['Difficulty', 'Who goes first', 'Your colour', 'How to play', 'Who hosts']) {
+    assert.equal(Boolean(setup.queryByRole('group', { name: legend })), false);
+  }
+  const roster = setup.getByRole('group', { name: 'Choose a companion' });
+  const category = setup.getByRole('group', { name: 'Category' });
+  assert.ok(roster.compareDocumentPosition(category) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'the category comes after the companions');
+  const options = within(category).getAllByRole('radio');
+  assert.equal(options.length, 16);
+  assert.deepEqual([options[0].value, options[0].checked], ['surprise', true]);
 
-  fireEvent.click(setup.getByRole('radio', { name: '3 players' }));
-  for (const name of ['Aarav', 'Meera']) fireEvent.click(setup.getByRole('checkbox', { name }));
-  fireEvent.click(modes.getByRole('radio', { name: 'You guess' }));
-  const hosts = within(setup.getByRole('group', { name: 'Who hosts' }));
-  assert.deepEqual(hosts.getAllByRole('radio').map(radio => radio.value), ['aarav', 'meera', 'random']);
-  fireEvent.click(hosts.getByRole('radio', { name: 'Meera' }));
-  fireEvent.change(setup.getByRole('combobox', { name: 'Category of the mystery' }), { target: { value: 'animals' } });
+  fireEvent.click(setup.getByRole('radio', { name: 'Aarav' }));
+  fireEvent.click(setup.getByRole('radio', { name: 'Meera' }));
+  assert.deepEqual(setup.getAllByRole('radio', { name: /^(Aarav|Meera)$/ }).map(radio => radio.checked), [false, true]);
+  fireEvent.click(within(category).getByRole('radio', { name: 'Animals' }));
   fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
 
   await screen.findByRole('heading', { name: '20 Questions', level: 1 });
   const [create] = games.state.calls.filter(call => call.method === 'POST');
-  assert.deepEqual({ ...create.body, request_id: undefined }, { game: '20-questions', difficulty: 'standard',
-    opponents: [{ companion: 'aarav' }, { companion: 'meera' }], twenty_questions: { mode: 'guess_companion', host: 'meera', category: 'animals' },
-    request_id: undefined });
-  assert.equal(mysteryStatus(), 'Your turn');
-  assert.ok(screen.getByText('Hidden mystery') && screen.getByText(/Only Meera knows it/));
-  assert.ok(screen.getByRole('textbox', { name: /Ask a yes-or-no question/ }));
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: '20-questions', difficulty: 'standard', companion: 'meera',
+    twenty_questions: { category: 'animals' }, request_id: undefined });
+  assert.equal(mysteryStatus(), 'Choose your secret word');
+  const form = within(screen.getByRole('group', { name: 'Your secret word' }));
+  const word = form.getByLabelText('Write your secret word');
+  assert.equal(word.getAttribute('placeholder'), 'For example, Elephant');
+  assert.ok(form.getByLabelText(/Other names it goes by/));
+  assert.equal(form.queryByRole('combobox'), null, 'the category isn’t asked for again');
+  assert.ok(form.getByText('Animals', { selector: 'strong' }));
+  assert.ok(screen.getByText('Animals', { selector: '.tq-category strong' }));
+  assert.ok(form.getByRole('button', { name: 'Lock my secret' }) && form.getByRole('button', { name: 'Pick one for me' }));
   assert.equal(gameCalls('/speak').length, 0);
 });
 
-test('the user locks a private secret, answers each companion in turn, and the team solves it together', async () => {
-  games.state.clueMoves = ['Is it alive?', 'Is it found in a kitchen?', { guess: 'Fridge' }];
-  games.state.clueLines = ['Wah Aarav, kamaal!'];
-  await openMystery(mysteryMatch(['aarav', 'meera'], { mode: 'companions_guess' }));
-  assert.equal(mysteryStatus(), 'Choose your secret');
-  const form = within(screen.getByRole('group', { name: 'Your secret' }));
-  assert.ok(form.getByText(/Only you and the game will know it/));
-  fireEvent.change(form.getByLabelText('What are you thinking of?'), { target: { value: 'Refrigerator' } });
+test('the user goes first, turns alternate, each player has a counter, and the companion can win', async () => {
+  games.state.clueThreshold = 1;
+  games.state.clueMoves = ['Is it found in a kitchen?', { guess: 'Fridge' }];
+  games.state.clueLines = ['Good game! That was fun.'];
+  await openMystery(mysteryMatch({ category: 'everyday_objects' }));
+  const form = within(screen.getByRole('group', { name: 'Your secret word' }));
+  assert.equal(form.getByLabelText('Write your secret word').getAttribute('placeholder'), 'For example, Umbrella');
+  fireEvent.change(form.getByLabelText('Write your secret word'), { target: { value: 'Refrigerator' } });
   fireEvent.change(form.getByLabelText(/Other names it goes by/), { target: { value: 'Fridge, Frij' } });
-  fireEvent.change(form.getByRole('combobox', { name: /Category/ }), { target: { value: 'everyday_objects' } });
   fireEvent.click(form.getByRole('button', { name: 'Lock my secret' }));
 
-  await screen.findByRole('heading', { name: 'Is it alive?' });
-  assert.deepEqual(gameCalls('/moves')[0].body.action, { type: 'secret', text: 'Refrigerator', aliases: ['Fridge', 'Frij'], category: 'everyday_objects' });
-  assert.ok(screen.getByText('Aarav asks', { selector: '.tq-current-label' }));
+  await waitFor(() => assert.equal(mysteryStatus(), 'Your turn'));
+  assert.deepEqual(gameCalls('/moves')[0].body.action, { type: 'secret', text: 'Refrigerator', aliases: ['Fridge', 'Frij'] });
+  assert.equal(gameCalls('/speak').length, 0, 'nothing is asked of Aarav before the user’s first turn');
   assert.equal(Boolean(screen.queryByText('Refrigerator')), false, 'the secret stays hidden until asked for');
   fireEvent.click(screen.getByRole('button', { name: 'Show' }));
   assert.ok(screen.getByText('Refrigerator', { selector: '.tq-secret-text' }));
   fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
-  assert.equal(attemptLine(), 'Attempt 1 of 2020 left');
+  assert.ok(screen.getByText('Hidden until the game ends.'), 'Aarav’s secret is never on the page before the end');
+  assert.deepEqual(counters(), ['0 / 20 used20 left', '0 / 20 used20 left']);
+  assert.equal(document.querySelector('.tq-player[aria-current="true"]').textContent.includes('Your turn'), true);
 
-  await answerAs('Is it alive?', 'No');
+  await askAs('Is it bigger than a breadbox?');
   await screen.findByRole('group', { name: 'Is it found in a kitchen?' });
-  assert.deepEqual(clueRows(), ['AaravIs it alive?No']);
-  await answerAs('Is it found in a kitchen?', 'Yes');
+  assert.ok(screen.getByText('Aarav asks about your secret'));
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '0 / 20 used20 left']);
+  assert.deepEqual(cluesAbout('companion'), ['Is it bigger than a breadbox?No']);
+  assert.equal(screen.queryByRole('textbox', { name: /Ask about/ }), null, 'the user can’t ask on Aarav’s turn');
 
-  await screen.findByRole('heading', { name: 'Solved!' });
-  assert.ok(screen.getByText('Aarav got it on attempt 3.'));
-  await screen.findByText('Wah Aarav, kamaal!');
+  await answerAs('Is it found in a kitchen?', 'Yes');
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '1 / 20 used19 left'], 'answering costs the user nothing');
+  assert.deepEqual(cluesAbout('you'), ['Is it found in a kitchen?Yes']);
+  await askAs('Lion', 'Make a guess');
+
+  await screen.findByRole('heading', { name: 'Aarav wins' });
+  assert.ok(screen.getByText('Aarav guessed your secret on attempt 2.'));
+  assert.ok(screen.getByText('Fridge', { selector: 'strong' }), 'the winning guess is shown');
+  const secrets = [...document.querySelectorAll('.tq-result-secrets div')].map(item => item.textContent);
+  assert.deepEqual(secrets, ['Your secretRefrigerator', 'Aarav’s secretTiger']);
+  const rows = [...document.querySelectorAll('.tq-result-facts tbody tr')].map(row => row.textContent);
+  assert.deepEqual(rows, ['Attempts used2 of 202 of 20', 'Clue questions11', 'Wrong guesses10']);
+  assert.ok(screen.getByText('Your wrong guesses: Lion.'));
+  await screen.findByText('Good game! That was fun.');
   await waitFor(() => assert.ok(gameCalls('/moves').some(call => call.body.action.type === 'end')), 'a finished game is ended for the user');
   await waitFor(() => assert.equal(document.querySelector('.tq-page').dataset.status, 'completed'));
-  assert.ok(screen.getByText('Refrigerator', { selector: '.tq-result-answer strong' }), 'the answer stays on screen after the game ends');
-  assert.ok(screen.getByText('Aarav guesses Fridge!'), 'what was said stays until the user leaves');
-  assert.equal(gameCalls('/speak').length, 4, 'one request for each companion turn and one for the closing line');
-  assert.deepEqual(gameCalls('/moves').map(call => call.body.action.type), ['secret', 'host_answer', 'host_answer', 'end']);
-  const facts = [...document.querySelectorAll('.tq-result-facts div')].map(item => item.textContent);
-  assert.deepEqual(facts, ['Solved byAarav', 'Attempts used3 of 20', 'Clue questions2', 'Wrong guesses0', 'Attempts left17']);
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action.type), ['secret', 'question', 'host_answer', 'guess', 'end']);
+  assert.equal(gameCalls('/speak').length, 3, 'one request for each of Aarav’s turns and one for its closing line');
+  assert.ok(screen.getByRole('button', { name: 'Play again' }) && screen.getByRole('button', { name: 'Change companion' }));
 
-  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[1]);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Play Together' }));
   const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
-  assert.ok(await recent.findByRole('button', { name: 'Open 20 Questions with Aarav and Meera, Solved' }));
+  assert.ok(await recent.findByRole('button', { name: 'Open 20 Questions with Aarav, Aarav won' }));
   const record = within(screen.getByRole('region', { name: 'Your 20 Questions record' }));
-  assert.ok(record.getByText(/Nobody wins 20 Questions/));
+  assert.deepEqual(['Played', 'Won', 'Lost'].map(term => record.getByText(term).nextSibling.textContent), ['1', '0', '1']);
 });
 
-test('a companion’s question waits for its line, and the answer buttons with it', async () => {
+test('the user may guess on any turn: a wrong guess passes the turn, a right one wins at once', async () => {
+  games.state.clueMoves = ['Is it cold inside?'];
+  await openMystery(mysteryMatch());
+  await askAs('Lion', 'Make a guess');
+  await screen.findByRole('group', { name: 'Is it cold inside?' });
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '0 / 20 used20 left'], 'a wrong guess uses one attempt');
+  assert.deepEqual(cluesAbout('companion'), ['Guess: LionNot it']);
+  await answerAs('Is it cold inside?', 'Yes');
+  await askAs('Tiger', 'Make a guess');
+  await screen.findByRole('heading', { name: 'You win!' });
+  assert.ok(screen.getByText('You guessed Aarav’s secret on attempt 2.'));
+  assert.equal(Boolean(screen.queryByRole('group', { name: /\?$/ })), false, 'nothing more is asked after the win');
+  await waitFor(() => assert.equal(document.querySelector('.tq-page').dataset.status, 'completed'));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Play Together' }));
+  const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
+  assert.ok(await recent.findByRole('button', { name: 'Open 20 Questions with Aarav, You won' }));
+});
+
+test('a question that names a thing is refused and costs nothing', async () => {
+  await openMystery(mysteryMatch());
+  await askAs('Is it a tiger?');
+  assert.ok(await screen.findByText('That sounds like a final guess. Use Make a guess to guess it.'));
+  assert.deepEqual(counters(), ['0 / 20 used20 left', '0 / 20 used20 left']);
+  assert.equal(mysteryStatus(), 'Your turn');
+});
+
+test('Aarav’s question waits for its line, after the answer before it', async () => {
   cluePace([400, 400]);
   games.state.clueMoves = ['Does it need electricity?'];
   await openMystery(mysteryMatch());
+  await screen.findByText('Aarav has a secret too. You go first!');
+  await askAs('Does it have stripes?');
   await screen.findByText('Aarav is typing…');
-  assert.equal(Boolean(screen.queryByRole('group', { name: 'Does it need electricity?' })), false, 'nothing to answer before it is asked');
-  assert.equal(mysteryStatus(), 'Aarav’s turn');
+  await screen.findByText('Aarav says No.');
+  assert.equal(Boolean(screen.queryByRole('group', { name: 'Does it need electricity?' })), false, 'the next question waits its turn');
   await screen.findByText('Aarav asks: Does it need electricity?');
   assert.ok(await screen.findByRole('group', { name: 'Does it need electricity?' }));
-  assert.equal(Boolean(screen.queryByText(/is typing…/)), false);
   assert.equal(gameCalls('/speak').length, 1);
 });
 
-test('the user asks a companion host and guesses it, with no request for answers the facts settle', async () => {
-  games.state.clueAnswers = ['yes'];
-  await openMystery(mysteryMatch(['aarav'], { mode: 'guess_companion', host: 'aarav' }));
-  const box = screen.getByRole('textbox', { name: /Ask a yes-or-no question/ });
-  fireEvent.change(box, { target: { value: 'Is it a tiger?' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Ask question' }));
-  assert.ok(await screen.findByText('That sounds like a final guess. Use Make final guess to guess it.'));
-  assert.equal(attemptLine(), 'Attempt 1 of 2020 left', 'a refused question costs nothing');
-
-  fireEvent.change(box, { target: { value: 'Does it have stripes?' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Ask question' }));
-  await screen.findByText('Aarav says Yes.');
-  await waitFor(() => assert.deepEqual(clueRows(), ['YouDoes it have stripes?Yes']));
-  fireEvent.change(screen.getByRole('textbox', { name: /Ask a yes-or-no question/ }), { target: { value: 'Tiger' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Make final guess' }));
-  await screen.findByRole('heading', { name: 'Solved!' });
-  assert.ok(screen.getByText('You got it on attempt 2.'));
-  assert.ok(screen.getByText('Tiger', { selector: '.tq-result-answer strong' }));
-  assert.equal(gameCalls('/speak').length, 0);
-  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ type: 'question', text: 'Is it a tiger?' },
-    { type: 'question', text: 'Does it have stripes?' }, { type: 'guess', text: 'Tiger' }, { type: 'end' }]);
-});
-
-test('a companion who couldn’t take their turn is never guessed for: try again or skip, with no attempt used', async () => {
+test('when Aarav can’t take its turn, it is tried again or skipped, and no attempt is used', async () => {
   games.state.clueMoves = [null, 'Is it bigger than a chair?'];
   await openMystery(mysteryMatch());
+  await askAs('Does it have stripes?');
   await waitFor(() => assert.equal(mysteryStatus(), 'Hold on'));
-  assert.match(document.querySelector('.tq-stage .tod-status p').textContent, /Aarav couldn’t take their turn just now. Try again, or skip this turn. No attempt was used./);
-  assert.ok(screen.getByRole('button', { name: 'Skip this turn' }));
-  assert.equal(attemptLine(), 'Attempt 1 of 2020 left');
+  assert.match(document.querySelector('.tq-stage .tod-status p').textContent, /Aarav couldn’t take their turn just now. Try again, or skip it and take yours. No attempt was used./);
+  assert.ok(screen.getByRole('button', { name: 'Skip their turn' }));
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   assert.ok(await screen.findByRole('group', { name: 'Is it bigger than a chair?' }));
   assert.equal(gameCalls('/speak').length, 2);
-  assert.equal(attemptLine(), 'Attempt 1 of 2020 left');
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '0 / 20 used20 left']);
 });
 
-test('a guess only the user can judge waits for them, and a wrong one uses one attempt', async () => {
+test('when Aarav can’t answer, the user asks something else and keeps the attempt', async () => {
+  games.state.clueAnswers = [{ speak: null }];
+  await openMystery(mysteryMatch());
+  await askAs('Would my grandmother use it?');
+  await waitFor(() => assert.equal(mysteryStatus(), 'Hold on'));
+  assert.ok(screen.getByText('You asked about Aarav’s secret'));
+  fireEvent.click(screen.getByRole('button', { name: 'Ask something else' }));
+  await waitFor(() => assert.equal(mysteryStatus(), 'Your turn'));
+  assert.deepEqual(counters(), ['0 / 20 used20 left', '0 / 20 used20 left']);
+  assert.equal(gameCalls('/speak').length, 1);
+});
+
+test('a guess only the user can judge waits for them, and a wrong one uses one of Aarav’s attempts', async () => {
   games.state.clueThreshold = 0;
   games.state.clueMoves = [{ guess: 'Big refrigerator' }];
   await openMystery(mysteryMatch());
+  await askAs('Does it have stripes?');
   await waitFor(() => assert.equal(mysteryStatus(), 'Is that it?'));
   assert.match(document.querySelector('.tq-stage .tod-status p').textContent, /Aarav guessed “Big refrigerator”. Only you can say/);
   fireEvent.click(screen.getByRole('button', { name: 'No, it isn’t' }));
-  await waitFor(() => assert.deepEqual(clueRows(), ['AaravFinal guess: Big refrigeratorNot it']));
-  assert.equal(attemptLine(), 'Attempt 2 of 2019 left');
+  await waitFor(() => assert.equal(mysteryStatus(), 'Your turn'));
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '1 / 20 used19 left']);
+  assert.deepEqual(cluesAbout('you'), ['Guess: Big refrigeratorNot it']);
   assert.deepEqual(gameCalls('/moves').at(-1).body.action, { type: 'judge', correct: false });
 });
 
-test('20 Questions is laid out like Ludo: the mystery and its actions beside a single Table talk panel', async () => {
+test('a player out of attempts only answers, and the game is a draw when both are out', async () => {
+  games.state.clueMoves = ['Is it heavy?', 'Is it white?'];
+  const match = mysteryMatch();
+  match.mystery.attempts = [19, 18];
+  await openMystery(match);
+  await askAs('Does it have stripes?');
+  await answerAs('Is it heavy?', 'No');
+  await screen.findByRole('group', { name: 'Is it white?' });
+  assert.ok(screen.getByText('No attempts left', { selector: '.tq-player-name small' }));
+  assert.equal(screen.queryByRole('textbox', { name: /Ask about/ }), null, 'with no attempts left the user only answers');
+  assert.deepEqual(counters(), ['20 / 20 used0 left', '19 / 20 used1 left']);
+  await answerAs('Is it white?', 'Yes');
+  await screen.findByRole('heading', { name: 'It’s a draw' });
+  assert.ok(screen.getByText('Neither secret was guessed in twenty attempts each.'));
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action.type).slice(0, 3), ['question', 'host_answer', 'host_answer']);
+});
+
+test('20 Questions is laid out like Ludo: players, category and both secrets beside a single Table talk panel', async () => {
   games.state.clueMoves = ['Is it alive?'];
   games.state.clueLines = ['Haha, main toh ready hoon!'];
   await openMystery(mysteryMatch());
+  await askAs('Does it have stripes?');
   await screen.findByRole('group', { name: 'Is it alive?' });
 
   const table = within(screen.getByRole('region', { name: '20 Questions table' }));
   const talk = within(screen.getByRole('region', { name: 'Table talk' }));
-  assert.ok(table.getByRole('heading', { name: 'Is it alive?' }));
-  assert.ok(table.getByRole('progressbar', { name: 'Attempts used' }));
+  assert.equal(table.getAllByRole('progressbar').length, 2, 'a counter for each player');
+  assert.ok(table.getByRole('region', { name: 'Your secret' }) && table.getByRole('region', { name: 'Aarav’s secret' }));
   for (const name of ['Yes', 'No', 'Sometimes', 'Not sure']) {
     assert.ok(table.getByRole('button', { name, exact: true }));
     assert.equal(Boolean(talk.queryByRole('button', { name, exact: true })), false);
   }
   assert.equal(screen.getAllByRole('log').length, 1, 'the conversation is shown once');
-  assert.ok(talk.getByText('Aarav asks: Is it alive?'));
-  const recipients = within(talk.getByRole('group', { name: 'Who to talk to' }));
-  assert.deepEqual(recipients.getAllByRole('radio').map(radio => radio.value), ['everyone', 'aarav', 'meera']);
+  const about = [...document.querySelectorAll('.tq-log .tq-about')].map(item => item.textContent);
+  assert.deepEqual(about, ['Aarav’s secret', 'Aarav’s secret', 'your secret'], 'each question and answer says whose secret it’s about');
+  assert.equal(talk.queryByRole('group', { name: 'Who to talk to' }), null, 'with one companion there’s no one else to choose');
 
-  fireEvent.click(recipients.getByRole('radio', { name: 'Meera' }));
-  fireEvent.change(talk.getByLabelText('Chat with the table'), { target: { value: 'Aarav, tum toh pakka jaan jaoge!' } });
+  fireEvent.change(talk.getByLabelText('Chat with Aarav'), { target: { value: 'Tum toh pakka jaan jaoge!' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
   await talk.findByText('Haha, main toh ready hoon!');
-  assert.equal(attemptLine(), 'Attempt 1 of 2020 left', 'table talk is never a question in the game');
+  assert.deepEqual(gameCalls('/moves').at(-1).body.action, { type: 'say', text: 'Tum toh pakka jaan jaoge!', to: 'aarav' });
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '0 / 20 used20 left'], 'table talk is never a question in the game');
   assert.ok(table.getByRole('group', { name: 'Is it alive?' }), 'the question still waits for its answer');
 });
 
-test('skipping a companion’s turn throws away the late question, and the next guesser goes on', async () => {
+test('a reply that comes back after a pause changes nothing', async () => {
   let release;
-  games.state.hold = { path: '/speak', promise: new Promise(resolve => { release = resolve; }) };
   await openMystery(mysteryMatch());
+  games.state.hold = { path: '/speak', promise: new Promise(resolve => { release = resolve; }) };
+  await askAs('Does it have stripes?');
   await screen.findByText('Aarav is thinking of a question…', { selector: '.ttt-talk-typing' });
-  fireEvent.click(screen.getByRole('button', { name: 'Skip this turn' }));
-  await waitFor(() => assert.equal(mysteryStatus(), 'Meera’s turn'));
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  await waitFor(() => assert.equal(mysteryStatus(), 'Paused'));
   games.state.hold = null;
   release();
-  assert.ok(await screen.findByRole('group', { name: 'Meera question 1?' }));
+  await waitFor(() => assert.equal(gameCalls('/speak').length, 1));
+  assert.equal(mysteryStatus(), 'Paused');
   assert.equal(Boolean(screen.queryByText(/Aarav question/)), false, 'the late question never shows');
-  assert.equal(attemptLine(), 'Attempt 1 of 2020 left');
+  assert.deepEqual(counters(), ['1 / 20 used19 left', '0 / 20 used20 left']);
 });
 
-test('ending early reveals a companion’s mystery, keeps no conversation and lands in history unscored', async () => {
-  await openMystery(mysteryMatch(['aarav'], { mode: 'guess_companion', host: 'aarav', category: 'animals' }));
-  assert.ok(screen.getByText('Animals', { selector: '.tq-card-meta span' }));
+test('ending early reveals Aarav’s secret, has no winner and lands in history as ended early', async () => {
+  await openMystery(mysteryMatch());
   fireEvent.click(screen.getByRole('button', { name: 'End game' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'End the game?' }));
   fireEvent.click(dialog.getByRole('button', { name: 'End game' }));
   await screen.findByRole('heading', { name: 'Game ended' });
-  assert.ok(screen.getByText('Tiger', { selector: '.tq-result-answer strong' }));
-  assert.ok(screen.getByRole('button', { name: 'Play again' }) && screen.getByRole('button', { name: 'Change mode' }));
+  assert.equal(gameCalls('/abandon').length, 1, 'stopping early abandons the match');
+  assert.ok(screen.getByText('Tiger', { selector: '.tq-result-secrets dd' }));
+  assert.ok(screen.getByText('Refrigerator', { selector: '.tq-result-secrets dd' }), 'the user’s own secret stays on this page');
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
   const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
@@ -4219,16 +4281,35 @@ test('ending early reveals a companion’s mystery, keeps no conversation and la
   fireEvent.click(row);
   await screen.findByRole('heading', { name: 'Game ended' });
   assert.ok(screen.getByText('What was asked and said isn’t kept once a game ends.'));
+  assert.ok(screen.getByText('Not kept once the game ends', { selector: '.tq-result-secrets small' }));
 });
 
-test('playing again after the user hosted asks for a new secret', async () => {
+test('playing again draws new secrets in the same category', async () => {
   games.state.clueThreshold = 0;
   games.state.clueMoves = [{ guess: 'Refrigerator' }];
-  await openMystery(mysteryMatch(['aarav']));
-  await screen.findByRole('heading', { name: 'Solved!' });
+  await openMystery(mysteryMatch());
+  await askAs('Does it have stripes?');
+  await screen.findByRole('heading', { name: 'Aarav wins' });
   await waitFor(() => assert.equal(document.querySelector('.tq-page').dataset.status, 'completed'));
   fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
-  await waitFor(() => assert.equal(mysteryStatus(), 'Choose your secret'));
+  await waitFor(() => assert.equal(mysteryStatus(), 'Choose your secret word'));
   assert.equal(Boolean(screen.queryByText('Refrigerator')), false);
+  assert.ok(screen.getByText('Everyday objects', { selector: '.tq-category strong' }));
   assert.equal(gameCalls('/restart').length, 1);
+});
+
+test('a match saved under the old rules can only be ended, and nothing in it is reinterpreted', async () => {
+  const old = games.createMystery({ companion: 'aarav', legacy: true });
+  await openMystery(old);
+  assert.equal(mysteryStatus(), 'Saved under the old rules');
+  assert.ok(screen.getByText(/saved under the old 20 Questions rules/));
+  assert.ok(screen.getByText(/3 of 20 attempts were used/));
+  assert.equal(document.querySelectorAll('.tq-player').length, 0, 'no counters from rules it wasn’t played under');
+  assert.equal(screen.queryByRole('button', { name: 'Pause' }), null);
+  assert.equal(gameCalls('/speak').length, 0);
+  fireEvent.click(screen.getByRole('button', { name: 'End this game' }));
+  await waitFor(() => assert.equal(document.querySelector('.tq-page').dataset.status, 'completed'));
+  assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ type: 'end' }]);
+  assert.equal(screen.queryByRole('button', { name: 'End this game' }), null);
+  assert.ok(screen.getByRole('button', { name: 'Start a new game' }));
 });

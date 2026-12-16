@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 16 December 2026.** Code baseline: `5fe6f87` (playable [20 Questions](#20-questions-5fe6f87)) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49642521460). The fixes after its first live evaluation came next. Before it, `0ecde61` recorded the pacing rule, `7b903cd` paced Would You Rather's explanations, `f912616` laid Would You Rather out like Ludo, `774faed` made Would You Rather playable, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. The main gaps: nobody has played 20 Questions, Truth or Dare or Would You Rather by hand or with the live model (20 Questions has been tested in jsdom only) (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 16 December 2026.** Code baseline: `b212862` (the fixes after 20 Questions' first live evaluation) on `main`, with [20 Questions for two](#20-questions-for-two-uncommitted) uncommitted on top of it. `5fe6f87` made [20 Questions](#20-questions-5fe6f87) playable, and all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49642521460) for it. Before it, `0ecde61` recorded the pacing rule, `7b903cd` paced Would You Rather's explanations, `f912616` laid Would You Rather out like Ludo, `774faed` made Would You Rather playable, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. The main gaps: nobody has played 20 Questions, Truth or Dare or Would You Rather by hand or with the live model (20 Questions has been tested in jsdom only) (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -10,6 +10,19 @@
 4. **Check which database the local backend is using** (see [unresolved issues](#known-bugs-and-unresolved-issues)). Starting the backend applies pending migrations, so use a scratch `DATABASE_URL` and `CHECKPOINT_PATH` for schema experiments.
 5. For a new backend feature, follow the [layout](API.md#response-conventions). Get approval before adding an Alembic revision ([workflow](DATABASE.md#migrations)), and reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
 6. Pushes to `main` and pull requests into it run [CI](CI.md). Check that it passed for the commit you start from.
+
+## 20 Questions for two (uncommitted)
+
+Built on 16 December from a second pasted specification ("Correct 20 Questions Gameplay — Competitive Two-Player Alternating Turns", not kept in the repository), which replaces the one-host team game below where they conflict. Not committed. How it works now is in [TWENTY_QUESTIONS.md](TWENTY_QUESTIONS.md).
+
+- **Rules.** The user and one companion each keep a secret word from one category (or Surprise Me, picked by the server and shown to both). The companion's is drawn from the bank when the user's locks, never the same thing by any name. The user goes first and turns alternate; each player has 20 attempts, spent only by their own answered questions and judged guesses. A player who runs out only answers; both out is a draw. The companion may guess after 10 to 15 of its own answered questions. Result: `win`, `loss` or `draw`, recorded as the match outcome. Stopping early is abandoning.
+- **Backend.** [rules.py](../backend/app/games/twenty_questions/rules.py) rewritten (`schema: 2`); new [legacy.py](../backend/app/games/twenty_questions/legacy.py) for matches saved before (`schema` 1: view, preview and End only, erased as before); [engine.py](../backend/app/games/twenty_questions/engine.py) dispatches between them and adds `result`. [services/twenty_questions.py](../backend/app/services/twenty_questions.py): the turn prompt lists only the companion's own clues and says the user's questions are about its own secret; only the answer request carries its secret; the closing lines are for win, loss and draw. `schemas/games.py`: setup is `{category, secret?, aliases?, from_bank?}`, `category` `surprise` by default. `config.py`, `.env.example`, `backend/README.md`: `TWENTY_QUESTIONS_GUESS_REACTIONS` removed. The evaluation has nine two-player cases.
+- **Shared code touched.** One line in `services/games.py` `save_moves`: a talking engine with a `result` sets `match.outcome`. Truth or Dare and Would You Rather have none and are unchanged; their suites pass.
+- **Frontend.** `lib/games.js` (two players only), `CompanionPicker.jsx` (one companion, a category section below the companions), `TwentyQuestionsMatch.jsx`, `TwentyQuestionsResult.jsx`, `lib/games/twentyQuestions.js` and `twenty-questions.css` rewritten, `PlayHistory.jsx` (20 Questions now has a won, lost and drawn record). Tests: `tests/fakeTwentyQuestions.js` and `tests/twentyQuestions.test.js` rewritten, the 20 Questions section of `tests/interactions.test.js` replaced, and `tests/fakeGames.js` updated.
+- **Persistence.** No table, column or migration. The project owner approved the new `state` shape without a migration on 16 December. Old matches are kept, not migrated.
+- **A test bug found on the way.** The first version of the restart test read the match after its client had closed, which opened a database connection nobody closed and failed a later test under `-W error` depending on garbage collection. The read now happens inside the client block.
+- **Validation.** Backend 2,120 passed with `-W error` (rules 105, API 45, evaluation 18 for 20 Questions). Frontend 300 passed (14 helper and 14 interaction tests for 20 Questions); build passed (583.5 kB, 166.8 kB gzipped, the same size warning). Not run: CI, a real browser, the live evaluation.
+- **Not done:** play in a real browser and by hand, any live run of the two-player game, a check that a custom secret belongs to its category, and catching a table-talk reply that describes the companion's secret without naming it. An abandoned match shows no duration.
 
 ## 20 Questions (`5fe6f87`)
 
@@ -85,6 +98,8 @@ To know before changing it:
 - **Not done:** a browser session and the live evaluation. Deduplicating two requests for one line is per process.
 
 ## Completed this session
+
+**20 Questions for two** (uncommitted). The user and one companion each guess the other's secret word, taking turns with 20 attempts each. The build notes are [above](#20-questions-for-two-uncommitted). The rest of this section describes the one-host game it replaced.
 
 **Playable 20 Questions** (`5fe6f87`). Everything is in [TWENTY_QUESTIONS.md](TWENTY_QUESTIONS.md), and the build notes [above](#20-questions-5fe6f87).
 
@@ -181,6 +196,8 @@ The frontend, database schema and API contract didn't change in the work below.
 The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
+
+**20 Questions for two** (uncommitted). No migration. New: `backend/app/games/twenty_questions/legacy.py`. Modified, backend: the game's `rules.py` and `engine.py`, `services/games.py`, `services/twenty_questions.py`, `schemas/games.py`, `config.py`, `.env.example`, `README.md`, `eval/twenty_questions.py`, `eval/README.md` and the three `test_twenty_questions_*.py` files. Frontend: `lib/games.js`, `lib/games/twentyQuestions.js`, `CompanionPicker.jsx`, `PlayHistory.jsx`, `TwentyQuestionsMatch.jsx`, `TwentyQuestionsResult.jsx`, `twenty-questions.css`, `README.md`, and in `tests/` `fakeGames.js`, `fakeTwentyQuestions.js`, `twentyQuestions.test.js` and `interactions.test.js`. Docs: `README.md`, `AGENTS.md` (the 20 Questions rule), and in `docs/` `API.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, `DATABASE.md`, `DECISIONS.md`, `FEATURES.md`, `HANDOFF.md`, `PROJECT_STATUS.md` and `TWENTY_QUESTIONS.md`. `git status` lists them.
 
 **Playable 20 Questions** (`5fe6f87`). No migration. `git show --stat 5fe6f87` lists it all. The fixes after the live evaluation touched `wording.py`, `graph/context.py`, `graph/nodes/checker.py`, `services/twenty_questions.py`, `eval/twenty_questions.py`, the three `test_twenty_questions_*.py` files and the docs.
 
@@ -336,9 +353,9 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 294 passed (272 before 20 Questions, 249 before Would You Rather) |
+| Frontend tests | `npm test` in `frontend/` | 300 passed with 20 Questions for two, uncommitted (294 before it, 272 before 20 Questions, 249 before Would You Rather) |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with the warning that the bundle, now 583 kB (166 kB gzipped), is over 500 kB |
-| Backend tests | `python -m pytest -q` in `backend/` | 2,112 passed with `-W error` after the live-evaluation fixes (2,096 before them, 1,952 before 20 Questions, 1,800 before Would You Rather) |
+| Backend tests | `python -m pytest -q` in `backend/` | 2,120 passed with `-W error` with 20 Questions for two, uncommitted (2,112 after the live-evaluation fixes, 2,096 before them, 1,952 before 20 Questions, 1,800 before Would You Rather) |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
 | CI on GitHub | [Latest run](https://github.com/NJ018/saathi/actions/runs/49642521460), at `5fe6f87` | Passed, all three jobs |
 | Migrations | `app.db.migrate`, `alembic check`, down to 0002 and back, on an empty scratch database | At 0003, no drift. Run at `0c2608b`; the schema hasn't changed since |
@@ -373,7 +390,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 - **Try shared table talk with Groq.** Play a Ludo match with three companions and check whether they stay in character, know who is there, answer each other sensibly and reply quickly enough. A message to the whole table makes three model calls, so this uses quota.
 - **Play Quiz Battle by hand.** A whole match with one and with three companions, each category, running out of time, an answer in the last second, two tabs, reload during a question and during the reveal, pause between questions, Play again, Change category and Change companions, dark mode, 360 and 390 px, keyboard only (A–D and 1–4), a screen reader (the countdown cues and the reveal), and Safari and Firefox. A few table talk messages use quota.
 - **Check the quiz facts.** Read `movie.json`, `movie-clue.json`, `nostalgia.json` and `object-guess.json`, and exclude wrong questions in `review.json`. Find out where the banks came from and under what licence.
-- **Play 20 Questions by hand, then live.** In a browser against the real backend, with a scripted or real model (the tests use jsdom and a fake API): each mode with one and three companions, the user's own secret with other names and Pick one for me, a guess the user has to judge, a companion host answering from facts and from the model, a failed turn tried again and skipped, a correct guess and running out at 20, table talk during a turn, whether 2 to 5 seconds between lines feels right (`CLUE_PACE.gap`), reload mid-turn, two tabs, pause, restart, end, Play again, Change mode, the result and history, dark mode, 360 and 390 px, keyboard and a screen reader. Then, with approval, `python -m eval.twenty_questions --live` (eight cases, up to 20 turns each, plus host answers and lines) and a read of every turn: do companions use the clues, stay in character, avoid hinting before guessing opens, and does a host never give the answer away?
+- **Play 20 Questions for two by hand, then live.** In a browser against the real backend, with a scripted or real model (the tests use jsdom and a fake API): each category and Surprise Me, the user's own secret with other names and Pick one for me, a companion whose secret would match the user's, turns alternating, a question the user has to answer and a guess the user has to judge, a companion answering from facts and from the model, a refused question, a failed turn tried again and skipped, guessing right on both sides, one player running out and both (a draw), table talk during a turn and whether replies keep to the right secret, whether 2 to 5 seconds between lines feels right (`CLUE_PACE.gap`), reload mid-turn, two tabs, pause, restart (new secrets and threshold), End game, Play again, Change companion, the result and history, an old match saved under the one-host rules, dark mode, 360 and 390 px, keyboard and a screen reader. Then, with approval, `python -m eval.twenty_questions --live` (nine cases, up to 20 turns each, plus answers and lines) and a read of every turn: does the companion use its own clues, stay in character, avoid hinting before guessing opens, answer about its own secret only, and never give it away?
 - **Check the 20 Questions mysteries.** The 180 in `mysteries.json` were written for the game. The tests check their structure and that no name or alias is shared, not that each fact is true. Read them, especially the `sometimes` facts and the Hindi and Hinglish aliases. Two fact keys, `building` and `engine`, have no wording in `wording.FACTS`, so questions about them always go to the host's model request; add patterns or drop the keys.
 - **Play Would You Rather by hand, then live.** In a browser against the real backend, with a scripted or real model (the headless run used the tests' fake API): one and three companions, each category and Surprise Me, a failed choice tried again and left out, Ask your own to one companion and to everyone, Talk it over, Next question while choices are being made, whether 2 to 5 seconds between explanations feels right (`CHOICE_PACE.gap` sets it), reload mid-choice, two tabs, pause, restart, end, the summary and history, dark mode, 360 and 390 px, keyboard, reduced motion and a screen reader (the reveal). Then, with approval, `python -m eval.would_you_rather --live` (14 cases, each run with the options in both orders) and a read of every explanation: are the choices in character, and does any companion always take the first option?
 - **Play Truth or Dare by hand, then live.** In a browser with a scripted or real model: one and three companions, the user's turn and a companion's, delegating, a dare naming another companion, Skip while a line is being written, reload mid-line, two tabs, pause, restart, end, the result and history, dark mode, 360 and 390 px, keyboard and a screen reader. Then, with approval, `python -m eval.truth_or_dare --live` (five cases, about a dozen Groq calls) and a read of every line: do companions stay in character, answer what was actually said and differ from each other?
@@ -387,16 +404,17 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. Play 20 Questions, Would You Rather and Truth or Dare by hand and ask about their live evaluations ([pending tasks](#pending-tasks)).
-2. Play Quiz Battle by hand ([pending tasks](#pending-tasks)).
-3. Close the crisis gaps ([pending tasks](#pending-tasks)).
-4. Decide on shorter rules for companions.
-5. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
-6. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
-7. Get answers to the [open questions](#open-questions).
-8. [Protect `main`](CI.md#protecting-main).
-9. Finish the manual game checks.
-10. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
-11. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
+1. Commit [20 Questions for two](#20-questions-for-two-uncommitted) and check the CI run.
+2. Play 20 Questions, Would You Rather and Truth or Dare by hand and ask about their live evaluations ([pending tasks](#pending-tasks)).
+3. Play Quiz Battle by hand ([pending tasks](#pending-tasks)).
+4. Close the crisis gaps ([pending tasks](#pending-tasks)).
+5. Decide on shorter rules for companions.
+6. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
+7. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+8. Get answers to the [open questions](#open-questions).
+9. [Protect `main`](CI.md#protecting-main).
+10. Finish the manual game checks.
+11. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+12. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.

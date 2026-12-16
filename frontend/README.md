@@ -155,8 +155,8 @@ subject listed below.
 Tic-Tac-Toe, Ludo, Chess, Quiz Battle, Truth or Dare, Would You Rather and 20 Questions
 are real games, played against the server. Choose who to play with, the difficulty and who goes first
 (for Quiz Battle, a category and a length instead; for Truth or Dare, only the
-companions; for Would You Rather, an optional category; for 20 Questions, the way
-to play, who hosts and an optional category), and the match opens at
+companions; for Would You Rather, an optional category; for 20 Questions, one
+companion and a category), and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
 companion. The Word Games card only previews the setup.
 

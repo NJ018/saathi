@@ -37,7 +37,7 @@ export function PlayRecords({ games, library, companions, onRetry }) {
 function PlayRecord({ game, stats, loading, companions }) {
   const favourite = companions.find(companion => companion.key === stats?.favourite_companion);
   const ranked = game.id === "ludo";
-  const unscored = ["truth-or-dare", "would-you-rather", "20-questions"].includes(game.id);
+  const unscored = ["truth-or-dare", "would-you-rather"].includes(game.id);
   const titleId = `play-record-${game.id}`;
   return <section className="play-record" aria-labelledby={titleId} aria-busy={loading}>
     <div className="play-record-heading">
@@ -64,6 +64,7 @@ function PlayRecord({ game, stats, loading, companions }) {
         <p className="play-record-note">
           {ranked && "First place counts as a win. "}
           {game.id === "quiz-battle" && "Sharing first place counts as a draw. "}
+          {game.id === "20-questions" && "Guessing your companion’s secret first is a win. "}
           {favourite && <>Most played with <strong>{favourite.name}</strong>. </>}
           {stats.abandoned > 0 && `${stats.abandoned} ended early and ${stats.abandoned === 1 ? "isn’t" : "aren’t"} counted.`}
         </p>
@@ -115,9 +116,9 @@ export default function PlayHistory({ kind, library, catalogue, companions, onOp
       const game = gameById.get(item.game);
       const ludo = item.game === "ludo";
       const quiz = item.game === "quiz-battle";
-      // Unscored games say where they got to and what was played.
+      // Games played in conversation say where they got to and what was played.
       const unscored = item.game === "truth-or-dare" ? truthSummary(item) : item.game === "would-you-rather" ? choiceSummary(item)
-        : item.game === "20-questions" ? mysterySummary(item) : null;
+        : item.game === "20-questions" ? mysterySummary(item, nameOf) : null;
       const name = ludo || quiz || unscored ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
       const status = unscored ? unscored.status : quiz ? quizSummary(item, nameOf) : ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
       const levels = catalogue?.find(entry => entry.key === item.game)?.levels;

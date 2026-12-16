@@ -174,10 +174,10 @@ the turns and picks prompts, and each companion line is one chat turn within the
 `TRUTH_OR_DARE_*` limits. In [Would You Rather](docs/WOULD_YOU_RATHER.md), every
 companion chooses at once, each choice and its reasons one chat turn within the
 `WOULD_YOU_RATHER_*` limits, and nobody's choice shows until all are in. In
-[20 Questions](docs/TWENTY_QUESTIONS.md), one player hosts a mystery and the rest
-share 20 attempts to guess it. The server keeps the count, judges guesses and
-answers from the mystery's facts where it can; each companion's question or guess
-is one chat turn within the `TWENTY_QUESTIONS_*` limits. Word Games remains a labelled preview. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
+[20 Questions](docs/TWENTY_QUESTIONS.md), the user and one companion each keep a secret word
+from one category and take turns guessing the other's, with 20 attempts each. The server
+keeps the counts, judges guesses and answers from the companion's secret's facts where it
+can; each of its questions or guesses is one chat turn within the `TWENTY_QUESTIONS_*` limits. Word Games remains a labelled preview. See [game architecture](docs/ARCHITECTURE.md#play-together-games) and
 [game API](docs/API.md#game-contracts).
 
 ## Conversation quality and memory

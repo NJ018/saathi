@@ -1,43 +1,45 @@
 import { useEffect, useRef } from "react";
-import { joinNames } from "../../../lib/games/ludo";
 import { durationText } from "../../../lib/games/truthOrDare";
-import { nameOf, resultFacts, resultTitle } from "../../../lib/games/twentyQuestions";
+import { COMPANION, YOU, nameOf, resultFacts, resultTitle } from "../../../lib/games/twentyQuestions";
 
-// The end of a game: solved or not, the answer, and how the team got there, with nobody ranked. The
+// The end of a game: who guessed first, or a draw, both secrets, and how each player got there. The
 // questions, guesses and conversation aren't kept once a game ends, nor a secret of the user's own, so a
-// game reopened later shows only these counts.
-export default function TwentyQuestionsResult({ result, answer, position, players, match, busy, onRematch, onChangeCompanions,
-  onChangeMode, onExit }) {
+// game reopened later shows only these counts and the companion's secret.
+export default function TwentyQuestionsResult({ result, answers, position, players, match, busy, onRematch, onChangeCompanion, onExit }) {
   const title = useRef(null);
   const { title: heading, detail } = resultTitle(result, players);
-  const names = joinNames(players.slice(1).map(player => player.name));
+  const name = nameOf(players, COMPANION);
   const duration = durationText(position.duration_s);
-  const wrong = result.guesses.filter(guess => !guess.correct && guess.text);
-  const solver = result.solved_by == null ? "" : nameOf(players, result.solved_by);
+  const missed = seat => result.guesses.filter(guess => guess.seat === seat && !guess.correct && guess.text).map(guess => guess.text);
+  const facts = resultFacts(result);
 
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
 
-  return <section className="game-dice-panel ludo-result tod-result tq-result" aria-labelledby="tq-result-title">
+  return <section className="game-dice-panel ludo-result tod-result tq-result" data-outcome={result.outcome} aria-labelledby="tq-result-title">
     <div>
       <h2 id="tq-result-title" ref={title} tabIndex={-1}>{heading}</h2>
       {detail && <p>{detail}</p>}
-      <p className="tq-result-answer">{answer
-        ? <>The answer was <strong>{answer}</strong>.</>
-        : "The secret isn’t kept once a game ends."}</p>
-      <dl className="tq-result-facts">
-        {solver && <div><dt>Solved by</dt><dd>{solver}</dd></div>}
-        {resultFacts(result, position).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      {result.winning_guess && <p>The winning guess: <strong>{result.winning_guess}</strong>.</p>}
+      <dl className="tq-result-secrets">
+        <div><dt>Your secret</dt><dd>{answers[YOU] ?? <small>Not kept once the game ends</small>}</dd></div>
+        <div><dt>{name}’s secret</dt><dd>{answers[COMPANION] ?? <small>None was drawn</small>}</dd></div>
       </dl>
-      {wrong.length > 0 && <p>Wrong guesses: {wrong.map(guess => `${guess.text} (${nameOf(players, guess.seat)})`).join(", ")}.</p>}
-      <p>Played with {names}{duration ? `, in ${duration}` : ""}.</p>
-      <p className="tod-result-note">Everyone guessing plays as one team, so nobody wins or loses against anyone.
+      <table className="tq-result-facts">
+        <caption className="sr-only">How each of you played</caption>
+        <thead><tr><td/><th scope="col">You</th><th scope="col">{name}</th></tr></thead>
+        <tbody>{facts.map(fact => <tr key={fact.label}><th scope="row">{fact.label}</th>
+          {fact.values.map((value, seat) => <td key={seat}>{value}</td>)}</tr>)}</tbody>
+      </table>
+      {[YOU, COMPANION].map(seat => missed(seat).length > 0 && <p key={seat}>
+        {seat === YOU ? "Your" : `${name}’s`} wrong guesses: {missed(seat).join(", ")}.</p>)}
+      {duration && <p>Played in {duration}.</p>}
+      <p className="tod-result-note">Every game is a fresh pair of secrets, so there’s always a next round.
         {match.status === "completed" ? " What was asked and said isn’t kept, only these counts." : ""}</p>
     </div>
     <div className="game-result-actions">
       <button className="button primary game-primary" onClick={onRematch} disabled={busy}>Play again</button>
-      <button className="button soft" onClick={onChangeCompanions} disabled={busy}>Change companions</button>
-      <button className="button soft" onClick={onChangeMode} disabled={busy}>Change mode</button>
-      <button className="button soft" onClick={onExit} disabled={busy}>Back to games</button>
+      <button className="button soft" onClick={onChangeCompanion} disabled={busy}>Change companion</button>
+      <button className="button soft" onClick={onExit} disabled={busy}>Back to Play Together</button>
     </div>
   </section>;
 }

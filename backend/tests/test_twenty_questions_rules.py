@@ -1,6 +1,6 @@
-"""20 Questions without a server: the mystery bank, how words are read, and the rules: hosts, the locked
-mystery, the attempt counter, the companions' guessing threshold, turns, judging, erasing and what the
-browser may see."""
+"""20 Questions without a server: the mystery bank, how words are read, and the two-player rules: both secrets,
+alternating turns, a counter each, the companion's guessing threshold, judging, winning, drawing, erasing,
+what the browser may see, and matches saved under the old one-host rules."""
 import json
 from random import Random
 
@@ -8,45 +8,56 @@ import pytest
 
 from app.games import GAMES
 from app.games.base import IllegalMove
-from app.games.twenty_questions import bank, lines, rules, wording
+from app.games.twenty_questions import bank, legacy, lines, rules, wording
 
 NOW = 1_800_000_000_000
 TQ = GAMES["20-questions"]
-FRIDGE = {"mode": "companions_guess", "secret": "Refrigerator", "aliases": ["Fridge", "Frij"],
-          "category": "everyday_objects", "seed": 7}
+USER, COMPANION = rules.USER, rules.COMPANION
+FRIDGE = {"secret": "Refrigerator", "aliases": ["Fridge", "Frij"], "category": "everyday_objects", "seed": 7}
 
 
 def context(seed=1, **extra):
     return rules.Context(now=NOW, rng=Random(seed), language="hinglish", **extra)
 
 
-def begin(companions=("aarav", "meera", "kabir"), threshold=None, **options):
-    state = TQ.begin(list(companions), "hinglish", NOW, {**FRIDGE, **options})
+def begin(companion="arjun", threshold=None, theirs="Umbrella", **options):
+    """A match with the user's fridge locked. The companion's secret is drawn in a game; here it's fixed."""
+    state = TQ.begin([companion], "hinglish", NOW, {**FRIDGE, **options})
     if threshold is not None:
         state["threshold"] = threshold
+    if theirs and state["mysteries"][COMPANION]:
+        state["mysteries"][COMPANION] = rules.bank_record(bank.load().named(theirs))
     return state
 
 
-def ask(state, question, answer=None):
-    """The companion whose turn it is asks `question`; the user, hosting, answers it if `answer` is given."""
-    state = TQ.acted(state, {"action_type": "question", "question": question, "guess": None}, f"Achha. {question}",
+def question(number):
+    """A question no fact settles and no name is in."""
+    return f"Is it used by people in situation number {number}?"
+
+
+def user_turn(state, number=1, answer="no"):
+    """The user asks; the companion, whose facts don't settle it, answers `answer` through its request."""
+    state = TQ.act(state, rules.Question(question(number)), context()).state
+    assert rules.owed(state) == {"kind": "answer", "seat": COMPANION}
+    return TQ.host_said(TQ.reserve_request(state, "answer"), answer, "Hmm, nahi.", crisis=False, context=context()).state
+
+
+def companion_asks(state, text, answer=None):
+    """The companion's turn: it asks `text`, and the user answers if `answer` is given."""
+    state = TQ.acted(state, {"action_type": "question", "question": text, "guess": None}, f"Achha. {text}",
                      crisis=False, context=context()).state
     return TQ.act(state, rules.HostAnswer(answer), context()).state if answer else state
 
 
-def guess(state, text):
+def companion_guesses(state, text):
     return TQ.acted(state, {"action_type": "guess", "question": None, "guess": text}, f"Mera guess: {text}!",
                     crisis=False, context=context()).state
 
 
-def questions(count):
-    """`count` different questions none of which names a thing."""
-    return [f"Is it used by people in situation number {number}?" for number in range(1, count + 1)]
-
-
-def gather(state, count):
-    for text in questions(count):
-        state = ask(state, text, "yes")
+def rounds(state, count, start=1):
+    """`count` full rounds: the user asks, then the companion asks and the user answers yes."""
+    for number in range(start, start + count):
+        state = companion_asks(user_turn(state, number), question(number), "yes")
     return state
 
 
@@ -221,34 +232,76 @@ def test_the_threshold_is_drawn_once_between_ten_and_fifteen():
     assert again["threshold"] == state["threshold"] and TQ.validate_state(again) == again
 
 
-def test_the_user_hosting_their_own_secret_locks_it_with_bank_names_added():
-    state = begin()
-    assert state["host"] == rules.USER and state["mystery"]["source"] == "custom"
-    assert state["mystery"]["answer"] == "Refrigerator" and state["mystery"]["aliases"] == ["Fridge", "Frij"]
-    assert set(state["mystery"]["also"]) == {"फ्रिज", "रेफ्रिजरेटर"}
-    assert state["category"] == "everyday_objects" and state["order"] and rules.USER not in state["order"]
-    assert rules.owed(state) == {"kind": "action", "seat": state["order"][0]}
-    assert [event["type"] for event in state["events"]] == ["locked"]
+def test_only_the_user_and_one_companion_play():
+    assert TQ.player_counts == (2,)
+    with pytest.raises(IllegalMove) as refused:
+        TQ.begin(["aarav", "meera"], "english", NOW, FRIDGE)
+    assert refused.value.code == "invalid_players"
 
 
-def test_a_user_who_hosts_without_a_secret_chooses_it_in_the_match():
+def test_the_user_locks_their_secret_and_the_companion_gets_its_own_from_the_same_category():
+    state = TQ.begin(["arjun"], "hinglish", NOW, FRIDGE)
+    mine, theirs = state["mysteries"]
+    assert mine["source"] == "custom" and mine["answer"] == "Refrigerator" and mine["aliases"] == ["Fridge", "Frij"]
+    assert set(mine["also"]) == {"फ्रिज", "रेफ्रिजरेटर"}
+    assert theirs["source"] == "bank" and theirs["category"] == "everyday_objects" and theirs["answer"] != "Refrigerator"
+    assert state["shown"] == [[theirs["id"], NOW]] and state["category"] == "everyday_objects"
+    assert (state["turn"]["seat"], state["turn"]["phase"]) == (USER, rules.ACTING), "the user always goes first"
+    assert rules.owed(state) is None and rules.moves_open(state) == ["question", "guess", "say"]
+    assert [event["type"] for event in state["events"]] == ["locked", "opening"]
+    assert state["events"][0]["category"] == "everyday_objects" and state["events"][1]["speaker"] == COMPANION
+
+
+def test_the_companions_secret_is_never_the_users_by_any_name():
+    for seed in range(40):
+        for secret in ("Fridge", "Umbrella", "Chhatri"):
+            state = TQ.begin(["arjun"], "english", NOW, {"secret": secret, "category": "everyday_objects", "seed": seed})
+            mine = set(rules.names(state, USER))
+            assert not mine & set(rules.names(state, COMPANION)), (seed, secret)
+        picked = TQ.begin(["arjun"], "english", NOW, {"from_bank": True, "category": "animals", "seed": seed})
+        assert picked["mysteries"][USER]["id"] != picked["mysteries"][COMPANION]["id"]
+
+
+def test_a_user_without_a_secret_writes_it_in_the_match_and_both_lock_together():
     state = begin(secret=None, aliases=[])
-    assert state["mystery"] is None and rules.phase(state) == rules.SECRET
-    assert rules.moves_open(state) == ["secret", "end"] and rules.owed(state) is None
+    assert state["mysteries"] == [None, None] and rules.phase(state) == rules.SECRET
+    assert rules.moves_open(state) == ["secret"] and rules.owed(state) is None
     with pytest.raises(IllegalMove):
         TQ.act(state, rules.Question("Is it alive?"), context())
-    locked = TQ.act(state, rules.Secret("Mumbai", (), "places"), context()).state
-    assert locked["mystery"]["answer"] == "Mumbai" and locked["category"] == "places"
-    assert rules.phase(locked) == rules.ACTING
+    locked = TQ.act(state, rules.Secret("Steel almirah", ("Almari",)), context()).state
+    assert locked["mysteries"][USER]["answer"] == "Steel almirah" and locked["mysteries"][USER]["category"] == "everyday_objects"
+    assert locked["mysteries"][COMPANION]["category"] == "everyday_objects"
+    assert (locked["turn"]["seat"], rules.phase(locked)) == (USER, rules.ACTING)
     with pytest.raises(IllegalMove) as refused:
-        TQ.act(locked, rules.Secret("Delhi", (), None), context())
+        TQ.act(locked, rules.Secret("Delhi", ()), context())
     assert refused.value.code == "not_now"
 
 
-def test_a_user_may_have_the_bank_pick_their_secret():
-    state = TQ.act(begin(secret=None, aliases=[]), rules.Secret(None, (), "animals", True), context()).state
-    assert state["mystery"]["source"] == "bank" and state["mystery"]["category"] == "animals"
-    assert state["shown"] == [[state["mystery"]["id"], NOW]]
+def test_pick_one_for_me_draws_both_secrets_from_the_category():
+    state = TQ.act(begin(secret=None, aliases=[], category="animals"), rules.Secret(None, (), True), context()).state
+    mine, theirs = state["mysteries"]
+    assert mine["source"] == theirs["source"] == "bank" and mine["category"] == theirs["category"] == "animals"
+    assert mine["id"] != theirs["id"] and [found for found, _ in state["shown"]] == [mine["id"], theirs["id"]]
+
+
+def test_surprise_me_draws_a_category_and_tells_both_players():
+    drawn = set()
+    for seed in range(30):
+        state = TQ.begin(["arjun"], "english", NOW, {"category": "surprise", "secret": "Kite", "seed": seed})
+        assert state["setup"]["category"] == "surprise" and state["category"] in rules.CATEGORIES
+        assert state["mysteries"][COMPANION]["category"] == state["category"]
+        assert state["events"][0]["category"] == state["category"]
+        drawn.add(state["category"])
+    assert len(drawn) > 3
+    assert TQ.options_of(state) == {"category": "surprise"}, "a rematch draws again"
+
+
+def test_a_category_without_enough_mysteries_is_refused(monkeypatch):
+    one = next(mystery for mystery in bank.load().mysteries if mystery.category == "animals")
+    monkeypatch.setattr(bank, "load", lambda: bank.Bank((one,)))
+    with pytest.raises(IllegalMove) as refused:
+        TQ.begin(["arjun"], "english", NOW, {"category": "animals", "secret": "Tiger"})
+    assert refused.value.code == "no_mysteries"
 
 
 @pytest.mark.parametrize("secret, aliases", [("", ()), ("x" * 70, ()), ("one two three four five six seven", ()),
@@ -257,171 +310,156 @@ def test_a_secret_that_isnt_a_short_name_is_refused(secret, aliases):
     assert rules.secret_problem(secret, aliases)
 
 
-def test_a_companion_hosts_a_bank_mystery_and_the_user_guesses_first():
-    state = TQ.begin(["aarav", "meera"], "english", NOW, {"mode": "guess_companion", "host": "aarav",
-                                                          "category": "animals", "seed": 3})
-    assert state["host"] == 1 and state["mystery"]["source"] == "bank"
-    assert state["order"] == [rules.USER, 2] and state["turn"]["seat"] == rules.USER
-    assert [event["type"] for event in state["events"]] == ["opening"]
-    assert rules.owed(state) is None and "question" in rules.moves_open(state)
-
-
-def test_a_surprise_host_is_drawn_from_the_table():
-    hosts = {TQ.begin(["aarav", "meera"], "english", NOW, {"mode": "group", "host": "random", "seed": seed})["host"]
-             for seed in range(40)}
-    assert hosts == {0, 1, 2}
-    companions_only = {TQ.begin(["aarav", "meera"], "english", NOW, {"mode": "guess_companion", "host": "random",
-                                                                      "seed": seed})["host"] for seed in range(40)}
-    assert companions_only == {1, 2}
-
-
-@pytest.mark.parametrize("mode, host", [("companions_guess", "aarav"), ("guess_companion", "user"),
-                                        ("group", "kiara"), ("chaos", None)])
-def test_an_impossible_host_is_refused(mode, host):
-    with pytest.raises(IllegalMove):
-        TQ.begin(["aarav", "meera"], "english", NOW, {"mode": mode, "host": host, "seed": 1})
-
-
-@pytest.mark.parametrize("companions", [("aarav",), ("aarav", "meera"), ("aarav", "meera", "kabir")])
-def test_one_two_or_three_companions_take_turns_in_a_fixed_order(companions):
-    state = begin(companions, threshold=15)
-    order = state["order"]
-    assert sorted(order) == list(range(1, len(companions) + 1))
-    seen = []
-    for text in questions(len(companions) * 2):
-        seen.append(state["turn"]["seat"])
-        state = ask(state, text, "no")
-    assert seen == order * 2
-
-
 # --- Playing ---------------------------------------------------------------------------------
 
-def test_every_answered_question_is_one_attempt_and_one_clue():
-    state = ask(begin(threshold=12), "Kya ye living thing hai?")
-    assert (state["attempts"], state["clues"], state["turn"]["phase"]) == (0, 0, rules.ANSWERING)
-    assert rules.moves_open(state)[:2] == ["host_answer", "skip"]
-    state = TQ.act(state, rules.HostAnswer("unknown"), context()).state
-    assert (state["attempts"], state["clues"]) == (1, 1)
-    assert state["log"][-1] == {"n": 1, "seat": state["order"][0], "kind": "question", "text": "Kya ye living thing hai?",
-                                "answer": "unknown"}
+def test_turns_alternate_and_each_player_has_their_own_counter():
+    state = begin(threshold=12)
+    state = TQ.act(state, rules.Question("Does it need electricity?"), context()).state
+    # Umbrella's facts answer it at once: one attempt for the user, and the companion's turn.
+    assert state["log"][-1] == {"n": 1, "seat": USER, "kind": "question", "text": "Does it need electricity?",
+                                "answer": "no"}
+    assert (state["attempts"], state["clues"]) == ([1, 0], [1, 0])
+    assert rules.owed(state) == {"kind": "action", "seat": COMPANION} and rules.moves_open(state) == ["say"]
+    state = companion_asks(state, "Kya ye ghar ke andar milti hai?")
+    assert rules.moves_open(state) == ["host_answer", "say"], "the user answers; answering uses no attempt"
+    assert state["attempts"] == [1, 0]
+    state = TQ.act(state, rules.HostAnswer("yes"), context()).state
+    assert (state["attempts"], state["clues"]) == ([1, 1], [1, 1])
+    assert (state["turn"]["seat"], state["turn"]["phase"]) == (USER, rules.ACTING) and rules.owed(state) is None
 
 
-def test_companions_cant_guess_before_the_threshold_even_in_disguise():
-    state = gather(begin(threshold=12), 11)
-    assert not rules.ai_may_guess(state) and rules.permitted(state) == ("question",)
+def test_the_companion_never_asks_twice_in_a_row_while_the_user_has_attempts():
+    state = rounds(begin(threshold=15), 6)
+    seats = [entry["seat"] for entry in state["log"]]
+    assert seats == [USER, COMPANION] * 6 and state["attempts"] == [6, 6]
+
+
+def test_a_wrong_guess_uses_an_attempt_and_passes_the_turn():
+    state = TQ.act(begin(threshold=12), rules.Guess("Mirror"), context()).state
+    assert state["attempts"] == [1, 0] and state["result"] is None and state["turn"]["seat"] == COMPANION
+    assert state["events"][-1]["type"] == "verdict" and state["events"][-1]["speaker"] == COMPANION
+    assert state["events"][-1]["text"] in lines.LINES["hinglish"]["wrong"]
+    state = rounds(companion_asks(state, question(1), "no"), 1, start=2)
+    state = user_turn(state, 9)
+    state["threshold"] = 2
+    state = companion_guesses(state, "Elephant")
+    assert state["attempts"] == [3, 3] and state["turn"]["seat"] == USER and rules.wrong_counts(state) == [1, 1]
+
+
+def test_the_user_may_guess_on_any_turn_and_a_right_guess_wins_at_once():
+    state = TQ.act(begin(threshold=12), rules.Guess("umbrella"), context()).state
+    assert (state["result"], state["winner"], state["attempts"]) == (rules.WIN, USER, [1, 0])
+    assert state["turn"]["phase"] == rules.OVER and rules.moves_open(state) == ["end"]
+    assert rules.owed(state) == {"kind": "line", "seat": COMPANION, "role": "react"}, "only the closing line is left"
+    reveal = [event for event in state["events"] if event["type"] == "reveal"][-1]
+    assert reveal["answers"] == ["Refrigerator", "Umbrella"] and reveal["winner"] == USER
+    assert TQ.result(TQ.act(TQ.said(TQ.reserve(state), "Wah, pakad liya!").state, rules.End(), context()).state) == "win"
+
+
+def test_the_companion_wins_by_guessing_the_users_secret_after_its_threshold():
+    state = rounds(begin(threshold=3), 3)
+    state = user_turn(state, 4)
+    assert rules.ai_may_guess(state)
+    state = companion_guesses(state, "Fridge")
+    assert (state["result"], state["winner"], state["attempts"]) == (rules.LOSS, COMPANION, [4, 4])
+    assert TQ.result({**state, "ended": True}) == "loss"
+
+
+def test_the_companions_threshold_counts_only_its_own_answered_questions():
+    state = begin(threshold=3)
+    for number in range(1, 4):
+        state = companion_asks(user_turn(state, number), question(number), "unknown")
+    state = user_turn(state, 4)
+    assert state["clues"] == [4, 3] and rules.ai_may_guess(state)
+    early = begin(threshold=3)
+    early = rounds(early, 2)
+    early = user_turn(early, 3)
+    assert early["clues"] == [3, 2] and not rules.ai_may_guess(early), "the user's questions don't count"
     for fields, text in (
         ({"action_type": "guess", "question": None, "guess": "Refrigerator"}, "Final guess!"),
         ({"action_type": "question", "question": "Kya ye fridge hai?", "guess": None}, "Hmm"),
-        ({"action_type": "question", "question": "Is it a pressure cooker?", "guess": None}, "Hmm"),
         ({"action_type": "question", "question": "Does it keep food cold?", "guess": None}, "My guess is a fridge!"),
     ):
-        assert rules.action_problem(state, fields, text), fields
+        assert rules.action_problem(early, fields, text), fields
         with pytest.raises(IllegalMove):
-            TQ.acted(state, fields, text, crisis=False, context=context())
-    state = ask(state, "Does it keep food cold?", "yes")
-    assert state["clues"] == 12 and rules.ai_may_guess(state) and rules.permitted(state) == ("question", "guess")
+            TQ.acted(early, fields, text, crisis=False, context=context())
 
 
-def test_guesses_dont_count_toward_the_threshold():
-    state = TQ.begin(["aarav"], "english", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 5})
+def test_wrong_guesses_dont_count_toward_the_threshold():
+    state = user_turn(begin(threshold=1), 1)
+    state["threshold"] = 0      # a guess is open now; a wrong one isn't an answered question
+    state = companion_guesses(state, "Elephant")
     state["threshold"] = 1
-    for text in ("Lion", "Tiger", "Cow"):
-        if state["mystery"]["answer"] in (text,):
-            continue
-        state = TQ.act(state, rules.Guess(text), context()).state
-    assert state["clues"] == 0 and state["attempts"] >= 2 and not rules.ai_may_guess(state)
+    state = user_turn(state, 2)
+    assert state["clues"] == [2, 0] and not rules.ai_may_guess(state) and state["attempts"] == [2, 1]
 
 
-def test_the_user_may_guess_on_any_turn_of_theirs():
-    state = TQ.begin(["aarav"], "english", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 5})
-    answer = state["mystery"]["answer"]
-    solved = TQ.act(state, rules.Guess(answer), context()).state
-    assert solved["result"] == rules.SOLVED and solved["solved_by"] == rules.USER and solved["attempts"] == 1
-
-
-def test_the_acceptance_match_solved_on_attempt_thirteen():
-    """User hosts Refrigerator; Aarav, Meera and Kabir take turns; threshold 12; solved on attempt 13."""
+def test_an_exhausted_player_only_answers_and_the_other_plays_on():
     state = begin(threshold=12)
-    script = ["Kya ye living thing hai?", "Kya ye ghar mein milti hai?", "Kya ise electricity chahiye?",
-              "Kya ise aasani se carry kar sakte hain?", "Kya ye usually kitchen mein hoti hai?",
-              "Kya iska kaam food preserve karna hai?", "Kya iske andar shelves hoti hain?", "Kya iska door hota hai?",
-              "Kya ye temperature kam karti hai?", "Kya ye normally poore din on rehti hai?",
-              "Kya ismein bottles rakh sakte hain?", "Kya ismein freezer compartment bhi ho sakta hai?"]
-    answers = ["no", "yes", "yes", "no", "yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]
-    for text, answer in zip(script, answers, strict=True):
-        state = ask(state, text, answer)
-    guesser = state["turn"]["seat"]
-    state = guess(state, "Refrigerator")
-    assert (state["result"], state["solved_by"], state["attempts"], state["clues"]) == (rules.SOLVED, guesser, 13, 12)
-    result = rules.result_view(state)
-    assert result == {"outcome": "solved", "answer": "Refrigerator", "solved_by": guesser, "attempts": 13, "clues": 12,
-                      "wrong": 0, "remaining": 7, "guesses": [{"seat": guesser, "text": "Refrigerator", "correct": True}]}
-    assert rules.moves_open(state) == ["end"]
+    state["attempts"] = [rules.MAX_ATTEMPTS - 1, 5]
+    state = user_turn(state, 1)
+    assert state["attempts"][USER] == rules.MAX_ATTEMPTS and state["turn"]["seat"] == COMPANION
+    state = companion_asks(state, question(1), "yes")
+    assert state["turn"]["seat"] == COMPANION and rules.owed(state)["kind"] == "action", "the companion goes again"
+    assert "question" not in rules.moves_open(state) and "guess" not in rules.moves_open(state)
     with pytest.raises(IllegalMove):
-        TQ.acted(state, {"action_type": "guess", "question": None, "guess": "Fridge"}, "", crisis=False,
-                 context=context())
-    # Two teammates react; the solver already had their say with the guess.
-    assert [step["moment"] for step in state["turn"]["steps"]] == ["solved", "solved"]
-    assert guesser not in [step["speaker"] for step in state["turn"]["steps"]]
+        TQ.act(state, rules.Guess("Umbrella"), context())
+    state = companion_asks(state, question(2))
+    assert rules.moves_open(state) == ["host_answer", "say"], "they still answer"
 
 
-def test_a_wrong_guess_after_the_threshold_uses_an_attempt_and_play_goes_on():
-    state = gather(begin(threshold=10), 10)
-    guesser = state["turn"]["seat"]
-    state = guess(state, "Washing machine")
-    assert state["turn"]["phase"] == rules.JUDGING and state["attempts"] == 10     # the user hosts: they judge
-    state = TQ.act(state, rules.Judge(False), context()).state
-    assert (state["attempts"], state["counts"]["wrong"], state["result"]) == (11, 1, None)
-    assert state["turn"]["seat"] != guesser
-    assert [step["moment"] for step in state["turn"]["steps"]] == ["wrong_guess"]
-    with pytest.raises(IllegalMove):        # the same wrong guess twice is refused, not counted
-        guess(state, "washing machine!")
-    state = TQ.act(state, rules.Skip(), context()).state
-    state = guess(state, "Fridge")
-    assert state["result"] == rules.SOLVED
+def test_both_players_out_of_attempts_is_a_draw_with_both_secrets_revealed():
+    state = begin(threshold=12)
+    state["attempts"] = [rules.MAX_ATTEMPTS - 1, rules.MAX_ATTEMPTS]
+    state = user_turn(state, 1)
+    assert (state["result"], state["winner"], state["turn"]["phase"]) == (rules.DRAW, None, rules.OVER)
+    view = rules.result_view(state)
+    assert view["answers"] == ["Refrigerator", "Umbrella"] and view["remaining"] == [0, 0]
+    reveal = state["events"][-1]
+    assert reveal["type"] == "reveal" and "Umbrella" in reveal["text"] and reveal["result"] == "draw"
+    assert TQ.result({**state, "ended": True}) == "draw"
 
 
-def test_an_ambiguous_custom_guess_waits_for_the_user_and_counts_once():
-    state = gather(begin(threshold=10), 10)
-    state = guess(state, "Refrigerater")
+def test_an_ambiguous_guess_at_the_users_own_secret_waits_for_them_and_counts_once():
+    state = user_turn(rounds(begin(threshold=1), 1), 2)
+    state = companion_guesses(state, "Refrigerater")
     assert state["turn"]["phase"] == rules.JUDGING and rules.owed(state) is None
-    assert rules.moves_open(state) == ["judge", "say", "end"]
-    with pytest.raises(IllegalMove):
-        TQ.act(state, rules.Skip(), context())
+    assert rules.moves_open(state) == ["judge", "say"]
     judged = TQ.act(state, rules.Judge(True), context()).state
-    assert (judged["result"], judged["attempts"], judged["mystery"]["answer"]) == (rules.SOLVED, 11, "Refrigerator")
+    assert (judged["result"], judged["attempts"]) == (rules.LOSS, [2, 2])
 
 
 def test_another_known_thing_is_wrong_without_asking_the_user():
-    state = guess(gather(begin(threshold=10), 10), "Elephant")
-    assert state["turn"]["phase"] == rules.ACTING and state["counts"]["wrong"] == 1
+    state = companion_guesses(user_turn(rounds(begin(threshold=1), 1), 2), "Elephant")
+    assert state["turn"]["phase"] == rules.ACTING and state["turn"]["seat"] == USER and state["counts"]["wrong"] == 1
 
 
-def test_twenty_attempts_end_the_game_unsolved_and_reveal_the_answer():
-    state = gather(begin(threshold=15), 19)
-    assert state["attempts"] == 19 and state["result"] is None
-    state = ask(state, "Is it heavy to lift on your own?", "yes")
-    assert (state["result"], state["attempts"], state["turn"]["phase"]) == (rules.UNSOLVED, 20, rules.OVER)
-    reveal = state["events"][-1]
-    assert reveal["type"] == "reveal" and reveal["answer"] == "Refrigerator" and reveal["result"] == "unsolved"
-    assert rules.result_view(state)["remaining"] == 0 and rules.owed(state)["kind"] == "line"
-
-
-def test_skipping_and_failures_cost_no_attempt():
-    state = begin(threshold=12)
-    first = state["turn"]["seat"]
+def test_a_failed_turn_costs_nothing_and_can_be_retried_or_skipped():
+    state = TQ.act(begin(threshold=12), rules.Question("Does it need electricity?"), context()).state
     reserved = TQ.reserve_request(state, "action")
     failed = TQ.request_failed(reserved, "action").state
-    assert failed["turn"]["status"] == rules.FAILED and rules.owed(failed) is None
-    assert "retry" in rules.moves_open(failed) and failed["attempts"] == 0
+    assert failed["turn"]["status"] == rules.FAILED and rules.owed(failed) is None and failed["attempts"] == [1, 0]
+    assert rules.moves_open(failed) == ["retry", "skip", "say"]
     retried = TQ.act(failed, rules.Retry(), context()).state
-    assert rules.owed(retried) == {"kind": "action", "seat": first}
-    skipped = TQ.act(retried, rules.Skip(), context()).state
-    assert skipped["attempts"] == 0 and skipped["turn"]["seat"] != first and skipped["counts"]["skipped"] == 1
+    assert rules.owed(retried) == {"kind": "action", "seat": COMPANION}
+    skipped = TQ.act(TQ.request_failed(retried, "action").state, rules.Skip(), context()).state
+    assert skipped["attempts"] == [1, 0] and skipped["turn"]["seat"] == USER and skipped["counts"]["skipped"] == 1
+
+
+def test_a_question_the_companion_couldnt_answer_is_withdrawn_and_the_user_asks_again():
+    state = TQ.act(begin(threshold=12), rules.Question(question(1)), context()).state
+    reserved = TQ.reserve_request(state, "answer")
+    turn_id, tries, number = reserved["turn"]["id"], reserved["turn"]["tries"], reserved["turn"]["number"]
+    failed = TQ.request_failed(reserved, "answer").state
+    withdrawn = TQ.act(failed, rules.Skip(), context()).state
+    turn = withdrawn["turn"]
+    assert (turn["seat"], turn["phase"], turn["number"], turn["question"]) == (USER, rules.ACTING, number, None)
+    assert withdrawn["attempts"] == [0, 0] and not TQ.owes(withdrawn, turn_id, "answer", tries)
+    assert withdrawn["events"][-1] == {**withdrawn["events"][-1], "type": "skipped", "phase": rules.ANSWERING}
 
 
 def test_tries_run_out_and_only_skipping_is_left():
-    state = begin(threshold=12)
+    state = TQ.act(begin(threshold=12), rules.Question("Does it need electricity?"), context()).state
     for _ in range(rules.Limits().action_attempts):
         state = TQ.request_failed(TQ.reserve_request(state, "action"), "action").state
         if "retry" in rules.moves_open(state):
@@ -432,97 +470,115 @@ def test_tries_run_out_and_only_skipping_is_left():
 
 
 def test_a_late_result_for_an_old_try_or_turn_isnt_owed():
-    state = TQ.reserve_request(begin(threshold=12), "action")
+    state = TQ.act(begin(threshold=12), rules.Question("Does it need electricity?"), context()).state
+    state = TQ.reserve_request(state, "action")
     turn_id, tries = state["turn"]["id"], state["turn"]["tries"]
-    assert TQ.owes(state, turn_id, "action", tries)
-    assert not TQ.owes(state, turn_id, "answer", tries)
-    skipped = TQ.act(state, rules.Skip(), context()).state
+    assert TQ.owes(state, turn_id, "action", tries) and not TQ.owes(state, turn_id, "answer", tries)
+    skipped = TQ.act(TQ.request_failed(state, "action").state, rules.Skip(), context()).state
     assert not TQ.owes(skipped, turn_id, "action", tries)
+    won = TQ.act(skipped, rules.Guess("Umbrella"), context()).state
+    assert not any(TQ.owes(won, won["turn"]["id"], kind, won["turn"]["tries"]) for kind in ("action", "answer"))
 
 
-def test_the_user_asks_a_companion_host_who_answers_from_facts_without_a_model():
-    state = TQ.begin(["aarav"], "hinglish", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 11})
-    facts = bank.load().by_id(state["mystery"]["id"]).facts
-    state = TQ.act(state, rules.Question("Is it a living thing?"), context()).state
-    expected = "yes" if facts.get("living") is True else "no" if facts.get("living") is False else None
-    if expected is None:
-        assert rules.owed(state) == {"kind": "answer", "seat": 1}
-        return
-    assert state["log"][-1]["answer"] == expected and state["attempts"] == 1
+def test_the_companion_answers_from_its_own_secrets_facts_without_a_model():
+    state = TQ.act(begin(threshold=12), rules.Question("Is it a living thing?"), context()).state
+    assert state["log"][-1]["answer"] == "no" and state["attempts"] == [1, 0]
     answer = state["events"][-1]
-    assert answer["type"] == "answer" and answer["text"] in lines.LINES["hinglish"][expected]
-    with pytest.raises(IllegalMove) as again:
-        TQ.act(state, rules.Question("Kya ye living thing hai?"), context())
-    assert again.value.code == "invalid_question"
+    assert answer["type"] == "answer" and answer["speaker"] == COMPANION
+    assert answer["text"] in lines.LINES["hinglish"]["no"]
 
 
 def test_the_user_naming_a_thing_is_told_to_guess_instead():
-    state = TQ.begin(["aarav"], "english", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 11})
     with pytest.raises(IllegalMove) as refused:
-        TQ.act(state, rules.Question("Is it a refrigerator?"), context())
-    assert "final guess" in refused.value.detail and state["attempts"] == 0
+        TQ.act(begin(), rules.Question("Is it an umbrella?"), context())
+    assert refused.value.code == "invalid_question" and "Make a guess" in refused.value.detail
 
 
-def test_a_question_facts_dont_cover_waits_for_the_host_and_its_answer_is_checked():
-    state = TQ.begin(["aarav"], "english", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 11})
-    state = TQ.act(state, rules.Question("Would my grandmother like it?"), context()).state
-    assert rules.owed(state) == {"kind": "answer", "seat": 1}
+def test_a_question_the_facts_dont_cover_waits_for_the_companion_and_its_answer_is_checked():
+    state = TQ.act(begin(threshold=12), rules.Question("Would my grandmother like it?"), context()).state
+    assert rules.owed(state) == {"kind": "answer", "seat": COMPANION}
     reserved = TQ.reserve_request(state, "answer")
-    name = state["mystery"]["answer"]
-    with pytest.raises(IllegalMove):
-        TQ.host_said(reserved, "yes", f"Haan, {name} sabko pasand hai", crisis=False, context=context())
-    with pytest.raises(IllegalMove):
-        TQ.host_said(reserved, "probably", "Shayad", crisis=False, context=context())
+    for answer, text in (("yes", "Haan, umbrella sabko pasand hai"), ("yes", "Chhatri toh hai hi"),
+                         ("probably", "Shayad")):
+        with pytest.raises(IllegalMove):
+            TQ.host_said(reserved, answer, text, crisis=False, context=context())
     answered = TQ.host_said(reserved, "sometimes", "Kabhi-kabhi!", crisis=False, context=context()).state
-    assert answered["log"][-1]["answer"] == "sometimes" and answered["attempts"] == 1
-    again = TQ.act(answered, rules.Question("Would my grandmother like it??"), context()).state
-    assert again["log"][-1]["answer"] == "sometimes", "the same question gets the same answer, without a model"
+    assert answered["log"][-1]["answer"] == "sometimes" and answered["attempts"] == [1, 0]
 
 
-def test_table_talk_plans_replies_and_never_uses_an_attempt():
+def test_the_two_investigations_stay_apart():
+    state = companion_asks(TQ.act(begin(threshold=12), rules.Question("Does it need electricity?"), context()).state,
+                           "Does it need electricity?", "yes")
+    assert rules.asked(state, USER) == [("Does it need electricity?", "no")]
+    assert rules.asked(state, COMPANION) == [("Does it need electricity?", "yes")]
+    # The companion's question doesn't settle the user's own, nor the other way round.
+    assert rules.host_answer_for(state, "Kya ise bijli chahiye?") == "no"
+    assert rules.action_problem(state, {"action_type": "question", "question": "Kya ise bijli chahiye?",
+                                        "guess": None}, "Hmm, phir se?")
+    fresh = TQ.act(begin(threshold=12), rules.Question("Is it found at home?"), context()).state
+    assert rules.action_problem(fresh, {"action_type": "question", "question": "Is it found at home?",
+                                        "guess": None}, "Pehle jagah dekhte hain.") == ""
+
+
+def test_table_talk_plans_a_reply_and_never_uses_an_attempt():
     state = begin(threshold=12)
-    talked = TQ.act(state, rules.Say("Kitne smart ho tum log!", "everyone"), context(speakers=(2, 1))).state
-    assert talked["attempts"] == 0 and [step["speaker"] for step in talked["turn"]["steps"]] == [2, 1]
+    talked = TQ.act(state, rules.Say("Ready ho?", None), context(speakers=(COMPANION,))).state
+    assert talked["attempts"] == [0, 0] and [step["speaker"] for step in talked["turn"]["steps"]] == [COMPANION]
     assert rules.owed(talked)["kind"] == "line"
-    reserved = TQ.reserve(talked)
-    replied = TQ.said(reserved, "Shukriya!").state
-    assert replied["events"][-1]["type"] == "reply" and replied["attempts"] == 0
-    dropped = TQ.drop(TQ.reserve(replied)).state
-    assert dropped["events"][-1]["type"] == "missed" and rules.owed(dropped)["kind"] == "action"
+    replied = TQ.said(TQ.reserve(talked), "Haan bilkul!").state
+    assert replied["events"][-1]["type"] == "reply" and replied["attempts"] == [0, 0]
+    assert rules.owed(replied) is None and rules.moves_open(replied)[:2] == ["question", "guess"]
+
+
+def test_ending_is_a_move_only_once_the_game_is_over():
+    with pytest.raises(IllegalMove) as refused:
+        TQ.act(begin(), rules.End(), context())
+    assert refused.value.code == "not_now"
 
 
 def test_ending_erases_every_word_and_the_users_secret():
-    state = guess(gather(begin(threshold=10), 10), "Refrigerator")
+    state = TQ.act(begin(threshold=12), rules.Guess("Chhatri"), context()).state
     ended = TQ.act(state, rules.End(), context()).state
-    assert ended["ended"] and ended["erased"] and TQ.outcome(ended).finished
-    assert ended["events"] == [] and ended["mystery"]["answer"] == "" and ended["mystery"]["aliases"] == []
+    assert ended["ended"] and ended["erased"] and TQ.outcome(ended).finished and TQ.outcome(ended).winner == USER
+    assert ended["events"] == [] and ended["mysteries"][USER]["answer"] == "" and ended["mysteries"][USER]["aliases"] == []
     assert all(entry["text"] == "" for entry in ended["log"])
     assert "Refrigerator" not in json.dumps(ended) and "Fridge" not in json.dumps(ended)
-    assert rules.result_view(ended)["outcome"] == "solved" and rules.result_view(ended)["answer"] is None
+    result = rules.result_view(ended)
+    assert result["outcome"] == "win" and result["answers"] == [None, "Umbrella"] and result["winning_guess"] is None
 
 
-def test_ending_early_has_no_result_but_keeps_a_bank_answer():
-    state = TQ.begin(["aarav"], "english", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 11})
-    ended = TQ.act(state, rules.End(), context()).state
-    assert rules.result_view(ended)["outcome"] == "ended"
-    assert rules.result_view(ended)["answer"] == state["mystery"]["answer"]
+def test_abandoning_early_ends_without_a_winner_and_keeps_the_bank_answer():
+    state = rounds(begin(threshold=12), 2)
+    abandoned = TQ.erase(state)
+    assert abandoned["ended"] and abandoned["result"] == rules.ENDED and abandoned["winner"] is None
+    assert rules.result_view(abandoned)["answers"] == [None, "Umbrella"] and TQ.result(abandoned) is None
+    assert rules.result_view(abandoned)["attempts"] == [2, 2] and "Refrigerator" not in json.dumps(abandoned)
+
+
+def test_a_finished_game_keeps_its_length_and_an_abandoned_one_has_none():
+    state = TQ.act(begin(threshold=12), rules.Guess("Chhatri"), context()).state
+    ended = TQ.act(state, rules.End(), rules.Context(now=NOW + 125_000, rng=Random(1), language="hinglish")).state
+    assert TQ.view_at(ended, NOW + 9_000_000)["duration_s"] == 125
+    assert TQ.view_at(begin(), NOW + 60_000)["duration_s"] == 60, "a game still going is timed until now"
+    assert TQ.view_at(TQ.erase(begin()), NOW + 9_000_000)["duration_s"] is None
 
 
 # --- What the browser sees -------------------------------------------------------------------------
 
-def test_the_view_never_shows_the_threshold_or_a_bank_mystery_before_the_end():
-    state = TQ.begin(["aarav", "meera"], "english", NOW, {"mode": "guess_companion", "host": "aarav", "seed": 11})
-    shown = json.dumps(TQ.view_at(state, NOW))
-    assert state["mystery"]["answer"] not in shown and state["mystery"]["id"] not in shown
-    assert "threshold" not in shown and str(state["threshold"]) not in json.dumps(TQ.view_at(state, NOW)["counts"])
-    assert TQ.view_at(state, NOW)["secret"] is None
-    assert json.dumps(TQ.preview(state)).find(state["mystery"]["answer"]) == -1
+def test_the_view_never_shows_the_threshold_or_the_companions_secret_before_the_end():
+    state = rounds(TQ.begin(["arjun"], "english", NOW, {**FRIDGE, "seed": 11}), 2)
+    theirs = state["mysteries"][COMPANION]
+    for shown in (json.dumps(TQ.view_at(state, NOW)), json.dumps(TQ.preview(state))):
+        assert theirs["answer"] not in shown and theirs["id"] not in shown and "threshold" not in shown
+    view = TQ.view_at(state, NOW)
+    assert view["attempts"] == [2, 2] and view["remaining"] == [18, 18] and view["clues"] == [2, 2]
+    assert view["wrong"] == [0, 0] and view["result"] is None and view["category"] == "everyday_objects"
 
 
-def test_the_user_hosting_sees_their_own_secret():
+def test_the_user_sees_their_own_secret():
     view = TQ.view_at(begin(), NOW)
     assert view["secret"]["answer"] == "Refrigerator" and view["secret"]["aliases"] == ["Fridge", "Frij"]
-    assert "threshold" not in json.dumps(view)
+    assert "Umbrella" not in json.dumps(view)
 
 
 def test_stored_moves_never_carry_words_or_the_secret():
@@ -534,8 +590,53 @@ def test_stored_moves_never_carry_words_or_the_secret():
 
 def test_parse_refuses_what_isnt_a_move():
     for action in ({"type": "question", "text": "  "}, {"type": "host_answer", "answer": "maybe"},
-                   {"type": "judge", "correct": "yes"}, {"type": "secret"}, {"type": "secret", "category": "nope",
-                                                                              "text": "x"}):
+                   {"type": "judge", "correct": "yes"}, {"type": "secret"}, {"type": "secret", "aliases": "x"}):
         with pytest.raises(IllegalMove):
             rules.parse(action)
-    assert rules.parse({"type": "secret", "from_bank": True, "text": "ignored"}) == rules.Secret(None, (), None, True)
+    assert rules.parse({"type": "secret", "from_bank": True, "text": "ignored"}) == rules.Secret(None, (), True)
+
+
+# --- Matches saved under the old rules ------------------------------------------------------------
+
+def old_match(**changes):
+    """A match as the one-host rules saved it: the user hosted a fridge and two companions guessed."""
+    return {"schema": 1, "players": ["user", "aarav", "meera"], "language": "hinglish", "mode": "companions_guess",
+            "host": 0, "setup": {"host": "user", "category": "any", "from_bank": False}, "category": None,
+            "mystery": {"source": "custom", "id": None, "answer": "Refrigerator", "aliases": ["Fridge"], "also": [],
+                        "category": None},
+            "threshold": 12, "max_attempts": 20, "attempts": 4, "clues": 4, "order": [1, 2], "next": 4,
+            "turn": {"number": 5, "id": "abc", "seat": 1, "phase": "acting", "status": "ready", "question": None,
+                     "guess": None, "steps": []},
+            "log": [{"n": 1, "seat": 1, "kind": "question", "text": "Is it alive?", "answer": "no"}],
+            "result": None, "solved_by": None, "events": [{"seq": 1, "speaker": 1, "type": "question",
+                                                            "text": "Is it alive?"}],
+            "digest": "", "seq": 1, "shown": [], "counts": {}, "requests": 3, "started_at": NOW, "ended_at": None,
+            "ended": False, "erased": False, **changes}
+
+
+def test_an_old_one_host_match_is_shown_and_can_only_be_ended():
+    state = old_match()
+    view = TQ.view_at(state, NOW + 60_000)
+    assert view["legacy"] and view["moves"] == ["end"] and view["owed"] is None and view["events"] == []
+    assert "Refrigerator" not in json.dumps(view) and TQ.legal_moves(state) == ["end"]
+    assert TQ.owed(state) is None and TQ.pending(state) is None and not TQ.owes(state, "abc", "action", 0)
+    for move in (rules.Question("Is it alive?"), rules.Guess("Fridge"), rules.Skip()):
+        with pytest.raises(IllegalMove) as refused:
+            TQ.act(state, move, context())
+        assert refused.value.code == "old_rules"
+    ended = TQ.act(state, rules.End(), context()).state
+    assert ended["ended"] and ended["erased"] and ended["result"] == "ended" and ended["schema"] == 1
+    assert ended["mystery"]["answer"] == "" and ended["events"] == [] and ended["log"][0]["text"] == ""
+    assert ended["attempts"] == 4 and ended["order"] == [1, 2], "nothing is reinterpreted"
+    assert TQ.outcome(ended).finished and TQ.result(ended) is None
+    assert TQ.legal_moves(ended) == [] and TQ.seat_to_move(ended) is None
+
+
+def test_an_old_match_lists_with_its_old_result_and_a_bank_answer():
+    solved = old_match(result="solved", ended=True, mystery={"source": "bank", "id": "tq_animals_001",
+                                                              "answer": "Elephant", "aliases": [], "also": []})
+    assert TQ.preview(solved) == {"schema": 1, "legacy": True, "phase": "ended", "players": ["user", "aarav", "meera"],
+                                  "attempts": 4, "max_attempts": 20, "result": "solved", "answer": "Elephant"}
+    assert TQ.preview(old_match())["answer"] is None
+    assert TQ.options_of(old_match()) == {"category": "surprise"}
+    assert legacy.erase(old_match())["mystery"]["answer"] == "" and TQ.erase(old_match())["schema"] == 1

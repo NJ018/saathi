@@ -518,7 +518,8 @@ async def save_moves(db: AsyncSession, record: MatchRecord, played: list[tuple[P
             # Shared first place is a draw only for those sharing it.
             match.outcome = engine.result(state)
         elif is_talking(engine):
-            match.outcome = None    # nobody wins
+            # Most have no winner. One that does (20 Questions) says how the user came out.
+            match.outcome = engine.result(state) if hasattr(engine, "result") else None
         else:
             match.outcome = "draw" if outcome.winner is None else "win" if outcome.winner == HUMAN else "loss"
     seq = last_seq(record)

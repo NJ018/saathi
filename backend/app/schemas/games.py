@@ -22,7 +22,7 @@ ChoiceCategory = Literal["mixed", "love_romance", "funny_relatable", "logical_di
                          "childhood_nostalgia", "travel_adventure", "entertainment_gaming", "lifestyle_everyday",
                          "superpowers_fantasy"]
 # 20 Questions: "any" leaves the category open and undisclosed.
-MysteryCategory = Literal["any", "animals", "everyday_objects", "food_drinks", "fruits_vegetables",
+MysteryCategory = Literal["surprise", "animals", "everyday_objects", "food_drinks", "fruits_vegetables",
                           "famous_personalities", "movie_characters", "cartoon_characters", "movies", "places",
                           "technology", "sports", "vehicles", "childhood_nostalgia", "musical_instruments",
                           "fantasy_characters"]
@@ -74,15 +74,11 @@ class WouldYouRatherSetup(GameRequest):
 
 
 class TwentyQuestionsSetup(GameRequest):
-    """20 Questions only. No difficulty or timer: who hosts, and where the mystery comes from.
+    """20 Questions only. No difficulty or timer: the category both secrets come from ("surprise" has the
+    game pick one and tell both players). The user chooses their secret in the match; a client may lock it
+    here instead with `secret` (and other names in `aliases`), or have the game pick it with `from_bank`."""
 
-    `host` is "user", a companion at the table or "random". When the user hosts, `secret` (with any other
-    names in `aliases`) locks their own mystery, `from_bank` has the game pick one, and neither lets them
-    choose in the match."""
-
-    mode: Literal["companions_guess", "guess_companion", "group"] = "companions_guess"
-    host: str | None = Field(default=None, min_length=1, max_length=64)
-    category: MysteryCategory = "any"
+    category: MysteryCategory = "surprise"
     secret: str | None = Field(default=None, max_length=SECRET_CHARS)
     aliases: list[Alias] = Field(default_factory=list, max_length=SECRET_ALIASES)
     from_bank: bool = False
@@ -273,17 +269,16 @@ CLUE_CHARS, GUESS_CHARS = 200, 60
 
 
 class SecretAction(GameRequest):
-    """20 Questions: the user, hosting, locks their mystery once the match has started."""
+    """20 Questions: the user locks their secret word, from the match's category, once the match has started."""
 
     type: Literal["secret"]
     text: str | None = Field(default=None, max_length=SECRET_CHARS)
     aliases: list[Alias] = Field(default_factory=list, max_length=SECRET_ALIASES)
-    category: MysteryCategory = "any"
     from_bank: bool = False
 
 
 class ClueQuestionAction(GameRequest):
-    """20 Questions: the user's clue question for the host, on their turn."""
+    """20 Questions: the user's clue question about the companion's secret, on their turn."""
 
     type: Literal["question"]
     text: str = Field(max_length=CLUE_CHARS)
@@ -299,14 +294,14 @@ class FinalGuessAction(GameRequest):
 
 
 class HostAnswerAction(GameRequest):
-    """20 Questions: the user, hosting, answers the open question. "unknown" is Not sure."""
+    """20 Questions: the user answers the companion's question about the user's secret. "unknown" is Not sure."""
 
     type: Literal["host_answer"]
     answer: Literal["yes", "no", "sometimes", "unknown"]
 
 
 class JudgeAction(GameRequest):
-    """20 Questions: the user, hosting, says whether a guess the game couldn't judge names their secret."""
+    """20 Questions: the user says whether a guess the game couldn't judge names their secret."""
 
     type: Literal["judge"]
     correct: bool = Field(strict=True)

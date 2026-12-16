@@ -4,8 +4,8 @@
 // Quiz Battle's companions answer as `state.quizPicks` says (see fakeQuiz.js). In Truth or Dare,
 // turns, picks and companion lines come from `state.truthTurns`, `truthPick` and `truthLines` (fakeTruth.js).
 // In Would You Rather, companions choose as `state.choicePicks` says and speak `state.choiceLines` (fakeWouldYouRather.js).
-// In 20 Questions, guessers play `state.clueMoves`, a companion host answers `state.clueAnswers` and lines come from
-// `state.clueLines` (fakeTwentyQuestions.js).
+// In 20 Questions, the companion's turns come from `state.clueMoves`, its answers from `state.clueAnswers` and its
+// lines from `state.clueLines` (fakeTwentyQuestions.js).
 import { CHESS, chessView, humanAction, newGame, playNext } from './fakeChess.js';
 import { legalTokens, LUDO, moveToken, newTable, rollDie } from './fakeLudo.js';
 import * as quiz from './fakeQuiz.js';
@@ -54,8 +54,8 @@ export function createGameServer() {
     truthLines: [],   // the next companion lines, in order
     choicePicks: {},  // Would You Rather: each companion's choice by key (a letter, null to fail, or a list)
     choiceLines: [],  // the next companion lines after a reveal, in order
-    clueMoves: [],    // 20 Questions: each guesser's next turn (a question, { guess }, or null to fail)
-    clueAnswers: [],  // a companion host's next answers ("yes", "no", "sometimes", "unknown", or null to fail)
+    clueMoves: [],    // 20 Questions: the companion's next turns (a question, { guess }, or null to fail)
+    clueAnswers: [],  // its next answers to the user ("yes", "no", "sometimes", "unknown", or { speak } to answer through /speak)
     clueLines: [],    // the next companion lines, in order
     clueThreshold: 2, // answered questions before companions may guess
     hold: null,       // { path, promise } delays a matching request
@@ -256,12 +256,14 @@ export function createGameServer() {
     return match;
   }
 
-  function createMystery({ opponents, twenty_questions: setup, previous }) {
+  // One companion, as the server takes it; `legacy` makes a match saved under the old one-host rules.
+  function createMystery({ companion, opponents, twenty_questions: setup, previous, legacy = false }) {
     const started = now();
-    const companions = opponents.map(opponent => opponent.companion);
+    const companions = companion ? [companion] : opponents.map(opponent => opponent.companion);
     const match = {
       id: nextId(), game: '20-questions', companion: companions[0], difficulty: 'standard', status: 'active', version: 1,
-      mystery: mystery.newGame(companions, setup ?? {}, clock, { threshold: state.clueThreshold }), moves: [], chatTurns: 0,
+      mystery: legacy ? mystery.legacyGame(companions, clock) : mystery.newGame(companions, setup ?? {}, clock, { threshold: state.clueThreshold }),
+      moves: [], chatTurns: 0,
       participants: [null, ...companions].map((companion, seat) => ({ seat, kind: actorOf(seat), companion, marker: '' })),
       outcome: null, previous, created: started, updated: started, actions: new Map(),
     };
@@ -378,6 +380,9 @@ export function createGameServer() {
       if (body.game !== '20-questions' && body.twenty_questions) {
         return json({ detail: 'These settings are only for 20 Questions.', code: 'invalid_setup' }, 422);
       }
+      if (body.game === '20-questions' && (body.opponents?.length ?? 1) !== 1) {
+        return json({ detail: '20 Questions is played by you and one companion.', code: 'invalid_players' }, 422);
+      }
       const match = body.game === 'ludo' ? createLudo(body) : body.game === 'chess' ? createChess(body)
         : body.game === 'quiz-battle' ? createQuiz(body) : body.game === 'truth-or-dare' ? createTruth(body)
           : body.game === 'would-you-rather' ? createChoice(body) : body.game === '20-questions' ? createMystery(body) : create(body);
@@ -442,7 +447,7 @@ export function createGameServer() {
         const { text, aliases, ...action } = body.action;
         match.moves.push({ seq: match.moves.length + 1, actor: 'human', seat: 0, action: { ...action, ...(text && { chars: text.length }) }, created_at: now() });
         bump(match);
-        if (match.mystery.ended) Object.assign(match, { status: 'completed', outcome: null, completedAt: now() });
+        if (match.mystery.ended) Object.assign(match, { status: 'completed', outcome: mystery.outcome(match.mystery), completedAt: now() });
         match.actions.set(body.action_id, true);
         return json(view(match));
       }
@@ -555,9 +560,8 @@ export function createGameServer() {
         bump(match);
       }
       if (match.game === '20-questions') {
-        const { host, category } = match.mystery.setup;
-        const next = createMystery({ opponents: match.participants.slice(1).map(({ companion }) => ({ companion })),
-          twenty_questions: { mode: match.mystery.mode, host, category }, previous: match.id });
+        const next = createMystery({ companion: match.companion, twenty_questions: { category: match.mystery.setup?.category ?? 'surprise' },
+          previous: match.id });
         next.request = body.request_id;
         return json(view(next), 201);
       }

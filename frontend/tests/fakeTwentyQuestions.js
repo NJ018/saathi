@@ -1,31 +1,40 @@
-// 20 Questions for the fake /games server, shaped like the server's view. A companion host's mystery is
-// "Tiger" (category animals). A guesser's turn plays the next of `moves`: a question's text, { guess }, or
-// null to fail; by default "<Name> question <n>?". A companion host answers the user's questions at once
-// with the next of `answers` ("no" by default), as the server does when the facts settle it; a line is
-// the next of `lines`, or "<Name> line <n>". Guessing opens for companions after `threshold` clues.
+// 20 Questions for the fake /games server, shaped like the server's view: the user (seat 0) and one companion
+// (seat 1) each have a secret from the same category and take turns, with twenty attempts each. The
+// companion's secret is "Tiger", or "Elephant" when the user's is Tiger, which is also what Pick one for me
+// gives the user. Surprise Me is Animals.
+// The companion's turn plays the next of `moves`: a question's text, { guess }, or null to fail; by default
+// "<Name> question <n>?". It answers the user's questions at once with the next of `answers` ("no" by
+// default), as the server does when the facts settle it; { speak: "yes" } instead waits for a request (POST
+// /speak) that answers "yes", and { speak: null } makes that request fail. A line is the next of `lines`, or
+// "<Name> line <n>". The companion may guess after `threshold` answered questions of its own.
+// legacyGame() is a match saved under the old one-host rules: shown, listed and ended, nothing else.
 
-export const MYSTERY = { key: '20-questions', name: '20 Questions', player_counts: [2, 3, 4], default_level: 'standard',
-  first_player: ['human', 'companion', 'random'], colours: [],
-  levels: [{ key: 'standard', label: 'Standard', description: 'Everyone shares the same twenty attempts.' }] };
+export const MYSTERY = { key: '20-questions', name: '20 Questions', player_counts: [2], default_level: 'standard',
+  first_player: ['human'], colours: [],
+  levels: [{ key: 'standard', label: 'Standard', description: 'You and your companion each have twenty attempts.' }] };
 
 const MAX = 20;
 const TRIES = 3;
-const BANK = { answer: 'Tiger', category: 'animals' };
+const YOU = 0;
+const COMPANION = 1;
 const ANSWER_WORDS = { yes: 'Yes', no: 'No', sometimes: 'Sometimes', unknown: 'Not sure' };
+const OLD_RULES = 'This game was saved under the old 20 Questions rules and can’t be continued. End it and start a new one.';
 const capital = key => key[0].toUpperCase() + key.slice(1);
+const other = seat => (seat === YOU ? COMPANION : YOU);
 
 export function newGame(companions, setup = {}, now = 0, { threshold = 2 } = {}) {
-  const mode = setup.mode ?? 'companions_guess';
-  const hostKey = mode === 'companions_guess' ? 'user' : setup.host === 'random' ? companions[0] : setup.host ?? companions[0];
-  const host = hostKey === 'user' ? 0 : companions.indexOf(hostKey) + 1;
-  const order = [0, 1, 2, 3].slice(0, companions.length + 1).filter(seat => seat !== host);
-  const game = { players: ['user', ...companions], mode, host, setup: { host: setup.host ?? hostKey, category: setup.category ?? 'any', from_bank: false },
-    order, category: null, mystery: null, threshold, attempts: 0, clues: 0, next: 0, turn: null, log: [], events: [], seq: 0, result: null,
-    solvedBy: null, ended: false, erased: false, started: now, endedAt: null, written: 0,
+  const category = setup.category && setup.category !== 'surprise' ? setup.category : 'animals';
+  const game = { players: ['user', ...companions], setup: { category: setup.category ?? 'surprise' }, category, mysteries: [null, null],
+    threshold, attempts: [0, 0], clues: [0, 0], turn: null, log: [], events: [], seq: 0, result: null, winner: null, ended: false,
+    erased: false, started: now, endedAt: null, written: 0, deferred: undefined,
     counts: { questions: 0, guesses: 0, wrong: 0, skipped: 0, talk: 0, failed: 0 } };
-  if (host === 0 && !setup.secret) game.turn = newTurn(1, 0, 'secret');
-  else lock(game, host === 0 ? { answer: setup.secret, aliases: setup.aliases ?? [], category: setup.category } : BANK);
+  if (setup.secret) lock(game, { answer: setup.secret, aliases: setup.aliases ?? [], source: 'custom' });
+  else game.turn = newTurn(1, YOU, 'secret');
   return game;
+}
+
+export function legacyGame(companions, now = 0) {
+  return { legacy: true, players: ['user', ...companions], attempts: 3, result: null, ended: false, erased: false, started: now, endedAt: null };
 }
 
 function newTurn(number, seat, phase) {
@@ -37,55 +46,58 @@ function record(game, speaker, type, text = '', extra = {}) {
   game.events.push({ seq: game.seq, turn: game.turn?.number ?? 0, speaker, type, text, ...extra });
 }
 
-function lock(game, { answer, aliases = [], category }) {
-  game.mystery = { answer, aliases };
-  game.category = category && category !== 'any' ? category : null;
-  game.turn = newTurn((game.turn?.number ?? 0) + 1, game.order[0], 'acting');
-  if (game.host === 0) record(game, 0, 'locked', '', { category: game.category });
-  else record(game, game.host, 'opening', `${capital(game.players[game.host])} has something in mind. Ask away!`, { category: game.category });
+const left = (game, seat) => MAX - game.attempts[seat];
+const named = (game, seat) => game.players[seat] === 'user' ? 'You' : capital(game.players[seat]);
+const names = (game, seat) => [game.mysteries[seat].answer, ...game.mysteries[seat].aliases].map(name => name.toLowerCase());
+
+function lock(game, mine) {
+  game.mysteries[YOU] = mine;
+  game.mysteries[COMPANION] = { answer: mine.answer.toLowerCase() === 'tiger' ? 'Elephant' : 'Tiger', aliases: [], source: 'bank' };
+  game.turn = newTurn((game.turn?.number ?? 0) + 1, YOU, 'acting');
+  record(game, YOU, 'locked', '', { category: game.category });
+  record(game, COMPANION, 'opening', `${named(game, COMPANION)} has a secret too. You go first!`, { category: game.category });
 }
 
-const names = game => [game.mystery.answer, ...game.mystery.aliases].map(name => name.toLowerCase());
-
-function nextTurn(game, steps = []) {
-  if (game.attempts >= MAX) return finish(game, 'unsolved');
-  game.next += 1;
-  game.turn = { ...newTurn(game.turn.number + 1, game.order[game.next % game.order.length], 'acting'), steps };
+function next(game) {
+  const seat = game.turn.seat;
+  if (left(game, YOU) <= 0 && left(game, COMPANION) <= 0) return finish(game, 'draw');
+  game.turn = newTurn(game.turn.number + 1, left(game, other(seat)) > 0 ? other(seat) : seat, 'acting');
   return null;
 }
 
 function finish(game, result) {
   game.result = result;
-  const answer = game.mystery?.answer ?? '';
+  const [mine, theirs] = game.mysteries.map(mystery => mystery?.answer ?? '');
   Object.assign(game.turn, { phase: 'over', status: 'ready', question: null, guess: null, steps: [], used: 0 });
-  record(game, game.host, 'reveal', game.host !== 0 && result !== 'solved' ? `It was ${answer}!` : '', { answer, result, solved_by: game.solvedBy });
-  if (result === 'ended') return;
-  const team = game.order.filter(seat => seat !== 0 && seat !== game.solvedBy);
-  if (team.length) game.turn.steps = [{ speaker: team[0], role: 'react', optional: true }];
+  record(game, COMPANION, 'reveal', result !== 'win' && theirs ? `My secret word was ${theirs}!` : '',
+    { answers: [mine, theirs], result, winner: game.winner });
+  if (result !== 'ended') game.turn.steps = [{ speaker: COMPANION, role: 'react', optional: true }];
 }
 
 function ask(game, seat, question, text) {
-  record(game, seat, 'question', text, { question, n: game.attempts + 1 });
+  record(game, seat, 'question', text, { question, n: game.attempts[seat] + 1 });
   Object.assign(game.turn, { question: { text: question, by: seat }, phase: 'answering', status: 'ready', tries: 0 });
 }
 
 function answer(game, given, text) {
-  const { question } = game.turn;
-  game.attempts += 1;
-  game.clues += 1;
+  const asker = game.turn.question.by;
+  game.attempts[asker] += 1;
+  game.clues[asker] += 1;
   game.counts.questions += 1;
-  game.log.push({ n: game.attempts, seat: question.by, kind: 'question', text: question.text, answer: given });
-  record(game, game.host, 'answer', text, { answer: given, n: game.attempts, by: question.by });
+  const n = game.attempts[asker];
+  game.log.push({ n, seat: asker, kind: 'question', text: game.turn.question.text, answer: given });
+  record(game, other(asker), 'answer', text, { answer: given, n, by: asker });
   game.turn.question = null;
-  nextTurn(game);
+  return next(game);
 }
 
 function guess(game, seat, text, said) {
   game.turn.guess = { text, by: seat };
-  record(game, seat, 'guess', said, { guess: text, n: game.attempts + 1 });
+  record(game, seat, 'guess', said, { guess: text, n: game.attempts[seat] + 1 });
+  const holder = other(seat);
   const lower = text.toLowerCase();
-  if (names(game).includes(lower)) return judged(game, true);
-  if (game.host === 0 && names(game).some(name => lower.includes(name))) {
+  if (names(game, holder).includes(lower)) return judged(game, true);
+  if (holder === YOU && game.mysteries[YOU].source === 'custom' && names(game, holder).some(name => lower.includes(name))) {
     Object.assign(game.turn, { phase: 'judging', status: 'ready' });
     return null;
   }
@@ -94,103 +106,124 @@ function guess(game, seat, text, said) {
 
 function judged(game, correct) {
   const { guess: made } = game.turn;
-  game.attempts += 1;
+  const seat = made.by;
+  game.attempts[seat] += 1;
   game.counts.guesses += 1;
-  game.log.push({ n: game.attempts, seat: made.by, kind: 'guess', text: made.text, correct });
-  record(game, game.host, 'verdict', game.host === 0 ? '' : correct ? 'Yes, that’s it!' : 'Nope, not that.',
-    { correct, n: game.attempts, guess: made.text, by: made.by });
+  const n = game.attempts[seat];
+  game.log.push({ n, seat, kind: 'guess', text: made.text, correct });
+  record(game, other(seat), 'verdict', other(seat) === YOU ? '' : correct ? 'Yes, that’s it!' : 'Nope, not that.',
+    { correct, n, guess: made.text, by: seat });
   game.turn.guess = null;
   if (correct) {
-    game.solvedBy = made.by;
-    return finish(game, 'solved');
+    game.winner = seat;
+    return finish(game, seat === YOU ? 'win' : 'loss');
   }
   game.counts.wrong += 1;
-  return nextTurn(game);
+  return next(game);
 }
 
 export function owed(game) {
   const { turn } = game;
-  if (game.ended || !turn) return null;
+  if (game.legacy || game.ended || !turn) return null;
   if (turn.steps.length) return { kind: 'line', seat: turn.steps[0].speaker, role: turn.steps[0].role };
   if (turn.status !== 'ready') return null;
-  if (turn.phase === 'acting' && turn.seat !== 0) return { kind: 'action', seat: turn.seat };
-  if (turn.phase === 'answering' && game.host !== 0) return { kind: 'answer', seat: game.host };
+  if (turn.phase === 'acting' && turn.seat === COMPANION) return { kind: 'action', seat: COMPANION };
+  if (turn.phase === 'answering' && turn.seat === YOU) return { kind: 'answer', seat: COMPANION };
   return null;
 }
 
 export function moves(game) {
+  if (game.legacy) return game.ended ? [] : ['end'];
   const { turn } = game;
   if (game.ended) return [];
   if (!turn || turn.phase === 'over') return ['end'];
-  if (turn.phase === 'secret') return ['secret', 'end'];
-  const mine = turn.seat === 0;
+  if (turn.phase === 'secret') return ['secret'];
   return [
-    ...(turn.phase === 'acting' && mine ? ['question', 'guess'] : []),
-    ...(turn.phase === 'answering' && game.host === 0 ? ['host_answer'] : []),
+    ...(turn.phase === 'acting' && turn.seat === YOU ? ['question', 'guess'] : []),
+    ...(turn.phase === 'answering' && turn.seat === COMPANION ? ['host_answer'] : []),
     ...(turn.phase === 'judging' ? ['judge'] : []),
-    ...(turn.status === 'failed' && turn.tries < TRIES ? ['retry'] : []),
-    ...(turn.phase === 'answering' || (turn.phase === 'acting' && (!mine || game.order.length > 1)) ? ['skip'] : []),
-    ...(turn.talks < 3 ? ['say'] : []),
-    'end'];
+    ...(turn.status === 'failed' ? [...(turn.tries < TRIES ? ['retry'] : []), 'skip'] : []),
+    ...(turn.talks < 3 ? ['say'] : [])];
 }
+
+const wrong = game => [YOU, COMPANION].map(seat => game.log.filter(entry => entry.seat === seat && entry.kind === 'guess' && !entry.correct).length);
 
 function resultView(game) {
   if (!game.result) return null;
-  return { outcome: game.result, answer: game.mystery?.answer || null, solved_by: game.solvedBy, attempts: game.attempts, clues: game.clues,
-    wrong: game.counts.wrong, remaining: MAX - game.attempts,
-    guesses: game.log.filter(entry => entry.kind === 'guess').map(entry => ({ seat: entry.seat, text: entry.text, correct: entry.correct })) };
+  const guesses = game.log.filter(entry => entry.kind === 'guess').map(entry => ({ seat: entry.seat, text: entry.text, correct: entry.correct }));
+  return { outcome: game.result, winner: game.winner, answers: game.mysteries.map(mystery => mystery?.answer || null),
+    attempts: [...game.attempts], clues: [...game.clues], wrong: wrong(game), remaining: [left(game, YOU), left(game, COMPANION)],
+    winning_guess: guesses.find(item => item.correct)?.text || null, guesses };
+}
+
+function legacyView(game, now) {
+  return { schema: 1, legacy: true, phase: game.ended ? 'ended' : 'legacy', players: game.players, category: null, secret: null, turn: null,
+    owed: null, events: [], log: [], earlier: false, moves: moves(game),
+    result: game.result && { outcome: game.result, solved_by: null, answer: null, attempts: game.attempts, max_attempts: MAX },
+    attempts: game.attempts, max_attempts: MAX, erased: game.erased, started_at: game.started, ended_at: game.endedAt,
+    duration_s: Math.max(0, Math.floor(((game.endedAt ?? now) - game.started) / 1000)) };
 }
 
 export function view(game, now) {
+  if (game.legacy) return legacyView(game, now);
   const { turn } = game;
   const due = owed(game);
-  const ended = game.endedAt ?? now;
+  const ended = game.endedAt ?? (game.ended ? null : now);
+  const mine = game.mysteries[YOU];
   return {
-    phase: game.ended ? 'ended' : turn?.phase ?? 'ready', players: game.players, mode: game.mode, host: game.host, setup: { ...game.setup },
-    order: [...game.order], category: game.category,
-    secret: game.host === 0 && game.mystery?.answer && !game.erased
-      ? { answer: game.mystery.answer, aliases: [...game.mystery.aliases], also: [], category: game.category, source: 'custom' } : null,
-    max_attempts: MAX, attempts: game.attempts, remaining: MAX - game.attempts, clues: game.clues,
+    schema: 2, phase: game.ended ? 'ended' : turn?.phase ?? 'ready', players: game.players, setup: { ...game.setup }, category: game.category,
+    secret: mine?.answer && !game.erased ? { answer: mine.answer, aliases: [...mine.aliases], also: [], category: game.category, source: mine.source } : null,
+    max_attempts: MAX, attempts: [...game.attempts], remaining: [left(game, YOU), left(game, COMPANION)], clues: [...game.clues], wrong: wrong(game),
     turn: turn && { number: turn.number, seat: turn.seat, phase: turn.phase,
       status: turn.status === 'failed' ? 'failed' : due && due.kind !== 'line' ? 'thinking' : 'waiting',
       can_retry: turn.status === 'failed' && turn.tries < TRIES, question: turn.question && { ...turn.question },
       guess: turn.guess && { ...turn.guess }, steps: turn.steps.map(({ speaker, role, optional }) => ({ speaker, role, optional })), serious: false },
     owed: due, log: structuredClone(game.log), events: structuredClone(game.events), earlier: false, counts: { ...game.counts },
     moves: moves(game), result: resultView(game), erased: game.erased, started_at: game.started, ended_at: game.endedAt,
-    duration_s: Math.max(0, Math.floor((ended - game.started) / 1000)),
+    duration_s: ended == null ? null : Math.max(0, Math.floor((ended - game.started) / 1000)),
   };
 }
 
-export const preview = game => ({ phase: game.ended ? 'ended' : game.turn?.phase ?? 'ready', players: game.players, mode: game.mode,
-  host: game.host, attempts: game.attempts, max_attempts: MAX, result: game.result,
-  answer: game.result && game.host !== 0 ? game.mystery.answer : null, solved_by: game.solvedBy });
+export const preview = game => game.legacy
+  ? { schema: 1, legacy: true, phase: game.ended ? 'ended' : 'legacy', players: game.players, attempts: game.attempts, max_attempts: MAX,
+    result: game.result, answer: null }
+  : { schema: 2, phase: game.ended ? 'ended' : game.turn?.phase ?? 'ready', players: game.players, category: game.category,
+    attempts: [...game.attempts], max_attempts: MAX, result: game.result, winner: game.winner,
+    answer: game.result ? game.mysteries[COMPANION]?.answer ?? null : null };
+
+// How a finished match is recorded, from the user's side.
+export const outcome = game => (['win', 'loss', 'draw'].includes(game.result) ? game.result : null);
 
 // The user's move, or a { code, detail } refusal.
 export function play(game, action, { now, answers }) {
+  if (game.legacy) {
+    if (action.type !== 'end' || game.ended) return { code: 'old_rules', detail: OLD_RULES };
+    Object.assign(game, { result: game.result ?? 'ended', ended: true, erased: true, endedAt: now });
+    return null;
+  }
   if (!moves(game).includes(action.type)) return { code: 'not_now', detail: 'That isn’t possible right now.' };
   const { turn } = game;
   if (action.type === 'end') {
-    if (!game.result && game.mystery) finish(game, 'ended');
-    else game.result ??= 'ended';
     erase(game);
-    Object.assign(game, { ended: true, endedAt: now });
+    game.endedAt = now;
     return null;
   }
   if (action.type === 'secret') {
-    if (action.from_bank) lock(game, { ...BANK, category: action.category === 'any' ? BANK.category : action.category });
-    else lock(game, { answer: action.text, aliases: action.aliases ?? [], category: action.category });
+    lock(game, action.from_bank ? { answer: 'Elephant', aliases: [], source: 'bank' }
+      : { answer: action.text, aliases: action.aliases ?? [], source: 'custom' });
     return null;
   }
   if (action.type === 'question') {
-    if (/^is it an? \w+\?$/i.test(action.text) && action.text.toLowerCase().includes(BANK.answer.toLowerCase())) {
-      return { code: 'invalid_question', detail: 'That sounds like a final guess. Use Make final guess to guess it.' };
+    if (/^is it an? \w+\?$/i.test(action.text) && names(game, COMPANION).some(name => action.text.toLowerCase().includes(name))) {
+      return { code: 'invalid_question', detail: 'That sounds like a final guess. Use Make a guess to guess it.' };
     }
-    ask(game, 0, action.text, '');
+    ask(game, YOU, action.text, '');
     const given = answers.shift() ?? 'no';
-    answer(game, given, `${capital(game.players[game.host])} says ${ANSWER_WORDS[given]}.`);
+    if (typeof given === 'object') game.deferred = given.speak;
+    else answer(game, given, `${named(game, COMPANION)} says ${ANSWER_WORDS[given]}.`);
     return null;
   }
-  if (action.type === 'guess') return guess(game, 0, action.text, '');
+  if (action.type === 'guess') return guess(game, YOU, action.text, '');
   if (action.type === 'host_answer') return answer(game, action.answer, '');
   if (action.type === 'judge') return judged(game, action.correct);
   if (action.type === 'retry') {
@@ -198,66 +231,78 @@ export function play(game, action, { now, answers }) {
     return null;
   }
   if (action.type === 'say') {
-    const to = action.to === 'everyone' || !action.to ? game.order.find(seat => seat) ?? 1 : game.players.indexOf(action.to);
     turn.talks += 1;
     game.counts.talk += 1;
-    record(game, 0, 'message', action.text, { to: action.to === 'everyone' ? ['everyone'] : [to] });
-    Object.assign(turn, { used: 0, steps: [{ speaker: to, role: 'reply', optional: true }] });
+    record(game, YOU, 'message', action.text, { to: [COMPANION] });
+    Object.assign(turn, { used: 0, steps: [{ speaker: COMPANION, role: 'reply', optional: true }] });
     return null;
   }
   game.counts.skipped += 1;   // skip
-  record(game, turn.seat, 'skipped', '', { phase: turn.phase });
-  turn.question = null;
-  game.next += 1;
-  game.turn = newTurn(turn.number + 1, game.order[game.next % game.order.length], 'acting');
+  record(game, COMPANION, 'skipped', '', { phase: turn.phase });
+  if (turn.phase === 'answering') {
+    Object.assign(turn, { question: null, phase: 'acting', status: 'ready', tries: 0 });
+    return null;
+  }
+  game.turn = newTurn(turn.number + 1, left(game, YOU) > 0 ? YOU : COMPANION, 'acting');
   return null;
 }
 
-// Whatever a companion owes next: a line, a guesser's turn or a host's answer.
+// Whatever the companion owes next: a line, its turn, or an answer about its own secret.
 export function speak(game, script) {
   const due = owed(game);
   if (!due) return { code: 'nothing_pending', detail: 'Nobody needs to speak right now.' };
   const { turn } = game;
-  const name = capital(game.players[due.seat]);
+  const name = named(game, COMPANION);
   if (due.kind === 'line') {
     if (turn.used >= 2) return { code: 'turn_budget_spent', detail: 'That’s all the replies for now.' };
     turn.used += 1;
     game.written += 1;
     const [step] = turn.steps.splice(0, 1);
     record(game, step.speaker, step.role === 'react' ? 'reaction' : 'reply', script.lines.shift() ?? `${name} line ${game.written}`,
-      { role: step.role, to: [0] });
+      { role: step.role, to: [YOU] });
     return null;
   }
   turn.tries += 1;
   if (due.kind === 'answer') {
-    const given = script.answers.shift() ?? 'no';
-    if (given === null) {
-      Object.assign(turn, { status: 'failed' });
+    const given = game.deferred;
+    if (given == null) {
+      turn.status = 'failed';
       game.counts.failed += 1;
       return null;
     }
+    game.deferred = undefined;
     answer(game, given, `${name} says ${ANSWER_WORDS[given]}.`);
     return null;
   }
-  const move = script.moves.length ? script.moves.shift() : `${name} question ${game.attempts + 1}?`;
+  const move = script.moves.length ? script.moves.shift() : `${name} question ${game.attempts[COMPANION] + 1}?`;
   if (move === null) {
     turn.status = 'failed';
     game.counts.failed += 1;
     return null;
   }
-  if (typeof move === 'object' && game.clues < game.threshold) return { code: 'invalid_action', detail: 'Guesses aren’t open yet.' };
-  if (typeof move === 'object') return guess(game, due.seat, move.guess, `${name} guesses ${move.guess}!`);
-  ask(game, due.seat, move, `${name} asks: ${move}`);
-  if (game.host !== 0) {
-    const given = script.answers.shift() ?? 'no';
-    answer(game, given, `${capital(game.players[game.host])} says ${ANSWER_WORDS[given]}.`);
-  }
+  if (typeof move === 'object' && game.clues[COMPANION] < game.threshold) return { code: 'invalid_action', detail: 'Guesses aren’t open yet.' };
+  if (typeof move === 'object') return guess(game, COMPANION, move.guess, `${name} guesses ${move.guess}!`);
+  ask(game, COMPANION, move, `${name} asks: ${move}`);
   return null;
 }
 
+// Ending, abandoning or replacing a match: no result yet means it ended early. Everything written goes,
+// and the user's own secret with it; the game's own word for the companion stays.
 export function erase(game) {
-  Object.assign(game, { events: [], erased: true });
+  if (game.legacy) {
+    Object.assign(game, { result: game.result ?? 'ended', ended: true, erased: true });
+    return;
+  }
+  if (!game.result) {
+    game.result = 'ended';
+    if (game.turn) Object.assign(game.turn, { phase: 'over', status: 'ready' });
+  }
+  Object.assign(game, { ended: true, events: [], erased: true });
   for (const entry of game.log) entry.text = '';
   if (game.turn) Object.assign(game.turn, { question: null, guess: null, steps: [] });
-  if (game.mystery && game.host === 0) game.mystery = { answer: '', aliases: [] };
+  for (const mystery of game.mysteries) {
+    if (!mystery) continue;
+    mystery.aliases = [];
+    if (mystery.source === 'custom') mystery.answer = '';
+  }
 }

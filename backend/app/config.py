@@ -112,10 +112,9 @@ class Settings(BaseSettings):
   # 20 Questions. A guesser's question or guess, and what it says with it, is one model request; so is a
   # companion host's answer its mystery's facts don't cover, and each reaction or table talk reply. Failed
   # attempts count too.
-  twenty_questions_action_attempts: int = Field(default=3, ge=1, le=5)    # for each companion's turn
-  twenty_questions_host_attempts: int = Field(default=2, ge=1, le=3)      # for each answer a companion host writes
-  twenty_questions_guess_reactions: int = Field(default=1, ge=0, le=1)    # a line after a wrong guess
-  twenty_questions_closing_reactions: int = Field(default=2, ge=0, le=3)  # lines once the game is over
+  twenty_questions_action_attempts: int = Field(default=3, ge=1, le=5)    # for each of the companion's turns
+  twenty_questions_host_attempts: int = Field(default=2, ge=1, le=3)      # for each answer about its own secret
+  twenty_questions_closing_reactions: int = Field(default=2, ge=0, le=3)  # its line once the game is over (0: none)
   twenty_questions_follow_up_requests: int = Field(default=2, ge=1, le=3)  # each table talk message
   twenty_questions_follow_ups: int = Field(default=3, ge=0, le=10)        # table talk messages during one turn
   twenty_questions_requests_per_match: int = Field(default=100, ge=0, le=400)
