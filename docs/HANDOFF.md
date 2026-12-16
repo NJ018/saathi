@@ -1,6 +1,6 @@
 # Development handoff
 
-**Last updated 16 December 2026.** Code baseline: `0db5625` ([20 Questions for two](#20-questions-for-two-0db5625)) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49746224448). The [one game record panel](#one-game-record-panel-uncommitted) on Play Together is uncommitted on top of it. Before it, `b212862` fixed what 20 Questions' first live evaluation found, and `5fe6f87` made [20 Questions](#20-questions-5fe6f87) playable, and all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49642521460) for it. Before it, `0ecde61` recorded the pacing rule, `7b903cd` paced Would You Rather's explanations, `f912616` laid Would You Rather out like Ludo, `774faed` made Would You Rather playable, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. The main gaps: nobody has played 20 Questions, Truth or Dare or Would You Rather by hand or with the live model (20 Questions has been tested in jsdom only) (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
+**Last updated 16 December 2026.** Code baseline: `588b577` (the [one game record panel](#one-game-record-panel-588b577) on Play Together) on `main`, pushed to `origin/main`, where all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49790152040). Before it, `0db5625` made [20 Questions for two](#20-questions-for-two-0db5625) (CI [passed](https://github.com/NJ018/saathi/actions/runs/49746224448)), `b212862` fixed what 20 Questions' first live evaluation found, and `5fe6f87` made [20 Questions](#20-questions-5fe6f87) playable, and all three CI jobs [passed](https://github.com/NJ018/saathi/actions/runs/49642521460) for it. Before it, `0ecde61` recorded the pacing rule, `7b903cd` paced Would You Rather's explanations, `f912616` laid Would You Rather out like Ludo, `774faed` made Would You Rather playable, `c223858` moved the Would You Rather questions beside their engine, `afb136b` made [Truth or Dare](#truth-or-dare-afb136b) playable (CI [passed](https://github.com/NJ018/saathi/actions/runs/49110968368)), and `a16dac3` Quiz Battle. Between `a16dac3` and the previous code change, `4c137a7` (Carrom removed), the commits add or move only data, images and documentation: Quiz Battle's question banks (`ab214db`) and their move to `backend/app/games/quiz/questions/` (`f358d80`), and the move of the portrait originals from `persona_image/` to `frontend/art/personas/` (`e432d5d`, docs `98da683`). The project owner commits and pushes. `c4c1418` added `truthordare.json` at the repository root. `d842eef` moved the bank to `backend/app/games/truth_or_dare/prompts.json`, where the latest refinement is recorded below. The main gaps: nobody has played 20 Questions, Truth or Dare or Would You Rather by hand or with the live model (20 Questions has been tested in jsdom only) (Would You Rather has run in headless Chrome against the tests' fake API), nor Quiz Battle in a browser, a hinted crisis can still [go without the helpline](#known-bugs-and-unresolved-issues), long chats are formulaic, shared table talk has never been tried with Groq, nobody has played Chess by hand, and `main` isn't protected.
 
 ## Start here
 
@@ -11,13 +11,13 @@
 5. For a new backend feature, follow the [layout](API.md#response-conventions). Get approval before adding an Alembic revision ([workflow](DATABASE.md#migrations)), and reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
 6. Pushes to `main` and pull requests into it run [CI](CI.md). Check that it passed for the commit you start from.
 
-## One game record panel (uncommitted)
+## One game record panel (`588b577`)
 
-Built on 16 December from a pasted request. Play Together's seven record cards, which sat above All games, are now one panel after the game grid and before Recently played: a "Your game record" heading, a Game dropdown listing every playable game in catalogue order (Ludo first), and that game's record only. Choosing another game swaps the record in place from the stats the page already loads, with no request. The choice is kept while a match is open and resets to Ludo on reload. Each game's rules for its record are unchanged; an empty record is a dashed box with a one-line note, the size of a row of numbers.
+Built on 16 December from a pasted request and committed as `588b577`, where CI [passed](https://github.com/NJ018/saathi/actions/runs/49790152040). Play Together's seven record cards, which sat above All games, are now one panel after the game grid and before Recently played: a "Your game record" heading, a Game dropdown listing every playable game in catalogue order (Ludo first), and that game's record only. Choosing another game swaps the record in place from the stats the page already loads, with no request. The choice is kept while a match is open and resets to Ludo on reload. Each game's rules for its record are unchanged; an empty record is a dashed box with a one-line note, the size of a row of numbers.
 
 - **Files.** `PlayTogether.jsx` (placement and the chosen game), `PlayHistory.jsx` (`PlayRecords` is the panel, `PlayRecord` its body), `tictactoe.css` (panel styles, dark theme, three tiles a row and a full-width dropdown at 490 px and under), `ludo.css` (the old card grid's rules removed), `tests/interactions.test.js`.
 - **Tests.** A helper chooses a game before every record check. The catalogue test checks the panel comes after All games and before Recently played, that it is the only record, the options and the default, and each game's empty record. The Tic-Tac-Toe test chooses its game before playing and finds it still chosen afterwards.
-- **Validation.** Frontend 300 passed; build passed (583.7 kB, 166.9 kB gzipped, the same size warning). In headless Chrome against the tests' fake API, at 1280, 1024, 390 and 360 px: the panel is below All games and above Recently played, shows one record, is 160 px tall on desktop with or without numbers (221 to 266 px on phones, where the dropdown and the tiles wrap), nothing overflows, and changing the game leaves the scroll position where it was. Tab reaches the dropdown, which shows a 2 px focus ring, and the arrow keys change the game. Dark mode was checked on a phone and the desktop. Not checked: Safari, Firefox and a screen reader.
+- **Validation.** Frontend 300 passed; build passed (583.7 kB, 166.9 kB gzipped, the same size warning). In headless Chrome against the tests' fake API, at 1280, 1024, 390 and 360 px: the panel is below All games and above Recently played, shows one record, is 160 px tall on desktop with or without numbers (221 to 266 px on phones, where the dropdown and the tiles wrap), nothing overflows, and changing the game leaves the scroll position where it was. Tab reaches the dropdown, which shows a 2 px focus ring, and the arrow keys change the game. Dark mode was checked on a phone and the desktop. CI passed the same tests and build. Not checked: Safari, Firefox and a screen reader.
 
 ## 20 Questions for two (`0db5625`)
 
@@ -107,7 +107,7 @@ To know before changing it:
 
 ## Completed this session
 
-**One game record panel** (uncommitted). Play Together shows one game's record at a time, chosen from a Game dropdown, below All games ([notes](#one-game-record-panel-uncommitted)).
+**One game record panel** (`588b577`). Play Together shows one game's record at a time, chosen from a Game dropdown, below All games ([notes](#one-game-record-panel-588b577)).
 
 **20 Questions for two** (`0db5625`). The user and one companion each guess the other's secret word, taking turns with 20 attempts each. The build notes are [above](#20-questions-for-two-0db5625). The rest of this section describes the one-host game it replaced.
 
@@ -207,7 +207,7 @@ The [changelog](CHANGELOG.md) has the detail.
 
 ## Files created or modified
 
-**One game record panel** (uncommitted): listed in [its notes](#one-game-record-panel-uncommitted).
+**One game record panel** (`588b577`): listed in [its notes](#one-game-record-panel-588b577).
 
 **20 Questions for two** (`0db5625`). No migration. New: `backend/app/games/twenty_questions/legacy.py`. Modified, backend: the game's `rules.py` and `engine.py`, `services/games.py`, `services/twenty_questions.py`, `schemas/games.py`, `config.py`, `.env.example`, `README.md`, `eval/twenty_questions.py`, `eval/README.md` and the three `test_twenty_questions_*.py` files. Frontend: `lib/games.js`, `lib/games/twentyQuestions.js`, `CompanionPicker.jsx`, `PlayHistory.jsx`, `TwentyQuestionsMatch.jsx`, `TwentyQuestionsResult.jsx`, `twenty-questions.css`, `README.md`, and in `tests/` `fakeGames.js`, `fakeTwentyQuestions.js`, `twentyQuestions.test.js` and `interactions.test.js`. Docs: `README.md`, `AGENTS.md` (the 20 Questions rule), and in `docs/` `API.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, `DATABASE.md`, `DECISIONS.md`, `FEATURES.md`, `HANDOFF.md`, `PROJECT_STATUS.md` and `TWENTY_QUESTIONS.md`. `git status` lists them.
 
@@ -365,7 +365,7 @@ Run on 11 December at `0ffce5b`, on macOS with Python 3.13.9 and Node 24.21, exc
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend tests | `npm test` in `frontend/` | 300 passed with the record panel, uncommitted, and with 20 Questions for two (`0db5625`, also in CI) (294 before it, 272 before 20 Questions, 249 before Would You Rather) |
+| Frontend tests | `npm test` in `frontend/` | 300 passed with the record panel (`588b577`) and 20 Questions for two (`0db5625`), locally and in CI (294 before it, 272 before 20 Questions, 249 before Would You Rather) |
 | Frontend build | `npm run build` in `frontend/` | Passed (output sent to a temporary directory), with the warning that the bundle, now 584 kB (167 kB gzipped) with the record panel, is over 500 kB |
 | Backend tests | `python -m pytest -q` in `backend/` | 2,120 passed with `-W error` with 20 Questions for two (`0db5625`, also in CI) (2,112 after the live-evaluation fixes, 2,096 before them, 1,952 before 20 Questions, 1,800 before Would You Rather) |
 | Chess with real Stockfish | `python -m pytest -q tests/smoke_chess.py` in `backend/` | 19 passed |
@@ -416,17 +416,16 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. Commit the [record panel](#one-game-record-panel-uncommitted) and check the CI run.
-2. Play 20 Questions, Would You Rather and Truth or Dare by hand and ask about their live evaluations ([pending tasks](#pending-tasks)).
-3. Play Quiz Battle by hand ([pending tasks](#pending-tasks)).
-4. Close the crisis gaps ([pending tasks](#pending-tasks)).
-5. Decide on shorter rules for companions.
-6. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
-7. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
-8. Get answers to the [open questions](#open-questions).
-9. [Protect `main`](CI.md#protecting-main).
-10. Finish the manual game checks.
-11. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
-12. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
+1. Play 20 Questions, Would You Rather and Truth or Dare by hand and ask about their live evaluations ([pending tasks](#pending-tasks)).
+2. Play Quiz Battle by hand ([pending tasks](#pending-tasks)).
+3. Close the crisis gaps ([pending tasks](#pending-tasks)).
+4. Decide on shorter rules for companions.
+5. Play a few games of Chess. Strength is set by `LEVELS` in [strategies.py](../backend/app/games/chess/strategies.py), and pauses by [chessPlayback.js](../frontend/src/lib/games/chessPlayback.js).
+6. Try shared table talk with Groq and fix what it turns up. Wording problems belong in [graph/group.py](../backend/app/graph/group.py), and who speaks in [group_talk.py](../backend/app/services/group_talk.py).
+7. Get answers to the [open questions](#open-questions).
+8. [Protect `main`](CI.md#protecting-main).
+9. Finish the manual game checks.
+10. Choose the next feature with the project owner. For another game, follow [adding a game](ARCHITECTURE.md#adding-a-game). Group Chats could start from `group_talk.py`.
+11. If deployment comes first, start with the PostgreSQL check and installing Stockfish.
 
 Update this file after significant work: the source commit, what changed, actual validation, open bugs and the next useful step.
