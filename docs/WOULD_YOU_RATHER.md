@@ -17,6 +17,15 @@ The user and one to three companions choose between two options and explain why.
 [questions.json](../backend/app/games/would_you_rather/questions.json) holds 2,000 questions in Hinglish: 1,100 for any companion and 100 written for each of the nine. [bank.py](../backend/app/games/would_you_rather/bank.py) loads it once per process.
 
 - **Checks.** A record needs exactly the nine fields, an ID of the form `wyr_<companion or universal>_<number>`, a known category and language, a question of at most 300 characters, two different options of at most 200 each, and true-or-false flags. Bad records and repeats (the same ID, or the same two options in either order) are left out, never repaired, and reported by ID and reason, never by text.
+- **Two languages (not used yet).** `question`, `option_a` and `option_b` may each be written in English and Hinglish, all three or none. `language` names the wording the record was first written in (`english` or `hinglish`), and the loaded question keeps it, so play is unchanged; `in_language` gives the other. Each language passes the same checks, a repeat of the two options in either language is a duplicate, and option A stays option A:
+
+  ```json
+  {"id": "wyr_universal_9001", "persona": "universal", "category": "career_money", "language": "hinglish",
+   "question": {"en": "What would you choose in your career?", "hinglish": "Career mein tum kya choose karoge?"},
+   "option_a": {"en": "More money, less free time", "hinglish": "Zyada paise, kam free time"},
+   "option_b": {"en": "Less money, more time", "hinglish": "Kam paise, zyada waqt"},
+   "group_safe": true, "adults_only": false}
+  ```
 - **Who may be asked what.** Questions for any companion, or for one at the table. Only `group_safe` ones with two or more companions. Never `adults_only` for a profile under 18. Kiara's and Aditya's questions count as adults only whatever the record says.
 - **Categories.** 14, plus Surprise Me (the default), which mixes all but `impossible_choices`: fictional rescue dilemmas that someone has to choose on purpose. Love & romance and Impossible choices are all adults only and not group safe, so they need an adult playing with one companion. A setup that could never be shown a question is refused with 422 `no_questions`.
 - **Choosing.** Truth or Dare's [selection](../backend/app/games/truth_or_dare/selection.py) is reused: unseen questions first, using the IDs kept in the account's other matches, nothing repeated within a match, the last categories avoided when possible, and wording close to a recent question passed over. With nothing left, `next` is refused with 409 `questions_exhausted`.

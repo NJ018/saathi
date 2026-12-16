@@ -7,6 +7,11 @@ true, false or "sometimes" when it depends. A fact that isn't recorded is unknow
 
 Records are checked before use and a bad one is left out, never repaired. A record whose answer or
 alias is another record's name is left out too, so a guess can only ever match one mystery.
+
+A record may add `display_answer`, what to call the thing at the reveal in each content language:
+{"en": ..., "hinglish": ...} (app.games.localized). Each must already be the answer or an alias, so a
+display name is always a right guess and never a new name; `answer` stays the canonical one, and
+`display_name` falls back to it.
 """
 import json
 import re
@@ -14,6 +19,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from app.games import localized
 from app.games.twenty_questions import wording
 
 PATH = Path(__file__).with_name("mysteries.json")
@@ -24,6 +30,7 @@ CATEGORIES = ("animals", "everyday_objects", "food_drinks", "fruits_vegetables",
 ID = re.compile(r"^tq_(?P<category>[a-z_]+)_(?P<number>\d{3,})$")
 FACT = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 FIELDS = {"id", "answer", "aliases", "category", "attributes", "group_safe", "adults_only"}
+OPTIONAL = {"display_answer"}
 MAX_NAME, MAX_ALIASES = 60, 12
 
 
@@ -36,6 +43,12 @@ class Mystery:
     attributes: tuple[tuple[str, bool | str], ...]
     group_safe: bool
     adults_only: bool
+    display: tuple[tuple[str, str], ...] = ()      # (language, name) from display_answer, if the record has one
+
+    def display_name(self, language: str) -> str:
+        """What to call the mystery in `language`, a content language, once it's revealed."""
+        language = localized.content(language)
+        return next((name for found, name in self.display if found == language), self.answer)
 
     @property
     def text(self) -> str:
@@ -99,7 +112,7 @@ def problem(record: object) -> str | None:
         return "not an object"
     if missing := FIELDS - record.keys():
         return "missing " + ", ".join(sorted(missing))
-    if extra := record.keys() - FIELDS:
+    if extra := record.keys() - FIELDS - OPTIONAL:
         return "unknown field " + ", ".join(sorted(extra))
     if not isinstance(record["id"], str) or not isinstance(record["answer"], str):
         return "id and answer must be text"
@@ -125,6 +138,12 @@ def problem(record: object) -> str | None:
         return "an attribute name isn't snake_case"
     if not all(value is True or value is False or value == wording.SOMETIMES for value in facts.values()):
         return 'an attribute must be true, false or "sometimes"'
+    if "display_answer" in record:
+        shown = record["display_answer"]
+        if not localized.is_bilingual(shown) or localized.problem(shown):
+            return "display_answer must give en and hinglish names"
+        if not {wording.name(text) for text in shown.values()} <= set(wording.names_of(record["answer"], aliases)):
+            return "display_answer must be the answer or an alias"
     return None
 
 
@@ -145,9 +164,12 @@ def read(records: list) -> Bank:
             continue
         ids.add(record["id"])
         names.update(own)
+        shown = record.get("display_answer")
+        display = tuple((language, _clean(localized.resolve_localized_text(shown, language)))
+                        for language in localized.LANGUAGES) if shown else ()
         mysteries.append(Mystery(record["id"], _clean(record["answer"]), aliases, record["category"],
                                  tuple(sorted(record["attributes"].items())), record["group_safe"],
-                                 record["adults_only"]))
+                                 record["adults_only"], display))
     return Bank(tuple(mysteries), tuple(rejected))
 
 

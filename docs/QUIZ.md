@@ -30,6 +30,17 @@ Five JSON files in [quiz/questions/](../backend/app/games/quiz/questions/) hold 
 - **Review.** [review.json](../backend/app/games/quiz/review.json) excludes questions by ID, with the reason, and never edits the source files. On 13 December `brain-teasers.json` was read in full and 26 of its questions excluded as wrong, doubtful or ambiguous. The other four files have only had structural checks, so their facts aren't verified.
 - **Today.** 1,172 playable questions: 200 each in the four Hinglish files and 372 Brain Teasers. 26 are excluded on review and 9 are duplicate copies. 35 Brain Teasers have two choices; the rest have four. The bank's `version` changes when playable content changes. A saved match keeps its own copies, so a change never affects a match already started.
 - **Choices.** Choices are shuffled for each match. Choices about the whole set ("All of these", "None of these") stay at the end. A question whose choices name another by position ("both A and B", "option C") can't be shuffled, so it is left out as `order_sensitive`. None of today's questions are.
+- **Two languages (not used yet).** A record may hold its question, answer and every choice in English and Hinglish. It must name the language it was first written in and carry its ID, which must be `question_id` of that wording, so a translation keeps the question's ID, review exclusion and history:
+
+  ```json
+  {"id": "q810bd6e27547629f", "category": "brain-teasers", "language": "english",
+   "question": {"en": "Which planet is known as the Red Planet?", "hinglish": "Kaunsa planet Red Planet kehlaata hai?"},
+   "answer": {"en": "Mars", "hinglish": "Mangal"},
+   "choices": [{"en": "Venus", "hinglish": "Shukra"}, {"en": "Mars", "hinglish": "Mangal"},
+               {"en": "Jupiter", "hinglish": "Brihaspati"}, {"en": "None of these", "hinglish": "Inme se koi nahi"}]}
+  ```
+
+  Each language is checked as a record of its own, the answer must be the same choice at the same position in both, and a whole-set choice stays last in both. Failures are `unknown_language`, `bad_translation`, `partly_translated`, `missing_id`, `id_mismatch` and `answer_mismatch`, besides the usual codes. A plain record may carry `id` and `language` too, and its `id` must then match. The loaded question keeps its original wording, so play is unchanged, and `in_language` gives the other with each choice in its place. Copies of a duplicate must agree on their translation, and a translated copy is kept over an untranslated one. The version of an untranslated bank is computed as before. See [Phase 4](HANDOFF.md#bilingual-bank-loaders-phase-4-uncommitted).
 
 ## Choosing questions
 
@@ -67,7 +78,7 @@ Quiz Battle uses the three game tables with no migration. `state` holds `schema`
 ## Known limits
 
 - Facts in `movie.json`, `movie-clue.json`, `nostalgia.json` and `object-guess.json` haven't been checked. Where the banks came from, and their licence, aren't recorded.
-- Questions are in Hinglish except Brain Teasers, which are in English. A Hindi- or English-only player gets them as they are.
+- Questions are in Hinglish except Brain Teasers, which are in English. A Hindi- or English-only player gets them as they are. The loader can read both languages in one record, but no file has a translation yet, and the records don't say which language they are in.
 - History lasts as long as the matches. Deleting a match forgets what it showed.
 - Each new quiz reads the state of every quiz match the account has saved. That is fine for hundreds of matches. With many more, a separate history table would be faster, and would need a migration.
 - The PostgreSQL advisory lock hasn't been tested; the test suite runs on SQLite.

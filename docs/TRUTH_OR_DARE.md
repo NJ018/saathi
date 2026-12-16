@@ -17,6 +17,14 @@ The user and one to three companions take turns at truths and dares. Nobody wins
 [prompts.json](../backend/app/games/truth_or_dare/prompts.json) holds 1,000 prompts for the nine companions, all spoken by a companion to the user: 600 truths and 400 dares. [bank.py](../backend/app/games/truth_or_dare/bank.py) loads it once per process.
 
 - **Checks.** A record needs exactly the nine fields, a known companion, type, category and language, an ID that matches its companion and type, text of 10 to 300 characters (a truth ends with a question mark), and true-or-false flags. Bad records and duplicates after the first are left out, never repaired, and reported by ID and reason, never by text. An unreadable file gives an empty bank: the user's pick is refused with 409 `prompts_exhausted` and the rest of the game still works.
+- **Two languages (not used yet).** `prompt` may be written in English and Hinglish. `language` names the wording the record was first written in (`english` or `hinglish`), and the loaded prompt keeps it, so play is unchanged; `in_language` gives the other. Both wordings pass the same checks, and a repeat in either language is a duplicate:
+
+  ```json
+  {"id": "papa_truth_901", "persona": "papa", "type": "truth", "target": "user", "category": "funny_playful",
+   "language": "hinglish",
+   "prompt": {"en": "What is the funniest thing about you?", "hinglish": "Tumhari sabse funny baat kya hai?"},
+   "group_safe": true, "adults_only": false}
+  ```
 - **Companion-targeted records.** Records with `target: companion` are ignored. The game never needs them and never shows prompt suggestions for a companion's turn.
 - **Who may ask what.** Only `group_safe` prompts at a table of two or more. Never `adults_only` for a profile under 18. The partner companions (Kiara and Aditya) ask from the bank only one to one; all 250 of their prompts are adults only.
 - **Choosing.** [selection.py](../backend/app/games/truth_or_dare/selection.py) uses the prompt IDs kept in the account's other Truth or Dare matches. Unseen prompts come first. Once all have been seen, the five shown longest ago are the choices. Within a match nothing repeats, the last two categories are avoided when possible and wording too close to a recent prompt is passed over.
