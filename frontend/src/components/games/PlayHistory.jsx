@@ -22,55 +22,59 @@ function MiniBoard({ board }) {
   </span>;
 }
 
-// Each game's record, or one error for all of them since they load together.
-export function PlayRecords({ games, library, companions, onRetry }) {
-  return <div className="play-records">
+// One game's record at a time. Every game's stats load together, so choosing another shows it at once, and one
+// error stands for all of them.
+export function PlayRecords({ games, chosen, onChoose, library, companions, onRetry }) {
+  const game = gameById.get(chosen);
+  return <section className="play-record play-record-panel" aria-labelledby="play-record-title" aria-busy={library.status === "loading"}>
+    <div className="play-record-heading">
+      <span className="game-section-icon"><Icon name="trophy" size={20}/></span>
+      <h2 id="play-record-title">Your game record</h2>
+      <label className="play-record-picker">Game
+        <select value={chosen} onChange={event => onChoose(event.target.value)}>
+          {games.map(id => <option key={id} value={id}>{gameById.get(id).name}</option>)}
+        </select>
+      </label>
+    </div>
     {library.status === "error"
-      ? <section className="play-record" aria-label="Your records">
-        <p role="alert">{library.error} <button className="text-button" onClick={onRetry}>Try again</button></p></section>
-      : games.map((id, index) => <PlayRecord key={id} game={gameById.get(id)} stats={library.stats?.[index]}
-        loading={library.status === "loading"} companions={companions}/>)}
-  </div>;
+      ? <p role="alert">{library.error} <button className="text-button" onClick={onRetry}>Try again</button></p>
+      : <PlayRecord game={game} stats={library.stats?.[games.indexOf(chosen)]} companions={companions}/>}
+  </section>;
 }
 
 // Counts come from the server and include only completed matches; abandoned ones are shown separately.
-function PlayRecord({ game, stats, loading, companions }) {
+function PlayRecord({ game, stats, companions }) {
   const favourite = companions.find(companion => companion.key === stats?.favourite_companion);
   const ranked = game.id === "ludo";
   const unscored = ["truth-or-dare", "would-you-rather"].includes(game.id);
-  const titleId = `play-record-${game.id}`;
-  return <section className="play-record" aria-labelledby={titleId} aria-busy={loading}>
-    <div className="play-record-heading">
-      <span className="game-section-icon"><Icon name="trophy" size={20}/></span>
-      <h2 id={titleId}>Your {game.name} record</h2>
-    </div>
-    {!stats && <p role="status">Loading your games…</p>}
-    {stats && unscored && (stats.completed
-      ? <>
-        <dl className="play-record-stats"><div><dt>Played</dt><dd>{stats.completed}</dd></div></dl>
-        <p className="play-record-note">Nobody wins {game.name}, so this counts the games you finished.
-          {favourite && <> Most played with <strong>{favourite.name}</strong>.</>}</p>
-      </>
-      : <p className="play-record-note">No finished games yet. Nobody wins {game.name}, so this will count the games you finish.</p>)}
-    {stats && !unscored && (stats.completed
-      ? <>
-        <dl className="play-record-stats">
-          <div><dt>Played</dt><dd>{stats.completed}</dd></div>
-          <div><dt>Won</dt><dd>{stats.wins}</dd></div>
-          <div><dt>Lost</dt><dd>{stats.losses}</dd></div>
-          {!ranked && <div><dt>Drawn</dt><dd>{stats.draws}</dd></div>}
-          <div><dt>Win rate</dt><dd>{percent(stats.win_rate)}</dd></div>
-        </dl>
-        <p className="play-record-note">
-          {ranked && "First place counts as a win. "}
-          {game.id === "quiz-battle" && "Sharing first place counts as a draw. "}
-          {game.id === "20-questions" && "Guessing your companion’s secret first is a win. "}
-          {favourite && <>Most played with <strong>{favourite.name}</strong>. </>}
-          {stats.abandoned > 0 && `${stats.abandoned} ended early and ${stats.abandoned === 1 ? "isn’t" : "aren’t"} counted.`}
-        </p>
-      </>
-      : <p className="play-record-note">No finished matches yet. Your {ranked ? "wins and losses" : "wins, losses and draws"} will show here after your first game.</p>)}
-  </section>;
+  if (!stats) return <p role="status">Loading your games…</p>;
+  // An empty record keeps the shape of a full one, a row and a note, so switching games barely moves the page.
+  if (!stats.completed) return <>
+    <p className="play-record-empty">No finished {unscored ? "games" : "matches"} yet</p>
+    <p className="play-record-note">{unscored ? `Nobody wins ${game.name}, so this will count the games you finish.`
+      : `Your ${ranked ? "wins and losses" : "wins, losses and draws"} will show here after your first game.`}</p>
+  </>;
+  if (unscored) return <>
+    <dl className="play-record-stats"><div><dt>Played</dt><dd>{stats.completed}</dd></div></dl>
+    <p className="play-record-note">Nobody wins {game.name}, so this counts the games you finished.
+      {favourite && <> Most played with <strong>{favourite.name}</strong>.</>}</p>
+  </>;
+  return <>
+    <dl className="play-record-stats">
+      <div><dt>Played</dt><dd>{stats.completed}</dd></div>
+      <div><dt>Won</dt><dd>{stats.wins}</dd></div>
+      <div><dt>Lost</dt><dd>{stats.losses}</dd></div>
+      {!ranked && <div><dt>Drawn</dt><dd>{stats.draws}</dd></div>}
+      <div><dt>Win rate</dt><dd>{percent(stats.win_rate)}</dd></div>
+    </dl>
+    <p className="play-record-note">
+      {ranked && "First place counts as a win. "}
+      {game.id === "quiz-battle" && "Sharing first place counts as a draw. "}
+      {game.id === "20-questions" && "Guessing your companion’s secret first is a win. "}
+      {favourite && <>Most played with <strong>{favourite.name}</strong>. </>}
+      {stats.abandoned > 0 && `${stats.abandoned} ended early and ${stats.abandoned === 1 ? "isn’t" : "aren’t"} counted.`}
+    </p>
+  </>;
 }
 
 function afterDeleting(kind, item) {

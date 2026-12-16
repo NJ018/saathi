@@ -65,6 +65,16 @@
 .play-record-stats div { padding: 8px 10px; border-radius: 12px; background: #f8eef3; }
 .play-record-stats dt { color: #7a627c; font-size: 11px; }
 .play-record-stats dd { margin: 2px 0 0; color: #4d3552; font: 600 22px/1.1 var(--serif); }
+/* One column the panel's width, so a row of tiles can't widen it past the page */
+.play-record-panel { grid-template-columns: minmax(0, 1fr); margin-top: clamp(24px, 3vw, 38px); }
+.play-record-panel .play-record-heading { flex-wrap: wrap; }
+.play-record-picker { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: #6a536c; font-size: 12px; font-weight: 700; }
+.play-record-picker select { min-width: 0; min-height: 36px; padding: 5px 9px; border: 1px solid #e5d7cf; border-radius: 10px; background: #fffaf6; color: #5a4160; font-size: 13px; font-weight: 500; }
+.play-record-picker select:focus-visible { outline: 2px solid #a875b5; outline-offset: 2px; }
+/* Tiles keep one size whichever game is shown, and an empty record takes the place of the row */
+.play-record-panel .play-record-stats, .play-record-empty { max-width: 640px; }
+.play-record-panel .play-record-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.play-record > .play-record-empty { display: flex; align-items: center; min-height: 56px; padding: 8px 12px; border: 1px dashed #e3cfdc; border-radius: 12px; color: #6a536c; font-weight: 600; }
 .play-history-empty { margin-top: 8px; color: #725d72; font-size: 12px; line-height: 1.35; }
 /* Scoped to outrank the history list's own span rule, which stretches it */
 .game-preview-section ul .ttt-mini { display: grid; flex: 0 0 39px; grid-template-columns: repeat(3, 1fr); gap: 1px; width: 39px; height: 39px; padding: 2px; border-radius: 8px; background: #e6d4e2; }
@@ -80,6 +90,9 @@
   .ttt-cell { border-radius: 10px; }
   .ttt-status { padding: 10px; }
   .game-level-options { grid-template-columns: minmax(0, 1fr); }
+  .play-record-picker { flex: 1 1 100%; margin-left: 0; }
+  .play-record-picker select { flex: 1; font-size: 16px; }
+  .play-record-panel .play-record-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 }
 
 :root[data-theme="dark"] :where(.play-record, .ttt-result) { border-color: var(--night-line); background: var(--night-panel); color: var(--night-text); }
@@ -88,4 +101,7 @@
   .ttt-talk-empty, .ttt-talk-typing, .ttt-talk-note, .ttt-load) { color: var(--night-muted); }
 :root[data-theme="dark"] :where(.play-record-stats div, .ttt-talk-notice, .game-level-options span) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-text); }
 :root[data-theme="dark"] .game-level-options :checked + span { background: var(--night-active); }
+:root[data-theme="dark"] .play-record-picker { color: var(--night-muted); }
+:root[data-theme="dark"] .play-record-picker select { border-color: var(--night-line); background: var(--night-field); color: var(--night-text); }
+:root[data-theme="dark"] .play-record > .play-record-empty { border-color: var(--night-line); color: var(--night-muted); }
 :root[data-theme="dark"] .ttt-talk-form input { border-color: var(--night-line); background: var(--night-field); color: var(--night-text); }

@@ -1205,6 +1205,15 @@ test('desktop Enter sends multiline text and typing matches only the pending tur
   assert.equal(messages().queryByRole('status'), null);
 });
 
+// The record panel shows one game at a time: choose it, then read that record.
+async function recordOf(name) {
+  const panel = await screen.findByRole('region', { name: 'Your game record' });
+  const picker = within(panel).getByRole('combobox', { name: 'Game' });
+  fireEvent.change(picker, { target: { value: within(picker).getByRole('option', { name }).value } });
+  assert.equal(picker.selectedOptions[0].textContent, name);
+  return within(panel);
+}
+
 test('Play Together lists all eight illustrated games, labels previews and shows real history', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
@@ -1228,9 +1237,24 @@ test('Play Together lists all eight illustrated games, labels previews and shows
     assert.ok(await section.findByText(empty));
     assert.equal(section.queryByText('Sample data', { exact: true }), null);
   }
-  for (const name of ['Your Ludo record', 'Your Chess record', 'Your Tic-Tac-Toe record', 'Your Quiz Battle record', 'Your Truth or Dare record',
-    'Your Would You Rather record', 'Your 20 Questions record']) {
-    assert.ok(within(screen.getByRole('region', { name })).getByText(/No finished (matches|games) yet/));
+
+  // One record panel, after the whole catalogue and before the lists, showing one game at a time.
+  const panel = screen.getByRole('region', { name: 'Your game record' });
+  const { DOCUMENT_POSITION_FOLLOWING: after, DOCUMENT_POSITION_PRECEDING: before } = window.Node;
+  assert.ok(panel.compareDocumentPosition(screen.getByRole('region', { name: 'All games' })) & before);
+  assert.ok(panel.compareDocumentPosition(screen.getByRole('region', { name: 'Recently played' })) & after);
+  assert.equal(screen.getAllByRole('region', { name: /record$/ }).length, 1);
+  const picker = within(panel).getByRole('combobox', { name: 'Game' });
+  assert.deepEqual([...picker.options].map(option => option.textContent), names.slice(0, 7));
+  assert.equal(picker.value, 'ludo', 'the first playable game');
+  assert.ok(within(panel).getByText('Your wins and losses will show here after your first game.'));
+  for (const name of names.slice(0, 7)) {
+    const record = await recordOf(name);
+    const unscored = ['Truth or Dare', 'Would You Rather'].includes(name);
+    assert.ok(record.getByText(unscored ? 'No finished games yet' : 'No finished matches yet'));
+    assert.equal(Boolean(record.queryByText(new RegExp(`Nobody wins ${name}`))), unscored);
+    assert.equal(document.querySelectorAll('.play-record, .play-record-stats, .play-record-empty').length, 2, 'one record at a time');
+    assert.equal(window.location.pathname + window.location.search, '/play-together');
   }
   assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
@@ -1269,6 +1293,7 @@ test('Tic-Tac-Toe starts a saved match, plays to a win, and counts it in the rec
   systemReduceMotion = true;
   window.history.replaceState(null, '', '/play-together?companion=aarav');
   render(React.createElement(App));
+  await recordOf('Tic-Tac-Toe');
   fireEvent.click(await screen.findByRole('button', { name: 'Play Tic-Tac-Toe' }));
   const setup = within(await screen.findByRole('dialog', { name: 'Set up Tic-Tac-Toe' }));
   assert.equal(setup.getByRole('radio', { name: 'Aarav' }).checked, true);
@@ -1302,7 +1327,9 @@ test('Tic-Tac-Toe starts a saved match, plays to a win, and counts it in the rec
   }
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
-  const record = within(await screen.findByRole('region', { name: 'Your Tic-Tac-Toe record' }));
+  const panel = await screen.findByRole('region', { name: 'Your game record' });
+  assert.equal(within(panel).getByRole('combobox', { name: 'Game' }).value, 'tic-tac-toe', 'the game chosen before the match');
+  const record = within(panel);
   await waitFor(() => assert.equal(record.getByText('Won').nextSibling.textContent, '1'));
   assert.equal(record.getByText('Win rate').nextSibling.textContent, '100%');
   assert.ok(record.getByText('Aarav'));
@@ -1442,7 +1469,7 @@ test('deleting a match asks first, then takes it out of the list and the record'
   finishedMatches(1, 'loss');
   finishedMatches(1, 'win');
   const recent = await openLibrary('Recently played');
-  const record = within(screen.getByRole('region', { name: 'Your Tic-Tac-Toe record' }));
+  const record = await recordOf('Tic-Tac-Toe');
   await waitFor(() => assert.equal(record.getByText('Played').nextSibling.textContent, '2'));
   const remove = () => recent.getAllByRole('button', { name: 'Delete Tic-Tac-Toe with Aarav' })[1];
   const deletes = () => games.state.calls.filter(call => call.method === 'DELETE');
@@ -1540,7 +1567,7 @@ test('restarting and ending a match ask first, and an ended match is not counted
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
   const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
   assert.equal((await recent.findAllByRole('button', { name: /Ended early/ })).length, 2);
-  assert.ok(within(screen.getByRole('region', { name: 'Your Tic-Tac-Toe record' })).getByText(/No finished matches yet/));
+  assert.ok((await recordOf('Tic-Tac-Toe')).getByText('No finished matches yet'));
 });
 
 test('table talk reaches the companion only when the user sends a message', async () => {
@@ -1831,10 +1858,10 @@ test('a finished match shows every place, counts once in the record and can be r
   assert.equal(gameCalls('/companion-move').length, 0);
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
-  const record = within(await screen.findByRole('region', { name: 'Your Ludo record' }));
+  const record = await recordOf('Ludo');
   await waitFor(() => assert.equal(record.getByText('Won').nextSibling.textContent, '1'));
   assert.equal(record.queryByText('Drawn'), null);
-  assert.ok(within(screen.getByRole('region', { name: 'Your Tic-Tac-Toe record' })).getByText(/No finished matches yet/));
+  assert.ok((await recordOf('Tic-Tac-Toe')).getByText('No finished matches yet'));
   const recent = within(screen.getByRole('region', { name: 'Recently played' }));
   fireEvent.click(recent.getByRole('button', { name: 'Open Ludo with Aarav, You won' }));
   await screen.findByRole('heading', { name: 'You won!' });
@@ -3027,7 +3054,7 @@ test('a chess game is played by tapping squares, and only the move is sent', asy
   assert.equal(requests.length, 0);
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
-  const record = within(await screen.findByRole('region', { name: 'Your Chess record' }));
+  const record = await recordOf('Chess');
   await waitFor(() => assert.equal(record.getByText('Won').nextSibling.textContent, '1'));
   assert.equal(record.getByText('Drawn').nextSibling.textContent, '0');
   assert.ok(within(screen.getByRole('region', { name: 'Recently played' })).getByRole('button', { name: 'Open Chess with Aarav, You won' }));
@@ -3488,7 +3515,7 @@ test('everyone answers the same quiz question, and the reveal, scores and result
   assert.equal(setup.getByRole('radio', { name: 'Surprise Me' }).checked, true);
   fireEvent.click(setup.getByRole('button', { name: 'Cancel' }));
 
-  const record = within(await screen.findByRole('region', { name: 'Your Quiz Battle record' }));
+  const record = await recordOf('Quiz Battle');
   await waitFor(() => assert.equal(record.getByText('Drawn').nextSibling.textContent, '1'));
   assert.ok(record.getByText(/Sharing first place counts as a draw\./));
   const recent = within(screen.getByRole('region', { name: 'Recently played' }));
@@ -3728,7 +3755,7 @@ test('ending shows a summary with nobody ranked, and the game lands in history w
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
   const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
   assert.ok(await recent.findByRole('button', { name: 'Open Truth or Dare with Aarav, Finished' }));
-  const record = within(screen.getByRole('region', { name: 'Your Truth or Dare record' }));
+  const record = await recordOf('Truth or Dare');
   assert.ok(record.getByText(/Nobody wins Truth or Dare/));
   assert.equal(record.queryByText('Won'), null);
 });
@@ -3993,7 +4020,7 @@ test('ending shows a neutral summary, and the game lands in history unscored', a
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
   const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
   assert.ok(await recent.findByRole('button', { name: 'Open Would You Rather with Aarav, Finished' }));
-  const record = within(screen.getByRole('region', { name: 'Your Would You Rather record' }));
+  const record = await recordOf('Would You Rather');
   assert.ok(record.getByText(/Nobody wins Would You Rather/));
   assert.equal(record.queryByText('Won'), null);
 });
@@ -4121,7 +4148,7 @@ test('the user goes first, turns alternate, each player has a counter, and the c
   fireEvent.click(screen.getByRole('button', { name: 'Back to Play Together' }));
   const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
   assert.ok(await recent.findByRole('button', { name: 'Open 20 Questions with Aarav, Aarav won' }));
-  const record = within(screen.getByRole('region', { name: 'Your 20 Questions record' }));
+  const record = await recordOf('20 Questions');
   assert.deepEqual(['Played', 'Won', 'Lost'].map(term => record.getByText(term).nextSibling.textContent), ['1', '0', '1']);
 });
 

@@ -43,6 +43,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   const [catalogue, setCatalogue] = useState(null);
   const [catalogueError, setCatalogueError] = useState("");
   const [catalogueLoad, setCatalogueLoad] = useState(0);
+  const [recordGame, setRecordGame] = useState(playable[0]);   // kept while a match is open
   const opened = useRef(null);
   const page = useRef(null);
   const wasMatch = useRef(false);
@@ -187,11 +188,12 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
         </div>
         <div className="game-feature-art"><img src={featured.image} alt="" fetchPriority="high"/></div>
       </section>
-      <PlayRecords games={playable} library={library} companions={companions} onRetry={() => setLibraryLoad(value => value + 1)}/>
       <section className="game-library" aria-labelledby="game-library-heading">
         <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Word Games opens a setup preview. Every other game is ready to play.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
+      <PlayRecords games={playable} chosen={recordGame} onChoose={setRecordGame} library={library} companions={companions}
+        onRetry={() => setLibraryLoad(value => value + 1)}/>
       <div className="game-preview-sections">
         <PlayHistory kind="recent" library={library} catalogue={catalogue} companions={companions} onOpen={openMatch} onMore={showMore} onDelete={askToDelete}/>
         <Recommended onPlay={openPicker}/>
