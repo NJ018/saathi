@@ -40,7 +40,7 @@ Five JSON files in [quiz/questions/](../backend/app/games/quiz/questions/) hold 
                {"en": "Jupiter", "hinglish": "Brihaspati"}, {"en": "None of these", "hinglish": "Inme se koi nahi"}]}
   ```
 
-  Each language is checked as a record of its own, the answer must be the same choice at the same position in both, and a whole-set choice stays last in both. Failures are `unknown_language`, `bad_translation`, `partly_translated`, `missing_id`, `id_mismatch` and `answer_mismatch`, besides the usual codes. A plain record may carry `id` and `language` too, and its `id` must then match. The loaded question keeps its original wording, so play is unchanged, and `in_language` gives the other with each choice in its place. Copies of a duplicate must agree on their translation, and a translated copy is kept over an untranslated one. The version of an untranslated bank is computed as before. See [Phase 4](HANDOFF.md#bilingual-bank-loaders-phase-4-uncommitted).
+  Each language is checked as a record of its own, the answer must be the same choice at the same position in both, and a whole-set choice stays last in both. Failures are `unknown_language`, `bad_translation`, `partly_translated`, `missing_id`, `id_mismatch` and `answer_mismatch`, besides the usual codes. A plain record may carry `id` and `language` too, and its `id` must then match. The loaded question keeps its original wording, so play is unchanged, and `in_language` gives the other with each choice in its place. Copies of a duplicate must agree on their translation, and a translated copy is kept over an untranslated one. The version of an untranslated bank is computed as before. See [Phase 4](HANDOFF.md#bilingual-bank-loaders-phase-4-b0ea903).
 
 ## Choosing questions
 

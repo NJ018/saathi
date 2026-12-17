@@ -3,7 +3,8 @@
 The shipped banks are pinned first: counts, IDs and their order, categories, filtering and review must
 read exactly as before. Then bilingual records (built here, never written to a bank file) are checked
 for each game: identity, checks, duplicates, A/B and answer positions, and the saved matches built from
-them. Play still reads each record's own-language wording; nothing here turns a translation on."""
+them. Truth or Dare's shipped prompts are bilingual since Phase 5A, and its matches show the account's
+content language (tests/test_truth_or_dare_language.py); the other banks are untranslated."""
 import hashlib
 import json
 from collections import Counter
@@ -40,7 +41,10 @@ def test_truth_or_dare_keeps_every_prompt_in_its_order():
     assert (len(loaded.prompts), loaded.rejected, loaded.ignored) == (1_000, (), 0)
     assert digest(prompt.id for prompt in loaded.prompts) == "5242d6ea0aa03e60"
     assert Counter(prompt.type for prompt in loaded.prompts) == {"truth": 600, "dare": 400}
-    assert all(prompt.wordings == () and prompt.languages == ("hinglish",) for prompt in loaded.prompts)
+    # Translated in Phase 5A: each prompt still reads its original Hinglish wording, unchanged, and now
+    # also has English.
+    assert all(prompt.language == "hinglish" and prompt.languages == ("english", "hinglish") for prompt in loaded.prompts)
+    assert digest(prompt.text for prompt in loaded.prompts) == "7057b0f00cdab55d"
 
 
 def test_quiz_keeps_every_playable_id_exclusion_and_duplicate():
@@ -76,7 +80,7 @@ def test_twenty_questions_keeps_every_mystery_and_name():
 def test_legacy_text_is_never_relabelled():
     question = wyr_bank.load().questions[0]
     assert question.in_language("english") is question and question.in_language("english").language == "hinglish"
-    prompt = tod_bank.load().prompts[0]
+    prompt = tod_bank.read([tod_legacy()]).prompts[0]      # the shipped prompts are bilingual since Phase 5A
     assert prompt.in_language("en") is prompt and prompt.in_language("english").language == "hinglish"
 
 
@@ -252,14 +256,18 @@ def test_bilingual_prompts_are_filtered_and_spread_like_any_other():
     assert chosen.id == "papa_truth_905", "a prompt shown in this match isn't asked again"
 
 
-def test_a_bank_challenge_is_saved_in_one_language_with_its_id(monkeypatch):
+@pytest.mark.parametrize("preference, text", [("english", "What is the funniest thing about you?"),
+                                              ("hindi", "Tumhari sabse funny baat kya hai?"),
+                                              ("hinglish", "Tumhari sabse funny baat kya hai?")])
+def test_a_bank_challenge_is_saved_in_one_language_with_its_id(monkeypatch, preference, text):
+    # Since Phase 5A the match's content language picks the wording; before, play always read the original.
     monkeypatch.setattr(tod_bank, "load", lambda: tod_bank.read([tod(), tod_legacy()]))
-    state = tod_rules.new_state(["papa"], "english", 1_000)
+    state = tod_rules.new_state(["papa"], preference, 1_000)
     state["cycle"] = [tod_rules.USER]
     state = tod_rules.play(state, tod_rules.Spin(), tod_rules.Context(now=5_000, rng=Random(1)))
     state = tod_rules.play(state, tod_rules.Choose("truth"), tod_rules.Context(now=5_000, rng=Random(1)))
     challenge = state["events"][-1]
-    assert challenge["prompt"] == "papa_truth_901" and challenge["text"] == "Tumhari sabse funny baat kya hai?"
+    assert challenge["prompt"] == "papa_truth_901" and challenge["text"] == text
     assert json.loads(json.dumps(state)) == state and '"en":' not in json.dumps(state)
 
 

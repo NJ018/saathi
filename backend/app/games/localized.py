@@ -1,6 +1,6 @@
 """Bank text that can be written in two languages.
 
-A text field of a bank record holds either plain text, as every record so far does, or the same text
+A text field of a bank record holds either plain text, as most records still do, or the same text
 in both content languages:
 
     "question": {"en": "Which would you rather keep?", "hinglish": "Tum kya rakhna chahoge?"}
