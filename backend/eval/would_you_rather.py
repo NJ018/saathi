@@ -116,13 +116,14 @@ def opened(case: Case, swapped: bool) -> dict:
         named = truth_or_dare.named_in(asked.question, state)
         return rules.play(state, rules.Ask(asked.question, a, b, asked.to),
                           context(named=named, serious=False))
-    # The game picks a question and an order at random; the case fixes both.
+    # The game picks a question and an order at random; the case fixes both, in the wording play would show.
     found = bank_question(case)
     state = rules.play(state, rules.Next(None), context())
-    options = [found.option_b, found.option_a] if swapped else [found.option_a, found.option_b]
+    wording = rules.shown(state, found)
+    options = [wording.option_b, wording.option_a] if swapped else [wording.option_a, wording.option_b]
     state["turn"].update(question={"id": found.id, "category": found.category, "persona": found.persona,
-                                   "text": found.question}, options=options, flipped=swapped)
-    state["events"][-1].update(text=found.question, options=options, category=found.category)
+                                   "text": wording.question}, options=options, flipped=swapped)
+    state["events"][-1].update(text=wording.question, options=options, category=found.category)
     state["shown"][-1][0] = found.id
     return state
 

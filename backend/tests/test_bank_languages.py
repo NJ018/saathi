@@ -3,8 +3,9 @@
 The shipped banks are pinned first: counts, IDs and their order, categories, filtering and review must
 read exactly as before. Then bilingual records (built here, never written to a bank file) are checked
 for each game: identity, checks, duplicates, A/B and answer positions, and the saved matches built from
-them. Truth or Dare's shipped prompts are bilingual since Phase 5A, and its matches show the account's
-content language (tests/test_truth_or_dare_language.py); the other banks are untranslated."""
+them. Truth or Dare's shipped prompts are bilingual since Phase 5A and Would You Rather's questions since
+Phase 5B, and their matches show the account's content language (tests/test_truth_or_dare_language.py,
+tests/test_would_you_rather_language.py); the other banks are untranslated."""
 import hashlib
 import json
 from collections import Counter
@@ -30,7 +31,11 @@ def test_would_you_rather_keeps_every_question_in_its_order():
     loaded = wyr_bank.load()
     assert (len(loaded.questions), loaded.rejected) == (2_000, ())
     assert digest(question.id for question in loaded.questions) == "dd888fc76884353d"
-    assert all(question.wordings == () and question.languages == ("hinglish",) for question in loaded.questions)
+    # Translated in Phase 5B: each question still reads its original Hinglish wording, unchanged, and now
+    # also has English.
+    assert all(question.language == "hinglish" and question.languages == ("english", "hinglish")
+               for question in loaded.questions)
+    assert digest(question.text for question in loaded.questions) == "9e81ebc0ff0bbc3e"
     assert len(loaded.eligible(["aarav", "meera"], wyr_bank.MIXED, group=True, adult=True)) == \
         len([question for question in loaded.questions if question.persona in ("universal", "aarav", "meera")
              and question.category not in wyr_bank.SENSITIVE and question.group_safe])
@@ -78,7 +83,7 @@ def test_twenty_questions_keeps_every_mystery_and_name():
 
 
 def test_legacy_text_is_never_relabelled():
-    question = wyr_bank.load().questions[0]
+    question = wyr_bank.read([wyr_legacy()]).questions[0]      # the shipped questions are bilingual since Phase 5B
     assert question.in_language("english") is question and question.in_language("english").language == "hinglish"
     prompt = tod_bank.read([tod_legacy()]).prompts[0]      # the shipped prompts are bilingual since Phase 5A
     assert prompt.in_language("en") is prompt and prompt.in_language("english").language == "hinglish"
@@ -163,18 +168,18 @@ def wyr_round(monkeypatch, records, seed, state=None):
 
 
 def test_a_round_shows_one_language_and_keeps_options_a_and_b_by_letter(monkeypatch):
-    """The mapping isn't switched on: even at an English table the round shows the record's own wording.
+    """An English table sees the English wording (since Phase 5B; before, every table saw the record's own).
     Whatever is shown, a flipped round shows option B first in every language, and choices are letters."""
     flips = set()
     for seed in range(8):
         state = wyr_round(monkeypatch, [wyr()], seed)
         turn = state["turn"]
         question = wyr_bank.load().by_id(turn["question"]["id"])
-        assert turn["question"]["text"] == "Career mein tum kya choose karoge?"
+        assert turn["question"]["text"] == "What would you choose in your career?"
         for language in ("hinglish", "english"):
             shown = question.in_language(language)
             pair = [shown.option_b, shown.option_a] if turn["flipped"] else [shown.option_a, shown.option_b]
-            if language == "hinglish":
+            if language == "english":
                 assert turn["options"] == pair
             assert all(isinstance(option, str) for option in pair)
         flips.add(turn["flipped"])
@@ -188,6 +193,7 @@ def test_a_match_saved_before_a_translation_keeps_its_text_and_history(monkeypat
     plain = wyr_legacy(id="wyr_universal_9001", question="Career mein tum kya choose karoge?",
                        option_a="Zyada paise, kam free time", option_b="Kam paise, zyada waqt")
     saved = json.loads(json.dumps(wyr_round(monkeypatch, [plain], seed=1)))
+    del saved["content_language"]       # saved before Phase 5B, as every older match was
     shown = saved["turn"]["question"]["id"]
     later = wyr_round(monkeypatch, [wyr(), wyr_legacy(id="wyr_universal_9005", option_a="Ek", option_b="Do")], seed=1,
                       state=wyr_rules.play(saved, wyr_rules.Skip(), wyr_rules.Context(now=6_000, rng=Random(1), adult=True)))

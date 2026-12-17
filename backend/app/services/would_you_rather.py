@@ -184,6 +184,16 @@ def game_context(state: dict) -> str:
     return " ".join(parts)
 
 
+def theme_text(turn: dict) -> str:
+    """The words a round's hints are read from. A bank question's come from its original wording, whatever
+    language the match shows it in: the word lists don't read English and Hinglish alike ("would you like"
+    isn't romantic), so a translation keeps the hints the question always had. The user's own question is
+    read as they wrote it."""
+    if turn["source"] == "bank" and (found := bank.load().by_id(turn["question"].get("id") or "")):
+        return found.text
+    return " ".join((turn["question"]["text"], *turn["options"]))
+
+
 def choice_cue(state: dict, seat: int, language: str) -> str:
     """What a companion is told when choosing. Built from the stored round and the registry; anyone's words
     are quoted as data. Nothing about anyone's choice on this question: there is none to see."""
@@ -197,8 +207,7 @@ def choice_cue(state: dict, seat: int, language: str) -> str:
     heavy = question.get("category") in bank.SENSITIVE or (turn["source"] == "custom" and turn["serious"])
     if heavy:
         situations.append(social.CHOICE_SCENARIOS["fictional_dilemma"])
-    words = " ".join((question["text"], *options))
-    if question.get("category") == "love_romance" or ROMANTIC.search(words):
+    if question.get("category") == "love_romance" or ROMANTIC.search(theme_text(turn)):
         situations.append(social.SCENARIOS["romantic_question"])
     if turn["involved"] and seat not in turn["involved"]:
         brought = name_of(state, turn["involved"][0], seat)

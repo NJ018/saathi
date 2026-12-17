@@ -175,7 +175,8 @@ def content_language(preferred_language: str | None) -> str:
 
     English stays English, and Hindi and Hinglish both get Roman Hinglish; a missing or unknown preference
     gets English. Unlike reply_language it never reads messages, so a game's text stays the same while the
-    table talks in another language. Truth or Dare's prompts use it; the other banks don't yet."""
+    table talks in another language. Truth or Dare's prompts and Would You Rather's questions use it; the
+    other banks don't yet."""
     return "hinglish" if known_preference(preferred_language) in ("hindi", "hinglish") else "english"
 
 
