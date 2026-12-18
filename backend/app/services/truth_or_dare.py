@@ -72,6 +72,7 @@ class Plan:
     turn_id: str
     choice: tuple[str, ...] = ()    # Would You Rather: the two options the line must choose between
     language: str = ""               # the table's language (turn_language), so the cue isn't read for one
+    choice_game: str = ""           # the game a `choice` is made in, when it isn't Would You Rather (Love Talk)
 
 
 @dataclass(frozen=True)

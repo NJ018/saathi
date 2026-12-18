@@ -1,6 +1,6 @@
-/* Love Talk (design preview): the mode screen and a private two-player table.
+/* Love Talk: the mode screen and a private two-player table.
    The table reuses Ludo's layout and Would You Rather's card, seats and Table talk; this file adds
-   the blush and lavender accents, the mode cards, the answer buttons and the sample markers. */
+   the blush and lavender accents, the mode cards, the answer buttons and the end-of-game summary. */
 .love-talk { --seat-wash: #f2e5f3; --seat-deep: #784b86; --love-ink: #8a3f5f; --love-blush: #fbe9ef; display: grid; gap: 12px; }
 .love-talk h1:focus { outline: none; }
 .love-talk h1:focus-visible { outline: 2px solid #a875b5; outline-offset: 3px; border-radius: 4px; }
@@ -55,7 +55,6 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .love-talk-card > * { position: relative; z-index: 1; }
 .love-talk-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
-.love-talk-options[data-count="5"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
 .love-talk-options > li { display: flex; min-width: 0; }
 .love-talk-option { display: grid; align-content: center; gap: 8px; width: 100%; min-height: 80px; padding: 14px 15px; border: 1px solid #e8d3df; border-radius: 16px; background: #fffdf9; color: #4e3953; font: 600 17px/1.3 var(--serif); text-align: left; overflow-wrap: anywhere; transition: border-color .2s ease, background-color .2s ease; }
 .love-talk-option:not(:disabled) { cursor: pointer; }
@@ -69,9 +68,8 @@
 .love-talk-picks { display: flex; flex-wrap: wrap; gap: 5px; }
 .love-talk-pick { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 2px; border-radius: 99px; background: #fffaf6; color: #6b3d63; font: 700 11px/1.3 'DM Sans', sans-serif; }
 .love-talk-pick :is(.portrait, .table-seat-avatar) { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; }
-.love-talk-thinking, .love-talk-reveal-note { display: flex; align-items: center; gap: 7px; color: #7a4f6c; font-size: 12.5px; font-weight: 600; }
+.love-talk-thinking { display: flex; align-items: center; gap: 7px; color: #7a4f6c; font-size: 12.5px; font-weight: 600; }
 .love-talk-thinking .portrait { width: 24px; height: 24px; border-radius: 50%; }
-.love-talk-reveal-note { color: #7a627c; font-weight: 500; }
 .love-talk-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
 .love-talk-dots i { width: 5px; height: 5px; border-radius: 50%; background: #c58aa6; animation: love-talk-dot 1.2s ease-in-out infinite; }
 .love-talk-dots i:nth-child(2) { animation-delay: .15s; }
@@ -79,18 +77,29 @@
 @keyframes love-talk-dot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .love-talk-dots i { animation: none; opacity: .7; } }
 .love-talk-actions { padding-top: 1px; }
-.love-talk-hint { color: #7a627c; font-size: 12px; line-height: 1.4; }
+.love-talk-start ~ .game-picker-error { margin-top: 8px; }
 
-/* The conversation: Table talk for two, with every partner line marked as a sample */
+/* The end of a game: what was played, as plain facts */
+.love-talk-summary { display: grid; gap: 6px; margin: 10px 0 8px; }
+.love-talk-summary > div { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.love-talk-summary dt { min-width: 13ch; color: #7a627c; font-size: 12.5px; font-weight: 700; }
+.love-talk-summary dd { margin: 0; color: #4a3350; font-size: 13.5px; }
+
+/* History rows */
+.game-preview-section ul .love-talk-mini { display: grid; flex: 0 0 39px; place-items: center; width: 39px; height: 39px; border: 3px solid #fff8f2; border-radius: 9px; background: linear-gradient(135deg, #fbe9ef, #f1e7f5); box-shadow: 0 0 0 1px #ecd6e0; color: #b45f80; }
+.game-preview-section ul .love-talk-mini::before { width: 16px; height: 16px; background: currentColor; content: "";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* The conversation: Table talk for two */
 .love-talk-talk-heading { justify-content: flex-start; flex-wrap: nowrap; gap: 9px; }
 .love-talk-talk-heading .portrait { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; box-shadow: 0 0 0 2px #fffbf6, 0 0 0 3px #e9c6d6; }
 .love-talk-talk-heading > div { display: grid; min-width: 0; }
 .love-talk-talk-heading small { color: var(--love-ink); font-size: 11px; font-weight: 700; }
 .love-talk-talk-heading .game-tag { margin-left: auto; }
 .love-talk-log .game-table-message:not(.game-table-message-you) > div { border-color: #f0d9e3; background: #fdf3f6; }
-.love-talk-sample { margin-left: 6px; color: #96798f; font-size: 10px; font-style: italic; font-weight: 600; }
 .love-talk-log-question { display: grid; gap: 2px; max-width: 92%; margin: 5px auto 0; padding: 8px 12px; border: 1px dashed #e6cfdc; border-radius: 12px; background: #fffaf6; color: #4d3552; font: 600 14px/1.4 var(--serif); text-align: center; overflow-wrap: anywhere; }
 .love-talk-log-question small { color: var(--love-ink); font: 700 10px/1.2 'DM Sans', sans-serif; }
+.love-talk-log-question .love-talk-log-options { margin-top: 3px; color: #7a627c; font: 600 11.5px/1.4 'DM Sans', sans-serif; }
 .love-talk-typing { display: flex; align-items: center; gap: 6px; }
 
 @container play (max-width: 640px) {
@@ -117,7 +126,9 @@
 :root[data-theme="dark"] .love-talk-mode-art { filter: brightness(.66) saturate(.88); }
 :root[data-theme="dark"] .love-talk-mode::after { background: linear-gradient(90deg, var(--mode-wash) calc(var(--copy) - 6%), transparent calc(var(--copy) + 20%)); }
 :root[data-theme="dark"] :where(.love-talk-person strong, .love-talk-mode strong, .love-talk-option, .love-talk-log-question) { color: var(--night-text); }
-:root[data-theme="dark"] :where(.love-talk-mode small, .love-talk-start p, .love-talk-hint, .love-talk-reveal-note, .love-talk-thinking, .love-talk-sample) { color: var(--night-muted); }
+:root[data-theme="dark"] :where(.love-talk-mode small, .love-talk-start p, .love-talk-thinking, .love-talk-summary dt, .love-talk-log-question .love-talk-log-options) { color: var(--night-muted); }
+:root[data-theme="dark"] .love-talk-summary dd { color: var(--night-text); }
+:root[data-theme="dark"] .game-preview-section ul .love-talk-mini { border-color: var(--night-wash); background: linear-gradient(135deg, var(--night-active), var(--night-wash)); box-shadow: 0 0 0 1px var(--night-line); color: var(--night-accent); }
 :root[data-theme="dark"] .love-talk-heart { background: var(--night-wash); color: var(--night-accent); }
 :root[data-theme="dark"] .love-talk-option[aria-pressed="true"] { border-color: var(--night-accent); box-shadow: inset 0 0 0 1px var(--night-accent); }
 :root[data-theme="dark"] .love-talk-mode:has(:checked) { border-color: var(--night-accent); box-shadow: none; }

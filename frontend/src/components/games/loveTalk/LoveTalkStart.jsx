@@ -1,21 +1,46 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { gameById } from "../../../lib/games";
-import { MODES, modeByKey } from "../../../lib/games/loveTalk";
+import { LOVE_TALK, MODES, modeByKey, talkFailure } from "../../../lib/games/loveTalk";
 import { Icon, Portrait } from "../../Ui";
-import LoveTalkTable from "./LoveTalkTable";
 
-const game = gameById.get("love-talk");
+const game = gameById.get(LOVE_TALK);
 
-// A design preview with no engine behind it: nothing here sends a request or saves anything.
-// The partner is the one the app already chose for this account (`partnerOf`); there is no
-// other way in, so eligibility stays exactly where it is.
-export default function LoveTalkPreview({ partner, profileName, loading, error, onRetry, onBack }) {
-  const [chosen, setChosen] = useState(null);
-  const [playing, setPlaying] = useState(false);
+// Love Talk's start: choose a mode and the server creates the match. The partner is the one the app already
+// chose for this account (`partnerOf`); there is no other way in, and the server checks again that it is a
+// Partner companion and that the user is an adult.
+export default function LoveTalkStart({ partner, profileName, loading, error, initialMode = null, onRetry, onBack, onStart }) {
+  const [chosen, setChosen] = useState(initialMode);
+  // A new id for each choice of mode; starting the same one again after a failure reuses it, so the server
+  // creates the match at most once.
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
   const heading = useRef(null);
 
-  // Each screen starts at its heading, which also brings it into view.
-  useEffect(() => { heading.current?.focus(); }, [playing, Boolean(partner)]);
+  // The screen starts at its heading, which also brings it into view.
+  useEffect(() => { heading.current?.focus(); }, [Boolean(partner)]);
+
+  function choose(key) {
+    if (key === chosen) return;
+    setChosen(key);
+    setRequestId(crypto.randomUUID());
+    setStartError("");
+  }
+
+  async function start(event) {
+    event.preventDefault();
+    if (!chosen || starting) return;
+    setStarting(true);
+    setStartError("");
+    try {
+      await onStart({ game: LOVE_TALK, companion: partner.key, difficulty: "standard",
+        love_talk: { mode: modeByKey.get(chosen).mode }, request_id: requestId });
+    } catch (failure) {
+      const text = talkFailure(failure);
+      if (text) setStartError(text);
+      setStarting(false);
+    }
+  }
 
   const back = <button className="game-back text-button" onClick={onBack}><Icon name="back" size={18}/>Back to games</button>;
   if (!partner) return <div className="love-talk">
@@ -28,27 +53,26 @@ export default function LoveTalkPreview({ partner, profileName, loading, error, 
     </Hero>
   </div>;
 
-  if (playing) return <LoveTalkTable mode={modeByKey.get(chosen)} partner={partner} profileName={profileName}
-    heading={heading} onModes={() => setPlaying(false)} onExit={onBack}/>;
-
   return <div className="love-talk">
     {back}
     <Hero heading={heading}>
       <Couple partner={partner} profileName={profileName}/>
       <p>A private game for you and {partner.name}. Pick the kind of question you’d like to talk about.</p>
     </Hero>
-    <form className="love-talk-modes" onSubmit={event => { event.preventDefault(); if (chosen) setPlaying(true); }}>
-      <fieldset>
+    <form className="love-talk-modes" onSubmit={start}>
+      <fieldset disabled={starting}>
         <legend className="game-section-heading"><h2>Choose a game mode</h2></legend>
         <div className="love-talk-mode-grid">
-          {MODES.map(mode => <ModeCard key={mode.key} mode={mode} checked={chosen === mode.key} onChoose={setChosen}/>)}
+          {MODES.map(mode => <ModeCard key={mode.key} mode={mode} checked={chosen === mode.key} onChoose={choose}/>)}
         </div>
       </fieldset>
       <div className="love-talk-start">
-        <button className="button primary game-primary" type="submit" disabled={!chosen}>Start Game <Icon name="arrow" size={16}/></button>
-        <p>{chosen ? `${modeByKey.get(chosen).name}, with ${partner.name}.` : "Choose a mode to start."} In this preview the questions
-          and {partner.name}’s answers are written samples, and nothing is sent or saved.</p>
+        <button className="button primary game-primary" type="submit" disabled={!chosen || starting}>
+          {starting ? "Starting…" : "Start Game"} <Icon name="arrow" size={16}/></button>
+        <p>{chosen ? `${modeByKey.get(chosen).name}, with ${partner.name}.` : "Choose a mode to start."} You both choose
+          without seeing the other’s answer, then talk it over. Nobody scores or wins.</p>
       </div>
+      {startError && <p className="game-picker-error" role="alert">{startError}</p>}
     </form>
   </div>;
 }
@@ -56,7 +80,6 @@ export default function LoveTalkPreview({ partner, profileName, loading, error, 
 function Hero({ heading, children }) {
   return <header className="game-feature game-match-header game-tone-rose love-talk-hero">
     <div className="game-feature-copy">
-      <span className="game-tag">Preview</span>
       <h1 ref={heading} tabIndex={-1}>Love Talk</h1>
       {children}
     </div>

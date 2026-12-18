@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { gameById } from "../../lib/games";
+import { loveTalkSummary } from "../../lib/games/loveTalk";
 import { joinNames, ludoSummary } from "../../lib/games/ludo";
 import { quizSummary } from "../../lib/games/quiz";
 import { truthSummary } from "../../lib/games/truthOrDare";
@@ -46,7 +47,7 @@ export function PlayRecords({ games, chosen, onChoose, library, companions, onRe
 function PlayRecord({ game, stats, companions }) {
   const favourite = companions.find(companion => companion.key === stats?.favourite_companion);
   const ranked = game.id === "ludo";
-  const unscored = ["truth-or-dare", "would-you-rather"].includes(game.id);
+  const unscored = ["truth-or-dare", "would-you-rather", "love-talk"].includes(game.id);
   if (!stats) return <p role="status">Loading your games…</p>;
   // An empty record keeps the shape of a full one, a row and a note, so switching games barely moves the page.
   if (!stats.completed) return <>
@@ -122,7 +123,7 @@ export default function PlayHistory({ kind, library, catalogue, companions, onOp
       const quiz = item.game === "quiz-battle";
       // Games played in conversation say where they got to and what was played.
       const unscored = item.game === "truth-or-dare" ? truthSummary(item) : item.game === "would-you-rather" ? choiceSummary(item)
-        : item.game === "20-questions" ? mysterySummary(item, nameOf) : null;
+        : item.game === "20-questions" ? mysterySummary(item, nameOf) : item.game === "love-talk" ? loveTalkSummary(item) : null;
       const name = ludo || quiz || unscored ? joinNames(item.companions.map(nameOf)) : nameOf(item.companion);
       const status = unscored ? unscored.status : quiz ? quizSummary(item, nameOf) : ludo ? ludoSummary(item, nameOf) : summaryStatus(item, name);
       const levels = catalogue?.find(entry => entry.key === item.game)?.levels;

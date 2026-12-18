@@ -1,110 +1,112 @@
-// Love Talk is a design preview. Everything here is written sample content for the screens:
-// no engine, no question bank and no model call stand behind it, and nothing is saved.
-// Partner lines follow each persona's limits: opinions about gestures in general, never a
-// shared history, an offline life, jealousy or exclusivity.
+import { joinNames } from "./ludo.js";
+import { gameFailure } from "./tictactoe.js";
+import { CHOICE_PACE, LETTERS, due, lineDelay, nameOf, paced } from "./wouldYouRather.js";
 
-export const LOVE_TALK_PACE = { reveal: 1400 };   // ms the partner "thinks" before the sample reveal; tests set 0
+// Love Talk: the server keeps the scenario, both choices and every rule. The page shows them, sends the user's
+// moves, and asks the server (POST /speak) for what the partner owes: its hidden choice while a scenario is open,
+// then each line after the reveal. It works like Would You Rather for two, so it shares that game's helpers and
+// pacing: the partner's words go up 2–5 seconds after the line before them (`CHOICE_PACE`), presentation only.
+
+export const LOVE_TALK = "love-talk";
+export { CHOICE_PACE, LETTERS, due, lineDelay, paced };
 const art = `${import.meta.env?.BASE_URL ?? "/"}images/games/love-talk/`;
 
-const TWO = {
-  "bare-minimum": ["Bare minimum", "Special treatment"],
-  flags: ["Red flag", "Green flag"],
-  "cute-cringe": ["Cute", "Cringe"],
-  "romantic-overrated": ["Romantic", "Overrated"],
-  "sweet-too-much": ["Sweet", "Too much"],
-};
-
-export const LOVE_LANGUAGES = ["Words of affirmation", "Quality time", "Acts of service", "Thoughtful gifts", "Physical touch"];
-
-// `pick` is the option each partner's sample answer takes, by index into `options`.
+// `key` names the artwork; `mode` is the server's name for it (app.games.love_talk.bank.MODES).
 export const MODES = [
-  { key: "bare-minimum", name: "Bare Minimum or Special Treatment",
-    description: "Is a romantic gesture a basic expectation, or something extra special?", options: TWO["bare-minimum"],
-    samples: [
-      { text: "Remembering exactly how someone takes their chai.", pick: { kiara: 0, aditya: 1 },
-        lines: { kiara: "Wait, seriously? Noticing the chai is entry level. Remembering it on a terrible day, that’s the special part.",
-          aditya: "Special, for me. It’s small, but it says someone was paying attention, and that counts." } },
-      { text: "Planning a little surprise for an ordinary Tuesday.", pick: { kiara: 1, aditya: 1 },
-        lines: { kiara: "Special treatment, ekdum. Birthdays are expected. A random Tuesday surprise is pure style.",
-          aditya: "Special. Nobody owes anyone a Tuesday surprise, which is exactly why it lands." } },
-    ] },
-  { key: "flags", name: "Red Flag or Green Flag",
-    description: "Weigh up relationship habits, big and small.", options: TWO.flags,
-    samples: [
-      { text: "Texting to check someone got home safe.", pick: { kiara: 1, aditya: 1 },
-        lines: { kiara: "Green flag. Ten seconds of typing for total peace of mind is a great trade.",
-          aditya: "Green flag, sach mein. It’s care without making a big thing of it." } },
-      { text: "Going quiet for a whole day after a disagreement.", pick: { kiara: 0, aditya: 0 },
-        lines: { kiara: "Red-ish flag. A breather is fair, but a day of silence turns a small thing into a saga.",
-          aditya: "Red flag if it’s a habit. Taking time is fine. Saying that you’re taking time is the part that matters." } },
-    ] },
-  { key: "cute-cringe", name: "Cute or Cringe",
-    description: "React to the funny, the cheesy and the sweet.", options: TWO["cute-cringe"],
-    samples: [
-      { text: "Matching outfits for a day out.", pick: { kiara: 1, aditya: 0 },
-        lines: { kiara: "Cringe, lovingly. Matching colours I respect. Matching everything is a team uniform.",
-          aditya: "Cute, honestly. If both people are enjoying it, it’s fun, not cringe." } },
-      { text: "A cheesy pet name, used in front of friends.", pick: { kiara: 0, aditya: 1 },
-        lines: { kiara: "Cute, if it’s a good one. If it’s “babu”, wait, seriously, we need to talk.",
-          aditya: "A little cringe in public, I’ll admit. Some names sound better without an audience." } },
-    ] },
-  { key: "romantic-overrated", name: "Romantic or Overrated",
-    description: "Share what you really think of the classic gestures.", options: TWO["romantic-overrated"],
-    samples: [
-      { text: "A candlelit dinner at a fancy restaurant.", pick: { kiara: 1, aditya: 0 },
-        lines: { kiara: "Slightly overrated. Half the evening goes on reading the menu in the dark.",
-          aditya: "Romantic, when there’s a reason for it. The candles matter less than the time set aside." } },
-      { text: "A handwritten letter.", pick: { kiara: 0, aditya: 0 },
-        lines: { kiara: "Romantic, no contest. Crossed-out lines and messy handwriting only make it better.",
-          aditya: "Romantic. Achha lagta hai when someone takes the slow way to say something." } },
-    ] },
-  { key: "sweet-too-much", name: "Sweet or Too Much",
-    description: "Find the line between affectionate and a bit much.", options: TWO["sweet-too-much"],
-    samples: [
-      { text: "A good-morning text every single day.", pick: { kiara: 0, aditya: 0 },
-        lines: { kiara: "Sweet, as long as it isn’t copy-pasted. A little variety, please.",
-          aditya: "Sweet. A small, steady habit says more than one big gesture a year." } },
-      { text: "A surprise video call in the middle of a workday.", pick: { kiara: 1, aditya: 1 },
-        lines: { kiara: "Too much mid-meeting. A text saying “call when you’re free” is the sweeter move.",
-          aditya: "Too much, unless they’ve said they’d like it. Respecting someone’s day is affectionate too." } },
-    ] },
-  { key: "love-language", name: "Love Language",
-    description: "Compare the ways you like to give and receive affection.", options: LOVE_LANGUAGES,
-    samples: [
-      { text: "After a long, tiring week, what would mean the most?", pick: { kiara: 1, aditya: 2 },
-        lines: { kiara: "Quality time. An unhurried evening with the phones away fixes most weeks.",
-          aditya: "Acts of service. Someone quietly handling the one chore you were dreading says a lot." } },
-      { text: "Which says “I was thinking of you” best?", pick: { kiara: 3, aditya: 0 },
-        lines: { kiara: "Thoughtful gifts, but tiny ones. A keychain from a trip beats anything expensive.",
-          aditya: "Words of affirmation. Saying it plainly is still the clearest way." } },
-    ] },
+  { key: "bare-minimum", mode: "bare_minimum", name: "Bare Minimum or Special Treatment",
+    description: "Is a romantic gesture a basic expectation, or something extra special?" },
+  { key: "flags", mode: "red_flag_green_flag", name: "Red Flag or Green Flag",
+    description: "Weigh up relationship habits, big and small." },
+  { key: "cute-cringe", mode: "cute_or_cringe", name: "Cute or Cringe",
+    description: "React to the funny, the cheesy and the sweet." },
+  { key: "romantic-overrated", mode: "romantic_or_overrated", name: "Romantic or Overrated",
+    description: "Share what you really think of the classic gestures." },
+  { key: "sweet-too-much", mode: "sweet_or_too_much", name: "Sweet or Too Much",
+    description: "Find the line between affectionate and a bit much." },
+  { key: "love-language", mode: "love_language", name: "Love Language",
+    description: "Compare the ways you like to give and receive affection." },
 ].map(mode => ({ ...mode, image: `${art}${mode.key}.webp` }));   // a 1200×428 WebP of the root PNG for each mode
 
 export const modeByKey = new Map(MODES.map(mode => [mode.key, mode]));
-
-const OPENERS = {
-  kiara: "Okay, Love Talk. I’ll be honest if you will, and I reserve the right to tease.",
-  aditya: "Ready when you are. No wrong answers here, just honest ones.",
-};
-
-const OWN = {
-  kiara: option => `Ooh, good one. ${option}, and yes, I have reasons.`,
-  aditya: option => `${option}, I think. Achha sawaal hai.`,
-};
-
-// Content for the partner on the user's screen. Kiara and Aditya are the Partner companions;
-// any other key falls back to Aditya's lines rather than inventing a voice.
-const voice = (table, key) => table[key] ?? table.aditya;
-
-export const opener = key => voice(OPENERS, key);
-
-// The sample on screen for a round: samples repeat in order, and the user's own question
-// takes the mode's first option as the partner's illustrative pick.
-export function scenario(mode, round, own = null) {
-  if (own) return { text: own, own: true, pick: () => 0, line: key => voice(OWN, key)(mode.options[0]) };
-  const sample = mode.samples[(round - 1) % mode.samples.length];
-  return { text: sample.text, own: false, pick: key => voice(sample.pick, key), line: key => voice(sample.lines, key) };
-}
+export const modeOf = name => MODES.find(mode => mode.mode === name) ?? null;
 
 // The Partner companion the app already chose for this account, if the user is eligible for one.
 export const partnerOf = companions => companions.find(companion => companion.category?.key === "partner") ?? null;
+
+// Failures whose own message says what to do next.
+const EXPLAINED = new Set(["companion_unavailable", "turn_budget_spent", "game_chat_limit", "scenarios_exhausted", "not_a_partner",
+  "forbidden", "usage_limit_reached"]);
+
+export function talkFailure(error) {
+  if (EXPLAINED.has(error?.code)) return error.message;
+  return gameFailure(error);
+}
+
+// The partner's choice on this round once it is revealed, and the line that explains it.
+export function partnerVote(match) {
+  const round = match.position.round;
+  if (!round?.revealed) return null;
+  return match.position.events.find(event => event.type === "vote" && event.round === round.number && event.speaker !== 0) ?? null;
+}
+
+// The headline above the scenario. `shown` says whether the partner's answer is on screen yet: the page holds it
+// back for a moment after the reveal, and says the partner is still thinking until then.
+export function roundStatus(match, partner, shown = true) {
+  const round = match.position.round;
+  if (match.status === "completed") return { title: "Thanks for playing", detail: "" };
+  if (match.status === "abandoned") return { title: "Ended early", detail: "" };
+  if (match.status === "paused") return { title: "Paused", detail: "Resume to carry on where you left off." };
+  if (!round) return { title: "Ready when you are", detail: "Show the first scenario when you’re ready." };
+  if (round.result === "skipped") return { title: "Skipped", detail: "No problem. Show the next scenario when you’re ready." };
+  if (round.phase === "voting") {
+    const voter = round.voters[0];
+    if (voter?.status === "failed") {
+      return { title: `${partner} couldn’t answer`, detail: voter.can_retry ? "Try again, or skip this one." : "Skip this one to carry on." };
+    }
+    if (round.my_choice == null) {
+      return { title: "Your turn to choose", detail: `${partner} is choosing too. Neither answer shows until you’ve both chosen.` };
+    }
+    return { title: `${partner} is thinking…`, detail: "Both answers show together." };
+  }
+  if (!shown) return { title: `${partner} is thinking…`, detail: "Both answers show together." };
+  const mine = round.my_choice;
+  const { option: theirs, status } = round.choices.find(choice => choice.seat !== 0) ?? {};
+  const after = match.position.moves.includes("say") ? " Talk it over, then move on when you’re ready." : " Move on when you’re ready.";
+  if (status === "safety") return { title: "Your answer is in", detail: `${partner} replied in the conversation instead of choosing.${after}` };
+  // The fixed modes' labels read as words ("You said Cute"); Love Language's options are whole sentences, which
+  // the card already shows, so they go by letter.
+  const words = round.question.options.every(option => option.length <= 40 && !/[.!?]$/.test(option));
+  const said = letter => words ? `said ${round.question.options[LETTERS.indexOf(letter)]}` : `chose ${letter}`;
+  if (!theirs) return { title: "Both answers are in", detail: `You ${said(mine)}.${after}` };
+  return { title: "Both answers are in", detail: (mine === theirs ? `You both ${said(mine)}.`
+    : `You ${said(mine)}, and ${partner} ${said(theirs)}.`) + after };
+}
+
+// A line of the conversation as the page shows it.
+export function line(event, players) {
+  const base = { id: event.seq, round: event.round, speaker: event.speaker, name: nameOf(players, event.speaker), you: event.speaker === 0 };
+  if (event.type === "question") return { ...base, question: true, text: event.text, options: event.options ?? [] };
+  if (event.type === "choice" || event.type === "vote") {
+    // The user's line is their answer; the partner's is why it chose, with its answer under it.
+    const tag = !event.option ? "" : base.you ? "Your answer" : `Chose ${event.option}`;
+    const text = event.text || (event.option ? `${event.option}: ${event.picked}` : "");
+    return { ...base, choice: true, option: event.option ?? null, picked: event.picked ?? "", text, tag, crisis: Boolean(event.crisis) };
+  }
+  return { ...base, text: event.text, tag: "", crisis: Boolean(event.crisis) };
+}
+
+// What became of the scenarios shown, as plain counts: never how often you agreed.
+export function countsText(counts) {
+  if (!counts.rounds) return "no scenarios yet";
+  const parts = [[counts.answered, "answered"], [counts.skipped, "skipped"]].filter(([count]) => count)
+    .map(([count, word]) => `${count} ${word}`);
+  return `${counts.rounds} ${counts.rounds === 1 ? "scenario" : "scenarios"}${parts.length ? `, ${joinNames(parts)}` : ""}`;
+}
+
+// A history row: where the game got to, and what was played.
+export function loveTalkSummary(item) {
+  const { round, counts, mode } = item.position;
+  const status = item.status === "completed" ? "Finished" : item.status === "abandoned" ? "Ended early"
+    : item.status === "paused" ? `Paused on scenario ${round}` : round ? `Scenario ${round}` : "Not started";
+  return { status, played: [modeOf(mode)?.name, countsText(counts)].filter(Boolean).join(", ") };
+}

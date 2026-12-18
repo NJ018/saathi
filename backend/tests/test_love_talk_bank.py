@@ -1,7 +1,8 @@
 """Love Talk's six scenario files against their contract (app.games.love_talk.bank), in English and
-Hinglish since Phase 5E. Checks only: Love Talk has no engine, endpoint or model call."""
+Hinglish since Phase 5E, and where the game reads them from since it became playable."""
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +21,18 @@ ORIGINAL = {
     "romantic_or_overrated": "20919066bd3726a1662d40ac137aa6f3ef0eb194555462d41e2ee909970bb41c",
     "sweet_or_too_much": "b8dee63d3e275cb0a5980c3f647d9ca5875a84c0214335ec2a64d0c2aeaa06d6",
     "love_language": "aa77c793750f0552d75212d91a7164f97facb92f21ab1082e9ea7a3057b4c54f",
+}
+
+
+# Each file's bytes when it moved from the repository's love_talk/ folder to scenarios/ beside the engine.
+# Moving them changed nothing.
+SHA256 = {
+    "bare_minimum": "01d7a4c37c65f8daebfb748382e200f2069ae9f0a4bb21887747f18a03569010",
+    "cute_or_cringe": "821d1fe15cf512aeaadeab109b23cb2744bab31350ba4a962f67134436520ce3",
+    "red_flag_green_flag": "98ceced27e434c0a230a66a34e105edfacff65e208a7917515b42d029e745c8b",
+    "romantic_or_overrated": "52bddee2c6200b147e913a5a9e23a7c694430ab8dec8b2c7de22022b3f50aa53",
+    "sweet_or_too_much": "f3b3856410d674353f783518a0db88fd1523e2d812993c13777ba10b4286a837",
+    "love_language": "6829a2b1e75aa139510bbd874287c9b3bb815c9061d4c006c33d8eb216f269aa",
 }
 
 
@@ -64,8 +77,19 @@ def test_love_language_compares_two_love_languages_with_options_of_its_own():
         assert first in bank.LOVE_LANGUAGES and second in bank.LOVE_LANGUAGES and first != second
 
 
-def test_love_talk_stays_unregistered():
-    assert "love_talk" not in GAMES and not any("love" in key for key in GAMES)
+def test_the_game_reads_the_six_files_beside_its_engine_as_they_were_moved():
+    assert bank.SOURCE.parent == Path(bank.__file__).resolve().parent and bank.SOURCE.name == "scenarios"
+    assert sorted(path.stem for path in bank.SOURCE.glob("*.json")) == sorted(bank.MODES)
+    for mode, digest in SHA256.items():
+        assert hashlib.sha256((bank.SOURCE / f"{mode}.json").read_bytes()).hexdigest() == digest, mode
+    assert not (Path(bank.__file__).resolve().parents[4] / "love_talk").exists(), "one copy only"
+    assert "love-talk" in GAMES and bank.load() is bank.load(), "registered, and read once per process"
+    library = bank.load()
+    assert {mode: len(found.scenarios) for mode, found in library.banks.items()} == dict.fromkeys(bank.MODES, 500)
+    assert library.by_id("ll_0477").mode == "love_language" and library.by_id("bm_0001").text.startswith("Market se")
+    assert library.by_id("xx_0001") is None
+    assert library.scenarios("bare_minimum", adult=False) == [], "every scenario is for adults"
+    assert len(library.scenarios("bare_minimum", adult=True)) == 500
 
 
 @pytest.mark.parametrize("mode", bank.MODES)

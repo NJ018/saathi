@@ -1218,19 +1218,20 @@ async function recordOf(name) {
   return within(panel);
 }
 
-test('Play Together lists the seven playable games and the Love Talk preview, and shows real history', async () => {
+test('Play Together lists all eight games as ready to play, and shows real history', async () => {
   window.history.replaceState(null, '', '/play-together');
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Play Together' });
   const catalogue = within(screen.getByRole('region', { name: 'All games' }));
-  const names = ['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare', 'Would You Rather', '20 Questions'];
-  assert.deepEqual(catalogue.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent), [...names, 'Love Talk']);
-  for (const name of [...names, 'Love Talk']) {
+  const names = ['Ludo', 'Chess', 'Tic-Tac-Toe', 'Quiz Battle', 'Truth or Dare', 'Would You Rather', '20 Questions', 'Love Talk'];
+  assert.deepEqual(catalogue.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent), names);
+  assert.ok(screen.getByText('Every game is ready to play.'));
+  for (const name of names) {
     const card = catalogue.getByRole('heading', { name, exact: true }).closest('article');
     assert.match(card.querySelector('img').getAttribute('src'), /\/images\/.*\.jpg$/);
     assert.match(card.textContent, name === 'Love Talk' ? /You & your partner/ : /players/);
     assert.ok(within(card).getByRole('button', { name: `Play ${name}` }));
-    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), name === 'Love Talk', `${name}: only Love Talk is a preview`);
+    assert.equal(Boolean(within(card).queryByText('Preview', { exact: true })), false, `${name} is no longer a preview`);
   }
   assert.ok(within(catalogue.getByRole('heading', { name: 'Ludo', exact: true }).closest('article')).getByText('2–4 players', { exact: true }));
   const recommended = within(screen.getByRole('region', { name: 'Recommended games' }));
@@ -1249,18 +1250,18 @@ test('Play Together lists the seven playable games and the Love Talk preview, an
   assert.ok(panel.compareDocumentPosition(screen.getByRole('region', { name: 'Recently played' })) & after);
   assert.equal(screen.getAllByRole('region', { name: /record$/ }).length, 1);
   const picker = within(panel).getByRole('combobox', { name: 'Game' });
-  assert.deepEqual([...picker.options].map(option => option.textContent), names, 'no record for the Love Talk preview');
+  assert.deepEqual([...picker.options].map(option => option.textContent), names, 'Love Talk has a record too');
   assert.equal(picker.value, 'ludo', 'the first playable game');
   assert.ok(within(panel).getByText('Your wins and losses will show here after your first game.'));
   for (const name of names) {
     const record = await recordOf(name);
-    const unscored = ['Truth or Dare', 'Would You Rather'].includes(name);
+    const unscored = ['Truth or Dare', 'Would You Rather', 'Love Talk'].includes(name);
     assert.ok(record.getByText(unscored ? 'No finished games yet' : 'No finished matches yet'));
     assert.equal(Boolean(record.queryByText(new RegExp(`Nobody wins ${name}`))), unscored);
     assert.equal(document.querySelectorAll('.play-record, .play-record-stats, .play-record-empty').length, 2, 'one record at a time');
     assert.equal(window.location.pathname + window.location.search, '/play-together');
   }
-  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats']);
+  assert.deepEqual(games.state.calls.map(call => call.path).sort(), ['/', '/matches', '/matches', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats', '/stats']);
   assert.ok(games.state.calls.every(call => call.account === testAccount.id));
   assert.equal(requests.length, 0);
 });
@@ -1290,22 +1291,7 @@ test('Carrom and Word Games are no longer offered, and a recommended game sets u
   assert.equal(group.getByRole('button', { name: 'Start match' }).disabled, true, 'until three companions are chosen');
 });
 
-// Love Talk is a design preview: every fetch the page makes while it is open is recorded, and there must be none.
-async function withoutRequests(run) {
-  const real = globalThis.fetch;
-  const fetched = [];
-  globalThis.fetch = (url, options) => { fetched.push(url); return real(url, options); };
-  const pace = (await server.ssrLoadModule('/src/lib/games/loveTalk.js')).LOVE_TALK_PACE;
-  const reveal = pace.reveal;
-  pace.reveal = 0;
-  try {
-    await run();
-  } finally {
-    globalThis.fetch = real;
-    pace.reveal = reveal;
-  }
-  assert.deepEqual(fetched, [], 'the preview sends nothing');
-}
+// --- Love Talk --------------------------------------------------------------------------------
 
 async function openLoveTalk() {
   render(React.createElement(App));
@@ -1314,139 +1300,291 @@ async function openLoveTalk() {
   return within(screen.getByRole('region', { name: 'All games' })).getByRole('heading', { name: 'Love Talk' }).closest('article');
 }
 
+async function openLove(match) {
+  window.history.replaceState(null, '', `/play-together?match=${match.id}`);
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Love Talk', level: 1 });
+}
+
 const MODE_NAMES = ['Bare Minimum or Special Treatment', 'Red Flag or Green Flag', 'Cute or Cringe', 'Romantic or Overrated',
   'Sweet or Too Much', 'Love Language'];
+const loveMatch = (mode = 'bare_minimum', companion = 'kiara') => games.createLove({ companion, love_talk: { mode } });
+const loveCalls = action => games.state.calls.filter(call => call.path.endsWith(action));
+const loveStatus = () => document.querySelector('.love-talk-stage .tod-status h2')?.textContent;
+const loveDetail = () => document.querySelector('.love-talk-stage .tod-status p')?.textContent ?? '';
+const loveCard = () => within(document.querySelector('.love-talk-card'));
+const loveSeats = () => [...document.querySelectorAll('.tod-seat')].map(seat => seat.querySelector('small')?.textContent ?? '');
+// Who has picked each option on the card, as its chips say.
+const lovePicks = () => [...document.querySelectorAll('.love-talk-option')].map(option =>
+  [...option.querySelectorAll('.love-talk-pick')].map(pick => pick.textContent));
 
-test('Love Talk opens straight to its six modes with the user’s own partner, and no setup or companion choice', async () => {
+test('Love Talk opens straight to its six modes with the user’s own partner, and starts a saved game in the chosen mode', async () => {
   window.history.replaceState(null, '', '/play-together');
   const article = await openLoveTalk();
   const gameCard = within(article);
   assert.match(article.querySelector('img').getAttribute('src'), /\/images\/games\/love-talk\.jpg$/);
-  assert.ok(gameCard.getByText('Preview', { exact: true }));
+  assert.equal(Boolean(gameCard.queryByText('Preview', { exact: true })), false);
   assert.ok(gameCard.getByText('You & your partner'));
-  assert.ok(gameCard.getByText('Explore romantic gestures, playful disagreements and meaningful conversations with your partner.'));
-  await withoutRequests(async () => {
-    fireEvent.click(gameCard.getByRole('button', { name: 'Play Love Talk' }));
-    assert.ok(await screen.findByRole('heading', { level: 1, name: 'Love Talk' }));
-    assert.equal(Boolean(screen.queryByRole('dialog')), false, 'no setup dialog');
-    assert.equal(screen.queryAllByRole('combobox').length, 0, 'no participant dropdown');
-    assert.equal(screen.queryAllByRole('radio', { name: /players$|^Aarav$|^Kiara$|^Aditya$/ }).length, 0, 'no player or companion choice');
-    const players = within(screen.getByRole('group', { name: 'Players' }));
-    assert.ok(players.getByText('Dev'));
-    assert.ok(players.getByText('Kiara'), 'the partner the app already chose');
-    assert.ok(players.getByText('Your partner'));
-    assert.equal(Boolean(screen.queryByText('Aditya')), false);
+  fireEvent.click(gameCard.getByRole('button', { name: 'Play Love Talk' }));
+  assert.ok(await screen.findByRole('heading', { level: 1, name: 'Love Talk' }));
+  assert.equal(Boolean(screen.queryByRole('dialog')), false, 'no setup dialog');
+  assert.equal(screen.queryAllByRole('combobox').length, 0, 'no participant dropdown');
+  assert.equal(screen.queryAllByRole('radio', { name: /players$|^Aarav$|^Kiara$|^Aditya$/ }).length, 0, 'no player or companion choice');
+  assert.equal(Boolean(screen.queryByText('Preview', { exact: true })), false);
+  const players = within(screen.getByRole('group', { name: 'Players' }));
+  assert.ok(players.getByText('Dev'));
+  assert.ok(players.getByText('Kiara'), 'the partner the app already chose');
+  assert.equal(Boolean(screen.queryByText('Aditya')), false);
 
-    const modes = within(screen.getByRole('group', { name: 'Choose a game mode' }));
-    const radios = modes.getAllByRole('radio');
-    assert.deepEqual(radios.map(radio => radio.getAttribute('aria-label')), MODE_NAMES);
-    for (const radio of radios) assert.ok(document.getElementById(radio.getAttribute('aria-describedby')).textContent.length > 20);
-    const art = radios.map(radio => radio.closest('label').querySelector('img'));
-    assert.deepEqual(art.map(img => img.getAttribute('src').match(/\/images\/games\/love-talk\/([\w-]+)\.webp$/)?.[1]),
-      radios.map(radio => radio.value), 'each card shows its own picture');
-    assert.ok(art.every(img => img.getAttribute('alt') === ''), 'the pictures are decoration; the radio names the mode');
-    const start = screen.getByRole('button', { name: 'Start Game' });
-    assert.equal(start.disabled, true);
-    fireEvent.click(modes.getByRole('radio', { name: 'Love Language' }));
-    assert.equal(start.disabled, false);
-    fireEvent.click(start);
+  const modes = within(screen.getByRole('group', { name: 'Choose a game mode' }));
+  const radios = modes.getAllByRole('radio');
+  assert.deepEqual(radios.map(radio => radio.getAttribute('aria-label')), MODE_NAMES);
+  const art = radios.map(radio => radio.closest('label').querySelector('img'));
+  assert.deepEqual(art.map(img => img.getAttribute('src').match(/\/images\/games\/love-talk\/([\w-]+)\.webp$/)?.[1]),
+    radios.map(radio => radio.value), 'each card shows its own picture');
+  const start = screen.getByRole('button', { name: /Start Game/ });
+  assert.equal(start.disabled, true);
+  assert.equal(games.state.calls.filter(call => call.method === 'POST').length, 0, 'choosing a mode sends nothing');
+  fireEvent.click(modes.getByRole('radio', { name: 'Love Language' }));
+  fireEvent.click(start);
 
-    assert.ok(await screen.findByRole('heading', { level: 1, name: 'Love Talk' }));
-    const card = screen.getByText('Sample question').closest('.love-talk-card');
-    assert.deepEqual(within(card).getAllByRole('button').map(button => button.textContent),
-      ['Words of affirmation', 'Quality time', 'Acts of service', 'Thoughtful gifts', 'Physical touch']);
-    fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
-    assert.equal(screen.getByRole('radio', { name: 'Love Language' }).checked, true, 'the mode is kept');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
-    assert.ok(await screen.findByRole('region', { name: 'All games' }));
-  });
+  assert.ok(await screen.findByRole('button', { name: /Show the first scenario/ }));
+  const [create] = games.state.calls.filter(call => call.method === 'POST');
+  assert.deepEqual({ ...create.body, request_id: undefined }, { game: 'love-talk', companion: 'kiara', difficulty: 'standard',
+    love_talk: { mode: 'love_language' }, request_id: undefined }, 'the server decides the content language');
+  assert.equal(create.account, testAccount.id);
+  assert.equal(loveStatus(), 'Ready when you are');
+  assert.ok(screen.getByText(/Love Language, with Kiara\./));
+  assert.equal(loveCalls('/speak').length, 0, 'nothing is asked of the partner before a scenario shows');
+  assert.equal(requests.length, 0, 'no chat turn');
 });
 
-test('Love Talk’s table plays a sample round beside a private conversation, all on the page', async () => {
+test('both choose without seeing the other, the partner’s answer follows a pause, and the two can talk it over', async () => {
+  choicePace([300, 300]);
+  games.state.lovePicks = ['B'];
+  games.state.loveLines = ['That’s sweet, but I’d still call it the basics.', 'Fair enough, you win this one.'];
+  await openLove(loveMatch());
+  assert.ok(screen.getByText('Just the two of you'));
+  fireEvent.click(screen.getByRole('button', { name: /Show the first scenario/ }));
+  await screen.findByRole('heading', { name: 'Love Talk scenario 1.' });
+  await waitFor(() => assert.deepEqual(loveSeats(), ['Choosing', 'Ready']));
+  assert.equal(loveCalls('/speak').length, 1, 'one request for the partner’s choice');
+  assert.deepEqual(loveCalls('/speak')[0].body, { version: 2 }, 'the request carries no choice of the user’s');
+  assert.equal(screen.queryByText('Kiara picks B.'), null, 'the partner’s choice stays hidden');
+  assert.equal(loveStatus(), 'Your turn to choose');
+  assert.deepEqual(lovePicks(), [[], []]);
+  assert.equal(screen.getByRole('button', { name: /Next question/ }).disabled, true, 'nothing moves on while a choice is open');
+  assert.ok(screen.getByText('You can talk about it once both answers are in.'));
+  assert.equal(screen.queryByRole('textbox', { name: 'Message Kiara' }), null);
+
+  fireEvent.click(loveCard().getByRole('button', { name: 'Bare Minimum' }));
+  await screen.findByText('Kiara is typing…');
+  assert.equal(loveStatus(), 'Kiara is thinking…', 'the reveal waits for the partner’s line');
+  assert.ok(screen.getByText(/Kiara is choosing/, { selector: '.love-talk-thinking' }));
+  assert.deepEqual(lovePicks(), [['You'], []], 'only the user’s own choice shows');
+  assert.equal(screen.queryByText('Kiara picks B.'), null);
+
+  await screen.findByText('Kiara picks B.');
+  assert.equal(loveStatus(), 'Both answers are in');
+  assert.match(loveDetail(), /^You said Bare Minimum, and Kiara said Special Treatment\./);
+  assert.deepEqual(lovePicks(), [['You'], ['Kiara']]);
+  assert.deepEqual(loveSeats(), ['Answered', 'Answered']);
+  await screen.findByText('That’s sweet, but I’d still call it the basics.');
+  const box = await screen.findByRole('textbox', { name: 'Message Kiara' });
+  fireEvent.change(box, { target: { value: 'Okay, special then.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByText('Fair enough, you win this one.');
+  assert.deepEqual(loveCalls('/moves').at(-1).body.action, { type: 'say', text: 'Okay, special then.' });
+
+  const log = screen.getByRole('log', { name: 'Conversation with Kiara' });
+  assert.deepEqual([...log.querySelectorAll('.game-table-message strong')].map(name => name.firstChild.textContent),
+    ['You', 'Kiara', 'Kiara', 'You', 'Kiara'], 'in the order they were said');
+  assert.ok(within(log).getByText('A: Bare Minimum · B: Special Treatment'));
+  const said = document.querySelector('.love-talk-stage').textContent + log.textContent;
+  assert.equal(said.match(/agree|compatib|score|winner|percent|%/i)?.[0] ?? null, null, 'nothing is scored or judged');
+  assert.equal(loveCalls('/speak').length, 3, 'the choice, the reaction and the reply, one request each');
+  assert.equal(requests.length, 0, 'never a /chat turn');
+});
+
+test('Love Talk moves on only when the user asks, and a choice the partner couldn’t make is retried, never guessed', async () => {
+  games.state.lovePicks = [null, 'A'];
+  await openLove(loveMatch('love_language'));
+  fireEvent.click(screen.getByRole('button', { name: /Show the first scenario/ }));
+  await screen.findByRole('heading', { name: 'Love Talk scenario 1.' });
+  assert.deepEqual([...document.querySelectorAll('.love-talk-option')].map(button => button.textContent), ['Kind words 1', 'Time together 1'],
+    'Love Language shows the scenario’s own two options');
+  fireEvent.click(loveCard().getByRole('button', { name: 'Time together 1' }));
+  await waitFor(() => assert.equal(loveStatus(), 'Kiara couldn’t answer'));
+  assert.equal(screen.queryByText(/Kiara picks/), null, 'no choice is made up');
+  assert.equal(screen.getByRole('button', { name: /Next question/ }).disabled, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('Kiara picks A.');
+  assert.match(loveDetail(), /^You said Time together 1, and Kiara said Kind words 1\./);
+
+  await screen.findByText('Kiara line 1');
+  fireEvent.click(screen.getByRole('button', { name: /Next question/ }));
+  await screen.findByRole('heading', { name: 'Love Talk scenario 2.' });
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  await waitFor(() => assert.equal(loveStatus(), 'Skipped'));
+  assert.equal(document.querySelector('.love-talk-card'), null);
+  fireEvent.click(screen.getByRole('button', { name: /Next question/ }));
+  await screen.findByRole('heading', { name: 'Love Talk scenario 3.' });
+  assert.deepEqual(loveCalls('/moves').map(call => call.body.action.type), ['next', 'vote', 'retry', 'next', 'skip', 'next']);
+});
+
+test('when a Love Talk game has used all its replies, it says so, asks nothing more by itself, and Skip and End still work', async () => {
+  const limit = { path: '/speak', status: 429, body: { detail: 'This game has used all its replies. Skip ahead, or start a new game.', code: 'game_chat_limit' } };
+  games.state.failures.push(limit, limit, limit);
+  await openLove(loveMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first scenario/ }));
+  assert.ok(await screen.findByText('This game has used all its replies. Skip ahead, or start a new game.'));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(loveCalls('/speak').length, 1, 'not asked again by itself');
+  assert.equal(screen.queryByText(/Kiara picks/), null, 'no choice is made up');
+  assert.equal(screen.getByRole('button', { name: /Next question/ }).disabled, true);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  await waitFor(() => assert.equal(loveStatus(), 'Skipped'));
+  assert.equal(Boolean(screen.queryByRole('alert')), false, 'the message goes once the user moves on');
+  fireEvent.click(screen.getByRole('button', { name: 'End game' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'End the game?' })).getByRole('button', { name: 'End game' }));
+  await screen.findByRole('heading', { name: 'Thanks for playing' });
+  assert.equal(loveCalls('/speak').length, 1);
+  assert.deepEqual(loveCalls('/moves').map(call => call.body.action.type), ['next', 'skip', 'end']);
+});
+
+test('Love Talk pauses, resumes, and ends with a summary of the mode, scenarios and time, and nothing that was said', async () => {
+  await openLove(loveMatch());
+  fireEvent.click(screen.getByRole('button', { name: /Show the first scenario/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Special Treatment' }));
+  await screen.findByText('Kiara line 1');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  await waitFor(() => assert.equal(loveStatus(), 'Paused'));
+  assert.equal(screen.queryByRole('textbox', { name: 'Message Kiara' }), null);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Resume' })[0]);
+  await screen.findByRole('textbox', { name: 'Message Kiara' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'End game' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'End the game?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'End game' }));
+  await screen.findByRole('heading', { name: 'Thanks for playing' });
+  const summary = document.querySelector('.love-talk-result');
+  assert.deepEqual([...summary.querySelectorAll('dt')].map(term => term.textContent), ['Mode', 'Scenarios explored', 'Time together']);
+  assert.match(summary.textContent, /Bare Minimum or Special Treatment/);
+  assert.match(summary.textContent, /1 scenario, 1 answered/);
+  assert.match(summary.textContent, /no right answers and no winners/);
+  assert.equal(document.querySelector('.love-talk-log'), null, 'nothing chosen or said is shown once the game ends');
+  assert.equal(summary.textContent.match(/agree|compatib|score/i), null);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+  await screen.findByRole('button', { name: /Show the first scenario/ });
+  assert.ok(screen.getByText(/Bare Minimum or Special Treatment, with Kiara\./), 'a new game in the same mode');
+  assert.equal(loveCalls('/restart').length, 1);
+});
+
+test('changing mode ends the game early and goes back to the modes with the old one chosen', async () => {
+  const match = loveMatch('cute_or_cringe');
+  await openLove(match);
+  fireEvent.click(screen.getByRole('button', { name: /Show the first scenario/ }));
+  await screen.findByRole('heading', { name: 'Love Talk scenario 1.' });
+  fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Change mode?' }));
+  assert.ok(dialog.getByText(/won’t be kept/));
+  fireEvent.click(dialog.getByRole('button', { name: 'Change mode' }));
+  const modes = within(await screen.findByRole('group', { name: 'Choose a game mode' }));
+  assert.equal(modes.getByRole('radio', { name: 'Cute or Cringe' }).checked, true, 'the mode is kept');
+  assert.equal(loveCalls('/abandon').length, 1);
+  const saved = games.state.matches.get(match.id);
+  assert.equal(saved.status, 'abandoned');
+  assert.deepEqual([saved.love.events, saved.love.round.text, saved.love.round.my], [[], '', null], 'what was said and chosen is erased');
+  fireEvent.click(modes.getByRole('radio', { name: 'Sweet or Too Much' }));
+  fireEvent.click(screen.getByRole('button', { name: /Start Game/ }));
+  await screen.findByText(/Sweet or Too Much, with Kiara\./);
+});
+
+test('a finished Love Talk game is in history and the record, unscored', async () => {
+  const match = loveMatch('red_flag_green_flag');
+  await openLove(match);
+  fireEvent.click(screen.getByRole('button', { name: /Show the first scenario/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Green Flag' }));
+  await screen.findByText('Kiara line 1');
+  fireEvent.click(screen.getByRole('button', { name: 'End game' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'End the game?' })).getByRole('button', { name: 'End game' }));
+  await screen.findByRole('heading', { name: 'Thanks for playing' });
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to games' })[0]);
+  const recent = within(await screen.findByRole('region', { name: 'Recently played' }));
+  const row = await recent.findByRole('button', { name: 'Open Love Talk with Kiara, Finished' });
+  assert.match(row.textContent, /Red Flag or Green Flag, 1 scenario, 1 answered/);
+  assert.ok(row.querySelector('.love-talk-mini'));
+  const record = await recordOf('Love Talk');
+  assert.ok(record.getByText(/Nobody wins Love Talk/));
+  assert.equal(record.queryByText('Won'), null);
+
+  fireEvent.click(recent.getByRole('button', { name: 'Delete Love Talk with Kiara' }));
+  const confirm = within(screen.getByRole('dialog', { name: 'Delete this match?' }));
+  assert.ok(confirm.getByText(/Finished · Red Flag or Green Flag, 1 scenario, 1 answered/));
+  fireEvent.click(confirm.getByRole('button', { name: 'Delete match' }));
+  await waitFor(() => assert.equal(Boolean(recent.queryByRole('button', { name: /Open Love Talk/ })), false));
+  assert.deepEqual(games.state.calls.filter(call => call.method === 'DELETE').map(call => call.path), [`/matches/${match.id}`]);
+  assert.equal(games.state.matches.has(match.id), false);
+});
+
+test('a saved Love Talk game resumes from the list with the partner’s choice still hidden, and isn’t asked for again', async () => {
+  const match = loveMatch('sweet_or_too_much');
+  const post = (action, body) => games.handle(`http://localhost:8000/games/matches/${match.id}/${action}`,
+    { method: 'POST', body: JSON.stringify(body) }).then(response => response.json());
+  const shown = await post('moves', { action: { type: 'next' }, version: 1, action_id: 'next-1' });
+  await post('speak', { version: shown.version });
+  await post('pause', {});
+  const asked = loveCalls('/speak').length;
   window.history.replaceState(null, '', '/play-together');
-  profiles.set(testAccount.id, { ...profile, gender: 'woman' });
-  const article = await openLoveTalk();
-  await withoutRequests(async () => {
-    fireEvent.click(within(article).getByRole('button', { name: 'Play Love Talk' }));
-    fireEvent.click(await screen.findByRole('radio', { name: 'Bare Minimum or Special Treatment' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
-    await screen.findByRole('heading', { level: 1, name: 'Love Talk' });
-
-    // Left: who is playing, the mode, the round, the question, its answers and every action right beneath them.
-    const seats = within(screen.getByRole('list', { name: 'Players' }));
-    assert.ok(seats.getByText('Aditya'), 'a woman’s suggested partner, from the existing rule');
-    assert.ok(seats.getByText('Waiting for you'));
-    const stage = screen.getByText('Sample question').closest('.love-talk-card');
-    const card = within(stage);
-    assert.ok(card.getByText('Bare Minimum or Special Treatment'));
-    assert.ok(card.getByText('Round 1'));
-    assert.ok(card.getByRole('heading', { name: 'Remembering exactly how someone takes their chai.' }));
-    const actions = ['Next question', 'Skip', 'Ask your own question'].map(name => screen.getByRole('button', { name }));
-    for (const action of actions) assert.ok(stage.compareDocumentPosition(action) & window.Node.DOCUMENT_POSITION_FOLLOWING);
-    assert.equal(actions[0].disabled, true, 'nothing to move on from yet');
-
-    // Right: just the partner, with no Everyone or recipient choice, and their lines marked as samples.
-    const talk = screen.getByRole('region', { name: 'Aditya' });
-    assert.ok(stage.compareDocumentPosition(talk) & window.Node.DOCUMENT_POSITION_FOLLOWING);
-    assert.equal(within(talk).queryAllByRole('radio').length, 0);
-    assert.equal(Boolean(within(talk).queryByText('Everyone')), false);
-    const log = within(within(talk).getByRole('log', { name: 'Conversation with Aditya' }));
-    assert.ok(log.getByText('Aditya’s lines here are written samples for this preview, not replies from Aditya.'));
-    assert.ok(log.getByText('Ready when you are. No wrong answers here, just honest ones.'));
-    assert.equal(within(talk).getByRole('button', { name: 'Send' }).disabled, true);
-
-    fireEvent.click(card.getByRole('button', { name: 'Special treatment' }));
-    assert.equal(card.getByRole('button', { name: /^Special treatment/ }).getAttribute('aria-pressed'), 'true');
-    assert.ok(screen.getByRole('heading', { name: 'Aditya is thinking…' }));
-    assert.ok(log.getByText('Aditya is typing…'));
-    assert.ok(seats.getByText('Thinking…'));
-    assert.ok(await screen.findByRole('heading', { name: 'Both answers are in' }));
-    assert.ok(screen.getByText('You and Aditya both said Special treatment. Talk it over, then move on when you’re ready.'));
-    assert.ok(card.getByText('Aditya’s answer is a written sample for this preview.'));
-    assert.equal(Boolean(log.queryByText('Aditya is typing…')), false);
-    const said = log.getByText('Special, for me. It’s small, but it says someone was paying attention, and that counts.').parentElement;
-    assert.ok(within(said).getByText('Sample'));
-    assert.ok(within(said).getByText('Special treatment'));
-    assert.equal(screen.getByRole('button', { name: 'Skip' }).disabled, true);
-
-    fireEvent.click(screen.getByRole('button', { name: /Next question/ }));
-    assert.ok(card.getByText('Round 2'));
-    assert.ok(card.getByRole('heading', { name: 'Planning a little surprise for an ordinary Tuesday.' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    assert.ok(log.getByText('You skipped that one.'));
-    assert.ok(card.getByText('Round 3'));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Ask your own question' }));
-    const ask = within(screen.getByRole('group', { name: 'Ask your own question' }));
-    fireEvent.click(ask.getByRole('button', { name: 'Ask' }));
-    assert.ok(ask.getByRole('alert'));
-    fireEvent.change(ask.getByRole('textbox', { name: 'Your question for Aditya' }), { target: { value: 'Flowers on a first date?' } });
-    fireEvent.click(ask.getByRole('button', { name: 'Ask' }));
-    assert.ok(card.getByText('Your question'));
-    assert.ok(card.getByRole('heading', { name: 'Flowers on a first date?' }));
-    assert.ok(card.getByText('Round 4'));
-
-    const box = within(talk).getByRole('textbox', { name: 'Message Aditya' });
-    fireEvent.change(box, { target: { value: 'Honestly, both.' } });
-    fireEvent.click(within(talk).getByRole('button', { name: 'Send' }));
-    assert.ok(log.getByText('Honestly, both.'));
-    assert.equal(box.value, '');
-  });
-  assert.equal(requests.length, 0, 'no chat turn');
+  render(React.createElement(App));
+  const saved = within(await screen.findByRole('region', { name: 'Saved matches' }));
+  const row = await saved.findByRole('button', { name: 'Resume Love Talk with Kiara, Paused on scenario 1' });
+  assert.match(row.textContent, /Sweet or Too Much, 1 scenario/);
+  fireEvent.click(row);
+  await screen.findByRole('heading', { name: 'Love Talk scenario 1.' });
+  assert.equal(loveStatus(), 'Paused');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Resume' })[0]);
+  await waitFor(() => assert.equal(loveStatus(), 'Your turn to choose'));
+  assert.deepEqual(loveSeats(), ['Choosing', 'Ready']);
+  assert.equal(screen.queryByText('Kiara picks A.'), null);
+  assert.equal(loveCalls('/speak').length, asked, 'a choice already made is never asked for again');
+  fireEvent.click(loveCard().getByRole('button', { name: 'Too Much' }));
+  await screen.findByText('Kiara picks A.');
 });
 
 test('Love Talk shows who it is for, and no partner, when the user has no eligible partner', async () => {
   window.history.replaceState(null, '', '/play-together');
   profiles.set(testAccount.id, { ...profile, age: 17 });
   const article = await openLoveTalk();
-  await withoutRequests(async () => {
-    fireEvent.click(within(article).getByRole('button', { name: 'Play Love Talk' }));
-    assert.ok(await screen.findByRole('heading', { level: 1, name: 'Love Talk' }));
-    assert.ok(screen.getByText(/Partner companions are available from age 18, based on the age saved in your profile/));
-    for (const name of ['Kiara', 'Aditya']) assert.equal(Boolean(screen.queryByText(name)), false);
-    assert.equal(screen.queryAllByRole('radio').length, 0);
-    assert.equal(Boolean(screen.queryByRole('button', { name: 'Start Game' })), false);
-  });
+  fireEvent.click(within(article).getByRole('button', { name: 'Play Love Talk' }));
+  assert.ok(await screen.findByRole('heading', { level: 1, name: 'Love Talk' }));
+  assert.ok(screen.getByText(/Partner companions are available from age 18, based on the age saved in your profile/));
+  for (const name of ['Kiara', 'Aditya']) assert.equal(Boolean(screen.queryByText(name)), false);
+  assert.equal(screen.queryAllByRole('radio').length, 0);
+  assert.equal(Boolean(screen.queryByRole('button', { name: /Start Game/ })), false);
+  assert.equal(games.state.calls.filter(call => call.method === 'POST').length, 0);
+});
+
+test('a woman’s suggested partner plays Love Talk with her, and a refused start explains itself', async () => {
+  window.history.replaceState(null, '', '/play-together');
+  profiles.set(testAccount.id, { ...profile, gender: 'woman' });
+  const article = await openLoveTalk();
+  fireEvent.click(within(article).getByRole('button', { name: 'Play Love Talk' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Romantic or Overrated' }));
+  games.state.failures.push({ path: '/matches', status: 403, body: { detail: 'Partner companions are for adults.', code: 'forbidden' } });
+  fireEvent.click(screen.getByRole('button', { name: /Start Game/ }));
+  assert.ok(await screen.findByText('Partner companions are for adults.'));
+  const [first] = games.state.calls.filter(call => call.method === 'POST');
+  assert.equal(first.body.companion, 'aditya', 'the partner the existing rule suggests');
+  fireEvent.click(screen.getByRole('button', { name: /Start Game/ }));
+  await screen.findByRole('button', { name: /Show the first scenario/ });
+  const posts = games.state.calls.filter(call => call.method === 'POST');
+  assert.equal(posts.length, 2);
+  assert.equal(posts[1].body.request_id, first.body.request_id, 'trying again can’t start two games');
 });
 
 async function startTicTacToe({ level = 'Beginner', first = 'You first', companion } = {}) {
