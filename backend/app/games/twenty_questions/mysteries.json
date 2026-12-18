@@ -33,7 +33,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Elephant",
+   "hinglish": "Haathi"
+  }
  },
  {
   "id": "tq_animals_002",
@@ -68,7 +72,11 @@
    "wild": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Tiger",
+   "hinglish": "Baagh"
+  }
  },
  {
   "id": "tq_animals_003",
@@ -103,7 +111,11 @@
    "wild": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Lion",
+   "hinglish": "Sher"
+  }
  },
  {
   "id": "tq_animals_004",
@@ -138,7 +150,11 @@
    "wild": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Cow",
+   "hinglish": "Gaay"
+  }
  },
  {
   "id": "tq_animals_005",
@@ -173,7 +189,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Dog",
+   "hinglish": "Kutta"
+  }
  },
  {
   "id": "tq_animals_006",
@@ -208,7 +228,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Cat",
+   "hinglish": "Billi"
+  }
  },
  {
   "id": "tq_animals_007",
@@ -241,7 +265,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Monkey",
+   "hinglish": "Bandar"
+  }
  },
  {
   "id": "tq_animals_008",
@@ -277,7 +305,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Peacock",
+   "hinglish": "Mor"
+  }
  },
  {
   "id": "tq_animals_009",
@@ -312,7 +344,11 @@
    "wild": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Crocodile",
+   "hinglish": "Magarmach"
+  }
  },
  {
   "id": "tq_animals_010",
@@ -347,7 +383,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Penguin",
+   "hinglish": "Penguin"
+  }
  },
  {
   "id": "tq_animals_011",
@@ -383,7 +423,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Butterfly",
+   "hinglish": "Titli"
+  }
  },
  {
   "id": "tq_animals_012",
@@ -417,7 +461,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Camel",
+   "hinglish": "Oont"
+  }
  },
  {
   "id": "tq_everyday_objects_001",
@@ -457,7 +505,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Refrigerator",
+   "hinglish": "Fridge"
+  }
  },
  {
   "id": "tq_everyday_objects_002",
@@ -496,7 +548,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Umbrella",
+   "hinglish": "Chhata"
+  }
  },
  {
   "id": "tq_everyday_objects_003",
@@ -533,7 +589,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Chair",
+   "hinglish": "Kursi"
+  }
  },
  {
   "id": "tq_everyday_objects_004",
@@ -571,7 +631,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mirror",
+   "hinglish": "Aaina"
+  }
  },
  {
   "id": "tq_everyday_objects_005",
@@ -609,7 +673,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Toothbrush",
+   "hinglish": "Toothbrush"
+  }
  },
  {
   "id": "tq_everyday_objects_006",
@@ -648,7 +716,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pillow",
+   "hinglish": "Takiya"
+  }
  },
  {
   "id": "tq_everyday_objects_007",
@@ -687,7 +759,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Key",
+   "hinglish": "Chaabi"
+  }
  },
  {
   "id": "tq_everyday_objects_008",
@@ -725,7 +801,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Scissors",
+   "hinglish": "Kainchi"
+  }
  },
  {
   "id": "tq_everyday_objects_009",
@@ -763,7 +843,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Ceiling fan",
+   "hinglish": "Pankha"
+  }
  },
  {
   "id": "tq_everyday_objects_010",
@@ -803,7 +887,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pressure cooker",
+   "hinglish": "Pressure cooker"
+  }
  },
  {
   "id": "tq_everyday_objects_011",
@@ -843,7 +931,11 @@
    "worn": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Spectacles",
+   "hinglish": "Chashma"
+  }
  },
  {
   "id": "tq_everyday_objects_012",
@@ -880,7 +972,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Bucket",
+   "hinglish": "Balti"
+  }
  },
  {
   "id": "tq_food_drinks_001",
@@ -917,7 +1013,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Samosa",
+   "hinglish": "Samosa"
+  }
  },
  {
   "id": "tq_food_drinks_002",
@@ -955,7 +1055,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Biryani",
+   "hinglish": "Biryani"
+  }
  },
  {
   "id": "tq_food_drinks_003",
@@ -992,7 +1096,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Chai",
+   "hinglish": "Chai"
+  }
  },
  {
   "id": "tq_food_drinks_004",
@@ -1028,7 +1136,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Gulab jamun",
+   "hinglish": "Gulab jamun"
+  }
  },
  {
   "id": "tq_food_drinks_005",
@@ -1065,7 +1177,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Jalebi",
+   "hinglish": "Jalebi"
+  }
  },
  {
   "id": "tq_food_drinks_006",
@@ -1106,7 +1222,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pani puri",
+   "hinglish": "Pani puri"
+  }
  },
  {
   "id": "tq_food_drinks_007",
@@ -1143,7 +1263,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pizza",
+   "hinglish": "Pizza"
+  }
  },
  {
   "id": "tq_food_drinks_008",
@@ -1181,7 +1305,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Ice cream",
+   "hinglish": "Ice cream"
+  }
  },
  {
   "id": "tq_food_drinks_009",
@@ -1217,7 +1345,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Lassi",
+   "hinglish": "Lassi"
+  }
  },
  {
   "id": "tq_food_drinks_010",
@@ -1255,7 +1387,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Dosa",
+   "hinglish": "Dosa"
+  }
  },
  {
   "id": "tq_food_drinks_011",
@@ -1290,7 +1426,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Chocolate",
+   "hinglish": "Chocolate"
+  }
  },
  {
   "id": "tq_food_drinks_012",
@@ -1330,7 +1470,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Roti",
+   "hinglish": "Roti"
+  }
  },
  {
   "id": "tq_fruits_vegetables_001",
@@ -1369,7 +1513,11 @@
    "yellow": "sometimes"
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mango",
+   "hinglish": "Aam"
+  }
  },
  {
   "id": "tq_fruits_vegetables_002",
@@ -1407,7 +1555,11 @@
    "yellow": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Banana",
+   "hinglish": "Kela"
+  }
  },
  {
   "id": "tq_fruits_vegetables_003",
@@ -1446,7 +1598,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Apple",
+   "hinglish": "Seb"
+  }
  },
  {
   "id": "tq_fruits_vegetables_004",
@@ -1484,7 +1640,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Potato",
+   "hinglish": "Aloo"
+  }
  },
  {
   "id": "tq_fruits_vegetables_005",
@@ -1521,7 +1681,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Tomato",
+   "hinglish": "Tamatar"
+  }
  },
  {
   "id": "tq_fruits_vegetables_006",
@@ -1562,7 +1726,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Onion",
+   "hinglish": "Pyaaz"
+  }
  },
  {
   "id": "tq_fruits_vegetables_007",
@@ -1603,7 +1771,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Watermelon",
+   "hinglish": "Tarbooz"
+  }
  },
  {
   "id": "tq_fruits_vegetables_008",
@@ -1639,7 +1811,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Coconut",
+   "hinglish": "Nariyal"
+  }
  },
  {
   "id": "tq_fruits_vegetables_009",
@@ -1676,7 +1852,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Carrot",
+   "hinglish": "Gajar"
+  }
  },
  {
   "id": "tq_fruits_vegetables_010",
@@ -1716,7 +1896,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Orange",
+   "hinglish": "Santra"
+  }
  },
  {
   "id": "tq_fruits_vegetables_011",
@@ -1755,7 +1939,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Brinjal",
+   "hinglish": "Baingan"
+  }
  },
  {
   "id": "tq_fruits_vegetables_012",
@@ -1795,7 +1983,11 @@
    "yellow": "sometimes"
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Lemon",
+   "hinglish": "Nimbu"
+  }
  },
  {
   "id": "tq_famous_personalities_001",
@@ -1838,7 +2030,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mahatma Gandhi",
+   "hinglish": "Mahatma Gandhi"
+  }
  },
  {
   "id": "tq_famous_personalities_002",
@@ -1878,7 +2074,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Sachin Tendulkar",
+   "hinglish": "Sachin Tendulkar"
+  }
  },
  {
   "id": "tq_famous_personalities_003",
@@ -1919,7 +2119,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "A. P. J. Abdul Kalam",
+   "hinglish": "A. P. J. Abdul Kalam"
+  }
  },
  {
   "id": "tq_famous_personalities_004",
@@ -1958,7 +2162,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Lata Mangeshkar",
+   "hinglish": "Lata Mangeshkar"
+  }
  },
  {
   "id": "tq_famous_personalities_005",
@@ -1995,7 +2203,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mary Kom",
+   "hinglish": "Mary Kom"
+  }
  },
  {
   "id": "tq_famous_personalities_006",
@@ -2032,7 +2244,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Amitabh Bachchan",
+   "hinglish": "Amitabh Bachchan"
+  }
  },
  {
   "id": "tq_famous_personalities_007",
@@ -2071,7 +2287,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Albert Einstein",
+   "hinglish": "Albert Einstein"
+  }
  },
  {
   "id": "tq_famous_personalities_008",
@@ -2108,7 +2328,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mother Teresa",
+   "hinglish": "Mother Teresa"
+  }
  },
  {
   "id": "tq_famous_personalities_009",
@@ -2147,7 +2371,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "P. V. Sindhu",
+   "hinglish": "P. V. Sindhu"
+  }
  },
  {
   "id": "tq_famous_personalities_010",
@@ -2188,7 +2416,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Shah Rukh Khan",
+   "hinglish": "Shah Rukh Khan"
+  }
  },
  {
   "id": "tq_famous_personalities_011",
@@ -2227,7 +2459,11 @@
    "writer": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Rabindranath Tagore",
+   "hinglish": "Rabindranath Tagore"
+  }
  },
  {
   "id": "tq_famous_personalities_012",
@@ -2264,7 +2500,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Neeraj Chopra",
+   "hinglish": "Neeraj Chopra"
+  }
  },
  {
   "id": "tq_movie_characters_001",
@@ -2296,7 +2536,11 @@
    "villain": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Gabbar Singh",
+   "hinglish": "Gabbar Singh"
+  }
  },
  {
   "id": "tq_movie_characters_002",
@@ -2327,7 +2571,11 @@
    "villain": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mogambo",
+   "hinglish": "Mogambo"
+  }
  },
  {
   "id": "tq_movie_characters_003",
@@ -2359,7 +2607,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Munna Bhai",
+   "hinglish": "Munna Bhai"
+  }
  },
  {
   "id": "tq_movie_characters_004",
@@ -2391,7 +2643,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Rancho",
+   "hinglish": "Rancho"
+  }
  },
  {
   "id": "tq_movie_characters_005",
@@ -2423,7 +2679,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Baahubali",
+   "hinglish": "Baahubali"
+  }
  },
  {
   "id": "tq_movie_characters_006",
@@ -2453,7 +2713,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Harry Potter",
+   "hinglish": "Harry Potter"
+  }
  },
  {
   "id": "tq_movie_characters_007",
@@ -2486,7 +2750,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Iron Man",
+   "hinglish": "Iron Man"
+  }
  },
  {
   "id": "tq_movie_characters_008",
@@ -2515,7 +2783,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Simba",
+   "hinglish": "Simba"
+  }
  },
  {
   "id": "tq_movie_characters_009",
@@ -2545,7 +2817,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Elsa",
+   "hinglish": "Elsa"
+  }
  },
  {
   "id": "tq_movie_characters_010",
@@ -2577,7 +2853,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Krrish",
+   "hinglish": "Krrish"
+  }
  },
  {
   "id": "tq_movie_characters_011",
@@ -2608,7 +2888,11 @@
    "villain": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Darth Vader",
+   "hinglish": "Darth Vader"
+  }
  },
  {
   "id": "tq_movie_characters_012",
@@ -2642,7 +2926,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Spider-Man",
+   "hinglish": "Spider-Man"
+  }
  },
  {
   "id": "tq_cartoon_characters_001",
@@ -2673,7 +2961,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Chhota Bheem",
+   "hinglish": "Chhota Bheem"
+  }
  },
  {
   "id": "tq_cartoon_characters_002",
@@ -2700,7 +2992,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Doraemon",
+   "hinglish": "Doraemon"
+  }
  },
  {
   "id": "tq_cartoon_characters_003",
@@ -2731,7 +3027,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Shin-chan",
+   "hinglish": "Shin-chan"
+  }
  },
  {
   "id": "tq_cartoon_characters_004",
@@ -2759,7 +3059,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Tom",
+   "hinglish": "Tom"
+  }
  },
  {
   "id": "tq_cartoon_characters_005",
@@ -2787,7 +3091,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Jerry",
+   "hinglish": "Jerry"
+  }
  },
  {
   "id": "tq_cartoon_characters_006",
@@ -2816,7 +3124,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mickey Mouse",
+   "hinglish": "Mickey Mouse"
+  }
  },
  {
   "id": "tq_cartoon_characters_007",
@@ -2845,7 +3157,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Motu",
+   "hinglish": "Motu"
+  }
  },
  {
   "id": "tq_cartoon_characters_008",
@@ -2869,7 +3185,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pikachu",
+   "hinglish": "Pikachu"
+  }
  },
  {
   "id": "tq_cartoon_characters_009",
@@ -2898,7 +3218,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Oggy",
+   "hinglish": "Oggy"
+  }
  },
  {
   "id": "tq_cartoon_characters_010",
@@ -2927,7 +3251,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Popeye",
+   "hinglish": "Popeye"
+  }
  },
  {
   "id": "tq_cartoon_characters_011",
@@ -2957,7 +3285,11 @@
    "villain": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Scooby-Doo",
+   "hinglish": "Scooby-Doo"
+  }
  },
  {
   "id": "tq_cartoon_characters_012",
@@ -2987,7 +3319,11 @@
    "water": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "SpongeBob",
+   "hinglish": "SpongeBob"
+  }
  },
  {
   "id": "tq_movies_001",
@@ -3016,7 +3352,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Sholay",
+   "hinglish": "Sholay"
+  }
  },
  {
   "id": "tq_movies_002",
@@ -3047,7 +3387,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "3 Idiots",
+   "hinglish": "3 Idiots"
+  }
  },
  {
   "id": "tq_movies_003",
@@ -3076,7 +3420,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Lagaan",
+   "hinglish": "Lagaan"
+  }
  },
  {
   "id": "tq_movies_004",
@@ -3106,7 +3454,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Dangal",
+   "hinglish": "Dangal"
+  }
  },
  {
   "id": "tq_movies_005",
@@ -3136,7 +3488,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "RRR",
+   "hinglish": "RRR"
+  }
  },
  {
   "id": "tq_movies_006",
@@ -3167,7 +3523,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Dilwale Dulhania Le Jayenge",
+   "hinglish": "Dilwale Dulhania Le Jayenge"
+  }
  },
  {
   "id": "tq_movies_007",
@@ -3196,7 +3556,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "The Lion King",
+   "hinglish": "The Lion King"
+  }
  },
  {
   "id": "tq_movies_008",
@@ -3227,7 +3591,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Titanic",
+   "hinglish": "Titanic"
+  }
  },
  {
   "id": "tq_movies_009",
@@ -3257,7 +3625,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Jurassic Park",
+   "hinglish": "Jurassic Park"
+  }
  },
  {
   "id": "tq_movies_010",
@@ -3287,7 +3659,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Frozen",
+   "hinglish": "Frozen"
+  }
  },
  {
   "id": "tq_movies_011",
@@ -3317,7 +3693,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Avengers: Endgame",
+   "hinglish": "Avengers: Endgame"
+  }
  },
  {
   "id": "tq_movies_012",
@@ -3348,7 +3728,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Taare Zameen Par",
+   "hinglish": "Taare Zameen Par"
+  }
  },
  {
   "id": "tq_places_001",
@@ -3385,7 +3769,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Taj Mahal",
+   "hinglish": "Taj Mahal"
+  }
  },
  {
   "id": "tq_places_002",
@@ -3425,7 +3813,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mount Everest",
+   "hinglish": "Mount Everest"
+  }
  },
  {
   "id": "tq_places_003",
@@ -3460,7 +3852,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "India Gate",
+   "hinglish": "India Gate"
+  }
  },
  {
   "id": "tq_places_004",
@@ -3497,7 +3893,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Eiffel Tower",
+   "hinglish": "Eiffel Tower"
+  }
  },
  {
   "id": "tq_places_005",
@@ -3531,7 +3931,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Goa",
+   "hinglish": "Goa"
+  }
  },
  {
   "id": "tq_places_006",
@@ -3568,7 +3972,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mumbai",
+   "hinglish": "Mumbai"
+  }
  },
  {
   "id": "tq_places_007",
@@ -3607,7 +4015,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Ganga",
+   "hinglish": "Ganga"
+  }
  },
  {
   "id": "tq_places_008",
@@ -3642,7 +4054,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Great Wall of China",
+   "hinglish": "Great Wall of China"
+  }
  },
  {
   "id": "tq_places_009",
@@ -3680,7 +4096,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Qutub Minar",
+   "hinglish": "Qutub Minar"
+  }
  },
  {
   "id": "tq_places_010",
@@ -3719,7 +4139,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Sahara Desert",
+   "hinglish": "Sahara Desert"
+  }
  },
  {
   "id": "tq_places_011",
@@ -3756,7 +4180,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Himalayas",
+   "hinglish": "Himalaya"
+  }
  },
  {
   "id": "tq_places_012",
@@ -3792,7 +4220,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Statue of Liberty",
+   "hinglish": "Statue of Liberty"
+  }
  },
  {
   "id": "tq_technology_001",
@@ -3834,7 +4266,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Smartphone",
+   "hinglish": "Mobile"
+  }
  },
  {
   "id": "tq_technology_002",
@@ -3869,7 +4305,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Laptop",
+   "hinglish": "Laptop"
+  }
  },
  {
   "id": "tq_technology_003",
@@ -3907,7 +4347,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Television",
+   "hinglish": "TV"
+  }
  },
  {
   "id": "tq_technology_004",
@@ -3941,7 +4385,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Computer mouse",
+   "hinglish": "Computer mouse"
+  }
  },
  {
   "id": "tq_technology_005",
@@ -3979,7 +4427,11 @@
    "worn": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Headphones",
+   "hinglish": "Headphones"
+  }
  },
  {
   "id": "tq_technology_006",
@@ -4011,7 +4463,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Camera",
+   "hinglish": "Camera"
+  }
  },
  {
   "id": "tq_technology_007",
@@ -4045,7 +4501,11 @@
    "worn": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Smartwatch",
+   "hinglish": "Smartwatch"
+  }
  },
  {
   "id": "tq_technology_008",
@@ -4077,7 +4537,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Drone",
+   "hinglish": "Drone"
+  }
  },
  {
   "id": "tq_technology_009",
@@ -4111,7 +4575,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Calculator",
+   "hinglish": "Calculator"
+  }
  },
  {
   "id": "tq_technology_010",
@@ -4143,7 +4611,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Printer",
+   "hinglish": "Printer"
+  }
  },
  {
   "id": "tq_technology_011",
@@ -4178,7 +4650,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Wi-Fi router",
+   "hinglish": "Wi-Fi router"
+  }
  },
  {
   "id": "tq_technology_012",
@@ -4214,7 +4690,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pen drive",
+   "hinglish": "Pen drive"
+  }
  },
  {
   "id": "tq_sports_001",
@@ -4247,7 +4727,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Cricket",
+   "hinglish": "Cricket"
+  }
  },
  {
   "id": "tq_sports_002",
@@ -4281,7 +4765,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Football",
+   "hinglish": "Football"
+  }
  },
  {
   "id": "tq_sports_003",
@@ -4314,7 +4802,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Kabaddi",
+   "hinglish": "Kabaddi"
+  }
  },
  {
   "id": "tq_sports_004",
@@ -4346,7 +4838,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Badminton",
+   "hinglish": "Badminton"
+  }
  },
  {
   "id": "tq_sports_005",
@@ -4380,7 +4876,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Chess",
+   "hinglish": "Chess"
+  }
  },
  {
   "id": "tq_sports_006",
@@ -4413,7 +4913,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Hockey",
+   "hinglish": "Hockey"
+  }
  },
  {
   "id": "tq_sports_007",
@@ -4447,7 +4951,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Tennis",
+   "hinglish": "Tennis"
+  }
  },
  {
   "id": "tq_sports_008",
@@ -4480,7 +4988,11 @@
    "water": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Swimming",
+   "hinglish": "Swimming"
+  }
  },
  {
   "id": "tq_sports_009",
@@ -4514,7 +5026,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Kho-kho",
+   "hinglish": "Kho-kho"
+  }
  },
  {
   "id": "tq_sports_010",
@@ -4548,7 +5064,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Wrestling",
+   "hinglish": "Kushti"
+  }
  },
  {
   "id": "tq_sports_011",
@@ -4581,7 +5101,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Basketball",
+   "hinglish": "Basketball"
+  }
  },
  {
   "id": "tq_sports_012",
@@ -4615,7 +5139,11 @@
    "water": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Carrom",
+   "hinglish": "Carrom"
+  }
  },
  {
   "id": "tq_vehicles_001",
@@ -4651,7 +5179,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Car",
+   "hinglish": "Car"
+  }
  },
  {
   "id": "tq_vehicles_002",
@@ -4685,7 +5217,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Bus",
+   "hinglish": "Bus"
+  }
  },
  {
   "id": "tq_vehicles_003",
@@ -4724,7 +5260,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Auto rickshaw",
+   "hinglish": "Auto rickshaw"
+  }
  },
  {
   "id": "tq_vehicles_004",
@@ -4760,7 +5300,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Bicycle",
+   "hinglish": "Cycle"
+  }
  },
  {
   "id": "tq_vehicles_005",
@@ -4794,7 +5338,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Motorcycle",
+   "hinglish": "Motorcycle"
+  }
  },
  {
   "id": "tq_vehicles_006",
@@ -4831,7 +5379,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Train",
+   "hinglish": "Train"
+  }
  },
  {
   "id": "tq_vehicles_007",
@@ -4871,7 +5423,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Aeroplane",
+   "hinglish": "Hawai jahaz"
+  }
  },
  {
   "id": "tq_vehicles_008",
@@ -4906,7 +5462,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Ship",
+   "hinglish": "Jahaz"
+  }
  },
  {
   "id": "tq_vehicles_009",
@@ -4939,7 +5499,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Helicopter",
+   "hinglish": "Helicopter"
+  }
  },
  {
   "id": "tq_vehicles_010",
@@ -4972,7 +5536,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Tractor",
+   "hinglish": "Tractor"
+  }
  },
  {
   "id": "tq_vehicles_011",
@@ -5007,7 +5575,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Boat",
+   "hinglish": "Naav"
+  }
  },
  {
   "id": "tq_vehicles_012",
@@ -5042,7 +5614,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Scooter",
+   "hinglish": "Scooter"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_001",
@@ -5077,7 +5653,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Kite",
+   "hinglish": "Patang"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_002",
@@ -5111,7 +5691,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Marbles",
+   "hinglish": "Kanche"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_003",
@@ -5143,7 +5727,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Spinning top",
+   "hinglish": "Lattu"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_004",
@@ -5175,7 +5763,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Gilli-danda",
+   "hinglish": "Gilli-danda"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_005",
@@ -5209,7 +5801,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Parle-G",
+   "hinglish": "Parle-G"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_006",
@@ -5239,7 +5835,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Cassette tape",
+   "hinglish": "Cassette tape"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_007",
@@ -5268,7 +5868,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Shaktimaan",
+   "hinglish": "Shaktimaan"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_008",
@@ -5297,7 +5901,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Chacha Chaudhary",
+   "hinglish": "Chacha Chaudhary"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_009",
@@ -5329,7 +5937,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Nokia 3310",
+   "hinglish": "Nokia 3310"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_010",
@@ -5357,7 +5969,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Doordarshan",
+   "hinglish": "Doordarshan"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_011",
@@ -5387,7 +6003,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Slam book",
+   "hinglish": "Slam book"
+  }
  },
  {
   "id": "tq_childhood_nostalgia_012",
@@ -5418,7 +6038,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Ludo",
+   "hinglish": "Ludo"
+  }
  },
  {
   "id": "tq_musical_instruments_001",
@@ -5454,7 +6078,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Tabla",
+   "hinglish": "Tabla"
+  }
  },
  {
   "id": "tq_musical_instruments_002",
@@ -5490,7 +6118,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Sitar",
+   "hinglish": "Sitar"
+  }
  },
  {
   "id": "tq_musical_instruments_003",
@@ -5526,7 +6158,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Harmonium",
+   "hinglish": "Harmonium"
+  }
  },
  {
   "id": "tq_musical_instruments_004",
@@ -5562,7 +6198,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Guitar",
+   "hinglish": "Guitar"
+  }
  },
  {
   "id": "tq_musical_instruments_005",
@@ -5596,7 +6236,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Piano",
+   "hinglish": "Piano"
+  }
  },
  {
   "id": "tq_musical_instruments_006",
@@ -5635,7 +6279,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Flute",
+   "hinglish": "Bansuri"
+  }
  },
  {
   "id": "tq_musical_instruments_007",
@@ -5671,7 +6319,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Violin",
+   "hinglish": "Violin"
+  }
  },
  {
   "id": "tq_musical_instruments_008",
@@ -5707,7 +6359,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Dhol",
+   "hinglish": "Dhol"
+  }
  },
  {
   "id": "tq_musical_instruments_009",
@@ -5743,7 +6399,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Veena",
+   "hinglish": "Veena"
+  }
  },
  {
   "id": "tq_musical_instruments_010",
@@ -5780,7 +6440,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Shehnai",
+   "hinglish": "Shehnai"
+  }
  },
  {
   "id": "tq_musical_instruments_011",
@@ -5818,7 +6482,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Trumpet",
+   "hinglish": "Trumpet"
+  }
  },
  {
   "id": "tq_musical_instruments_012",
@@ -5857,7 +6525,11 @@
    "worn": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Drum kit",
+   "hinglish": "Drum kit"
+  }
  },
  {
   "id": "tq_fantasy_characters_001",
@@ -5884,7 +6556,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Dragon",
+   "hinglish": "Dragon"
+  }
  },
  {
   "id": "tq_fantasy_characters_002",
@@ -5910,7 +6586,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Unicorn",
+   "hinglish": "Unicorn"
+  }
  },
  {
   "id": "tq_fantasy_characters_003",
@@ -5938,7 +6618,11 @@
    "water": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Mermaid",
+   "hinglish": "Jalpari"
+  }
  },
  {
   "id": "tq_fantasy_characters_004",
@@ -5968,7 +6652,11 @@
    "vehicle": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Genie",
+   "hinglish": "Jinn"
+  }
  },
  {
   "id": "tq_fantasy_characters_005",
@@ -5994,7 +6682,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Fairy",
+   "hinglish": "Pari"
+  }
  },
  {
   "id": "tq_fantasy_characters_006",
@@ -6022,7 +6714,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Phoenix",
+   "hinglish": "Phoenix"
+  }
  },
  {
   "id": "tq_fantasy_characters_007",
@@ -6049,7 +6745,11 @@
    "wings": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Wizard",
+   "hinglish": "Jaadugar"
+  }
  },
  {
   "id": "tq_fantasy_characters_008",
@@ -6074,7 +6774,11 @@
    "wings": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Centaur",
+   "hinglish": "Centaur"
+  }
  },
  {
   "id": "tq_fantasy_characters_009",
@@ -6103,7 +6807,11 @@
    "wings": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Yeti",
+   "hinglish": "Yeti"
+  }
  },
  {
   "id": "tq_fantasy_characters_010",
@@ -6133,7 +6841,11 @@
    "wings": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Santa Claus",
+   "hinglish": "Santa Claus"
+  }
  },
  {
   "id": "tq_fantasy_characters_011",
@@ -6160,7 +6872,11 @@
    "wings": true
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Pegasus",
+   "hinglish": "Pegasus"
+  }
  },
  {
   "id": "tq_fantasy_characters_012",
@@ -6186,6 +6902,10 @@
    "wings": false
   },
   "group_safe": true,
-  "adults_only": false
+  "adults_only": false,
+  "display_answer": {
+   "en": "Ghost",
+   "hinglish": "Bhoot"
+  }
  }
 ]

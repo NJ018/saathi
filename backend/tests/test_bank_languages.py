@@ -3,9 +3,10 @@
 The shipped banks are pinned first: counts, IDs and their order, categories, filtering and review must
 read exactly as before. Then bilingual records (built here, never written to a bank file) are checked
 for each game: identity, checks, duplicates, A/B and answer positions, and the saved matches built from
-them. Truth or Dare's shipped prompts are bilingual since Phase 5A and Would You Rather's questions since
-Phase 5B, and their matches show the account's content language (tests/test_truth_or_dare_language.py,
-tests/test_would_you_rather_language.py); the other banks are untranslated."""
+them. Truth or Dare's shipped prompts are bilingual since Phase 5A, Would You Rather's questions since
+Phase 5B and 20 Questions' display names since Phase 5C, and their matches show the account's content
+language (tests/test_truth_or_dare_language.py, tests/test_would_you_rather_language.py,
+tests/test_twenty_questions_language.py); the other banks are untranslated."""
 import hashlib
 import json
 from collections import Counter
@@ -16,7 +17,7 @@ import pytest
 from app.games.quiz import bank as quiz_bank, rules as quiz_rules
 from app.games.quiz.bank import CATEGORIES, QUESTION_DIR, REVIEW_FILE, question_id
 from app.games.truth_or_dare import bank as tod_bank, rules as tod_rules, selection as tod_selection
-from app.games.twenty_questions import bank as tq_bank, rules as tq_rules
+from app.games.twenty_questions import bank as tq_bank, rules as tq_rules, wording as tq_wording
 from app.games.would_you_rather import bank as wyr_bank, rules as wyr_rules
 from app.graph.context import content_language
 
@@ -77,9 +78,14 @@ def test_twenty_questions_keeps_every_mystery_and_name():
     loaded = tq_bank.load()
     assert (len(loaded.mysteries), loaded.rejected) == (180, ())
     assert digest(mystery.id for mystery in loaded.mysteries) == "405c69efd684a4b0"
+    # Named in English and Hinglish since Phase 5C. Every answer and name is the one it was: the English
+    # display name is the canonical answer, and the Hinglish one is a name the mystery already had.
+    assert digest(mystery.answer for mystery in loaded.mysteries) == "99a23d10e48063f1"
+    assert digest("|".join(mystery.names) for mystery in loaded.mysteries) == "b067e5ad6af62e1c"
     for mystery in loaded.mysteries:
-        assert mystery.display == ()
-        assert mystery.display_name("english") == mystery.display_name("hinglish") == mystery.answer
+        assert [language for language, _ in mystery.display] == ["english", "hinglish"]
+        assert mystery.display_name("english") == mystery.answer
+        assert tq_wording.name(mystery.display_name("hinglish")) in mystery.names
 
 
 def test_legacy_text_is_never_relabelled():

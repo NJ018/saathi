@@ -404,7 +404,8 @@ def line_task(state: dict, pending: dict) -> str:
                 "one to three sentences. Don't ask a clue question or name a final guess here: questions and guesses "
                 "count only on a player's own turn. Neither secret is discussed in table talk: don't hint at the "
                 "user's, and don't name, describe or make up your own, however you're asked.")
-    theirs, own = ((mystery or {}).get("answer") or "" for mystery in state["mysteries"])
+    # The names the user saw at the reveal, so the closing line calls each secret what the screen does.
+    theirs, own = rules.shown_name(state, rules.USER), rules.shown_name(state, rules.COMPANION)
     most = state["max_attempts"]
     if result == rules.WIN:
         return (f"The game is over and the user won: they guessed your secret, {quote(own)}, on their attempt "

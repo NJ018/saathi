@@ -23,6 +23,13 @@ The public record (`events`) is kept while the match is unfinished, the newest E
 ones shortened into `digest`. Ending the match erases it and every written word, the user's own secret
 included, keeping counts, answer words, verdicts and the bank mysteries' IDs and names.
 
+A match has one content language, `content_language`, set from the account's saved preference when it
+begins: English for English, Hinglish for Hindi and Hinglish. Wherever a bank secret's name is shown (the
+reveal, the result, the user's own card and the match list), it is the mystery's display name in that
+language (`shown_name`). The saved secret keeps its canonical answer and aliases, and only those judge a
+guess, so a guess in any language finds the same thing. A match saved before it had a content language
+shows each secret's stored answer, as it always did.
+
 Matches saved before this (schema 1: one host and a team sharing one counter) are read by legacy.py and
 never played under these rules.
 """
@@ -31,9 +38,11 @@ from dataclasses import dataclass, field
 from random import Random
 from uuid import uuid4
 
+from app.games import localized
 from app.games.base import IllegalMove
 from app.games.twenty_questions import bank as mystery_bank
 from app.games.twenty_questions import lines, selection, wording
+from app.graph.context import content_language
 
 SCHEMA = 2
 USER, COMPANION = 0, 1
@@ -229,7 +238,8 @@ def new_state(companions: list[str], language: str, now: int, options: dict) -> 
     if category not in open_now:
         raise IllegalMove("no_mysteries", "There aren't enough mysteries in that category. Choose another one.")
     state = {
-        "schema": SCHEMA, "players": ["user", *companions], "language": language, "setup": {"category": chosen},
+        "schema": SCHEMA, "players": ["user", *companions], "language": language,
+        "content_language": content_language(language), "setup": {"category": chosen},
         "category": category, "mysteries": [None, None], "threshold": rng.randint(*THRESHOLD),
         "max_attempts": MAX_ATTEMPTS, "attempts": [0, 0], "clues": [0, 0], "turn": None, "log": [],
         "result": None, "winner": None, "events": [], "digest": "", "seq": 0, "shown": [],
@@ -287,6 +297,19 @@ def names(state: dict, seat: int) -> tuple[str, ...]:
     """Every name that counts as `seat`'s secret. Only for judging guesses and that seat's own answers."""
     mystery = state["mysteries"][seat]
     return wording.names_of(mystery["answer"], [*mystery["aliases"], *mystery.get("also", [])])
+
+
+def shown_name(state: dict, seat: int) -> str:
+    """What `seat`'s secret is called on screen: a bank mystery's display name in the match's content language,
+    or the stored answer (the user's own words, or any secret in a match saved before it had a content
+    language). Only for showing a secret once it may be shown, never for judging a guess."""
+    mystery = state["mysteries"][seat]
+    if not mystery:
+        return ""
+    language = state.get("content_language")
+    found = (mystery_bank.load().by_id(mystery["id"] or "")
+             if mystery["source"] == "bank" and language in localized.LANGUAGES else None)
+    return found.display_name(language) if found else mystery["answer"] or ""
 
 
 def asked(state: dict, seat: int) -> list[tuple[str, str]]:
@@ -533,7 +556,7 @@ def _finish(state: dict, result: str, context: Context) -> None:
     closing = min(1, context.limits.closing_reactions)
     turn.update(phase=OVER, status=READY, question=None, guess=None, steps=[], done=[],
                 budget={"used": 0, "limit": closing})
-    mine, theirs = ((mystery or {}).get("answer") or "" for mystery in state["mysteries"])
+    mine, theirs = shown_name(state, USER), shown_name(state, COMPANION)
     text = (lines.line("reveal", context.language, sum(state["attempts"]), answer=theirs)
             if result != WIN and theirs else "")
     _record(state, COMPANION, "reveal", text, answers=[mine, theirs], result=result, winner=state["winner"])
@@ -876,7 +899,7 @@ def result_view(state: dict) -> dict | None:
     guesses = [{"seat": entry["seat"], "text": entry["text"], "correct": entry["correct"]}
                for entry in state["log"] if entry["kind"] == "guess"]
     return {"outcome": state["result"], "winner": state["winner"],
-            "answers": [(mystery or {}).get("answer") or None for mystery in state["mysteries"]],
+            "answers": [shown_name(state, seat) or None for seat in (USER, COMPANION)],
             "attempts": list(state["attempts"]), "clues": list(state["clues"]), "wrong": wrong_counts(state),
             "remaining": [left(state, USER), left(state, COMPANION)],
             "winning_guess": next((guess["text"] for guess in guesses if guess["correct"]), None) or None,
@@ -888,8 +911,8 @@ def secret_view(state: dict) -> dict | None:
     mystery = state["mysteries"][USER]
     if not mystery or not mystery["answer"] or state["erased"]:
         return None
-    return {"answer": mystery["answer"], "aliases": list(mystery["aliases"]), "also": list(mystery.get("also", [])),
-            "category": mystery.get("category"), "source": mystery["source"]}
+    return {"answer": shown_name(state, USER), "aliases": list(mystery["aliases"]),
+            "also": list(mystery.get("also", [])), "category": mystery.get("category"), "source": mystery["source"]}
 
 
 def view(state: dict, now: int | None = None) -> dict:
@@ -918,4 +941,4 @@ def preview(state: dict) -> dict:
     return {"schema": SCHEMA, "phase": phase(state), "players": state["players"], "category": state["category"],
             "attempts": list(state["attempts"]), "max_attempts": state["max_attempts"], "result": state["result"],
             "winner": state["winner"],
-            "answer": ((state["mysteries"][COMPANION] or {}).get("answer") or None) if over else None}
+            "answer": (shown_name(state, COMPANION) or None) if over else None}

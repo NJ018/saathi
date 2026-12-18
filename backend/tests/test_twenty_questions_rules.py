@@ -14,6 +14,9 @@ NOW = 1_800_000_000_000
 TQ = GAMES["20-questions"]
 USER, COMPANION = rules.USER, rules.COMPANION
 FRIDGE = {"secret": "Refrigerator", "aliases": ["Fridge", "Frij"], "category": "everyday_objects", "seed": 7}
+# How these Hinglish matches name the companion's bank secret, Umbrella, once it is shown (since Phase 5C).
+# The user's own secret is shown as they wrote it.
+SHOWN = "Chhata"
 
 
 def context(seed=1, **extra):
@@ -352,7 +355,7 @@ def test_the_user_may_guess_on_any_turn_and_a_right_guess_wins_at_once():
     assert state["turn"]["phase"] == rules.OVER and rules.moves_open(state) == ["end"]
     assert rules.owed(state) == {"kind": "line", "seat": COMPANION, "role": "react"}, "only the closing line is left"
     reveal = [event for event in state["events"] if event["type"] == "reveal"][-1]
-    assert reveal["answers"] == ["Refrigerator", "Umbrella"] and reveal["winner"] == USER
+    assert reveal["answers"] == ["Refrigerator", SHOWN] and reveal["winner"] == USER
     assert TQ.result(TQ.act(TQ.said(TQ.reserve(state), "Wah, pakad liya!").state, rules.End(), context()).state) == "win"
 
 
@@ -414,9 +417,9 @@ def test_both_players_out_of_attempts_is_a_draw_with_both_secrets_revealed():
     state = user_turn(state, 1)
     assert (state["result"], state["winner"], state["turn"]["phase"]) == (rules.DRAW, None, rules.OVER)
     view = rules.result_view(state)
-    assert view["answers"] == ["Refrigerator", "Umbrella"] and view["remaining"] == [0, 0]
+    assert view["answers"] == ["Refrigerator", SHOWN] and view["remaining"] == [0, 0]
     reveal = state["events"][-1]
-    assert reveal["type"] == "reveal" and "Umbrella" in reveal["text"] and reveal["result"] == "draw"
+    assert reveal["type"] == "reveal" and SHOWN in reveal["text"] and reveal["result"] == "draw"
     assert TQ.result({**state, "ended": True}) == "draw"
 
 
@@ -544,14 +547,14 @@ def test_ending_erases_every_word_and_the_users_secret():
     assert all(entry["text"] == "" for entry in ended["log"])
     assert "Refrigerator" not in json.dumps(ended) and "Fridge" not in json.dumps(ended)
     result = rules.result_view(ended)
-    assert result["outcome"] == "win" and result["answers"] == [None, "Umbrella"] and result["winning_guess"] is None
+    assert result["outcome"] == "win" and result["answers"] == [None, SHOWN] and result["winning_guess"] is None
 
 
 def test_abandoning_early_ends_without_a_winner_and_keeps_the_bank_answer():
     state = rounds(begin(threshold=12), 2)
     abandoned = TQ.erase(state)
     assert abandoned["ended"] and abandoned["result"] == rules.ENDED and abandoned["winner"] is None
-    assert rules.result_view(abandoned)["answers"] == [None, "Umbrella"] and TQ.result(abandoned) is None
+    assert rules.result_view(abandoned)["answers"] == [None, SHOWN] and TQ.result(abandoned) is None
     assert rules.result_view(abandoned)["attempts"] == [2, 2] and "Refrigerator" not in json.dumps(abandoned)
 
 
