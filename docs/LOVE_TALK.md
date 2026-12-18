@@ -5,7 +5,7 @@ The user and their Partner companion (Kiara or Aditya) each choose between two a
 ## Status
 
 - **Implemented.** Playable from Play Together with no Preview tag; the project owner approved removing it on 18 December. Every flow below is in the source.
-- **Verified offline.** Backend and frontend tests with scripted model replies, and a headless Chrome run against the tests' fake `/games` server ([results](HANDOFF.md#interactive-love-talk)).
+- **Verified offline.** Backend and frontend tests with scripted model replies, locally and in CI, and a headless Chrome run against the tests' fake `/games` server ([results](HANDOFF.md#interactive-love-talk)).
 - **Not yet production-ready.** No live model run, no manual play against the real backend, no real phone, Safari, Firefox or screen reader, and the shared PostgreSQL checks still open for every game. See [not done](#not-done-or-not-verified).
 
 ## Who plays
@@ -46,7 +46,7 @@ Six modes, chosen when the match starts (`{"game": "love-talk", "companion": "ki
 | --- | --- |
 | A new scenario, the user's choice, skip, pause, end | 0 |
 | The partner's choice | 1 (a retry after a failure is one more) |
-| The reaction after the reveal | 1 (optional, up to 2 with a retry) |
+| The reaction after the reveal | 1 (optional; dropped, not retried, if it fails) |
 | Each message the user adds | 1 (up to 2 with a retry) |
 
 A round with the reaction and no messages makes two calls. Limits are Would You Rather's settings (`WOULD_YOU_RATHER_VOTE_ATTEMPTS`, `_REACTION_REQUESTS`, `_REACTIONS`, `_FOLLOW_UP_REQUESTS`, `_FOLLOW_UPS`, `_REQUESTS_PER_MATCH`, 120 a match by default). The screen shows no counts or limits.

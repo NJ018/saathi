@@ -4,7 +4,8 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Love Talk is a real game (2026-12-18, branch `feature/love-talk-gameplay` from `8896491`, not yet merged).** The preview became an interactive, saved game for an adult and their own Partner companion. [Love Talk](LOVE_TALK.md)
+- **Interactive Love Talk merged (2026-12-18, `eca9a68`).** The project owner merged [pull request #1](https://github.com/NJ018/saathi/pull/1) (`feature/love-talk-gameplay`) into `main` on GitHub; CI ([run 50334731348](https://github.com/NJ018/saathi/actions/runs/50334731348)) passed all three jobs for `9e9d750` (backend 2,721, frontend 318 and the build, Stockfish 19). The docs commit after the merge also corrects the reaction's request count in [Love Talk](LOVE_TALK.md#requests-a-round): one request, dropped if it fails.
+- **Love Talk is a real game (2026-12-18, `9e9d750`, merged in `eca9a68`).** The preview became an interactive, saved game for an adult and their own Partner companion. [Love Talk](LOVE_TALK.md)
   - Backend: an engine (`app/games/love_talk/rules.py`, `engine.py`) built on Would You Rather's round, choice and erasure steps, registered as `love-talk`; a service (`app/services/love_talk.py`) that allows only one Partner companion and an adult profile, asks for the partner's choice and reason in one chat turn that never carries the user's choice, and writes the lines after the reveal; `love_talk: {mode}` on match creation. No tally or agreement count, and no Next while a choice is open.
   - Data: the six scenario files moved unchanged (same SHA-256) from `love_talk/` at the root to `backend/app/games/love_talk/scenarios/`, so the deployed backend has them. `bank.load()` caches them; non-adults get none.
   - Shared code, defaults unchanged: Would You Rather's `choose_all` takes a `plan` and a log `label`, and the choice instruction names the game through `TurnContext.choice_game`.
