@@ -81,6 +81,11 @@ def test_quiz_questions_keep_their_original_wording_and_say_which_language_it_is
         assert question.in_language(original) == question
 
 
+# Aliases added since Phase 5C with the project owner's approval, after each mystery's existing ones. The
+# name pins hold without them, so they prove nothing else was added, changed or reordered.
+ADDED_ALIASES = {"tq_places_008": ("cheen ki deewar",)}
+
+
 def test_twenty_questions_keeps_every_mystery_and_name():
     loaded = tq_bank.load()
     assert (len(loaded.mysteries), loaded.rejected) == (180, ())
@@ -88,7 +93,11 @@ def test_twenty_questions_keeps_every_mystery_and_name():
     # Named in English and Hinglish since Phase 5C. Every answer and name is the one it was: the English
     # display name is the canonical answer, and the Hinglish one is a name the mystery already had.
     assert digest(mystery.answer for mystery in loaded.mysteries) == "99a23d10e48063f1"
-    assert digest("|".join(mystery.names) for mystery in loaded.mysteries) == "b067e5ad6af62e1c"
+    added = {mystery.id: mystery.names[-len(ADDED_ALIASES[mystery.id]):] for mystery in loaded.mysteries
+             if mystery.id in ADDED_ALIASES}
+    assert added == ADDED_ALIASES
+    assert digest("|".join(name for name in mystery.names if name not in ADDED_ALIASES.get(mystery.id, ()))
+                  for mystery in loaded.mysteries) == "b067e5ad6af62e1c"
     for mystery in loaded.mysteries:
         assert [language for language, _ in mystery.display] == ["english", "hinglish"]
         assert mystery.display_name("english") == mystery.answer

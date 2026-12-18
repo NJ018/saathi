@@ -12,6 +12,7 @@ from app.games import GAMES, localized
 from app.games.twenty_questions import bank, lines, rules, wording
 from app.services import games as service
 from app.services import truth_or_dare, twenty_questions
+from tests.test_bank_languages import ADDED_ALIASES
 from tests.test_truth_or_dare_api import arrange
 from tests.test_twenty_questions_api import (ADULT, SECRET_WORDS, events, lines_through, move, owed, saved, setup,
                                              spoken, store, table)  # noqa: F401 (table is a fixture)
@@ -106,6 +107,11 @@ def test_every_original_field_is_unchanged():
     records = json.loads(bank.PATH.read_text(encoding="utf-8"))
     assert all(list(record)[-1] == "display_answer" for record in records)
     original = [{key: value for key, value in record.items() if key != "display_answer"} for record in records]
+    for record in original:
+        # An alias approved since is the last one; without it the record is the one pinned below.
+        kept = len(record["aliases"]) - len(ADDED_ALIASES.get(record["id"], ()))
+        assert tuple(record["aliases"][kept:]) == ADDED_ALIASES.get(record["id"], ()), record["id"]
+        record["aliases"] = record["aliases"][:kept]
     # The whole record before Phase 5C: ID, answer, aliases, category, every fact and both flags, in order.
     assert digest(json.dumps(record, ensure_ascii=False, sort_keys=True) for record in original) == "5b50f6f1f0b726cd"
     assert all(record["display_answer"]["en"] == record["answer"] for record in records)
@@ -170,6 +176,55 @@ def test_a_partial_name_is_still_wrong_for_a_bank_secret():
         state = start(preference, "Eiffel Tower", {**FRIDGE, "category": "places"})
         assert [rules.verdict(state, guess, COMPANION) for guess in ("tower", "Eiffel", "एफिल टावर")] == [
             "wrong", "correct", "correct"]
+
+
+# --- "Cheen ki deewar", an alias approved after Phase 5C -------------------------------------------
+
+WALL = "tq_places_008"
+
+
+def test_cheen_ki_deewar_names_the_great_wall_and_changes_nothing_else_about_it():
+    loaded = bank.load()
+    wall = loaded.by_id(WALL)
+    assert (wall.answer, wall.category, wall.display_name("english"), wall.display_name("hinglish")) == (
+        "Great Wall of China", "places", "Great Wall of China", "Great Wall of China")
+    assert wall.names == ("great wall of china", "great wall", "चीन की दीवार", "cheen ki deewar")
+    for said in ("cheen ki deewar", "Cheen Ki Deewar", "Is it cheen ki deewar?", "Kya ye cheen ki deewar hai?",
+                 "चीन की दीवार", "Great Wall"):
+        assert loaded.named(said).id == WALL, said
+        assert wording.judge(said, wall.names) == "correct", said
+
+
+def test_cheen_ki_deewar_is_wrong_for_every_other_mystery_and_no_other_name_is_right_for_the_wall():
+    loaded = bank.load()
+    wall = loaded.by_id(WALL)
+    others = [mystery for mystery in loaded.mysteries if mystery.id != WALL]
+    assert len(others) == 179 and loaded.rejected == ()
+    assert [mystery.id for mystery in others if wording.judge("cheen ki deewar", mystery.names) != "wrong"] == []
+    assert [(mystery.id, name) for mystery in others for name in mystery.names
+            if wording.judge(name, wall.names) != "wrong"] == []
+    assert "cheen ki deewar" in loaded.all_names and len(loaded.all_names) == sum(len(m.names) for m in loaded.mysteries)
+
+
+@pytest.mark.parametrize("preference", ["english", "hindi", "hinglish"])
+def test_cheen_ki_deewar_wins_against_the_companions_great_wall(local_client, table, preference):
+    with local_client() as client:
+        client.put("/profile", json={**ADULT, "preferred_language": preference})
+        match = move(client, setup(client, theirs="Great Wall of China"), {"type": "guess", "text": "Cheen ki deewar"})
+    result = match["position"]["result"]
+    assert result["outcome"] == "win" and result["answers"] == ["Refrigerator", "Great Wall of China"]
+    assert result["winning_guess"] == "Cheen ki deewar"
+
+
+def test_the_new_alias_counts_as_naming_the_wall_in_questions_and_lines():
+    names = bank.load().all_names
+    # Each check below turns on the new alias: without it, none of them would see a name.
+    for check, text, known in ((wording.names_a_thing, "Kya ye cheen ki deewar hai?", names),
+                               (wording.reveals_guess, "Mujhe lagta hai answer cheen ki deewar hai", names),
+                               (wording.mentions, "Socho, cheen ki deewar jitna lamba?", bank.load().by_id(WALL).names)):
+        assert check(text, known) and not check(text, tuple(n for n in known if n != "cheen ki deewar")), text
+    # One of its words alone names nothing.
+    assert not wording.names_a_thing("Kya ye deewar ke paas hai?", names)
 
 
 # --- Which name a match shows ----------------------------------------------------------------------

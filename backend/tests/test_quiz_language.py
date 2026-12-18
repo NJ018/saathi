@@ -119,6 +119,33 @@ def test_the_bank_kept_its_ids_exclusions_and_duplicates():
         assert len(twins) >= 2 and len({said(row) for row in twins}) == 1, problem.question
 
 
+# The letter series whose trick is its own English wording: W-L-C-N-I-T are the first letters of "Which Letter
+# Comes Next In This", so the answer is S, for Series. A translation loses the trick, so with the project
+# owner's approval its Hinglish wording frames the English question instead of translating it.
+LETTER_SERIES = "qfe21b8e8b1d24db1"
+
+
+def test_the_letter_series_keeps_its_english_question_inside_the_hinglish():
+    bank = default_bank()
+    question = bank.by_id[LETTER_SERIES]
+    english = "Which letter comes next in this series:\nW-L-C-N-I-T-?"
+    assert (question.category, question.language, question.text, question.answer) == (
+        "brain-teasers", "english", english, "S")
+    assert question.id == question_id("brain-teasers", english) and question.group == LETTER_SERIES
+    words, letters = english.split(":")[0].split(), english.split()[-1].rstrip("-?")
+    assert "-".join(word[0].upper() for word in words[:-1]) == letters and words[-1][0].upper() == "S"
+    hinglish = question.in_language("hinglish")
+    assert hinglish.text == "Ek puzzle card par likha hai:\n'Which letter comes next in this series: W-L-C-N-I-T-?'\nIska jawaab kya hai?"
+    assert " ".join(english.split()) in " ".join(hinglish.text.split()), "the whole English question is shown"
+    assert (hinglish.answer, hinglish.choices) == (question.answer, question.choices)
+    assert rules.seconds_for(hinglish.text) == rules.seconds_for(question.text) == 30
+    # Both copies in the file carry the same wording, and the question is still played, not excluded.
+    rows = json.loads((QUESTION_DIR / "brain-teasers.json").read_text(encoding="utf-8"))
+    assert [row["question"]["hinglish"] for row in rows if row["id"] == LETTER_SERIES] == [hinglish.text] * 2
+    excluded = {entry["id"] for entry in json.loads(REVIEW_FILE.read_text(encoding="utf-8"))["exclude"]}
+    assert LETTER_SERIES not in excluded and LETTER_SERIES in {question.id for question in bank.questions}
+
+
 # --- Which wording a match copies -------------------------------------------------------------
 
 @pytest.mark.parametrize("preference, language", [("english", "english"), ("hindi", "hinglish"),
