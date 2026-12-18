@@ -5,8 +5,10 @@ the latest message is written in, then the last user message that showed one, th
 then English. Game content follows the saved preference alone (content_language). All offline: a scripted
 model stands in for Groq.
 """
+import json
 from random import Random
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -15,6 +17,11 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.api import chat
 from app.config import settings
 from app.db.models import User
+from app.games.love_talk import bank as love_talk_bank
+from app.games.quiz import bank as quiz_bank
+from app.games.truth_or_dare import bank as tod_bank
+from app.games.twenty_questions import bank as tq_bank
+from app.games.would_you_rather import bank as wyr_bank
 from app.graph.builder import build_graph
 from app.graph.context import (RECENT_MESSAGES, TurnContext, content_language, detected_language, known_preference,
                                language_hint, reply_language, requested_language, says_little, turn_language)
@@ -162,6 +169,41 @@ def test_a_message_that_says_little_continues_the_last_one_that_said_something(l
     assert reply_language(latest, "hindi" if language != "hindi" else "english", earlier) == language
 
 
+@pytest.mark.parametrize("text", ["Jaldi aaogi?", "Jaldi aaoge na?", "Dono.", "Pasand.", "Dono pasand hain",
+                                  "Zaroor milenge", "Zaroor aaunga", "Kal aaungi", "Aao, baitho"])
+def test_hindi_words_the_list_used_to_miss_now_show_hinglish(text):
+    # Phase 6: "jaldi", "dono", "pasand", "zaroor" and the forms of "aao" were missing, so these messages
+    # followed an earlier English message or an English preference.
+    assert not says_little(text)
+    assert reply_language(text, "english", ["How was your day?"]) == "hinglish"
+
+
+@pytest.mark.parametrize("earlier, language", [(["Want to watch a film later?"], "english"),
+                                               (["Film dekhne chalein kya?"], "hinglish")])
+def test_zaroor_on_its_own_agrees_like_haan_and_continues_the_conversation(earlier, language):
+    assert says_little("Zaroor.") and says_little("zarur!")
+    assert reply_language("Zaroor.", "hindi", earlier) == language
+
+
+def test_no_english_wording_in_the_game_banks_reads_as_hinglish():
+    """Every English wording the banks and Love Talk's files hold, about 18,000, guards the word lists
+    against English false positives. Quiz movie and nostalgia choices keep Hindi titles as they are
+    ("Kal Ho Naa Ho"), so those three files may read as Hinglish."""
+    def english(value):
+        if isinstance(value, dict) and set(value) == {"en", "hinglish"}:
+            yield value["en"]
+        elif isinstance(value, (dict, list)):
+            for item in value.values() if isinstance(value, dict) else value:
+                yield from english(item)
+
+    files = [tod_bank.PATH, wyr_bank.PATH, tq_bank.PATH, *sorted(quiz_bank.QUESTION_DIR.glob("*.json")),
+             *sorted(love_talk_bank.SOURCE.glob("*.json"))]
+    texts = [(path.name, text) for path in files for text in english(json.loads(path.read_text(encoding="utf-8")))]
+    assert len(texts) > 18_000
+    titles = {"movie.json", "movie-clue.json", "nostalgia.json"}
+    assert [text for name, text in texts if name not in titles and detected_language(text) in ("hinglish", "hindi")] == []
+
+
 def test_the_user_can_switch_languages_naturally():
     said = []
     for message, language in [("How was your day?", "english"), ("Aaj mera din kaafi stressful tha.", "hinglish"),
@@ -307,6 +349,50 @@ def test_a_chat_follows_the_user_and_never_changes_the_saved_preference(local_cl
             assert client.post("/chat", json={"persona": "aarav", "message": message}).status_code == 200
             assert directive(fake_models["chat"].invoke.call_args.args[0][0].content) == language, message
         assert client.get("/profile").json()["preferred_language"] == "hinglish"
+    assert set(settled) == {None}
+
+
+@pytest.mark.parametrize("extra", [{"content_language": "hinglish"}, {"language": "hindi"},
+                                   {"quiz": {"category": "movie", "content_language": "english"}}])
+def test_a_client_cannot_choose_a_matchs_content_language(local_client, extra):
+    """Only the signed-in account's saved preference sets it: request bodies refuse fields they don't name."""
+    body = {"game": "quiz-battle", "opponents": [{"companion": "aarav"}], "difficulty": "standard",
+            "request_id": uuid4().hex, **extra}
+    with local_client() as client:
+        response = client.post("/games/matches", json=body)
+        assert (response.status_code, response.json()["code"]) == (422, "validation_error")
+        assert client.get("/games/matches").json()["items"] == []
+
+
+def test_a_voice_note_is_answered_in_the_language_it_was_spoken_in(local_client, fake_models, monkeypatch, settled):
+    """Transcription gets no language hint, so the transcript is the user's message like any other: the reply
+    and its audio follow what was said, a brief note continues the last language, and the preference stays."""
+    notes = [("I had such a long day at work.", "english", "That sounds like a lot. What made it so long?"),
+             ("Aaj office mein bahut kaam tha yaar.", "hinglish", "Achha, aaj kaafi bhaari din tha phir. Thoda aaram kar lo."),
+             ("आज ऑफिस में बहुत काम था।", "hindi", "ओह, इतना काम सच में थका देता है। सबसे भारी क्या लगा?"),
+             ("hmm", "hindi", "मैं यहीं हूँ, आराम से बताओ।")]
+    monkeypatch.setattr(chat, "transcribe", AsyncMock(side_effect=[said for said, _, _ in notes]))
+    speak = AsyncMock(return_value=b"mp3")
+    monkeypatch.setattr(chat, "synthesize", speak)
+    monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 0.0)
+    with local_client() as client:
+        assert client.put("/profile", json=profile("english")).status_code == 200
+        for said, language, reply in notes:
+            fake_models["chat"].invoke.return_value = turn_message(reply, language=language)
+            spoken = speak.await_count
+            response = client.post("/chat/voice", data={"persona": "aarav"},
+                                   files={"audio": ("note.webm", b"recorded-audio", "audio/webm")})
+            assert response.status_code == 200, response.text
+            assert (response.json()["transcript"], response.json()["reply"]) == (said, reply)
+            assert directive(fake_models["chat"].invoke.call_args.args[0][0].content) == language, said
+            # Whether a reply is spoken is the voice decision's call; any audio is this turn's reply.
+            assert bool(response.json()["audio_b64"]) is (speak.await_count > spoken)
+            if speak.await_count > spoken:
+                assert speak.await_args.args[0] == reply
+        assert client.get("/profile").json()["preferred_language"] == "english"
+    # The English, Hinglish and Hindi replies were each spoken, by the same voice.
+    assert [call.args[0] for call in speak.await_args_list][:3] == [reply for _, _, reply in notes[:3]]
+    assert {call.args[1] for call in speak.await_args_list} == {CHARACTERS["aarav"].voice_id}
     assert set(settled) == {None}
 
 

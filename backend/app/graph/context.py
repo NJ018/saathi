@@ -108,6 +108,7 @@ lagta lagti lagte laga lagi chahiye chahta chahti chahte sakta sakti sakte pata 
 batao bata bolo bol suno dekho chalo chal achha accha acha theek thik haan ji arre arey waise
 wala wali wale apna apni apne dost ghar khana khushi dukh pareshan dimaag dil mann baat baatein kaam
 ka ki ke ko se mein mai pe toh na bhi jo ab badhiya sahi shukriya
+jaldi dono pasand zaroor zarur jaroor jarur aao aaoge aaogi aaunga aaungi
 """.split())
 # English words that a Hinglish sentence rarely needs: articles, pronouns, auxiliaries and the like.
 ENGLISH_WORDS = frozenset("""
@@ -121,7 +122,7 @@ which some any every much many more most my
 ACKNOWLEDGEMENTS = frozenset("""
 ok okay okk okie k kk yes yeah yea yep yup ya no nope nah sure fine cool nice great good wow oh ohh ah oops
 lol lmao rofl thanks thank thx ty welcome right true really alright hi hello hey bye haan haa han ha ji
-achha accha acha theek thik yaar yar arre arey oho wah waah
+achha accha acha theek thik yaar yar arre arey oho wah waah zaroor zarur jaroor jarur
 """.split())
 SOUNDS = re.compile(r"(?:h[aeiou]){2,}h?|h+m+|a+h+|o+h+|o+k+|lo+l", re.I)   # haha, hmmm, aah, okkk, lool
 
