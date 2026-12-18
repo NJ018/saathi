@@ -21,6 +21,9 @@ ChoiceCategory = Literal["mixed", "love_romance", "funny_relatable", "logical_di
                          "family_parents", "moral_ethics", "friendship_loyalty", "career_money", "impossible_choices",
                          "childhood_nostalgia", "travel_adventure", "entertainment_gaming", "lifestyle_everyday",
                          "superpowers_fantasy"]
+# Love Talk: the six modes, as app.games.love_talk.bank names them.
+LoveTalkMode = Literal["bare_minimum", "red_flag_green_flag", "cute_or_cringe", "romantic_or_overrated",
+                       "sweet_or_too_much", "love_language"]
 # 20 Questions: "any" leaves the category open and undisclosed.
 MysteryCategory = Literal["surprise", "animals", "everyday_objects", "food_drinks", "fruits_vegetables",
                           "famous_personalities", "movie_characters", "cartoon_characters", "movies", "places",
@@ -73,6 +76,13 @@ class WouldYouRatherSetup(GameRequest):
     category: ChoiceCategory = "mixed"
 
 
+class LoveTalkSetup(GameRequest):
+    """Love Talk only. No difficulty, scores or timer: just the mode. The partner is the match's companion,
+    and the language its scenarios show in comes from the account's saved preference, never from here."""
+
+    mode: LoveTalkMode
+
+
 class TwentyQuestionsSetup(GameRequest):
     """20 Questions only. No difficulty or timer: the category both secrets come from ("surprise" has the
     game pick one and tell both players). The user chooses their secret in the match; a client may lock it
@@ -95,6 +105,7 @@ class MatchCreate(GameRequest):
     quiz: QuizSetup | None = None
     would_you_rather: WouldYouRatherSetup | None = None
     twenty_questions: TwentyQuestionsSetup | None = None
+    love_talk: LoveTalkSetup | None = None
     # Client-generated. Repeating a request with the same id returns the match it created.
     request_id: str = Field(pattern=REQUEST_ID_PATTERN)
 

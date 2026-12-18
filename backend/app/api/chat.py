@@ -111,7 +111,7 @@ async def run_turn(*args, **options) -> ChatResponse:
 async def complete_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
                         *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
                         voice_mode: VoiceMode = "auto", game_context: str = "", group: GroupContext | None = None,
-                        transcript: tuple[dict, ...] = (), choice: tuple[str, ...] = (),
+                        transcript: tuple[dict, ...] = (), choice: tuple[str, ...] = (), choice_game: str = "",
                         action: GameAction | None = None, language: str | None = None) -> tuple[ChatResponse, dict]:
   """One companion's reply and the graph's final state. A shared conversation passes `group` and its
   own `transcript` in place of the request's history. `choice` makes the reply a Would You Rather choice
@@ -140,6 +140,7 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
     game=game_context,
     group=group,
     choice=choice,
+    choice_game=choice_game,
     action=action,
     language=language,
   )

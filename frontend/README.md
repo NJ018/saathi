@@ -4,7 +4,7 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** has seven real games and a Love Talk preview. **Mood Insights**
+**Play Together** has eight real games. **Mood Insights**
 and **Relax Together** show labelled previews.
 
 **Relax Together** supports eight activity previews across five illustrated
@@ -161,17 +161,17 @@ companion and a category), and the match opens at
 `?match=<id>`, so it survives a reload. Opening Play from a chat preselects that
 companion.
 
-Love Talk is a design preview for the user and their own Partner companion, with
-no setup screen: six modes, then a sample table and conversation in
-`src/components/games/loveTalk/`. Its questions and the partner's lines are
-written samples in `src/lib/games/loveTalk.js`, and it sends no request.
+Love Talk is for the user and their own Partner companion, with no setup dialog:
+a mode screen (`LoveTalkStart`) creates the match, and `LoveTalkMatch` plays it
+like Would You Rather, with the partner's choice and lines from the API, in
+`src/components/games/loveTalk/`.
 
 Each game has a folder in `src/components/games/` and shares the setup dialog,
 table talk, history and sounds there. Rules and companions' moves come from the
 API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 [Chess](../docs/CHESS.md), [Quiz Battle](../docs/QUIZ.md),
-[Truth or Dare](../docs/TRUTH_OR_DARE.md), [Would You Rather](../docs/WOULD_YOU_RATHER.md) and
-[20 Questions](../docs/TWENTY_QUESTIONS.md).
+[Truth or Dare](../docs/TRUTH_OR_DARE.md), [Would You Rather](../docs/WOULD_YOU_RATHER.md),
+[20 Questions](../docs/TWENTY_QUESTIONS.md) and [Love Talk](../docs/LOVE_TALK.md).
 
 ### Game artwork
 

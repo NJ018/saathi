@@ -372,7 +372,10 @@ async def speak_next(db: AsyncSession, user_id: str, match_id: str, version: int
 
 
 async def choose_all(db: AsyncSession, user_id: str, record: games.MatchRecord, engine, profile: User | None,
-                     speak: Speak) -> MatchOut:
+                     speak: Speak, *, plan=None, label: str = "would_you_rather") -> MatchOut:
+    """Every choice still owed, at once. Another game with hidden choices (Love Talk) passes its own `plan`
+    and a `label` for its log events; the engine's due, reserve_vote, owes, voted and vote_failed do the rest."""
+    plan = plan or plan_choice
     match_id, state = record.match.id, record.match.state
     round_id = state["turn"]["id"]
     running = [task for (match, rid, _), task in _choosing.items() if match == match_id and rid == round_id]
@@ -398,7 +401,7 @@ async def choose_all(db: AsyncSession, user_id: str, record: games.MatchRecord, 
             await db.rollback()
             raise RateLimitedError(60, "This game has used all its replies. Skip ahead, or start a new game.",
                                    code="game_chat_limit")
-        plans = {seat: plan_choice(reserved, seat, profile, uuid4().hex) for seat, _ in started}
+        plans = {seat: plan(reserved, seat, profile, uuid4().hex) for seat, _ in started}
         record.match.state, record.match.updated_at = reserved, utcnow()
         try:
             await db.commit()
@@ -408,7 +411,8 @@ async def choose_all(db: AsyncSession, user_id: str, record: games.MatchRecord, 
         listener = detached(profile)
         for seat, tries in started:
             key = (match_id, round_id, seat)
-            task = asyncio.create_task(choose(speak, plans[seat], listener, user_id, match_id, round_id, seat, tries))
+            task = asyncio.create_task(choose(speak, plans[seat], listener, user_id, match_id, round_id, seat, tries,
+                                              label=label))
             _choosing[key] = task
             task.add_done_callback(lambda done, key=key: (_choosing.pop(key, None), done.cancelled() or done.exception()))
             running.append(task)
@@ -419,7 +423,7 @@ async def choose_all(db: AsyncSession, user_id: str, record: games.MatchRecord, 
         db.expire_all()     # choices were saved in other sessions: read the match again
     for result in results:
         if isinstance(result, Exception) and not isinstance(result, AppError):
-            log_event(logger, "would_you_rather_choice_error", level=logging.ERROR, reason=type(result).__name__)
+            log_event(logger, f"{label}_choice_error", level=logging.ERROR, reason=type(result).__name__)
     limited = next((result for result in results if isinstance(result, AppError) and result.status_code == 429), None)
     if limited:
         raise limited
@@ -427,7 +431,7 @@ async def choose_all(db: AsyncSession, user_id: str, record: games.MatchRecord, 
 
 
 async def choose(speak: Speak, plan: Plan, profile: User | None, user_id: str, match_id: str, round_id: str,
-                 seat: int, tries: int) -> bool:
+                 seat: int, tries: int, *, label: str = "would_you_rather") -> bool:
     """One companion's choice, written and saved in a session of its own. Saved only if the round and the
     try are still the ones it was asked for. True if something was saved. A failure is saved as one, never
     as a guess; a usage limit is raised again after it is saved, so the user hears why."""
@@ -438,14 +442,14 @@ async def choose(speak: Speak, plan: Plan, profile: User | None, user_id: str, m
         if not crisis and (said.stock or not said.text.strip() or said.option not in rules.LETTERS):
             raise CompanionFailed
     except Exception as error:
-        log_event(logger, "would_you_rather_choice_failed", level=logging.WARNING, reason=type(error).__name__)
+        log_event(logger, f"{label}_choice_failed", level=logging.WARNING, reason=type(error).__name__)
         failure = error
     for _ in range(SAVE_TRIES):
         async with session.SessionLocal() as db:
             record = await games.load(db, user_id, match_id)
             engine, state = GAMES[record.match.game], record.match.state
             if record.match.status != games.ACTIVE or not engine.owes(state, round_id, seat, tries):
-                log_event(logger, "would_you_rather_choice_discarded")
+                log_event(logger, f"{label}_choice_discarded")
                 return False
             rng = games.new_rng()
             played = (engine.vote_failed(state, seat) if failure is not None else
@@ -455,10 +459,10 @@ async def choose(speak: Speak, plan: Plan, profile: User | None, user_id: str, m
             except games.MatchConflict:
                 continue        # another choice was saved first: read the match again
         if failure is None:
-            log_event(logger, "would_you_rather_choice", crisis=crisis)
+            log_event(logger, f"{label}_choice", crisis=crisis)
             return True
         if isinstance(failure, AppError) and not isinstance(failure, CompanionFailed):
             raise failure
         return False
-    log_event(logger, "would_you_rather_choice_discarded")
+    log_event(logger, f"{label}_choice_discarded")
     return False

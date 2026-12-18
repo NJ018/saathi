@@ -71,6 +71,8 @@ class TurnContext:
     # A Would You Rather choice: the two options as shown, A then B. The reply must then pick one in
     # `selected_option` and explain it, in the same request. Server data; a user's own options are quoted.
     choice: tuple[str, ...] = ()
+    # The game that choice is made in, when it isn't Would You Rather (Love Talk). Server data.
+    choice_game: str = ""
     # A game move made in the same reply (20 Questions). Server data; anything a user wrote is quoted in it.
     action: GameAction | None = None
     # The reply language when the caller has already settled it: a game's line, whose message may be the

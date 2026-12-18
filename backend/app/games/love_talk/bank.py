@@ -1,9 +1,9 @@
-"""Love Talk's scenario files and their contract, checked without playing them.
+"""Love Talk's scenario files and their contract.
 
-The six files sit in the repository's love_talk/ folder (SOURCE), one mode each, until the game is
-built. Each record is {id, mode, category, language, scenario, option_a, option_b, adults_only}. Records
-are checked and a bad one is left out, never repaired, as in the other banks. Nothing reads these files
-at run time: SOURCE isn't shipped with the backend.
+The six files sit beside the engine in scenarios/ (SOURCE), one mode each, so the deployed backend has
+them. Each record is {id, mode, category, language, scenario, option_a, option_b, adults_only}. Records
+are checked and a bad one is left out, never repaired, as in the other banks. `load` reads all six once
+per process.
 
 Five modes answer every scenario with the same two labels (LABELS). The labels stay plain text, exactly
 as written there: they are the mode's own vocabulary, and the screens word them. Love Language gives
@@ -17,11 +17,12 @@ wording; `in_language` gives the other.
 import json
 import re
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 
 from app.games import localized
 
-SOURCE = Path(__file__).resolve().parents[4] / "love_talk"
+SOURCE = Path(__file__).resolve().parent / "scenarios"
 PREFIXES = {"bare_minimum": "bm", "cute_or_cringe": "cc", "red_flag_green_flag": "rf",
             "romantic_or_overrated": "ro", "sweet_or_too_much": "st", "love_language": "ll"}
 MODES = tuple(PREFIXES)
@@ -47,6 +48,11 @@ class Scenario:
     # A bilingual record's wordings, (language, scenario, option_a, option_b) for each content language.
     # Empty for a record written in one language.
     wordings: tuple[tuple[str, str, str, str], ...] = ()
+
+    @property
+    def text(self) -> str:
+        """The scenario as written, the wording selection compares (as a prompt's or question's text)."""
+        return self.scenario
 
     @property
     def languages(self) -> tuple[str, ...]:
@@ -177,3 +183,27 @@ def load_file(path: Path) -> Bank:
 def load_all(directory: Path = SOURCE) -> dict[str, Bank]:
     """Every mode's file in `directory`."""
     return {mode: load_file(directory / f"{mode}.json") for mode in MODES}
+
+
+@dataclass(frozen=True)
+class Library:
+    """All six modes, as the game plays them."""
+
+    banks: dict[str, Bank]
+
+    def scenarios(self, mode: str, *, adult: bool) -> list[Scenario]:
+        """`mode`'s scenarios, never an adults-only one for a profile that isn't an adult's."""
+        bank = self.banks.get(mode)
+        return [scenario for scenario in bank.scenarios if adult or not scenario.adults_only] if bank else []
+
+    def by_id(self, scenario_id: str) -> Scenario | None:
+        index = self.__dict__.get("_by_id")
+        if index is None:
+            index = {scenario.id: scenario for bank in self.banks.values() for scenario in bank.scenarios}
+            object.__setattr__(self, "_by_id", index)
+        return index.get(scenario_id)
+
+
+@lru_cache
+def load() -> Library:
+    return Library(load_all())

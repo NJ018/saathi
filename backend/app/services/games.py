@@ -166,6 +166,8 @@ def talk_service(engine: GameEngine):
     """The service module behind a talking game. They build on this module, so they're imported late."""
     if engine.key == "would-you-rather":
         from app.services import would_you_rather as service
+    elif engine.key == "love-talk":
+        from app.services import love_talk as service
     elif engine.key == "20-questions":
         from app.services import twenty_questions as service
     else:
@@ -399,6 +401,8 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
         raise AppError("These settings are only for Would You Rather.", code="invalid_setup", status_code=422)
     if body.twenty_questions is not None and engine.key != "20-questions":
         raise AppError("These settings are only for 20 Questions.", code="invalid_setup", status_code=422)
+    if body.love_talk is not None and engine.key != "love-talk":
+        raise AppError("These settings are only for Love Talk.", code="invalid_setup", status_code=422)
     if replay := await replay_request(db, user_id, body.request_id):
         return replay
     ensure_ready(engine)
@@ -409,7 +413,8 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
     rng = new_rng()
     options = (body.quiz.model_dump() if body.quiz else
                body.would_you_rather.model_dump() if body.would_you_rather else
-               body.twenty_questions.model_dump() if body.twenty_questions else {})
+               body.twenty_questions.model_dump() if body.twenty_questions else
+               body.love_talk.model_dump() if body.love_talk else {})
     if is_talking(engine) and (check := getattr(talk_service(engine), "check_table", None)):
         check([opponent.companion for opponent in table], options, profile)
     if is_talking(engine) and (prepare := getattr(talk_service(engine), "prepare", None)):

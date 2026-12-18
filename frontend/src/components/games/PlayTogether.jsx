@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createMatch, getGames, getGameStats, getMatches } from "../../api/client";
 import { gameById, games, playerCountLabel } from "../../lib/games";
-import { partnerOf } from "../../lib/games/loveTalk";
+import { modeOf, partnerOf } from "../../lib/games/loveTalk";
 import { gameFailure } from "../../lib/games/tictactoe";
 import { Icon, Portrait } from "../Ui";
 import CompanionPicker from "./CompanionPicker";
 import DeleteMatch from "./DeleteMatch";
 import GameCard from "./GameCard";
 import GameLayout from "./GameLayout";
-import LoveTalkPreview from "./loveTalk/LoveTalkPreview";
+import LoveTalkStart from "./loveTalk/LoveTalkStart";
 import MatchPreview from "./MatchPreview";
 import MatchRoom from "./MatchRoom";
 import PlayHistory, { PlayRecords } from "./PlayHistory";
@@ -38,7 +38,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   onReturnToChat }) {
   const [setup, setSetup] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [loveTalk, setLoveTalk] = useState(false);   // the Love Talk design preview, in local state only
+  const [loveTalk, setLoveTalk] = useState(null);   // Love Talk's mode screen: { mode } to start with, or null
   const [library, setLibrary] = useState({ status: "loading" });
   const [libraryLoad, setLibraryLoad] = useState(0);
   const [removing, setRemoving] = useState(null);   // the match being confirmed for deletion
@@ -128,7 +128,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
   function openPicker(game, players = game.players[0]) {
     remember();
     if (game.opens === "love-talk") {
-      setLoveTalk(true);
+      setLoveTalk({ mode: null });
       return;
     }
     if (game.playable && catalogueError) {
@@ -138,10 +138,15 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
     setSetup({ game, players, keys: companion ? [companion.key] : [] });
   }
 
-  // From a finished quiz or Truth or Dare: the same companions (and quiz settings), ready to change.
-  function setUpAgain({ game: id = "quiz-battle", keys, quiz, wouldYouRather, twentyQuestions, focus }) {
+  // From a finished quiz or Truth or Dare: the same companions (and quiz settings), ready to change. Love Talk
+  // has no companions to choose, so it goes back to its mode screen with the mode it had.
+  function setUpAgain({ game: id = "quiz-battle", keys, quiz, wouldYouRather, twentyQuestions, loveTalk: love, focus }) {
     const game = gameById.get(id);
     onOpenMatch(null);
+    if (game.opens === "love-talk") {
+      setLoveTalk({ mode: love?.mode ?? null });
+      return;
+    }
     setSetup({ game, players: keys.length + 1, keys, quiz, wouldYouRather, twentyQuestions, focus });
   }
 
@@ -150,7 +155,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
     opened.current = match;
     setSetup(null);
     setPreview(null);
-    setLoveTalk(false);
+    setLoveTalk(null);
     onOpenMatch(id, options);
   }
 
@@ -171,8 +176,8 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
       catalogue={catalogue} profileName={profileName} speed={gameSpeed} onSpeed={onGameSpeed} onExit={() => onOpenMatch(null)} onOpenMatch={openMatch}
       onSetUp={setUpAgain}/>;
   } else if (loveTalk) {
-    content = <LoveTalkPreview partner={partnerOf(companions)} profileName={profileName} loading={loading} error={error}
-      onRetry={onRetry} onBack={() => setLoveTalk(false)}/>;
+    content = <LoveTalkStart partner={partnerOf(companions)} profileName={profileName} loading={loading} error={error}
+      initialMode={modeOf(loveTalk.mode)?.key ?? null} onRetry={onRetry} onBack={() => setLoveTalk(null)} onStart={startMatch}/>;
   } else if (preview) {
     content = <MatchPreview match={preview} companions={companions} profileName={profileName}
       onEdit={() => setSetup(preview)} onBack={() => setPreview(null)}/>;
@@ -199,7 +204,7 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
         <div className="game-feature-art"><img src={featured.image} alt="" fetchPriority="high"/></div>
       </section>
       <section className="game-library" aria-labelledby="game-library-heading">
-        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Love Talk is a preview. Every other game is ready to play.</p></div>
+        <div className="game-section-heading"><h2 id="game-library-heading">All games</h2><p>Every game is ready to play.</p></div>
         <div className="game-grid">{games.map(game => <GameCard key={game.id} game={game} onPlay={openPicker}/>)}</div>
       </section>
       <PlayRecords games={playable} chosen={recordGame} onChoose={setRecordGame} library={library} companions={companions}
