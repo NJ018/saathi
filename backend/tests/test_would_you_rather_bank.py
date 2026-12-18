@@ -27,7 +27,11 @@ def test_the_shipped_bank_loads_whole():
 def test_the_shipped_bank_holds_questions_only():
     raw = json.loads(bank.PATH.read_text(encoding="utf-8"))
     assert all(set(item) == bank.FIELDS for item in raw), "no answers, choices, scores or reactions"
-    assert all(item["option_a"].strip().casefold() != item["option_b"].strip().casefold() for item in raw)
+    # Bilingual since Phase 5B: the two options differ in each language a record is written in.
+    for item in raw:
+        a, b = item["option_a"], item["option_b"]
+        pairs = [(a, b)] if isinstance(a, str) else [(a[language], b[language]) for language in ("en", "hinglish")]
+        assert all(left.strip().casefold() != right.strip().casefold() for left, right in pairs), item["id"]
 
 
 def test_partner_questions_are_adults_only_whatever_the_flag_says():

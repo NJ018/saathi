@@ -135,7 +135,8 @@ def test_personas_have_different_modular_prompts_and_few_shots():
     assert len(set(prompts.values())) == 9
     for key, prompt in prompts.items():
         assert f"You are {CHARACTERS[key].name}," in prompt
-        assert prompt.count("User:") >= 3
+        # Only the example in this turn's language; the persona file keeps all three (tests/test_persona_language.py).
+        assert prompt.count("User:") == 1
         assert "Emotions are possibilities" in prompt
         assert "Do not expose the internal JSON" in prompt
     assert "equal-to-equal" in prompts["aarav"]
@@ -145,7 +146,7 @@ def test_personas_have_different_modular_prompts_and_few_shots():
 
 
 @pytest.mark.parametrize("text,preference,expected", [
-    ("Hi", "hindi", "hindi"), ("How was the weather?", "hinglish", "hinglish"),
+    ("Hi", "hindi", "hindi"), ("How was the weather?", "hinglish", "english"), ("Okay", "hinglish", "hinglish"),
     ("The sun is out", "english", "english"), ("Aaj ka din kaafi lamba tha", "english", "hinglish"),
     ("आज बहुत सर्दी है", "english", "hindi"), ("Reply in English, aaj bahut thakan hai", "hindi", "english"),
 ])

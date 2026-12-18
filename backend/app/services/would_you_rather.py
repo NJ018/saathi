@@ -184,6 +184,16 @@ def game_context(state: dict) -> str:
     return " ".join(parts)
 
 
+def theme_text(turn: dict) -> str:
+    """The words a round's hints are read from. A bank question's come from its original wording, whatever
+    language the match shows it in: the word lists don't read English and Hinglish alike ("would you like"
+    isn't romantic), so a translation keeps the hints the question always had. The user's own question is
+    read as they wrote it."""
+    if turn["source"] == "bank" and (found := bank.load().by_id(turn["question"].get("id") or "")):
+        return found.text
+    return " ".join((turn["question"]["text"], *turn["options"]))
+
+
 def choice_cue(state: dict, seat: int, language: str) -> str:
     """What a companion is told when choosing. Built from the stored round and the registry; anyone's words
     are quoted as data. Nothing about anyone's choice on this question: there is none to see."""
@@ -197,8 +207,7 @@ def choice_cue(state: dict, seat: int, language: str) -> str:
     heavy = question.get("category") in bank.SENSITIVE or (turn["source"] == "custom" and turn["serious"])
     if heavy:
         situations.append(social.CHOICE_SCENARIOS["fictional_dilemma"])
-    words = " ".join((question["text"], *options))
-    if question.get("category") == "love_romance" or ROMANTIC.search(words):
+    if question.get("category") == "love_romance" or ROMANTIC.search(theme_text(turn)):
         situations.append(social.SCENARIOS["romantic_question"])
     if turn["involved"] and seat not in turn["involved"]:
         brought = name_of(state, turn["involved"][0], seat)
@@ -216,7 +225,7 @@ def choice_cue(state: dict, seat: int, language: str) -> str:
         "the others will choose.",
         social.decides(key),
         f"What fits this moment: {'; '.join(situations)}.",
-        social.describe(key, present(state, seat)),
+        social.describe(key, present(state, seat), language),
         f"Write in {language}. Your explanation is shown under your own name with your choice: one to three "
         "sentences, a little more for an emotional, ethical or logical dilemma. No lists, no disclaimers.",
     ])
@@ -281,7 +290,7 @@ def line_cue(state: dict, pending: dict, language: str, away: tuple[str, ...]) -
         f"Read the tone of what was just said and let it shape your line. Possible signals: {signals}. They're signals "
         "for the conversation, not feelings you have. Don't agree, praise or tease by default, and don't repeat a "
         "joke or catchphrase already used here.",
-        social.describe(key, present(state, me)),
+        social.describe(key, present(state, me), language),
         f"Write in {language}. Your line is shown under your own name: write only your words.",
     ])
 
@@ -313,7 +322,8 @@ def plan_choice(state: dict, seat: int, profile: User | None, turn_id: str) -> P
                                            group_talk.Limits(context_chars=settings.games_talk_context_chars))
     earlier = " / ".join(filter(None, (state["digest"], context.earlier)))
     context = dataclasses.replace(context, earlier=earlier, cue=choice_cue(state, seat, language))
-    return Plan(key, message, context, transcript, game_context(state), turn_id, tuple(turn["options"]))
+    return Plan(key, message, context, transcript, game_context(state), turn_id, tuple(turn["options"]),
+                language=language)
 
 
 def plan_line(state: dict, pending: dict, profile: User | None, turn_id: str) -> Plan:
@@ -342,7 +352,7 @@ def plan_line(state: dict, pending: dict, profile: User | None, turn_id: str) ->
         context_chars=settings.games_talk_context_chars))
     earlier = " / ".join(filter(None, (state["digest"], context.earlier)))
     context = dataclasses.replace(context, earlier=earlier, cue=line_cue(state, pending, language, context.away))
-    return Plan(key, message, context, transcript, game_context(state), turn_id)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, language=language)
 
 
 # --- Choosing -------------------------------------------------------------------------------------

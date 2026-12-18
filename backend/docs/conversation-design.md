@@ -35,7 +35,8 @@ intent checks to other drafts. A rejected or malformed result receives a bounded
 retry (one by default), then a localized fallback. The main model also follows
 the shared safety instructions.
 
-Each character has a distinct prompt with English, Hindi, and Hinglish examples.
+Each character has a distinct prompt with an English, a Hinglish and a Hindi example,
+and each turn gets only the one in its language.
 The same graph handles all characters. The model sees bounded recent messages,
 local time, explicit intent, the preferred name and gender where available, an age
 band, language and address form, and consented details. The API supplies personal
@@ -53,7 +54,7 @@ The prompt now carries more of the conversation without extra model calls:
 - a tentative context trail of the last three assessments (emotion, intensity, intent,
   strategy, short topic), persisted in the checkpoint and framed as estimates;
 - a continuation hint for brief messages ("ok", "hmm", an emoji), whose language
-  follows the most recent substantive message;
+  follows the user's latest message that showed one;
 - for temporary chats, up to 12 recent turns supplied by the device as untrusted context.
 
 Parsing keeps a valid reply when only metadata is malformed, provided the crisis flag
@@ -112,7 +113,7 @@ No emotion is inferred from vocal tone, no cloned voices or new providers are
 introduced, and audio failures still preserve text. Style exaggeration stays at
 zero to avoid adding its documented latency. Playback speed is still user-controlled.
 
-Use `pytest` for deterministic checks, including 134 synthetic multi-turn scenarios
+Use `pytest` for deterministic checks, including 143 synthetic multi-turn scenarios
 across the nine characters, and `python -m eval.run --live` (optionally
 `--suite scenarios`) for a synthetic live sample. The runner reports requests, token usage, latency and
 distinct same-input replies, without an extra paid judging pass. Quantitative

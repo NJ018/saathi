@@ -8,15 +8,22 @@ is left out, never repaired. The file holds questions only: no answers, choices 
 A question whose two options repeat an earlier question's, in either order, counts as a duplicate and
 is left out, so a reversed copy is never shown as a new question.
 
+`question`, `option_a` and `option_b` may each be written in both content languages, {"en": ...,
+"hinglish": ...} (app.games.localized), all three or none. A bilingual record's `language` is the one it
+was first written in, "english" or "hinglish", and its fields keep that wording, so play reads exactly
+what it read before the translation was added; `in_language` gives the other. Option A stays option A
+in every language.
+
 The flags describe a question; they don't decide who may see it. A question of an adults-only companion
 counts as adults only whatever its flag says, and the caller checks the account's age and the table.
 """
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
+from app.games import localized
 from app.personas.registry import CHARACTERS
 
 PATH = Path(__file__).with_name("questions.json")
@@ -30,6 +37,7 @@ SENSITIVE = frozenset({"impossible_choices"})
 LANGUAGES = ("hinglish", "english", "hindi")
 ID = re.compile(r"^wyr_(?P<persona>[a-z]+)_(?P<number>\d{3,})$")
 FIELDS = {"id", "persona", "category", "language", "question", "option_a", "option_b", "group_safe", "adults_only"}
+TEXTS = ("question", "option_a", "option_b")     # what players read: plain text or both languages
 MAX_QUESTION, MAX_OPTION = 300, 200
 
 
@@ -44,11 +52,28 @@ class Question:
     option_b: str
     group_safe: bool
     adults_only: bool
+    # A bilingual record's wordings, (language, question, option_a, option_b) for each content language.
+    # Empty for a record written in one language.
+    wordings: tuple[tuple[str, str, str, str], ...] = ()
 
     @property
     def text(self) -> str:
         """Everything a player reads, for telling close questions apart."""
         return f"{self.question} {self.option_a} {self.option_b}"
+
+    @property
+    def languages(self) -> tuple[str, ...]:
+        """The languages this question can be shown in."""
+        return tuple(wording[0] for wording in self.wordings) or (self.language,)
+
+    def in_language(self, language: str) -> "Question":
+        """The question and both options in `language`, a content language. A question written in one
+        language comes back as it is, still labelled with its own language."""
+        language = localized.content(language)
+        for found, question, option_a, option_b in self.wordings:
+            if found == language:
+                return replace(self, language=language, question=question, option_a=option_a, option_b=option_b)
+        return self
 
 
 @dataclass(frozen=True)
@@ -77,6 +102,23 @@ def _clean(text: str) -> str:
     return " ".join(text.split())
 
 
+def _wordings(record: dict) -> dict[str, tuple[str, str, str]] | str:
+    """The record's question and options by language (its own language, or both of a bilingual record's),
+    or why they can't be read."""
+    values = [record[key] for key in TEXTS]
+    if all(isinstance(value, str) for value in values):
+        return {record["language"]: tuple(_clean(value) for value in values)}
+    for key, value in zip(TEXTS, values):
+        if reason := localized.problem(value):
+            return f"{key}: {reason}"
+    if localized.mixed(values):
+        return "only some text is in both languages"
+    if record["language"] not in localized.LANGUAGES:
+        return "a bilingual record's language must be english or hinglish"
+    by_field = [localized.wordings(value, record["language"]) for value in values]
+    return {language: tuple(_clean(field[language]) for field in by_field) for language in localized.LANGUAGES}
+
+
 def problem(record: object) -> str | None:
     """Why a record can't be used, or None."""
     if not isinstance(record, dict):
@@ -86,7 +128,8 @@ def problem(record: object) -> str | None:
         return "missing " + ", ".join(sorted(missing))
     if extra := record.keys() - FIELDS:
         return "unknown field " + ", ".join(sorted(extra))
-    if not all(isinstance(record[key], str) for key in FIELDS - {"group_safe", "adults_only"}):
+    if not all(isinstance(record[key], str) for key in FIELDS - {"group_safe", "adults_only", *TEXTS}) \
+            or not all(isinstance(record[key], (str, dict)) for key in TEXTS):
         return "a text field isn't text"
     if not isinstance(record["group_safe"], bool) or not isinstance(record["adults_only"], bool):
         return "group_safe and adults_only must be true or false"
@@ -99,19 +142,22 @@ def problem(record: object) -> str | None:
     found = ID.match(record["id"])
     if not found or found["persona"] != record["persona"]:
         return "id doesn't match wyr_persona_number"
-    if not 10 <= len(_clean(record["question"])) <= MAX_QUESTION:
-        return "question length"
-    a, b = _clean(record["option_a"]), _clean(record["option_b"])
-    if not (1 <= len(a) <= MAX_OPTION and 1 <= len(b) <= MAX_OPTION):
-        return "option length"
-    if a.casefold() == b.casefold():
-        return "the two options are the same"
+    wordings = _wordings(record)
+    if isinstance(wordings, str):
+        return wordings
+    for question, a, b in wordings.values():
+        if not 10 <= len(question) <= MAX_QUESTION:
+            return "question length"
+        if not (1 <= len(a) <= MAX_OPTION and 1 <= len(b) <= MAX_OPTION):
+            return "option length"
+        if a.casefold() == b.casefold():
+            return "the two options are the same"
     return None
 
 
 def read(records: list) -> Bank:
-    """Check every record. Later copies of an ID, or of a question's two options in either order, are
-    rejected as duplicates."""
+    """Check every record. Later copies of an ID, or of a question's two options in either order and in
+    any of its languages, are rejected as duplicates."""
     questions, rejected = [], []
     ids, pairs = set(), set()
     for position, record in enumerate(records):
@@ -119,17 +165,18 @@ def read(records: list) -> Bank:
         if reason := problem(record):
             rejected.append((name, reason))
             continue
-        a, b = _clean(record["option_a"]), _clean(record["option_b"])
-        pair = frozenset((a.casefold(), b.casefold()))
-        if record["id"] in ids or pair in pairs:
+        wordings = _wordings(record)
+        own = {frozenset((a.casefold(), b.casefold())) for _, a, b in wordings.values()}
+        if record["id"] in ids or own & pairs:
             rejected.append((name, "duplicate"))
             continue
         ids.add(record["id"])
-        pairs.add(pair)
+        pairs.update(own)
         persona = record["persona"]
         adults = record["adults_only"] or (persona != UNIVERSAL and CHARACTERS[persona].category.adults_only)
+        bilingual = tuple((language, *wordings[language]) for language in wordings) if len(wordings) > 1 else ()
         questions.append(Question(record["id"], persona, record["category"], record["language"],
-                                  _clean(record["question"]), a, b, record["group_safe"], adults))
+                                  *wordings[record["language"]], record["group_safe"], adults, bilingual))
     return Bank(tuple(questions), tuple(rejected))
 
 

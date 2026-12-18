@@ -16,14 +16,26 @@ answers or choices disagree are all dropped, since nobody can say which is right
 object share a `topic`; selection keeps a group to one question per match and spreads topics out.
 The bank's `version` changes whenever playable content changes; saved matches keep their own copy
 of each question, so a new version never changes a match already started.
+
+Two languages. A record may instead hold its question, answer and every choice in both content
+languages, {"en": ..., "hinglish": ...} (app.games.localized), all of them or none. Such a record names
+the language it was first written in (`language`, "english" or "hinglish") and carries its `id`, which
+must be the ID of that wording: a translation keeps the question's identity, its review exclusion and
+its place in match history, and can't invent a new one. The answer must be the same choice, at the same
+position, in both languages. A question's fields keep its own-language wording, so play reads what it
+read before the translation was added; `in_language` gives the other. A record in one language may
+carry `id` and `language` too, and its `id` must then match. Records without a `language` are never
+assumed to be in one.
 """
 import hashlib
 import json
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
+
+from app.games import localized
 
 QUESTION_DIR = Path(__file__).parent / "questions"
 REVIEW_FILE = Path(__file__).parent / "review.json"
@@ -73,6 +85,26 @@ class Question:
     group: str                  # near-duplicates share one; otherwise the question's own ID
     topic: str | None           # what the question is about, in topical categories
     last: tuple[str, ...] = ()  # choices about the whole set, kept after the others
+    language: str | None = None  # the language of text, answer and choices, when the record names it
+    # A bilingual record's wordings, (language, text, answer, choices) for each content language, every
+    # choice at its position in `choices`. Empty for a record written in one language.
+    wordings: tuple[tuple[str, str, str, tuple[str, ...]], ...] = ()
+
+    @property
+    def languages(self) -> tuple[str, ...]:
+        """The languages this question can be shown in; none known for a record that doesn't say."""
+        return tuple(wording[0] for wording in self.wordings) or ((self.language,) if self.language else ())
+
+    def in_language(self, language: str) -> "Question":
+        """The question, answer and choices in `language`, a content language, each choice where it was.
+        A question written in one language comes back as it is."""
+        language = localized.content(language)
+        positions = [self.choices.index(choice) for choice in self.last]
+        for found, text, answer, choices in self.wordings:
+            if found == language:
+                return replace(self, language=language, text=text, answer=answer, choices=choices,
+                               last=tuple(choices[position] for position in positions))
+        return self
 
 
 @dataclass(frozen=True)
@@ -113,9 +145,15 @@ def _check(file: str, index: int, record: object, category: str) -> Question | P
         return Problem(file, index, "unknown_category")
     if record["category"] != category:
         return Problem(file, index, "category_mismatch")
+    if any(map(localized.is_bilingual, (text, answer, *(choices if isinstance(choices, list) else ())))):
+        return _check_bilingual(file, index, record, category)
     if not isinstance(text, str) or not text.strip() or not isinstance(answer, str) or not answer.strip():
         return Problem(file, index, "empty_text")
     qid = question_id(category, text)
+    if "id" in record and record["id"] != qid:
+        return Problem(file, index, "id_mismatch", qid)
+    if "language" in record and record["language"] not in localized.LANGUAGES:
+        return Problem(file, index, "unknown_language", qid)
     if (not isinstance(choices, list) or len(choices) not in CHOICE_COUNTS
             or not all(isinstance(choice, str) and choice.strip() for choice in choices)):
         return Problem(file, index, "bad_choices", qid)
@@ -130,11 +168,57 @@ def _check(file: str, index: int, record: object, category: str) -> Question | P
     text = text.replace("\r\n", "\n").strip()
     last = tuple(choice for choice in choices if _WHOLE_SET.match(normalize(choice)))
     return Question(qid, category, text, answer, choices, group=qid,
-                    topic=normalize(answer) if category in TOPICAL else None, last=last)
+                    topic=normalize(answer) if category in TOPICAL else None, last=last,
+                    language=record.get("language"))
+
+
+def _check_bilingual(file: str, index: int, record: dict, category: str) -> Question | Problem:
+    """A record written in both languages. Each language is checked as a record of its own would be, and
+    the answer must be the same choice in both."""
+    text, answer, choices, language = (record.get(key) for key in ("question", "answer", "choices", "language"))
+    if language not in localized.LANGUAGES:
+        return Problem(file, index, "unknown_language")
+    if not isinstance(choices, list) or len(choices) not in CHOICE_COUNTS:
+        return Problem(file, index, "bad_choices")
+    values = [text, answer, *choices]
+    if any(map(localized.problem, values)):
+        return Problem(file, index, "bad_translation")
+    if localized.mixed(values):
+        return Problem(file, index, "partly_translated")
+    qid = question_id(category, text[localized.key(language)])
+    if record.get("id") != qid:
+        return Problem(file, index, "id_mismatch" if "id" in record else "missing_id", qid)
+    wordings = {}
+    for found in localized.LANGUAGES:
+        key = localized.key(found)
+        own = tuple(choice[key].strip() for choice in choices)
+        if len({normalize(choice) for choice in own}) != len(own):
+            return Problem(file, index, "duplicate_choices", qid)
+        if own.count(answer[key].strip()) != 1:
+            return Problem(file, index, "answer_not_in_choices", qid)
+        if any(_BY_POSITION.search(normalize(choice)) for choice in own):
+            return Problem(file, index, "order_sensitive", qid)
+        wordings[found] = (text[key].replace("\r\n", "\n").strip(), answer[key].strip(), own)
+    if len({own.index(right) for _, right, own in wordings.values()}) != 1:
+        return Problem(file, index, "answer_mismatch", qid)
+    # A choice about the whole set stays last in every language when the regex knows it in any.
+    whole = [position for position in range(len(choices))
+             if any(_WHOLE_SET.match(normalize(own[position])) for *_, own in wordings.values())]
+    text, answer, own = wordings[language]
+    return Question(qid, category, text, answer, own, group=qid,
+                    topic=normalize(answer) if category in TOPICAL else None,
+                    last=tuple(own[position] for position in whole), language=language,
+                    wordings=tuple((found, *wording) for found, wording in wordings.items()))
 
 
 def _identity(question: Question) -> tuple:
     return normalize(question.answer), tuple(sorted(normalize(choice) for choice in question.choices))
+
+
+def _translation(question: Question) -> tuple:
+    """What a bilingual question says in each language, each choice paired with its translation."""
+    said = tuple((found, normalize(text), normalize(answer)) for found, text, answer, _ in question.wordings)
+    return said, tuple(sorted(zip(*(tuple(map(normalize, choices)) for *_, choices in question.wordings))))
 
 
 def _words(question: Question) -> set[str]:
@@ -194,14 +278,17 @@ def load(directory: Path = QUESTION_DIR, review: Path = REVIEW_FILE) -> Bank:
             else:
                 records.append(_Record(path.name, index, checked))
 
-    # Exact duplicates: the same text in any category. Keep one copy only if every copy agrees.
+    # Exact duplicates: the same text in any category. Keep one copy only if every copy agrees, and
+    # copies in both languages on their translation too; a translated copy is kept over one that isn't.
     by_text: dict[str, list[_Record]] = {}
     for record in records:
         by_text.setdefault(normalize(record.question.text), []).append(record)
     kept: list[Question] = []
     for copies in by_text.values():
-        copies.sort(key=lambda item: (item.question.id, item.question.text, item.question.choices))
-        if len({_identity(item.question) for item in copies}) > 1:
+        copies.sort(key=lambda item: (item.question.id, not item.question.wordings, item.question.text,
+                                      item.question.choices))
+        if (len({_identity(item.question) for item in copies}) > 1
+                or len({_translation(item.question) for item in copies if item.question.wordings}) > 1):
             problems += [Problem(item.file, item.index, "conflicting_duplicate", item.question.id) for item in copies]
             continue
         kept.append(copies[0].question)
@@ -216,8 +303,9 @@ def load(directory: Path = QUESTION_DIR, review: Path = REVIEW_FILE) -> Bank:
     questions = tuple(Question(**{**question.__dict__, "group": groups[question.id]}) for question in kept)
     digest = hashlib.sha256()
     for question in questions:
-        digest.update(json.dumps([question.id, question.category, question.text, question.answer,
-                                  question.choices], ensure_ascii=False).encode())
+        content = [question.id, question.category, question.text, question.answer, question.choices]
+        digest.update(json.dumps(content + ([question.wordings] if question.wordings else []),
+                                 ensure_ascii=False).encode())
     problems.sort(key=lambda item: (item.file, item.index, item.code))
     return Bank("b" + digest.hexdigest()[:12], questions, tuple(problems), read)
 

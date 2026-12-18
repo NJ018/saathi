@@ -17,6 +17,13 @@ The option order is fixed when a round starts (`options`, with `flipped` saying 
 order was swapped) and votes are kept as the letters shown, so a refresh or retry can never change what
 a vote meant.
 
+A match shows bank questions in one content language, `content_language`, set from the account's saved
+preference when the match begins: English for English, Hinglish for Hindi and Hinglish. The round stores
+the question and options as shown, so every companion chooses on the words the user read. The table's own
+talk still follows what the user writes. A match saved before it had a content language shows each
+question as it was written. Questions are chosen and remembered by ID, so the language never changes
+which questions come up or which option is A.
+
 The round lives in `state["turn"]`, so the line-writing shared with Truth or Dare can name its steps.
 The public record (`events`) is kept while the match is unfinished, the newest EVENTS in full and older
 ones shortened into `digest`. Ending the match erases both, and every round's text and choices, keeping
@@ -27,9 +34,11 @@ from dataclasses import dataclass, field
 from random import Random
 from uuid import uuid4
 
+from app.games import localized
 from app.games.base import IllegalMove
 from app.games.would_you_rather import bank as question_bank
 from app.games.would_you_rather import selection
+from app.graph.context import content_language
 
 SCHEMA = 1
 USER = 0
@@ -184,7 +193,8 @@ def new_state(companions: list[str], language: str, category: str, now: int) -> 
         raise IllegalMove("invalid_players", "Would You Rather needs one to three different companions.")
     if category != question_bank.MIXED and category not in question_bank.CATEGORIES:
         raise IllegalMove("invalid_setup", "Choose one of the listed categories.")
-    return {"schema": SCHEMA, "players": ["user", *companions], "language": language, "category": category,
+    return {"schema": SCHEMA, "players": ["user", *companions], "language": language,
+            "content_language": content_language(language), "category": category,
             "started_at": now, "ended_at": None, "asked": [0] * (len(companions) + 1), "turn": None,
             "events": [], "digest": "", "seq": 0, "shown": [],
             "counts": {"rounds": 0, "answered": 0, "skipped": 0, "custom": 0, "talk": 0, "agreed": 0, "split": 0},
@@ -332,6 +342,12 @@ def _shown_here(state: dict) -> list[str]:
     return [question_id for question_id, _ in state["shown"]]
 
 
+def shown(state: dict, question: question_bank.Question) -> question_bank.Question:
+    """`question` in the match's content language, or as written in a match saved before it had one."""
+    language = state.get("content_language")
+    return question.in_language(language) if language in localized.LANGUAGES else question
+
+
 def _bank_round(state: dict, context: Context) -> None:
     bank = question_bank.load()
     seats = companions(state)
@@ -346,13 +362,14 @@ def _bank_round(state: dict, context: Context) -> None:
     state["asked"][by] += 1
     state["shown"].append([question.id, context.now])
     flipped = context.rng.random() < .5
-    options = [question.option_b, question.option_a] if flipped else [question.option_a, question.option_b]
+    wording = shown(state, question)
+    options = [wording.option_b, wording.option_a] if flipped else [wording.option_a, wording.option_b]
     _new_round(state, mode=EVERYONE, source="bank",
                       question={"id": question.id, "category": question.category, "persona": question.persona,
-                                "text": question.question},
+                                "text": wording.question},
                       by=by, to=None, voters=list(seats), options=options, flipped=flipped, serious=False,
                       involved=[], limits=context.limits)
-    _record(state, by, "question", question.question, options=options, mode=EVERYONE, source="bank",
+    _record(state, by, "question", wording.question, options=options, mode=EVERYONE, source="bank",
             to=["everyone"], category=question.category)
 
 

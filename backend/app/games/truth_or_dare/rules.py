@@ -15,15 +15,23 @@ timers or levels, and skipping costs nothing.
 The public record (`events`) is kept while the match is unfinished, the newest EVENTS of them in full
 and older ones shortened into `digest`. Ending the match erases both and keeps only counts and the IDs
 of prompts shown, which `selection` uses so the account rarely hears a prompt twice.
+
+A match shows bank prompts in one content language, `content_language`, set from the account's saved
+preference when the match begins: English for English, Hinglish for Hindi and Hinglish. The table's own
+talk still follows what the user writes. A match saved before it had a content language shows each
+prompt as it was written. Prompts are chosen and remembered by ID, so the language never changes which
+prompts come up.
 """
 import copy
 from dataclasses import dataclass, field
 from random import Random
 
+from app.games import localized
 from app.games.base import IllegalMove
 from app.games.truth_or_dare import bank as prompt_bank
 from app.games.truth_or_dare import selection
 from app.games.truth_or_dare.lines import line
+from app.graph.context import content_language
 
 SCHEMA = 1
 USER = 0
@@ -157,8 +165,9 @@ def stored(move: Move, turn: int | None) -> dict:
 def new_state(companions: list[str], language: str, now: int) -> dict:
     if not 1 <= len(companions) <= 3 or len(set(companions)) != len(companions):
         raise IllegalMove("invalid_players", "Truth or Dare needs one to three different companions.")
-    return {"schema": SCHEMA, "players": ["user", *companions], "language": language, "started_at": now,
-            "ended_at": None, "cycle": [], "last_active": None, "asked": [0] * (len(companions) + 1), "turn": None,
+    return {"schema": SCHEMA, "players": ["user", *companions], "language": language,
+            "content_language": content_language(language), "started_at": now, "ended_at": None, "cycle": [],
+            "last_active": None, "asked": [0] * (len(companions) + 1), "turn": None,
             "events": [], "digest": "", "seq": 0, "shown": [],
             "counts": {"turns": 0, "truths": 0, "dares": 0, "skipped": 0, "talk": 0}, "requests": 0,
             "ended": False, "erased": False}
@@ -298,6 +307,12 @@ def _available(state: dict, seat: int, kind: str, context: Context) -> list[prom
                                                              adult=context.adult) if prompt.id not in used]
 
 
+def shown(state: dict, prompt: prompt_bank.Prompt) -> prompt_bank.Prompt:
+    """`prompt` in the match's content language, or as written in a match saved before it had one."""
+    language = state.get("content_language")
+    return prompt.in_language(language) if language in localized.LANGUAGES else prompt
+
+
 def _fair(seats: list[int], state: dict, rng: Random) -> int:
     """Whoever has asked least, at random among equals."""
     fewest = min(state["asked"][seat] for seat in seats)
@@ -317,8 +332,8 @@ def _ask_user(state: dict, kind: str, context: Context) -> None:
     state["asked"][asker] += 1
     state["shown"].append([prompt.id, context.now])
     turn.update(asker=asker, kind=kind, source="bank", prompt=prompt.id, category=prompt.category, phase=RESPOND)
-    _record(state, asker, "challenge", prompt.text, kind=kind, to=[USER], source="bank", prompt=prompt.id,
-            intro=line(state["players"][asker], kind, state["language"], context.rng))
+    _record(state, asker, "challenge", shown(state, prompt).text, kind=kind, to=[USER], source="bank",
+            prompt=prompt.id, intro=line(state["players"][asker], kind, state["language"], context.rng))
 
 
 def _plan_answer(state: dict, context: Context) -> None:

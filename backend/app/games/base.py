@@ -164,8 +164,10 @@ class TimedEngine(GameEngine, Protocol):
     timed: bool
     event_window: int
 
-    def setup(self, matches: list[tuple[str, dict]], options: dict, companions: list[str], rng: Random) -> dict:
-        """A fresh match. `matches` are the account's earlier (status, state) pairs for this game."""
+    def setup(self, matches: list[tuple[str, dict]], options: dict, companions: list[str], rng: Random,
+              language: str | None = None) -> dict:
+        """A fresh match. `matches` are the account's earlier (status, state) pairs for this game, and
+        `language` the account's saved language preference (None when it has none)."""
 
     def options_of(self, state: dict) -> dict:
         """The setup options a rematch of this match repeats."""

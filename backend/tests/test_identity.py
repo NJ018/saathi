@@ -77,7 +77,7 @@ def test_switching_companions_carries_nothing_over():
 
 
 def test_hinglish_that_is_taken_for_english_still_gets_the_grammar_rule():
-    prompt = prompt_for("kiara", "Tum kab aaogi?")
+    prompt = prompt_for("kiara", "Ghoomne chalogi?")
     assert "Use natural English" in prompt, "no word in it is on the list"
     assert "Use feminine grammatical agreement" in prompt
 

@@ -291,7 +291,7 @@ def guesser_cue(state: dict, language: str) -> str:
         'A clue question asks about one thing: never join two options with "or" or "ya", even if they mean nearly '
         "the same.",
         social.solves(key),
-        social.describe(key, []),
+        social.describe(key, [], language),
         f"Write in {language}. Your reply is shown under your own name. Never claim to know the user's secret, and "
         "never answer for them. Don't talk about your own secret: the game keeps it, and only your answers to the "
         "user's questions say anything about it.",
@@ -343,7 +343,7 @@ def plan_action(state: dict, profile: User | None, turn_id: str) -> Plan:
     style = lambda fields, reply: style_problem(snapshot, fields, reply)
     action = GameAction(GUESSER_RULES, ("action_type", "question", "guess"), GUESSER_KEYS, review, asks=True,
                         style=style)
-    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action, language=language)
 
 
 # --- What the companion is told when it answers --------------------------------------------------
@@ -392,7 +392,7 @@ def plan_answer(state: dict, profile: User | None, turn_id: str) -> Plan:
     snapshot = json.loads(json.dumps(state))
     review = lambda fields, reply: rules.host_problem(snapshot, fields.get("answer"), reply)
     action = GameAction("", ("answer",), HOST_KEYS, review)
-    return Plan(key, question["text"], context, (), game_context(state), turn_id, action=action)
+    return Plan(key, question["text"], context, (), game_context(state), turn_id, action=action, language=language)
 
 
 # --- Lines -----------------------------------------------------------------------------------------
@@ -404,7 +404,8 @@ def line_task(state: dict, pending: dict) -> str:
                 "one to three sentences. Don't ask a clue question or name a final guess here: questions and guesses "
                 "count only on a player's own turn. Neither secret is discussed in table talk: don't hint at the "
                 "user's, and don't name, describe or make up your own, however you're asked.")
-    theirs, own = ((mystery or {}).get("answer") or "" for mystery in state["mysteries"])
+    # The names the user saw at the reveal, so the closing line calls each secret what the screen does.
+    theirs, own = rules.shown_name(state, rules.USER), rules.shown_name(state, rules.COMPANION)
     most = state["max_attempts"]
     if result == rules.WIN:
         return (f"The game is over and the user won: they guessed your secret, {quote(own)}, on their attempt "
@@ -434,7 +435,7 @@ def line_cue(state: dict, pending: dict, language: str) -> str:
         f"Read the tone of what was just said and let it shape your line. Possible signals: {signals}. They're signals "
         "for the conversation, not feelings you have. Don't repeat a joke already used here. Nobody is made to feel "
         "bad about a result, and nobody's cleverness is judged.",
-        social.describe(key, []),
+        social.describe(key, [], language),
         f"Write in {language}. Your line is shown under your own name: write only your words.",
     ])
 
@@ -478,7 +479,7 @@ def plan_line(state: dict, pending: dict, profile: User | None, turn_id: str) ->
     context = dataclasses.replace(context, earlier=earlier, cue=line_cue(state, pending, language))
     snapshot = json.loads(json.dumps(state))
     action = GameAction(review=lambda _fields, reply: line_problem(snapshot, reply))
-    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, action=action, language=language)
 
 
 # --- Requests ----------------------------------------------------------------------------------------

@@ -67,7 +67,7 @@ def test_turn_uses_private_profile_context_and_keeps_profile_out_of_checkpoint(l
     fake_models["chat"].invoke.return_value = turn_message(original, language="hindi")
     with local_client() as client:
         assert client.put("/profile", json=PROFILE).status_code == 200
-        response = client.post("/chat", json={"persona": "meera", "message": "I had a long day", "user_name": "Spoofed", "persona_name": "Imposter"})
+        response = client.post("/chat", json={"persona": "meera", "message": "Long day.", "user_name": "Spoofed", "persona_name": "Imposter"})
         assert response.json()["reply"] == original
         fake_models["chat"].invoke.assert_called_once()
         prompt = fake_models["chat"].invoke.call_args.args[0][0].content

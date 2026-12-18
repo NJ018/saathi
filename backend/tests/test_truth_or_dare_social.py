@@ -62,13 +62,17 @@ def test_the_spec_signals_and_scenarios_are_all_there():
 
 
 def test_forms_of_address_follow_the_registry():
-    assert "ji" in social.address("papa", "maa") and "ji" in social.address("aarav", "papa")
-    assert social.address("aarav", "kiara") == "Kiara"
-    assert social.address("aarav", "ananya") == CHARACTERS["ananya"].name
+    assert "ji" in social.address("papa", "maa", "hinglish") and "ji" in social.address("aarav", "papa", "hinglish")
+    assert "“जी”" in social.address("papa", "maa", "hindi") and "“जी”" in social.address("aarav", "papa", "hindi")
+    # “ji” is Hindi and Hinglish; in English a parent figure is called by name.
+    assert social.address("papa", "maa", "english") == "Maa" and social.address("aarav", "papa", "english") == "Papa"
+    for language in ("english", "hinglish", "hindi"):
+        assert social.address("aarav", "kiara", language) == "Kiara"
+        assert social.address("aarav", "ananya", language) == CHARACTERS["ananya"].name
 
 
 def test_a_description_covers_only_the_companions_present():
-    text = social.describe("aarav", ["kiara"])
+    text = social.describe("aarav", ["kiara"], "hinglish")
     assert text.startswith("How Aarav plays in a group") and "With Kiara:" in text
     assert "With Papa" not in text and "(call them Kiara)" not in text
 
@@ -150,8 +154,11 @@ def test_the_cue_carries_the_step_the_moment_and_the_pair_styles():
     plan = truth_or_dare.plan_for(rules.reserve(state), rules.step(state), None, "turn-0001")
     cue = plan.context.cue
     assert plan.speaker == "maa" and "Papa just spoke" in cue and "warm humour that never degrades" in cue
-    assert "With Papa (call them “ji” or their name" in cue and "Write in hinglish" in cue
-    assert plan.message.startswith("[From the game, not the user") and "Reply in Hinglish" in plan.message
+    # The user wrote the dare in English, so the table speaks English though the match began in Hinglish, and
+    # Papa is called by name: “ji” is for Hindi and Hinglish turns.
+    assert "With Papa: warm and familiar" in cue and "“ji”" not in cue and "Write in english" in cue
+    assert plan.message.startswith("[From the game, not the user") and "Reply in English" in plan.message
+    assert plan.language == "english"
     assert plan.transcript[-1] == {"role": "companion", "speaker": "Papa", "text": "Sunti ho ji, umar ho chali hai."}
 
 

@@ -36,6 +36,7 @@ from app.db import session
 from app.db.models import User, utcnow
 from app.games import GAMES
 from app.games.base import IllegalMove, TalkingEngine, is_talking
+from app.games.truth_or_dare import bank as prompt_bank
 from app.games.truth_or_dare import rules, selection
 from app.graph.context import GroupContext, reply_language
 from app.graph.nodes.safety import looks_like_crisis
@@ -70,6 +71,7 @@ class Plan:
     game: str                       # read-only description of the match
     turn_id: str
     choice: tuple[str, ...] = ()    # Would You Rather: the two options the line must choose between
+    language: str = ""               # the table's language (turn_language), so the cue isn't read for one
 
 
 @dataclass(frozen=True)
@@ -220,6 +222,16 @@ def answers_user(state: dict, pending: dict) -> bool:
             or (role == rules.PERFORM and state["turn"]["source"] == "user"))
 
 
+def theme_text(challenge: dict | None) -> str:
+    """The words a challenge's hints are read from. A bank prompt's come from its original wording, whatever
+    language the match shows it in: the word lists don't read English and Hinglish alike ("like a
+    commentator" isn't romantic), so a translation keeps the hints the prompt always had."""
+    if challenge and challenge.get("source") == "bank":
+        if prompt := prompt_bank.load().by_id(challenge.get("prompt") or ""):
+            return prompt.text
+    return (challenge or {}).get("text", "")
+
+
 def scenario(state: dict, pending: dict, challenge: dict | None, away: tuple[str, ...]) -> list[str]:
     """The situations this line answers (social.SCENARIOS), from the turn's stored facts. Several may apply."""
     turn, role = state["turn"], pending["role"]
@@ -244,7 +256,7 @@ def scenario(state: dict, pending: dict, challenge: dict | None, away: tuple[str
         said = latest(state, ("answer", "message"), rules.USER)
         if said and TENDER.search(said["text"]):
             found.append("tender_answer")
-    text = (challenge or {}).get("text", "")
+    text = theme_text(challenge)
     if role != rules.ASK:
         found += [name for name, pattern in THEMES if pattern.search(text)]
         if ROMANTIC.search(text):
@@ -319,7 +331,7 @@ def instruction(state: dict, pending: dict, language: str, away: tuple[str, ...]
         f"Read the tone of what was just said and let it shape your line. Possible signals: {signals}. They're signals "
         "for the conversation, not feelings you have. Don't laugh, praise, agree or flirt by default, and don't repeat a "
         "joke or catchphrase already used here.",
-        social.describe(key, present),
+        social.describe(key, present, language),
         f"Write in {language}. Your line is shown under your own name: write only your words, one to three sentences.",
     ])
 
@@ -364,7 +376,7 @@ def plan_for(state: dict, pending: dict, profile: User | None, turn_id: str) -> 
         context_chars=settings.games_talk_context_chars))
     earlier = " / ".join(filter(None, (state["digest"], context.earlier)))
     context = dataclasses.replace(context, earlier=earlier, cue=instruction(state, pending, language, context.away))
-    return Plan(key, message, context, transcript, game_context(state), turn_id)
+    return Plan(key, message, context, transcript, game_context(state), turn_id, language=language)
 
 
 # --- Writing a line -------------------------------------------------------------------------

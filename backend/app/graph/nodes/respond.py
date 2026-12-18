@@ -12,22 +12,17 @@ from pydantic import ValidationError
 
 from app.config import settings
 from app.graph.context import (TurnContext, carries_little_language, explicit_intent, latest_user_text,
-                               previous_replies, previous_user_texts, recent_messages, reply_language)
+                               previous_replies, previous_user_texts, recent_messages, turn_language)
 from app.graph.group import group_prompt, own_words
 from app.graph.nodes.understand import CompanionTurn, Emotion, Intent, MemoryCandidate, Strategy, Understanding
 from app.llm import chat_model
 from app.personas.identity import child_word, identity_prompt
-from app.personas.registry import get_character, load_prompt
+from app.personas.registry import character_prompt, get_character, load_prompt
 
 logger = logging.getLogger(__name__)
 FALLBACK = "I'm here. We can take this at your pace."
 TRAIL_LENGTH = 3
 QUESTION = re.compile(r"[^.!?।]*\?")
-
-
-def turn_language(state, context: TurnContext | None = None) -> str:
-    context = context or TurnContext()
-    return reply_language(latest_user_text(state), context.preferred_language, previous_user_texts(state, context))
 
 
 def opening(text: str, words: int = 6) -> str:
@@ -46,7 +41,7 @@ def build_system_prompt(state, context: TurnContext | None = None):
     now = datetime.now(ZoneInfo(settings.conversation_timezone)).isoformat(timespec="minutes")
     parts = [
         load_prompt("base_rules"),
-        load_prompt(f"characters/{character.key}"),
+        character_prompt(character.key, language),
         load_prompt("turn_contract"),
         "JSON keys: reply (natural text), crisis (boolean), emotion (one string: "
         + "|".join(Emotion.__args__) + "), intensity (number 0–1), confidence (number 0–1), "
@@ -148,7 +143,7 @@ def build_system_prompt(state, context: TurnContext | None = None):
     directions = {"hindi": "Use natural Hindi in Devanagari for this turn.",
                   "hinglish": "Use natural Roman-script Hinglish for this turn. Do NOT switch to Devanagari.",
                   "english": "Use natural English for this turn. Don't import Hindi slang from the examples unless the user welcomed it."}
-    parts.append(directions[language] + " Examples in other languages do not change this instruction.")
+    parts.append(directions[language] + " Earlier messages and examples in other languages do not change this instruction.")
     return "\n\n".join(parts)
 
 

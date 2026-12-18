@@ -134,7 +134,7 @@ python -m pytest
 Tests use fake model and voice responses and temporary SQLite databases. They
 cover the API contract, safety routing, checker retries and fallback, voice
 eligibility, audio encoding, usage logging, memory after reopening the app, turn
-retries and overlap protection, 134 multi-turn conversation scenarios, and the
+retries and overlap protection, 143 multi-turn conversation scenarios, and the
 Tic-Tac-Toe (every reachable game against Hard), Ludo and Chess engines, match API
 and reactions. They do not call paid APIs: credentials in `backend/.env` are ignored,
 and a test that tries to use the network fails. Chess is tested with a stand-in for
@@ -184,8 +184,11 @@ can; each of its questions or guesses is one chat turn within the `TWENTY_QUESTI
 
 The companion now combines emotional context and reply generation into one
 normal model request, with distinct character prompts and English, Hindi and
-Hinglish examples. The saved language is the default and can be overridden in
-the conversation. Local review checks explicit boundary violations and applies
+Hinglish examples. Companions reply in the language the user writes (English,
+Roman Hinglish or Hindi in Devanagari), follow an explicit request such as
+"reply in English", and keep the conversation's language for a brief "ok". The
+saved language is the fallback when a message shows none. Each turn shows the
+model only the companion's example in that language. Local review checks explicit boundary violations and applies
 style checks to other intents while preserving valid casual drafts. Voice
 delivery varies with the character and context.
 

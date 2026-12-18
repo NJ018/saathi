@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from app.games import localized
 from app.games.quiz.bank import (CATEGORIES, QUESTION_DIR, REVIEW_FILE, default_bank, load, normalize,
                                  question_id)
 
@@ -58,7 +59,9 @@ def test_review_entries_point_at_the_questions_they_name():
     for entry in review["exclude"]:
         rows = json.loads((QUESTION_DIR / entry["file"]).read_text(encoding="utf-8"))
         row = rows[entry["index"]]
-        assert question_id(row["category"], row["question"]) == entry["id"], entry["index"]
+        # Bilingual since Phase 5D: the ID is that of the wording the record was written in.
+        original = row["question"][localized.key(row["language"])]
+        assert question_id(row["category"], original) == row["id"] == entry["id"], entry["index"]
         assert entry["reason"].strip() and entry["id"] in excluded and entry["id"] not in bank.by_id
     assert excluded == {entry["id"] for entry in review["exclude"]}
 

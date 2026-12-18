@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage
 
 from app.config import settings
 from app.graph.nodes.understand import CompanionTurn
-from app.personas.registry import CHARACTERS, render_prompt
+from app.personas.registry import CHARACTERS, character_prompt, render_prompt
 from eval.scenarios import REPEAT, SCENARIOS, Scenario, run_scenario
 
 DIRECTIONS = {"english": "Use natural English for this turn.",
@@ -102,6 +102,7 @@ def test_scenario(scenario: Scenario, monkeypatch):
     prompt = final_prompts[0]
     assert DIRECTIONS[scenario.language] in prompt
     assert f"You are {character.name}," in prompt
+    assert character_prompt(character.key, scenario.language) in prompt, "the example in the reply's language only"
     for _, each in model.prompts:   # every turn, retries included
         assert f"Stay {character.name} ({character.role})" in each
         assert f"Use {character.grammar} grammatical agreement when the AI character refers to itself" in each

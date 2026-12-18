@@ -37,8 +37,10 @@ class QuizBattle:
 
     # Setting up. Questions depend on the account's earlier matches, so the service reads those first.
 
-    def setup(self, matches: list[tuple[str, dict]], options: dict, companions: list[str], rng: Random) -> dict:
-        """A fresh match. `matches` are the account's earlier (status, state) pairs for this game."""
+    def setup(self, matches: list[tuple[str, dict]], options: dict, companions: list[str], rng: Random,
+              language: str | None = None) -> dict:
+        """A fresh match. `matches` are the account's earlier (status, state) pairs for this game, and
+        `language` the account's saved preference, which sets the language questions are shown in."""
         category, length = options.get("category", selection.MIXED), options.get("length", 10)
         if category not in self.categories or length not in self.lengths:
             raise IllegalMove("invalid_setup", "Choose one of the listed categories and lengths.")
@@ -50,7 +52,7 @@ class QuizBattle:
             raise IllegalMove("not_enough_questions",
                               f"Only {error.available} questions in this category are free right now. "
                               "Finish or end a saved quiz, or choose a shorter one.") from None
-        return rules.new_state(chosen, category, companions, bank.version, rng)
+        return rules.new_state(chosen, category, companions, bank.version, rng, language)
 
     def options_of(self, state: dict) -> dict:
         """The setup a rematch repeats."""

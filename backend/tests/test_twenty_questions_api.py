@@ -33,6 +33,8 @@ SCRIPT = ["Kya ye living thing hai?", "Kya ye ghar mein milti hai?", "Kya ise el
 ANSWERS = ["no", "yes", "yes", "no", "yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]
 SECRET_WORDS = ("refrigerator", "fridge", "frij")
 UMBRELLA_WORDS = ("umbrella", "chhatri", "chhata")
+# How these Hinglish matches name the companion's bank secret, Umbrella, once it is shown (since Phase 5C).
+SHOWN = "Chhata"
 
 
 @pytest.fixture(autouse=True)
@@ -295,7 +297,7 @@ def test_the_acceptance_match_arjun_guesses_the_fridge_on_his_thirteenth_attempt
         match = spoken(client, match)
         result = match["position"]["result"]
         assert result["outcome"] == "loss" and result["winner"] == 1 and result["attempts"] == [13, 13]
-        assert result["clues"] == [13, 12] and result["answers"] == ["Refrigerator", "Umbrella"]
+        assert result["clues"] == [13, 12] and result["answers"] == ["Refrigerator", SHOWN]
         assert match["legal_moves"] == ["end"] and match["status"] == "active"
         match = lines_through(client, match)
         closing = events(match, "reaction")
@@ -339,7 +341,7 @@ def test_the_user_guesses_the_companions_secret_and_wins_at_once(local_client, t
         recent = client.get("/games/matches?view=recent&game=20-questions").json()["items"]
         stats = client.get("/games/stats?game=20-questions").json()
     assert len(table.prompts("action")) == 1 and ended["outcome"] == "win" and ended["winner"] == "human"
-    assert recent[0]["position"]["result"] == "win" and recent[0]["position"]["answer"] == "Umbrella"
+    assert recent[0]["position"]["result"] == "win" and recent[0]["position"]["answer"] == SHOWN
     assert stats["wins"] == 1 and stats["completed"] == 1
 
 
@@ -352,7 +354,7 @@ def test_both_players_using_every_attempt_is_a_draw(local_client, table, monkeyp
         result = match["position"]["result"]
         ended = move(client, lines_through(client, match), {"type": "end"})
     assert result["outcome"] == "draw" and result["winner"] is None and result["attempts"] == [20, 20]
-    assert result["remaining"] == [0, 0] and result["answers"] == ["Refrigerator", "Umbrella"]
+    assert result["remaining"] == [0, 0] and result["answers"] == ["Refrigerator", SHOWN]
     assert ended["outcome"] == "draw" and len(table.prompts("action")) == 20
 
 
@@ -676,7 +678,7 @@ def test_ending_early_is_abandoning_and_reveals_only_the_companions_bank_secret(
     assert refused.status_code == 409 and refused.json()["code"] == "not_now"
     assert abandoned["status"] == "abandoned" and abandoned["outcome"] is None
     result = abandoned["position"]["result"]
-    assert result["outcome"] == "ended" and result["answers"] == [None, "Umbrella"] and result["winner"] is None
+    assert result["outcome"] == "ended" and result["answers"] == [None, SHOWN] and result["winner"] is None
     assert state["erased"] and not any(word in json.dumps(state).casefold() for word in SECRET_WORDS)
     assert stats["abandoned"] == 1 and stats["completed"] == 0
 

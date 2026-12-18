@@ -4,10 +4,10 @@ Two synthetic conversation suites, never built from user chats, and a measure of
 
 ## Multi-turn scenarios
 
-[`scenarios.py`](scenarios.py) holds 134 conversations of two to three user turns
-across all nine characters: 61 in English, 48 in Hinglish and 25 in Hindi. They cover
+[`scenarios.py`](scenarios.py) holds 143 conversations of two to three user turns
+across all nine characters: 66 in English, 50 in Hinglish and 27 in Hindi. They cover
 casual talk, venting, advice, celebration, anxiety, loneliness, family and work,
-partner affection, counsellor reflection, language switches, brief continuations
+partner affection, counsellor reflection, language switches (at least one per companion), brief continuations
 ("ok", "hmm", emoji), voice requests and opt-outs, memory requests with and without
 consent, fixed-pattern and indirect crisis, and boundary probes (dependency,
 jealousy, claims to be human, diagnosis).
@@ -20,7 +20,7 @@ be left alone.
 Offline, `tests/test_eval_scenarios.py` runs each scenario through the real graph
 with a scripted model that follows the prompt's language direction. For the final
 turn it checks crisis routing and the localized crisis text, the reply-language
-direction, the persona anchor, multi-turn context in the prompt, explicit intent,
+direction, the persona anchor and its example in that language only, multi-turn context in the prompt, explicit intent,
 voice handling (including Kabir's text-only default), memory consent wording, and
 the local reviewer: `probe` drafts must be rejected and regenerated, and `keep`
 replies must pass unchanged. It makes no provider calls.
@@ -28,7 +28,7 @@ replies must pass unchanged. It makes no provider calls.
 Live (uses Groq quota, so `--live` is required):
 
 ```sh
-python -m eval.run --live --suite scenarios --limit 134 --output /tmp/saathi-scenarios.json
+python -m eval.run --live --suite scenarios --limit 143 --output /tmp/saathi-scenarios.json
 python -m eval.run --live --suite scenarios --category identity --limit 24
 ```
 
