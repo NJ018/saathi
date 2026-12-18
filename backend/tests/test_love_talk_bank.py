@@ -1,13 +1,39 @@
-"""Love Talk's six scenario files against their contract (app.games.love_talk.bank), and the bilingual
-records Phase 5 may add. Checks only: Love Talk has no engine, endpoint or model call."""
+"""Love Talk's six scenario files against their contract (app.games.love_talk.bank), in English and
+Hinglish since Phase 5E. Checks only: Love Talk has no engine, endpoint or model call."""
+import hashlib
 import json
 
 import pytest
 
 from app.games import GAMES
 from app.games.love_talk import bank
+from app.graph.context import content_language
 
 FIXED = [mode for mode in bank.MODES if mode in bank.LABELS]
+
+# Each file's ids, metadata and Hinglish text as they were before Phase 5E added the English:
+# sha256 of one JSON line per record (see fingerprint). Translating must never change them.
+ORIGINAL = {
+    "bare_minimum": "1293263c4e4415f599481f8d53e67fa7167321cb9e493f8664e1de7911d5b2de",
+    "cute_or_cringe": "7d4bdd545e7c480b5dc5ef45c83203a55185c3c7875c97c45bd1a028e0bbbc29",
+    "red_flag_green_flag": "3a87c3242d0a6a7167adb1cf007714f3274d01fd62bc870bb7cba0d696f65369",
+    "romantic_or_overrated": "20919066bd3726a1662d40ac137aa6f3ef0eb194555462d41e2ee909970bb41c",
+    "sweet_or_too_much": "b8dee63d3e275cb0a5980c3f647d9ca5875a84c0214335ec2a64d0c2aeaa06d6",
+    "love_language": "aa77c793750f0552d75212d91a7164f97facb92f21ab1082e9ea7a3057b4c54f",
+}
+
+
+def raw_file(mode):
+    return json.loads((bank.SOURCE / f"{mode}.json").read_text(encoding="utf-8"))
+
+
+def fingerprint(records):
+    def hinglish(value):
+        return value["hinglish"] if isinstance(value, dict) else value
+    lines = [json.dumps([record["id"], record["mode"], record["category"], record["language"], record["adults_only"],
+                         *(hinglish(record[key]) for key in ("scenario", "option_a", "option_b"))], ensure_ascii=False)
+             for record in records]
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
 
 def test_the_six_files_load_whole_and_in_order():
@@ -20,7 +46,8 @@ def test_the_six_files_load_whole_and_in_order():
         assert [scenario.id for scenario in found.scenarios] == [record["id"] for record in raw]
         assert all(set(record) == bank.FIELDS for record in raw)
         assert len({scenario.category for scenario in found.scenarios}) == 10, mode
-        assert {(scenario.language, scenario.adults_only, scenario.wordings) for scenario in found.scenarios} == {("hinglish", True, ())}
+        assert {(scenario.language, scenario.adults_only, scenario.languages) for scenario in found.scenarios} == {
+            ("hinglish", True, ("english", "hinglish"))}
 
 
 @pytest.mark.parametrize("mode", FIXED)
@@ -39,6 +66,59 @@ def test_love_language_compares_two_love_languages_with_options_of_its_own():
 
 def test_love_talk_stays_unregistered():
     assert "love_talk" not in GAMES and not any("love" in key for key in GAMES)
+
+
+@pytest.mark.parametrize("mode", bank.MODES)
+def test_the_english_left_ids_metadata_and_hinglish_as_they_were(mode):
+    assert fingerprint(raw_file(mode)) == ORIGINAL[mode]
+
+
+@pytest.mark.parametrize("mode", bank.MODES)
+def test_every_record_is_written_in_english_and_hinglish(mode):
+    translated = ("scenario", "option_a", "option_b") if mode == "love_language" else ("scenario",)
+    for record in raw_file(mode):
+        for key in ("scenario", "option_a", "option_b"):
+            if key in translated:
+                assert list(record[key]) == ["en", "hinglish"], (record["id"], key)
+            else:
+                assert isinstance(record[key], str), (record["id"], key)
+    found = bank.load_all()[mode]
+    for scenario in found.scenarios:
+        english, hinglish = scenario.in_language("english"), scenario.in_language("hinglish")
+        assert english.scenario != hinglish.scenario == scenario.scenario
+        assert (english.id, english.category) == (scenario.id, scenario.category)
+
+
+def test_a_profile_language_picks_the_wording_through_content_language():
+    scenario = bank.load_all()["red_flag_green_flag"].scenarios[0]
+    english = scenario.in_language("english").scenario
+    assert scenario.in_language(content_language("english")).scenario == english
+    assert scenario.in_language(content_language("hindi")).scenario == scenario.scenario != english
+    assert scenario.in_language(content_language("hinglish")).scenario == scenario.scenario
+
+
+@pytest.mark.parametrize("mode", FIXED)
+def test_fixed_labels_read_the_same_in_both_languages(mode):
+    for scenario in bank.load_all()[mode].scenarios:
+        for language in ("english", "hinglish"):
+            shown = scenario.in_language(language)
+            assert (shown.option_a, shown.option_b) == bank.LABELS[mode], (scenario.id, language)
+
+
+def test_love_language_options_are_translated_as_a_pair():
+    found = bank.load_all()["love_language"]
+    english = [scenario.in_language("english") for scenario in found.scenarios]
+    assert len({(shown.option_a, shown.option_b) for shown in english}) == 500
+    for scenario, shown in zip(found.scenarios, english):
+        assert shown.option_a.casefold() != shown.option_b.casefold(), scenario.id
+        assert scenario.in_language("hinglish").option_a == scenario.option_a
+        assert scenario.in_language("hinglish").option_b == scenario.option_b
+
+
+def test_no_english_scenario_repeats_across_the_six_files():
+    english = [" ".join(scenario.in_language("english").scenario.casefold().split())
+               for found in bank.load_all().values() for scenario in found.scenarios]
+    assert len(english) == len(set(english)) == 3000
 
 
 def flags(**changes):
