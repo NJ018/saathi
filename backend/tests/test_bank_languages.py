@@ -4,9 +4,10 @@ The shipped banks are pinned first: counts, IDs and their order, categories, fil
 read exactly as before. Then bilingual records (built here, never written to a bank file) are checked
 for each game: identity, checks, duplicates, A/B and answer positions, and the saved matches built from
 them. Truth or Dare's shipped prompts are bilingual since Phase 5A, Would You Rather's questions since
-Phase 5B and 20 Questions' display names since Phase 5C, and their matches show the account's content
-language (tests/test_truth_or_dare_language.py, tests/test_would_you_rather_language.py,
-tests/test_twenty_questions_language.py); the other banks are untranslated."""
+Phase 5B, 20 Questions' display names since Phase 5C and Quiz Battle's questions since Phase 5D, and their
+matches show the account's content language (tests/test_truth_or_dare_language.py,
+tests/test_would_you_rather_language.py, tests/test_twenty_questions_language.py,
+tests/test_quiz_language.py); the other banks are untranslated."""
 import hashlib
 import json
 from collections import Counter
@@ -66,12 +67,18 @@ def test_quiz_keeps_every_playable_id_exclusion_and_duplicate():
     assert excluded == sorted(item["id"] for item in review["exclude"])
 
 
-def test_quiz_records_say_no_language_so_none_is_assumed():
-    """The English brain teasers and the Hinglish film questions are both unlabelled: neither is called
-    Hinglish, or English, by the loader."""
-    for question in quiz_bank.load().questions:
-        assert question.language is None and question.wordings == () and question.languages == ()
-        assert question.in_language("english") is question and question.in_language("hinglish") is question
+def test_quiz_questions_keep_their_original_wording_and_say_which_language_it_is():
+    """Translated in Phase 5D: each record names the language it was written in (English for the brain
+    teasers, Hinglish for the rest), still reads that wording, unchanged, and now also has the other. An
+    unlabelled record is still given no language (test_an_unlabelled_question_is_given_no_language)."""
+    loaded = quiz_bank.load()
+    assert digest(question.text for question in loaded.questions) == "9dba0c356bcf2858"
+    assert digest(question.answer for question in loaded.questions) == "dcb3475368f41eb1"
+    assert digest("|".join(question.choices) for question in loaded.questions) == "1f3cc43c2507ff5b"
+    for question in loaded.questions:
+        original = "english" if question.category == "brain-teasers" else "hinglish"
+        assert question.language == original and question.languages == ("english", "hinglish")
+        assert question.in_language(original) == question
 
 
 def test_twenty_questions_keeps_every_mystery_and_name():
@@ -369,6 +376,14 @@ def test_a_bilingual_question_needs_its_id(tmp_path):
     assert codes(quiz_from(tmp_path, [record])) == [(0, "missing_id")]
 
 
+def test_an_unlabelled_question_is_given_no_language(tmp_path):
+    """English or Hinglish, a record that doesn't say is never called either by the loader."""
+    for record in (legacy_question(), legacy_question(question=TEXT_HI, answer="Mangal", choices=[hi for _, hi in CHOICES])):
+        question = quiz_from(tmp_path, [record]).questions[0]
+        assert question.language is None and question.wordings == () and question.languages == ()
+        assert question.in_language("english") is question and question.in_language("hinglish") is question
+
+
 def test_an_old_record_may_carry_its_id_and_language_but_they_must_be_right(tmp_path):
     qid = question_id("brain-teasers", TEXT)
     assert quiz_from(tmp_path, [legacy_question(id=qid, language="english")]).questions[0].language == "english"
@@ -435,29 +450,31 @@ def test_a_match_is_scored_on_letters_and_saved_in_one_language(tmp_path):
 
 
 def test_a_whole_bank_given_both_languages_keeps_every_id_review_and_count(tmp_path):
-    """What a full migration must preserve, on a copy of the real files: every record rewritten with a
-    placeholder second wording (no translation is made or kept) and the ID of its original wording."""
+    """What the Phase 5D migration had to preserve. The shipped files, read back as their original wording
+    alone, are the untranslated bank they replaced (its version included). The bilingual bank keeps every
+    ID in order, the review exclusions and duplicates, and every field; the other language keeps each
+    whole-set choice where it was."""
     for category in CATEGORIES:
         rows = json.loads((QUESTION_DIR / f"{category}.json").read_text(encoding="utf-8"))
         language = "english" if category == "brain-teasers" else "hinglish"
-        other = "hinglish" if language == "english" else "en"
         own = "en" if language == "english" else "hinglish"
-
-        def both(text, own=own, other=other):
-            return {own: text, other: f"({other}) {text}"}
-        rows = [{"id": question_id(row["category"], row["question"]), "category": row["category"], "language": language,
-                 "question": both(row["question"]), "answer": both(row["answer"]),
-                 "choices": [both(choice) for choice in row["choices"]]} for row in rows]
+        assert all(row["language"] == language and row["id"] == question_id(category, row["question"][own])
+                   for row in rows)
+        rows = [{"question": row["question"][own], "category": row["category"], "answer": row["answer"][own],
+                 "choices": [choice[own] for choice in row["choices"]]} for row in rows]
         (tmp_path / f"{category}.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
-    before, after = quiz_bank.load(), quiz_bank.load(tmp_path, REVIEW_FILE)
-    assert (after.read, len(after.questions)) == (before.read, len(before.questions))
+    before, after = quiz_bank.load(tmp_path, REVIEW_FILE), quiz_bank.load()
+    assert before.version == "b8b12beeac56c" and after.version != before.version
+    assert (after.read, len(after.questions)) == (before.read, len(before.questions)) == (1_207, 1_172)
     assert [question.id for question in after.questions] == [question.id for question in before.questions]
     assert [(problem.file, problem.index, problem.code, problem.question) for problem in after.problems] == \
         [(problem.file, problem.index, problem.code, problem.question) for problem in before.problems]
     for old, new in zip(before.questions, after.questions):
         assert (new.text, new.answer, new.choices, new.group, new.topic, new.last) == \
             (old.text, old.answer, old.choices, old.group, old.topic, old.last)
-        assert len(new.in_language("english" if new.language == "hinglish" else "hinglish").last) == len(old.last)
+        other = new.in_language("english" if new.language == "hinglish" else "hinglish")
+        assert [other.choices.index(choice) for choice in other.last] == [old.choices.index(choice) for choice in old.last]
+        assert other.choices.index(other.answer) == old.choices.index(old.answer)
 
 
 # --- 20 Questions ----------------------------------------------------------------------------------------

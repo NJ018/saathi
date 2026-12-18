@@ -11,6 +11,13 @@ match. Companions' answers are planned when a question opens (app.games.quiz.pla
 hidden until it closes; `view` shows the answer, the plans and other players' choices only after
 that. Scoring: 100 points for a right answer, nothing for a wrong one or none, the same for
 everyone. The highest score wins, and players with the same score share a place.
+
+A match shows its questions in one content language, `content_language`, set from the account's saved
+preference when it is set up: English for English, Hinglish for Hindi and Hinglish (app.graph.context).
+Each question is copied in that language, its choices where the bank has them, so the shuffle, the
+answer's letter, the time allowed and the companions' plans all come from the words shown. Table talk
+follows what the user writes, not this. A match saved before it had a content language keeps the
+questions it copied, as written. Questions are chosen and remembered by ID in either language.
 """
 import math
 from random import Random
@@ -18,6 +25,7 @@ from random import Random
 from app.games.base import IllegalMove, Outcome
 from app.games.quiz import players
 from app.games.quiz.bank import CATEGORIES, Question
+from app.graph.context import content_language
 
 SCHEMA, RULES = 1, 1
 READY, QUESTION, REVEAL, OVER = "ready", "question", "reveal", "over"
@@ -48,17 +56,19 @@ def shuffled(question: Question, rng: Random) -> tuple[list[dict], str]:
     return [{"id": LETTERS[index], "text": text} for index, text in enumerate(order)], LETTERS[order.index(question.answer)]
 
 
-def new_state(questions: list[Question], category: str, companions: list[str], bank: str, rng: Random) -> dict:
-    seats = 1 + len(companions)
+def new_state(questions: list[Question], category: str, companions: list[str], bank: str, rng: Random,
+              language: str | None = None) -> dict:
+    """A match asking `questions` in the content language for `language`, an account's saved preference."""
+    seats, shown = 1 + len(companions), content_language(language)
     asked = []
-    for question in questions:
+    for question in (question.in_language(shown) for question in questions):
         options, answer = shuffled(question, rng)
         asked.append({"id": question.id, "category": question.category, "text": question.text, "options": options,
                       "answer": answer, "seconds": seconds_for(question.text), "shown_at": None, "deadline": None,
                       "closed_at": None, "plans": None, "answers": [None] * seats})
-    return {"schema": SCHEMA, "rules": RULES, "bank": bank, "category": category, "length": len(questions),
-            "first": 0, "players": [None, *companions], "questions": asked, "index": -1, "phase": READY,
-            "scores": [score() for _ in range(seats)], "behind": 0}
+    return {"schema": SCHEMA, "rules": RULES, "bank": bank, "content_language": shown, "category": category,
+            "length": len(questions), "first": 0, "players": [None, *companions], "questions": asked, "index": -1,
+            "phase": READY, "scores": [score() for _ in range(seats)], "behind": 0}
 
 
 def score() -> dict:

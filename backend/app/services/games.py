@@ -377,13 +377,14 @@ async def setting_up(db: AsyncSession, user_id: str, engine: GameEngine):
 
 
 async def timed_setup(db: AsyncSession, user_id: str, engine: TimedEngine, options: dict, table: list[Opponent],
-                      rng: Random, replacing: str | None = None) -> dict:
-    """A new timed match's state, chosen from the account's earlier matches of the game. The match
-    `replacing` is about to end, so it counts as ended. Call inside setting_up."""
+                      rng: Random, language: str, replacing: str | None = None) -> dict:
+    """A new timed match's state, chosen from the account's earlier matches of the game and shown in the
+    content language for `language`, the account's saved preference. The match `replacing` is about to
+    end, so it counts as ended. Call inside setting_up."""
     matches = [(ABANDONED if match_id == replacing else status, state)
                for match_id, status, state in await repository.game_states(db, user_id, engine.key)]
     try:
-        return engine.setup(matches, options, [opponent.companion for opponent in table], rng)
+        return engine.setup(matches, options, [opponent.companion for opponent in table], rng, language)
     except IllegalMove as error:
         status = 409 if error.code == "not_enough_questions" else 422
         raise AppError(error.detail, code=error.code, status_code=status) from None
@@ -415,7 +416,8 @@ async def create_match(db: AsyncSession, user_id: str, body: MatchCreate) -> Mat
         # Server-side setup a game needs before it begins, such as its draw and the account's history.
         options = await prepare(db, user_id, engine, [opponent.companion for opponent in table], options, profile)
     async with setting_up(db, user_id, engine):
-        state = await timed_setup(db, user_id, engine, options, table, rng) if is_timed(engine) else None
+        state = (await timed_setup(db, user_id, engine, options, table, rng, listener_of(profile).language)
+                 if is_timed(engine) else None)
         if is_talking(engine):
             state = begin(engine, [opponent.companion for opponent in table], listener_of(profile).language, options)
         record = build_match(db, user_id, engine, table, first_seat(body.first, rng, seats=len(table) + 1),
@@ -732,7 +734,7 @@ async def restart(db: AsyncSession, user_id: str, match_id: str, body: RestartIn
     async with setting_up(db, user_id, engine):
         # Read before the old match changes, so the query doesn't write that change early.
         state = (await timed_setup(db, user_id, engine, engine.options_of(old.match.state), table, rng,
-                                   replacing=old.match.id) if is_timed(engine) else None)
+                                   listener_of(profile).language, replacing=old.match.id) if is_timed(engine) else None)
         if is_talking(engine):
             state = begin(engine, list(old.companions.values()), listener_of(profile).language, options)
         if old.match.status in UNFINISHED:
