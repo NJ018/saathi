@@ -1,5 +1,7 @@
+from contextvars import ContextVar
 from functools import lru_cache
 
+import groq
 from langchain_groq import ChatGroq
 
 from app.config import settings
@@ -29,3 +31,31 @@ def guard_model()-> ChatGroq:
   return ChatGroq(model=settings.guard_model, api_key=settings.groq_api_key, temperature=0, max_tokens=1024,
                   timeout=min(10, settings.groq_timeout_seconds), max_retries=settings.provider_max_retries,
                   **reasoning_options(settings.guard_model))
+
+# Group Chats count every HTTP request they send to Groq, the SDK's own retries included, because one
+# accepted message may take a regeneration and a safety check. The count lives in a context variable,
+# so concurrent turns keep their own; nothing about the request's content is read.
+provider_requests: ContextVar[list[int] | None] = ContextVar("provider_requests", default=None)
+
+def _count_request(request)-> None:
+  counter = provider_requests.get()
+  if counter is not None:
+    counter[0] += 1
+
+def _counting_client()-> groq.DefaultHttpxClient:
+  return groq.DefaultHttpxClient(event_hooks={"request": [_count_request]})
+
+@lru_cache
+def group_model()-> ChatGroq:
+  # One structured request writes every companion's reply to a group message.
+  return ChatGroq(model=settings.chat_model, api_key=settings.groq_api_key,
+                  temperature=0.8, max_tokens=settings.group_chat_reply_tokens,
+                  timeout=settings.groq_timeout_seconds, max_retries=settings.provider_max_retries,
+                  http_client=_counting_client(), **reasoning_options(settings.chat_model))
+
+@lru_cache
+def group_guard_model()-> ChatGroq:
+  # The same safety check as guard_model, counted with the group's other requests.
+  return ChatGroq(model=settings.guard_model, api_key=settings.groq_api_key, temperature=0, max_tokens=1024,
+                  timeout=min(10, settings.groq_timeout_seconds), max_retries=settings.provider_max_retries,
+                  http_client=_counting_client(), **reasoning_options(settings.guard_model))

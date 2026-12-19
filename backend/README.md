@@ -23,6 +23,9 @@ python -m uvicorn app.main:app --reload
 Playing Chess also needs Stockfish, a free program that `bash scripts/install_stockfish.sh`
 downloads into `.engines/`. Everything else works without it. See [Chess](../docs/CHESS.md#install-stockfish).
 
+Group Chats pictures need Pillow, which is in `requirements.txt`. An existing
+`.venv` needs `python -m pip install -r requirements-dev.txt` again to get it.
+
 The API exposes `GET /health`, `GET /personas`, `GET /profile`, `PUT /profile`,
 `POST /chat`, `POST /chat/voice`, and `GET /usage` (today's usage and limits for
 the account). Errors return `{detail, code, request_id}`, and each response has an
@@ -129,7 +132,9 @@ and `alembic check` to inspect the schema. `alembic check` creates an empty
 `preferred_language`, and `hindi_address` to `users` and a private-by-default
 `is_shared` flag to `saved_memories` on SQLite and PostgreSQL when they are missing.
 Revision 0002 adds the `provider_usage_daily` counters table. Revision 0003 adds
-the `game_matches`, `game_participants` and `game_moves` tables. Existing profiles,
+the `game_matches`, `game_participants` and `game_moves` tables. Revision 0004
+adds the five Group Chats tables; downgrading it deletes every room and group
+conversation. Existing profiles,
 auth sessions, saved details, and usage events keep their IDs. The previous
 `is_adult` value cannot establish eligibility. Existing accounts complete
 onboarding once, with their previous display name used when available.

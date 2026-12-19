@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, games, internal, memories, personas, profile, usage
+from app.api import auth, chat, games, groups, internal, memories, personas, profile, usage
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
 from app.core.logging import configure_logging
@@ -99,13 +99,15 @@ app.add_middleware(
   expose_headers=["X-Request-ID", "Retry-After"],
 )
 
-PRIVATE_PREFIXES = {"auth", "chat", "games", "internal", "memories", "profile", "usage"}
+PRIVATE_PREFIXES = {"auth", "chat", "games", "groups", "internal", "memories", "profile", "usage"}
 
 
 @app.middleware("http")
 async def prevent_private_response_caching(request, call_next):
   response = await call_next(request)
-  if request.url.path.split("/")[1] in PRIVATE_PREFIXES:
+  # A route may allow the browser alone to keep a copy ("private"), as a group's picture does.
+  if (request.url.path.split("/")[1] in PRIVATE_PREFIXES
+      and not response.headers.get("Cache-Control", "").startswith("private")):
     response.headers["Cache-Control"] = "no-store"
   return response
 
@@ -120,6 +122,7 @@ app.include_router(profile.router)
 app.include_router(usage.router)
 app.include_router(internal.router)
 app.include_router(games.router)
+app.include_router(groups.router)
 
 @app.get("/health")
 def health():

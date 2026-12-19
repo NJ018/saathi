@@ -26,3 +26,6 @@ psycopg[binary]>=0.22
 
 # chess rules, PGN and the UCI client for Stockfish (GPL-3.0-or-later, see docs/CHESS.md)
 chess==1.11.2
+
+# image checks for Group Chats pictures (decode, resize and re-encode)
+pillow>=12

@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { personas, profile } from './fixtures.js';
 import { createGameServer } from './fakeGames.js';
+import { createGroupServer } from './fakeGroups.js';
 import * as fakeQuiz from './fakeQuiz.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
@@ -37,6 +38,7 @@ let VoiceRecorder;
 let ludoSpeeds;
 let choicePaceSettings;
 let cluePaceSettings;
+let groupPaceSettings;
 let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
@@ -61,6 +63,8 @@ let chatFailures = [];
 let replyExtras = {};
 let online = true;
 let games = createGameServer();
+const newGroupServer = () => createGroupServer(personas, { adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
+let groups = newGroupServer();
 Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
 
 class FakeRecorder {
@@ -85,6 +89,8 @@ before(async () => {
   choicePace([0, 0]);
   cluePaceSettings = (await server.ssrLoadModule('/src/lib/games/twentyQuestions.js')).CLUE_PACE;
   cluePace([0, 0]);
+  groupPaceSettings = (await server.ssrLoadModule('/src/lib/groups.js')).GROUP_PACE;
+  groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
     if (url.endsWith('/auth/me')) return currentAccount
@@ -109,7 +115,7 @@ before(async () => {
       if (options.method === 'PUT') profiles.set(currentAccount.id, JSON.parse(options.body));
       return new Response(JSON.stringify(profiles.get(currentAccount.id) || null));
     }
-    if (url.includes('/memories')) {
+    if (new URL(url).pathname.startsWith('/memories')) {
       const path = new URL(url);
       const body = options.body ? JSON.parse(options.body) : {};
       const persona = path.searchParams.get('persona') ?? body.persona;
@@ -136,6 +142,9 @@ before(async () => {
     const game = await games.handle(url, options);
     options?.signal?.throwIfAborted();
     if (game) return game;
+    const room = await groups.handle(url, options);
+    options?.signal?.throwIfAborted();
+    if (room) return room;
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
     if (chatFailures.length) {
@@ -147,7 +156,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -671,7 +680,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.' : label === 'Voice Lounge' ? 'Voice-message mode'
       : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data'
-      : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured preview' : 'Preview', { exact: true }));
+      : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured preview' : 'Opening your groups…', { exact: true }));
     if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
@@ -722,82 +731,249 @@ test('mobile navigation opens remaining screens through More and returns to Chat
   assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
 });
 
-test('group previews use distinct speakers and keep mentions, settings and messages within their room', async () => {
-  seedChats([savedChat('individual', 'aarav', 'My individual chat')]);
+function groupPace(gap, recheck = 5) { Object.assign(groupPaceSettings, { gap, recheck }); }
+
+function rooms() {
+  return within(screen.getByRole('navigation', { name: 'Group rooms' }));
+}
+
+function groupLog() {
+  return within(screen.getByRole('log', { name: 'Group conversation' }));
+}
+
+function sendToGroup(text) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Group message' }), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to group' }));
+}
+
+async function openGroups() {
   window.history.replaceState(null, '', '/group-chats');
   render(React.createElement(App));
-  const log = await screen.findByRole('log', { name: 'Group conversation' });
-  const rooms = within(screen.getByRole('navigation', { name: 'Preview groups' }));
-  assert.deepEqual(within(log).getAllByRole('heading').map(heading => heading.textContent), ['Maa', 'Papa', 'Ananya Didi', 'Arjun Bhaiya']);
-  assert.equal(log.querySelectorAll('article > img').length, 4);
-  assert.ok(within(rooms.getByRole('button', { name: /Family Room/ })).getByText('A little catch-up after a long day.'));
-  const composer = screen.getByRole('textbox', { name: 'Group preview message' });
+  await screen.findByRole('log', { name: 'Group conversation' });
+  await groupLog().findByText('Say hello');
+}
+
+test('group chats open on real rooms, send to everyone and show companions’ replies with mentions', async () => {
+  seedChats([savedChat('individual', 'aarav', 'My individual chat')]);
+  await openGroups();
+  assert.ok(screen.getByRole('heading', { level: 1, name: 'Group Chats' }));
+  assert.equal(Boolean(screen.queryByText(/preview|sample conversation/i)), false);
+  assert.deepEqual(rooms().getAllByRole('button').filter(button => button.classList.contains('group-row'))
+    .map(button => button.querySelector('strong').textContent), ['Family Room', 'Best Friends', 'Career Guidance', 'Weekend Hangout']);
+  assert.equal(rooms().getByRole('button', { name: /Family Room/ }).getAttribute('aria-current'), 'true');
+  assert.ok(rooms().getByRole('button', { name: 'New group' }));
+  const info = within(screen.getByRole('complementary', { name: 'Group info' }));
+  assert.deepEqual(info.getAllByRole('listitem').slice(0, 5).map(item => item.querySelector('strong').textContent),
+    ['You', 'Maa', 'Papa', 'Arjun Bhaiya', 'Ananya Didi']);
+  assert.ok(info.getByText(/keeps the latest 2,000 messages/));
+  fireEvent.click(screen.getByRole('button', { name: 'Group info' }));
+  assert.equal(Boolean(screen.queryByRole('complementary', { name: 'Group info' })), false, 'the panel folds away');
+  fireEvent.click(screen.getByRole('button', { name: 'Group info' }));
+
+  const composer = screen.getByRole('textbox', { name: 'Group message' });
   fireEvent.change(composer, { target: { value: 'Hi @ar' } });
   assert.ok(screen.getByRole('button', { name: 'Mention Arjun Bhaiya' }));
-  assert.equal(screen.queryByRole('button', { name: 'Mention Aarav' }), null);
+  assert.equal(Boolean(screen.queryByRole('button', { name: 'Mention Aarav' })), false, 'only members can be mentioned');
   fireEvent.keyDown(composer, { key: 'Enter' });
   assert.equal(composer.value, 'Hi @Arjun ');
-  fireEvent.click(screen.getByRole('button', { name: 'Add preview message' }));
-  assert.equal(log.querySelector('mark').textContent, '@Arjun');
-  fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
-  const settings = within(screen.getByRole('dialog', { name: 'Group settings' }));
-  assert.ok(settings.getByText('Elder Sister'));
-  fireEvent.click(settings.getByRole('checkbox', { name: 'Colour-code companion messages' }));
-  assert.equal(log.dataset.accents, 'false');
-  fireEvent.click(settings.getByRole('button', { name: 'Close dialog' }));
-  fireEvent.click(rooms.getByRole('button', { name: /Best Friends/ }));
-  assert.ok(screen.getByRole('heading', { name: 'Meera' }));
-  assert.equal(screen.queryByText('Your preview messages'), null);
-  fireEvent.click(rooms.getByRole('button', { name: /Career Guidance/ }));
-  assert.ok(screen.getByRole('heading', { name: 'Kabir' }));
-  fireEvent.click(rooms.getByRole('button', { name: /Family Room/ }));
-  assert.ok(screen.getByText('@Arjun', { selector: 'mark' }));
-  assert.equal(requests.length, 0);
+  fireEvent.change(composer, { target: { value: 'Hi @Arjun how was work?' } });
+  fireEvent.keyDown(composer, { key: 'Enter' });
+  await groupLog().findByText('Arjun Bhaiya reply 1');
+  assert.equal(composer.value, '');
+  const [sent] = groups.sends;
+  assert.equal(sent.text, 'Hi @Arjun how was work?');
+  assert.match(sent.turn_id, /^turn-[\w-]{8,}$/);
+  assert.deepEqual([sent.epoch, sent.base_seq], [1, 0]);
+  assert.equal(document.querySelector('.group-message-mine mark').textContent, '@Arjun');
+  assert.deepEqual(groupLog().getAllByRole('heading').map(heading => heading.textContent), ['You', 'Arjun Bhaiya']);
+  await waitFor(() => assert.ok(groups.requests.some(request => request.path.endsWith('/read'))));
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search groups' }), { target: { value: 'kabir' } });
+  assert.deepEqual(rooms().getAllByRole('button').filter(button => button.classList.contains('group-row')).length, 1);
+  fireEvent.click(rooms().getByRole('button', { name: /Career Guidance/ }));
+  await groupLog().findByText('Say hello');
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search groups' }), { target: { value: '' } });
+  fireEvent.click(rooms().getByRole('button', { name: /Family Room/ }));
+  assert.ok(groupLog().getByText('Arjun Bhaiya reply 1'));
+  assert.ok(within(rooms().getByRole('button', { name: /Family Room/ })).getByText('Arjun: Arjun Bhaiya reply 1'));
+  assert.equal(requests.length, 0, 'no private chat request');
   visit('Chats');
-  const individualMessages = await screen.findByRole('log', { name: 'Conversation messages' });
-  assert.ok(within(individualMessages).getByText('My individual chat'));
-  visit('Group Chats');
-  assert.equal(screen.queryByText('Your preview messages'), null);
+  assert.ok(within(await screen.findByRole('log', { name: 'Conversation messages' })).getByText('My individual chat'));
 });
 
-test('mobile custom groups include eligible members and Weekend Hangout previews the chosen lineup', async () => {
+test('group replies are paced, failures can be retried, extra mentions are reported and a crisis gets Saathi support', async () => {
+  await openGroups();
+  groups.failNext({ status: 502, code: 'reply_failed', failure: 'no_reply' });
+  sendToGroup('Hello everyone');
+  await groupLog().findByText('The companions couldn’t answer this one.');
+  fireEvent.click(groupLog().getByRole('button', { name: 'Retry' }));
+  await groupLog().findByText('Maa reply 1');
+  assert.equal(groups.sends.length, 2);
+  assert.equal(groups.sends[0].turn_id, groups.sends[1].turn_id, 'a retry reuses the turn');
+  assert.equal(Boolean(groupLog().queryByText('The companions couldn’t answer this one.')), false);
+
+  sendToGroup('@Maa @Papa @Arjun @Ananya what should we cook?');
+  await groupLog().findByText('Arjun Bhaiya reply 1');
+  assert.ok(groupLog().getByText('Ananya Didi wasn’t asked this time: up to three companions reply to one message.'));
+  assert.deepEqual(groupLog().getAllByText(/ reply \d$/).map(reply => reply.textContent).slice(-3), ['Maa reply 2', 'Papa reply 1', 'Arjun Bhaiya reply 1']);
+
+  groupPace([60_000, 60_000]);
+  const release = groups.hold();
+  sendToGroup('@Maa @Papa how are you?');
+  await groupLog().findByText('Companions are replying…');
+  release();
+  await groupLog().findByText('Maa is typing…');
+  assert.equal(Boolean(groupLog().queryByText('Maa reply 3')), false, 'held back for pacing');
+  fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+  fireEvent.click(rooms().getByRole('button', { name: /Family Room/ }));
+  assert.ok(groupLog().getByText('Maa reply 3'), 'moving on shows what was waiting');
+  assert.ok(groupLog().getByText('Papa reply 2'));
+  groupPace([0, 0]);
+
+  sendToGroup('I want to die');
+  const support = await groupLog().findByRole('heading', { name: 'Saathi support' });
+  assert.ok(support.closest('article').dataset.crisis);
+  assert.equal(support.closest('article').querySelector('img'), null, 'not shown as a companion');
+
+  groups.failNext({ status: 409, code: 'turn_in_progress', detail: 'busy', stored: false });
+  sendToGroup('Still there?');
+  await screen.findByText('The companions are still answering your last message.');
+  assert.equal(screen.getByRole('textbox', { name: 'Group message' }).value, 'Still there?', 'the message goes back in the box');
+});
+
+test('replies written while the page was away are picked up after a reload', async () => {
+  await openGroups();
+  const release = groups.hold();
+  sendToGroup('@Maa are you there?');
+  await groupLog().findByText('Companions are replying…');
+  cleanup();                                    // like reloading while the server is still writing
+  window.history.replaceState(null, '', '/group-chats');
+  render(React.createElement(App));
+  await screen.findByRole('log', { name: 'Group conversation' });
+  await groupLog().findByText('are you there?', { exact: false });
+  assert.ok(groupLog().getByText('Companions are replying…'), 'the page knows replies are on their way');
+  assert.equal(screen.getByRole('button', { name: 'Send to group' }).disabled, true);
+  const checks = groups.requests.filter(request => request.method === 'GET' && /^\/groups\/[^/]+$/.test(request.path)).length;
+  release();
+  await groupLog().findByText('Maa reply 1');
+  assert.ok(groups.requests.filter(request => request.method === 'GET' && /^\/groups\/[^/]+$/.test(request.path)).length > checks);
+  await waitFor(() => assert.equal(Boolean(groupLog().queryByText('Companions are replying…')), false));
+  assert.equal(groups.sends.length, 1, 'nothing was sent again');
+  assert.equal(groupLog().getAllByText('Maa reply 1').length, 1);
+});
+
+test('a phone shows rooms first, then a full thread, and manages a new group through dialogs', async () => {
   profiles.set(testAccount.id, { ...profile, age: 16 });
   mobile = true;
   window.history.replaceState(null, '', '/group-chats');
   render(React.createElement(App));
-  const customButton = await screen.findByRole('button', { name: /Custom Group/ });
-  assert.equal(screen.queryByRole('textbox', { name: 'Group preview message' }), null);
-  fireEvent.click(customButton);
-  const setup = within(screen.getByRole('dialog', { name: 'Create a custom group' }));
-  assert.ok(setup.getByLabelText(/Group image/));
-  assert.equal(setup.queryByRole('checkbox', { name: /Kiara|Aditya/ }), null);
-  const submit = setup.getByRole('button', { name: 'Open group preview' });
+  await screen.findByRole('navigation', { name: 'Group rooms' });
+  assert.ok(rooms().getByRole('button', { name: /Family Room/ }));
+  assert.equal(Boolean(screen.queryByRole('textbox', { name: 'Group message' })), false);
+  fireEvent.click(rooms().getByRole('button', { name: 'New group' }));
+  const setup = within(screen.getByRole('dialog', { name: 'New group' }));
+  assert.equal(Boolean(setup.queryByRole('checkbox', { name: /Kiara|Aditya/ })), false, 'Partner companions need an adult profile');
+  const create = setup.getByRole('button', { name: 'Create group' });
   fireEvent.change(setup.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Sunday Chai' } });
   fireEvent.click(setup.getByRole('checkbox', { name: /Maa/ }));
-  assert.equal(submit.disabled, true);
+  assert.equal(create.disabled, true);
   fireEvent.click(setup.getByRole('checkbox', { name: /Meera/ }));
-  fireEvent.click(submit);
-  assert.ok(screen.getByRole('heading', { name: 'Sunday Chai' }));
-  assert.ok(screen.getByText('Preview · 2 AI companions'));
-  assert.equal(screen.queryByRole('navigation', { name: 'Preview groups' }), null);
-  fireEvent.click(screen.getByRole('button', { name: 'Insert @mention' }));
-  const mentions = within(screen.getByRole('group', { name: 'Mention a companion' }));
-  assert.deepEqual(mentions.getAllByRole('button').map(button => button.getAttribute('aria-label')), ['Mention Maa', 'Mention Meera']);
+  fireEvent.click(create);
+  await screen.findByRole('heading', { name: 'Sunday Chai', level: 2 });
+  assert.equal(Boolean(screen.queryByRole('navigation', { name: 'Group rooms' })), false);
+  await groupLog().findByText('Say hello');
+  sendToGroup('Hi both');
+  await groupLog().findByText('Maa reply 1');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Group info' }));
+  let info = within(screen.getByRole('dialog', { name: 'Group info' }));
+  assert.ok(info.getByText('Meera'));
+  fireEvent.click(info.getByRole('button', { name: 'Manage members' }));
+  const manage = within(screen.getByRole('dialog', { name: 'Manage members' }));
+  fireEvent.click(manage.getByRole('checkbox', { name: /^Papa/ }));
+  const share = manage.getByRole('checkbox', { name: /Share the earlier conversation with Papa/ });
+  assert.equal(share.checked, false, 'new companions see only what comes next unless the user shares');
+  fireEvent.click(manage.getByRole('button', { name: 'Save members' }));
+  await waitFor(() => assert.equal(Boolean(screen.queryByRole('dialog', { name: 'Manage members' })), false));
+  const change = groups.requests.find(request => request.path.endsWith('/members'));
+  assert.deepEqual(change.body, { revision: 1, members: ['maa', 'meera', 'papa'], share_history: [] });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Group info' }));
+  info = within(screen.getByRole('dialog', { name: 'Group info' }));
+  fireEvent.click(info.getByRole('button', { name: 'Clear…' }));
+  const clearing = within(screen.getByRole('dialog', { name: 'Clear Sunday Chai' }));
+  assert.equal(clearing.getByRole('radio', { name: /^The conversation/ }).checked, true);
+  assert.ok(clearing.getByText(/Saved details stay/));
+  fireEvent.click(clearing.getByRole('button', { name: 'Clear' }));
+  await groupLog().findByText('Say hello');
+  assert.deepEqual(groups.requests.find(request => request.path.endsWith('/clear')).body, { conversation: true, memories: false });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Group info' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Group info' })).getByRole('button', { name: 'Delete group' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Sunday Chai?' })).getByRole('button', { name: 'Delete group' }));
+  await screen.findByRole('navigation', { name: 'Group rooms' });
+  assert.ok(rooms().getByRole('button', { name: /Family Room/ }));
+  assert.equal(Boolean(rooms().queryByRole('button', { name: /Sunday Chai/ })), false);
+  fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+  await screen.findByRole('heading', { name: 'Best Friends', level: 2 });
   fireEvent.click(screen.getByRole('button', { name: 'Back to groups' }));
-  fireEvent.click(screen.getByRole('button', { name: /Weekend Hangout/ }));
-  assert.ok(screen.getByRole('heading', { name: 'Aarav' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
-  const settings = within(screen.getByRole('dialog', { name: 'Group settings' }));
-  fireEvent.click(settings.getByRole('button', { name: 'Choose companions' }));
-  const weekend = within(screen.getByRole('dialog', { name: 'Choose weekend companions' }));
-  fireEvent.click(weekend.getByRole('checkbox', { name: /Aarav/ }));
-  fireEvent.click(weekend.getByRole('checkbox', { name: /Papa/ }));
-  fireEvent.click(weekend.getByRole('button', { name: 'Apply to preview' }));
-  assert.ok(screen.getByRole('heading', { name: 'Weekend Hangout' }));
-  assert.equal(screen.queryByRole('heading', { name: 'Aarav' }), null);
-  fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
-  assert.ok(within(screen.getByRole('dialog')).getByText('Papa'));
-  assert.equal(requests.length, 0);
+  assert.ok(rooms().getByRole('button', { name: /Best Friends/ }));
+});
+
+test('group settings, saved details and an unavailable Partner follow the server', async () => {
+  groups.seed();
+  const family = groups.byTemplate('family');
+  groups.remember(family.id, 'learn the guitar');
+  await openGroups();
+  const info = () => within(screen.getByRole('complementary', { name: 'Group info' }));
+  await info().findByText('learn the guitar');
+  fireEvent.click(info().getByRole('checkbox', { name: /Remember details I share here/ }));
+  await waitFor(() => assert.equal(info().getByRole('checkbox', { name: /Remember details I share here/ }).checked, true));
+  assert.deepEqual(groups.requests.find(request => request.method === 'PATCH').body, { revision: 1, settings: { remember_details: true } });
+  fireEvent.click(info().getByRole('button', { name: 'Forget “learn the guitar”' }));
+  await waitFor(() => assert.equal(Boolean(info().queryByText('learn the guitar')), false));
+  family.revision += 1;     // changed in another tab
+  fireEvent.click(info().getByRole('checkbox', { name: /Colour-code companions/ }));
+  await info().findByText('This group changed in another tab. Try again.');
+  assert.equal(info().getByRole('checkbox', { name: /Colour-code companions/ }).checked, true);
+  cleanup();
+
+  groups.seed();
+  const friends = groups.byTemplate('friends');
+  friends.members.push({ companion: 'kiara', position: 2, sees_from_seq: 0, joined_at: friends.created_at });
+  friends.members = friends.members.filter(member => member.companion !== 'aarav');
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  await openGroups();
+  fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+  assert.ok(await screen.findByText('Unavailable to your profile'));
+  assert.equal(screen.getByRole('textbox', { name: 'Group message' }).disabled, true);
+  assert.ok(screen.getByText('This group needs at least two companions you can talk to.'));
+});
+
+test('an adult is offered their preferred Partner, and a group keeps a Partner they no longer prefer', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 18, gender: 'woman' });
+  groups.seed();
+  const friends = groups.byTemplate('friends');
+  friends.members.push({ companion: 'kiara', position: 2, sees_from_seq: 0, joined_at: friends.created_at });
+  await openGroups();
+  fireEvent.click(rooms().getByRole('button', { name: 'New group' }));
+  const setup = within(screen.getByRole('dialog', { name: 'New group' }));
+  assert.ok(setup.getByRole('checkbox', { name: /Aditya/ }));
+  assert.equal(Boolean(setup.queryByRole('checkbox', { name: /Kiara/ })), false, 'like Chats, only the preferred Partner');
+  fireEvent.click(setup.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+  await screen.findByRole('heading', { name: 'Best Friends', level: 2 });
+  fireEvent.click(within(screen.getByRole('complementary', { name: 'Group info' })).getByRole('button', { name: 'Manage members' }));
+  const manage = within(screen.getByRole('dialog', { name: 'Manage members' }));
+  const kiara = manage.getByRole('checkbox', { name: /Kiara/ });
+  assert.deepEqual([kiara.checked, kiara.disabled], [true, false]);
+  fireEvent.click(manage.getByRole('checkbox', { name: /Aditya/ }));
+  assert.ok(manage.getByText('A group can include one Partner companion.'));
+  fireEvent.click(manage.getByRole('checkbox', { name: /Aditya/ }));
+  fireEvent.click(kiara);
+  fireEvent.click(manage.getByRole('button', { name: 'Save members' }));
+  await waitFor(() => assert.equal(Boolean(screen.queryByRole('dialog', { name: 'Manage members' })), false));
+  assert.deepEqual(groups.requests.find(request => request.path.endsWith('/members')).body.members, ['aarav', 'meera']);
 });
 
 test('diary entries save locally and support calendar browsing, search, filters and gratitude', async () => {

@@ -64,6 +64,7 @@ class Settings(BaseSettings):
   rate_limit_chat: str = "30/minute"
   rate_limit_voice: str = "12/minute"
   rate_limit_writes: str = "120/minute"
+  rate_limit_group_chat: str = "20/minute"
 
   # Provider timeouts (seconds) and bounded retries for each provider call.
   provider_max_retries: int = Field(default=1, ge=0, le=3)
@@ -119,6 +120,30 @@ class Settings(BaseSettings):
   twenty_questions_follow_ups: int = Field(default=3, ge=0, le=10)        # table talk messages during one turn
   twenty_questions_requests_per_match: int = Field(default=100, ge=0, le=400)
 
+  # Group Chats (docs/GROUP_CHATS.md). One user message is one generation cycle: one structured model
+  # request for every reply, plus at most one regeneration and the guard check, budgeted as one chat turn.
+  group_chat_min_companions: int = Field(default=2, ge=2, le=6)
+  group_chat_max_companions: int = Field(default=6, ge=2, le=8)
+  group_chat_max_groups: int = Field(default=30, ge=5, le=100)          # active groups per account, presets included
+  group_chat_max_replies: int = Field(default=3, ge=1, le=3)            # companion replies to one message
+  group_chat_everyone_candidates: int = Field(default=4, ge=2, le=6)    # considered when the user speaks to everyone
+  group_chat_message_chars: int = Field(default=2_000, ge=200, le=4_000)
+  group_chat_reply_chars: int = Field(default=600, ge=200, le=1_200)
+  group_chat_context_messages: int = Field(default=24, ge=1, le=60)     # the latest message included
+  group_chat_context_chars: int = Field(default=6_000, ge=2_000, le=16_000)
+  group_chat_stored_messages: int = Field(default=2_000, ge=100, le=20_000)
+  group_chat_memory_items: int = Field(default=20, ge=1, le=100)
+  group_chat_memory_days: int = Field(default=90, ge=1, le=365)
+  group_chat_memory_context_items: int = Field(default=4, ge=1, le=8)
+  group_chat_generation_attempts: int = Field(default=2, ge=1, le=2)    # the request and one regeneration
+  group_chat_reply_tokens: int = Field(default=1_600, ge=512, le=4_096)
+  group_chat_lease_seconds: int = Field(default=150, ge=30, le=600)
+  group_chat_generations_per_account: int = Field(default=2, ge=1, le=5)
+  group_image_bytes: int = Field(default=524_288, ge=16_384, le=2_097_152)
+  group_image_side: int = Field(default=512, ge=64, le=1_024)            # stored images fit in this square
+  group_image_max_side: int = Field(default=8_000, ge=512, le=16_000)    # uploads larger than this are refused
+  group_image_max_pixels: int = Field(default=24_000_000, ge=1_000_000, le=100_000_000)
+
   # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
   chess_engine_path: str = ""
   chess_engine_processes: int = Field(default=1, ge=1, le=8)         # searches running at once
@@ -139,7 +164,8 @@ class Settings(BaseSettings):
   cost_elevenlabs_per_thousand_characters: float = Field(default=0, ge=0)
 
   @field_validator("rate_limit_otp_ip", "rate_limit_otp_email", "rate_limit_verify_ip",
-                   "rate_limit_verify_email", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes")
+                   "rate_limit_verify_email", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes",
+                   "rate_limit_group_chat")
   @classmethod
   def validate_rate_rule(cls, value: str) -> str:
     value = value.strip().lower()

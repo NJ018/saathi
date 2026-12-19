@@ -37,24 +37,32 @@ def guard(state: ChatState, runtime: Runtime[TurnContext])-> dict:
 
   It fails safe: a crisis reply nobody needed does far less harm than a stock reply to someone in danger.
   """
-  said = {"earlier": previous_user_texts(state, runtime.context or TurnContext())[-3:], "latest": latest_user_text(state)}
-  calls = {"provider_calls": state.get("provider_calls", 0) + 1}
+  crisis, used = guard_verdict(previous_user_texts(state, runtime.context or TurnContext())[-3:], latest_user_text(state))
+  return {"provider_calls": state.get("provider_calls", 0) + 1,
+          **{name: state.get(name, 0) + count for name, count in used.items()}, "crisis": crisis}
+
+def guard_verdict(earlier: list[str], latest: str, model=None)-> tuple[bool, dict]:
+  """(whether to treat the message as a crisis, the tokens the safety model reported). One model call,
+  to `model` or the usual guard model. Anything but a clear "OK", or no answer at all, counts as a crisis."""
+  said = {"earlier": list(earlier), "latest": latest}
   try:
-    answer = guard_model().invoke([SystemMessage(load_prompt("crisis_classifier")),
+    answer = (model or guard_model()).invoke([SystemMessage(load_prompt("crisis_classifier")),
                                    HumanMessage(json.dumps(said, ensure_ascii=False))])
   except Exception as error:
     logger.warning("Guardrail unavailable (%s)", type(error).__name__)
-    return {**calls, "crisis": True}
+    return True, {}
   used = dict(zip(("input_tokens", "output_tokens", "provider_tokens"), reported_usage(answer)))
-  return {**calls, **{name: state.get(name, 0) + count for name, count in used.items()},
-          "crisis": not SAFE.fullmatch(str(answer.content))}
+  return not SAFE.fullmatch(str(answer.content)), used
 
 def crisis_reply(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   # Fixed text on purpose. No persona, no LLM, no voice note.
   context = runtime.context or TurnContext()
-  language = turn_language(state, context)
-  name = "crisis_reply" if language == "english" else f"crisis_reply_{language}"
-  text= render_prompt(name,helpline=settings.helpline)
+  text= crisis_text(turn_language(state, context))
   # Tagged so a retried request can recover the reply with its crisis styling.
   return {"messages":[AIMessage(text, response_metadata={CRISIS_METADATA: True})],"draft":"",
           "memory_candidates":[], "crisis":True, "send_as_voice":False}
+
+def crisis_text(language: str)-> str:
+  """The fixed crisis reply in one of the reply languages."""
+  name = "crisis_reply" if language == "english" else f"crisis_reply_{language}"
+  return render_prompt(name,helpline=settings.helpline)

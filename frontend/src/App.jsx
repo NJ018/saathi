@@ -121,6 +121,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   );
   const memoryCompanions = useMemo(() => personas.filter(category => !category.adults_only || profile?.age >= 18)
     .flatMap(category => category.characters), [personas, profile?.age]);
+  // Every companion, for showing group members the account can no longer talk to as unavailable.
+  const roster = useMemo(() => personas.flatMap(category => category.characters
+    .map(character => ({ ...character, adultsOnly: Boolean(category.adults_only) }))), [personas]);
   const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
   const inLounge = currentScreen.id === "voice-lounge";
   const active = rows.find(row => row.character.key === selection?.key) ?? rows.find(row => row.lastMessage)
@@ -430,7 +433,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       onCompanion={key => setSelection({ key })} onThread={id => setSelection({ key: character.key, id })}
       onSend={(recording, mode) => run(null, recording, mode)}/>;
   } else if (currentScreen.id === "group-chats") {
-    screen = <GroupChats companions={rows.map(row => row.character)} profileName={profile.preferred_name}
+    screen = <GroupChats accountId={accountId} companions={rows.map(row => row.character)} roster={roster} profileName={profile.preferred_name}
       mobile={mobile} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "my-diary") {
     screen = <DiaryScreen accountId={accountId} rows={rows} mobile={mobile} loading={loading} error={apiError}

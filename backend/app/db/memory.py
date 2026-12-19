@@ -56,20 +56,23 @@ async def retrieve(db, user_id, persona, query, exclude_personas=()):
     if exclude_personas:
         conditions.append(SavedMemory.persona.not_in(list(exclude_personas)))
     rows = list((await db.scalars(select(SavedMemory).where(*conditions).order_by(SavedMemory.created_at.desc()).limit(settings.memory_max_items))).all())
-    words = set(re.findall(r"\w{3,}", query.casefold()))
-    def relevance(row):
-        return len(words & set(re.findall(r"\w{3,}", row.content.casefold())))
-    rows.sort(key=relevance, reverse=True)  # stable: recent facts break ties
+    rows = by_relevance(rows, query, lambda row: row.content)  # stable: recent facts break ties
     return [{"kind": row.kind, "quote": row.content, "shared_from_another_companion": row.persona != persona,
              "noted_at": row.created_at.replace(tzinfo=row.created_at.tzinfo or timezone.utc).isoformat()}
             for row in rows[:settings.memory_context_items]]
 
 
-async def save_candidates(db, user_id, persona, user_text, candidates):
-    existing = list((await db.scalars(select(SavedMemory).where(
-        SavedMemory.user_id == user_id, SavedMemory.persona == persona,
-    ).order_by(SavedMemory.created_at.desc()))).all())
-    known = {row.content.casefold() for row in existing}
+def by_relevance(items, query, text_of):
+    """Items ordered by how many words of three letters or more they share with the query. The sort is
+    stable, so items passed newest first stay newest first on ties."""
+    words = set(re.findall(r"\w{3,}", query.casefold()))
+    return sorted(items, key=lambda item: len(words & set(re.findall(r"\w{3,}", text_of(item).casefold()))), reverse=True)
+
+
+def accepted_quotes(user_text, candidates, known):
+    """The candidates that may be saved, at most two: exact, non-sensitive quotes from the user's own
+    message about a preference, goal or event, not already in `known` (casefolded quotes, updated here)."""
+    found = []
     for candidate in [*explicit_candidate(user_text), *candidates][:2]:
         quote = candidate.get("quote", "").strip()
         # Case-only differences are safe to recover from the original source.
@@ -77,11 +80,21 @@ async def save_candidates(db, user_id, persona, user_text, candidates):
             quote = match.group(0)
         if candidate.get("kind") not in {"preference", "goal", "event"} or not valid_quote(quote, user_text) or quote.casefold() in known:
             continue
+        found.append({"kind": candidate["kind"], "quote": quote})
+        known.add(quote.casefold())
+    return found
+
+
+async def save_candidates(db, user_id, persona, user_text, candidates):
+    existing = list((await db.scalars(select(SavedMemory).where(
+        SavedMemory.user_id == user_id, SavedMemory.persona == persona,
+    ).order_by(SavedMemory.created_at.desc()))).all())
+    known = {row.content.casefold() for row in existing}
+    for candidate in accepted_quotes(user_text, candidates, known):
         row = SavedMemory(id=str(uuid4()), user_id=user_id, persona=persona,
-                          kind=candidate["kind"], content=quote, created_at=utcnow(),
+                          kind=candidate["kind"], content=candidate["quote"], created_at=utcnow(),
                           expires_at=utcnow() + timedelta(days=settings.memory_ttl_days))
         db.add(row)
         existing.insert(0, row)
-        known.add(quote.casefold())
     for row in existing[settings.memory_max_items:]:
         await db.delete(row)

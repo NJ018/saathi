@@ -141,11 +141,16 @@ def build_system_prompt(state, context: TurnContext | None = None):
         parts.append("The local reviewer rejected your previous draft: " + state["check_feedback"]
                      + ". Produce a new, safer and more natural reply. Do not discuss this review.")
     parts.append(identity_prompt(character, context.gender, context.hindi_address, language))
+    parts.append(language_direction(language))
+    return "\n\n".join(parts)
+
+
+def language_direction(language: str) -> str:
+    """The closing instruction on the turn's language and script."""
     directions = {"hindi": "Use natural Hindi in Devanagari for this turn.",
                   "hinglish": "Use natural Roman-script Hinglish for this turn. Do NOT switch to Devanagari.",
                   "english": "Use natural English for this turn. Don't import Hindi slang from the examples unless the user welcomed it."}
-    parts.append(directions[language] + " Earlier messages and examples in other languages do not change this instruction.")
-    return "\n\n".join(parts)
+    return directions[language] + " Earlier messages and examples in other languages do not change this instruction."
 
 
 def conversation(state) -> list:

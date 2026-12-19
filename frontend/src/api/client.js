@@ -1,7 +1,7 @@
 const API = import.meta.env?.VITE_API_URL ?? "http://localhost:8000";
 export const SESSION_CHANGED = "saathi-session-changed";
 
-async function request(path, { accountId, ...options } = {}) {
+async function request(path, { accountId, as = "json", ...options } = {}) {
   const headers = new Headers(options.headers);
   if (accountId) headers.set("X-Saathi-Account", accountId);
   const response = await fetch(`${API}${path}`, { ...options, headers, credentials: "include" });
@@ -17,9 +17,11 @@ async function request(path, { accountId, ...options } = {}) {
       retryAfter: Number.isFinite(retryAfter) ? retryAfter : null,
       // Game conflicts (409) carry the latest match so the board can be redrawn.
       match: body.match && typeof body.match === "object" ? body.match : null,
+      // Group Chats conflicts carry the latest group the same way.
+      group: body.group && typeof body.group === "object" ? body.group : null,
     });
   }
-  return response.json();
+  return as === "blob" ? response.blob() : response.json();
 }
 
 function jsonRequest(method, data, accountId) {
@@ -149,4 +151,73 @@ export function getPgn(accountId, matchId, signal) {
 
 export function sendTableChat(accountId, matchId, body, signal) {
   return request(`/games/matches/${encodeURIComponent(matchId)}/chat`, { ...jsonRequest("POST", body, accountId), signal });
+}
+
+// Group Chats. Only sendGroupMessage asks companions for anything; the rest read or change the group.
+const groupPath = (groupId, rest = "") => `/groups/${encodeURIComponent(groupId)}${rest}`;
+
+export function getGroups(accountId, signal) {
+  return request("/groups", { accountId, signal });
+}
+
+export function getGroup(accountId, groupId, signal) {
+  return request(groupPath(groupId), { accountId, signal });
+}
+
+export function createGroup(accountId, body) {
+  return request("/groups", jsonRequest("POST", body, accountId));
+}
+
+export function updateGroup(accountId, groupId, body) {
+  return request(groupPath(groupId), jsonRequest("PATCH", body, accountId));
+}
+
+export function deleteGroup(accountId, groupId) {
+  return request(groupPath(groupId), { method: "DELETE", accountId });
+}
+
+export function setGroupMembers(accountId, groupId, body) {
+  return request(groupPath(groupId, "/members"), jsonRequest("PUT", body, accountId));
+}
+
+export function setGroupImage(accountId, groupId, file, revision) {
+  const form = new FormData();
+  form.append("image", file, file.name || "picture");
+  form.append("revision", String(revision));
+  return request(groupPath(groupId, "/image"), { method: "PUT", body: form, accountId });
+}
+
+export function removeGroupImage(accountId, groupId, revision) {
+  return request(groupPath(groupId, `/image?revision=${revision}`), { method: "DELETE", accountId });
+}
+
+export function getGroupImage(accountId, groupId, signal) {
+  return request(groupPath(groupId, "/image"), { accountId, signal, as: "blob" });
+}
+
+export function getGroupMessages(accountId, groupId, { cursor, limit = 50, signal } = {}) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return request(groupPath(groupId, `/messages?${query}`), { accountId, signal });
+}
+
+export function sendGroupMessage(accountId, groupId, body, signal) {
+  return request(groupPath(groupId, "/messages"), { ...jsonRequest("POST", body, accountId), signal });
+}
+
+export function markGroupRead(accountId, groupId, seq) {
+  return request(groupPath(groupId, "/read"), jsonRequest("POST", { seq }, accountId));
+}
+
+// body: { conversation, memories }
+export function clearGroup(accountId, groupId, body) {
+  return request(groupPath(groupId, "/clear"), jsonRequest("POST", body, accountId));
+}
+
+export function getGroupMemories(accountId, groupId, signal) {
+  return request(groupPath(groupId, "/memories"), { accountId, signal });
+}
+
+export function deleteGroupMemory(accountId, groupId, memoryId) {
+  return request(groupPath(groupId, `/memories/${encodeURIComponent(memoryId)}`), { method: "DELETE", accountId });
 }

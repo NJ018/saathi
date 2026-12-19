@@ -69,7 +69,7 @@
   .home-recent-list, .home-recent-empty, .home-mood, .home-companion, .home-activity, .home-feature, .home-reflection,
   .game-card, .game-feature, .game-feature-art, .game-preview-section, .game-picker-summary, .game-picker-option, .game-lineup li, .play-companion-context,
   .game-board-panel, .game-dice-panel, .game-conversation, .game-table-tools button, .game-table-message > div,
-  .group-sidebar, .group-details, .group-thread-header, .group-composer, .group-mention-menu,
+  .group-sidebar, .group-info, .group-thread-header, .group-composer, .group-mention-menu, .group-search, .group-memories li,
   .lounge-transcript, .lounge-history, .lounge-empty, .lounge-switch, .lounge-draft,
   .diary-paper, .insights-card, .insights-preview, .mood-reflection, .memory-card, .memory-side-card, .memory-empty,
   .relax-activity-card, .relax-detail-card, .relax-motion.preference-toggle, .relax-setup-scene, .relax-setup-choice, .relax-exit) {
@@ -98,7 +98,8 @@
 :root[data-theme="dark"] :where(.bubble-time, .audio-time, .conversation-date, .companion-role, .companion-preview, .companion-row time, .sidebar-status,
   .typing-bubble, .chat-history label, .recording-timer, .home-recent time, .home-recent-copy span, .home-companion-copy span,
   .game-players, .game-preview-section li small, .game-picker-option small, .game-dice-panel small, .table-seat-name small,
-  .group-row small, .group-bubble :is(small,time), .group-members-list small, .group-picker small, .group-settings-profile small,
+  .group-row small, .group-row-meta time, .group-bubble :is(small,time), .group-members-list small, .group-picker small, .group-info-profile small,
+  .group-info-note, .group-setting-toggle small, .group-message-note, .group-clear-choices small,
   .lounge-mode small, .lounge-control small, .lounge-volume, .lounge-history summary, .lounge-entry-heading span,
   .memory-card-heading time, .memory-owner small, .memory-preview-button small, .relax-setup-choice small, .relax-motion small,
   .companion-chat-picker li small) { color: var(--night-muted); }
@@ -131,6 +132,12 @@
 }
 :root[data-theme="dark"] :where(.group-message-log .group-bubble h3, .group-mention-menu small) { color: var(--night-accent); }
 :root[data-theme="dark"] .group-mention-menu button:is(:hover, [data-highlighted]) { background: var(--night-active); }
+:root[data-theme="dark"] :where(.group-search input, .group-setting-toggle, .group-info-profile strong) { color: var(--night-text); }
+:root[data-theme="dark"] :where(.group-notice, .group-blocked, .group-share-history, .group-clear-choices label:has(input:checked)) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-text);
+}
+:root[data-theme="dark"] .group-message-safety .group-bubble { border-color: #896d53; background: #45342e; }
+:root[data-theme="dark"] :where(.group-message-failure, .group-form-error, .group-composer > p[data-warning]) { color: var(--night-danger); }
 :root[data-theme="dark"] .diary-screen { --diary-ink: var(--night-text); --diary-muted: var(--night-muted); --diary-border: var(--night-line); --diary-paper: var(--night-panel); }
 :root[data-theme="dark"] :where(.diary-prompt, .diary-privacy, .diary-editor-prompt, .diary-tag, .diary-mood-options label:has(input:checked)) {
   border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);

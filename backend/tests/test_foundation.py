@@ -60,9 +60,10 @@ def test_fresh_database_migrates_to_head_matching_the_models(temp_engine):
 
     tables, differences, revision = run(scenario())
     assert {"users", "auth_sessions", "usage_events", "saved_memories", "provider_usage_daily",
-            "game_matches", "game_participants", "game_moves"} <= tables
+            "game_matches", "game_participants", "game_moves", "chat_groups", "chat_group_members",
+            "chat_group_messages", "chat_group_images", "chat_group_memories"} <= tables
     assert differences == []
-    assert revision == migrate.head_revision() == "0003_game_matches"
+    assert revision == migrate.head_revision() == "0004_group_chats"
 
 
 def test_pre_alembic_database_keeps_rows_and_gains_missing_columns(temp_engine):
@@ -93,8 +94,8 @@ def test_pre_alembic_database_keeps_rows_and_gains_missing_columns(temp_engine):
     assert tuple(user) == ("Asha", None, None)
     assert tuple(event) == (7, "friend")
     assert tuple(memory) == ("learn guitar", 0)
-    assert "usuage_events" not in tables and {"auth_sessions", "provider_usage_daily", "game_matches"} <= tables
-    assert revision == "0003_game_matches"
+    assert "usuage_events" not in tables and {"auth_sessions", "provider_usage_daily", "game_matches", "chat_groups"} <= tables
+    assert revision == "0004_group_chats"
 
 
 def test_downgrade_drops_only_usage_counters_and_refuses_the_baseline(temp_engine):

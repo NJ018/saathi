@@ -32,10 +32,10 @@ gratitude notes use the local entries. **Discuss with a companion** opens a
 regular chat with an empty composer. The diary sends no entry text or metadata
 to Chats or to any AI service.
 
-**Group Chats** has sample rooms and an editable custom group preview. Group
-images, member choices and preview messages stay in this screen for the current
-visit. Type `@` to choose an eligible member of the room. Preview messages do
-not reach a companion or change individual chats.
+**Group Chats** rooms, members, messages and pictures are stored on the server
+for the signed-in account. Each message gets up to three companion replies,
+shown one at a time. Type `@` to choose who answers. Group conversations never
+change individual chats. See [Group Chats](../docs/GROUP_CHATS.md).
 
 **Voice Lounge** records one voice note at a time. You can play or discard the
 recording before sending it. Its transcript and the companion’s reply appear

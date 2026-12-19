@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Index, Integer, String, UniqueConstraint, false, text
+from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text,
+                        UniqueConstraint, false, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -142,3 +143,118 @@ class GameMove(Base):
   action: Mapped[dict] = mapped_column(JSON)
   action_id: Mapped[str | None] = mapped_column(String(64))
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatGroup(Base):
+  """A Group Chats room owned by one account (docs/GROUP_CHATS.md).
+
+  `epoch` goes up each time the conversation is cleared, and `last_seq` hands out message numbers that
+  never go back, even after a clear. `revision` is the lock for edits from the client. A generation holds
+  the lease (`active_turn`, `active_attempt`, `active_until`), and only that attempt, before the lease ends
+  and in the same epoch, may save replies. A deleted preset room stays as a marker with no content
+  (`status` "deleted") so that it isn't created again.
+  """
+
+  __tablename__ = "chat_groups"
+  __table_args__ = (
+    UniqueConstraint("user_id", "template", name="uq_chat_groups_template"),
+    UniqueConstraint("user_id", "request_id", name="uq_chat_groups_request"),
+    Index("ix_chat_groups_user_status_activity", "user_id", "status", "last_message_at"),
+  )
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  template: Mapped[str | None] = mapped_column(String(16))
+  status: Mapped[str] = mapped_column(String(16))
+  name: Mapped[str] = mapped_column(String(48))
+  description: Mapped[str] = mapped_column(String(160), default="", server_default="")
+  icon: Mapped[str] = mapped_column(String(16))
+  tone: Mapped[str] = mapped_column(String(16))
+  settings: Mapped[dict] = mapped_column(JSON)
+  revision: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+  epoch: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+  last_seq: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  read_seq: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  pruned_seq: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  active_turn: Mapped[str | None] = mapped_column(String(64))
+  active_attempt: Mapped[str | None] = mapped_column(String(36))
+  active_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  request_id: Mapped[str | None] = mapped_column(String(64))
+  last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatGroupMember(Base):
+  """A companion in a group. It may see the conversation from `context_from_seq` on (0: all of it)."""
+
+  __tablename__ = "chat_group_members"
+  __table_args__ = (UniqueConstraint("group_id", "companion", name="uq_chat_group_members_companion"),)
+
+  id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+  group_id: Mapped[str] = mapped_column(String(36), ForeignKey("chat_groups.id", ondelete="CASCADE"))
+  companion: Mapped[str] = mapped_column(String(32))
+  position: Mapped[int] = mapped_column(Integer)
+  context_from_seq: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatGroupMessage(Base):
+  """One message in a group. A user message is also the durable record of its turn: `turn_id` (the
+  client's), `status` (pending, answered or failed), the generation `attempt` answering it and a failure
+  code. Companion and safety messages point to it through `reply_to`."""
+
+  __tablename__ = "chat_group_messages"
+  __table_args__ = (
+    UniqueConstraint("group_id", "seq", name="uq_chat_group_messages_seq"),
+    UniqueConstraint("group_id", "turn_id", name="uq_chat_group_messages_turn"),
+    Index("ix_chat_group_messages_reply_to", "reply_to"),
+  )
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  group_id: Mapped[str] = mapped_column(String(36), ForeignKey("chat_groups.id", ondelete="CASCADE"))
+  epoch: Mapped[int] = mapped_column(Integer)
+  seq: Mapped[int] = mapped_column(Integer)
+  sender: Mapped[str] = mapped_column(String(16))        # user | companion | safety
+  companion: Mapped[str | None] = mapped_column(String(32))
+  text: Mapped[str] = mapped_column(Text)
+  mentions: Mapped[dict | None] = mapped_column(JSON)
+  turn_id: Mapped[str | None] = mapped_column(String(64))
+  reply_to: Mapped[str | None] = mapped_column(String(36), ForeignKey("chat_group_messages.id", ondelete="CASCADE"))
+  status: Mapped[str | None] = mapped_column(String(16))
+  attempt: Mapped[str | None] = mapped_column(String(36))
+  failure: Mapped[str | None] = mapped_column(String(32))
+  crisis: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatGroupImage(Base):
+  """A group's own picture, decoded, resized and re-encoded without metadata before it is stored."""
+
+  __tablename__ = "chat_group_images"
+
+  group_id: Mapped[str] = mapped_column(String(36), ForeignKey("chat_groups.id", ondelete="CASCADE"), primary_key=True)
+  media_type: Mapped[str] = mapped_column(String(16))
+  width: Mapped[int] = mapped_column(Integer)
+  height: Mapped[int] = mapped_column(Integer)
+  size: Mapped[int] = mapped_column(Integer)
+  digest: Mapped[str] = mapped_column(String(64))
+  data: Mapped[bytes] = mapped_column(LargeBinary)
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatGroupMemory(Base):
+  """A detail the user said in a group that has saving turned on: an exact quote, never shared with
+  private chats or other groups. `source_seq` is the message it came from, so a companion that joined
+  later never sees details from before its join."""
+
+  __tablename__ = "chat_group_memories"
+  __table_args__ = (Index("ix_chat_group_memories_group_created", "group_id", "created_at"),)
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  group_id: Mapped[str] = mapped_column(String(36), ForeignKey("chat_groups.id", ondelete="CASCADE"))
+  kind: Mapped[str] = mapped_column(String(16))
+  content: Mapped[str] = mapped_column(String(200))
+  source_seq: Mapped[int] = mapped_column(Integer)
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

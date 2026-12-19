@@ -1,105 +1,334 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { customGroupTemplate, groupPreviews, resolvePreviewGroup } from "../../lib/groupPreviews";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { clearGroup, deleteGroup, getGroup, getGroupMessages, getGroups, markGroupRead, sendGroupMessage } from "../../api/client";
+import { matchesSearch, membersOf, mergeMessages, newTurnId, previewText, recheckDelay, replyDelay, sendErrorText } from "../../lib/groups";
+import { formatChatTimestamp } from "../../lib/state";
+import Dialog from "../Dialog";
 import { Icon } from "../Ui";
-import { GroupArtwork, GroupMemberList, GroupSettings, GroupSetup } from "./GroupDetails";
+import { ClearDialog, DeleteDialog, EditGroupDialog, GroupArtwork, GroupInfo, MembersDialog, NewGroupDialog } from "./GroupDetails";
 import GroupThread from "./GroupThread";
 
-const emptyRoom = { draft: "", notes: [], accents: true };
-const newGroup = { ...customGroupTemplate, memberKeys: [] };
+// Below this width the info panel becomes a drawer over the conversation; phones use a dialog.
+const COMPACT_LAYOUT = "(max-width: 1120px)";
+// Refusals that stored nothing: the message goes back in the box.
+const NOT_STORED = new Set(["turn_in_progress", "too_many_generations", "rate_limited", "not_enough_companions"]);
+const FAILURE_OF = { reply_failed: "no_reply", usage_limit_reached: "usage_limit", turn_cancelled: "cancelled",
+  provider_error: "provider_error", provider_timeout: "provider_timeout", service_unavailable: "provider_error" };
 
-export default function GroupChats({ companions, profileName, mobile, loading, error, onRetry }) {
+function useCompactLayout() {
+  const [compact, setCompact] = useState(() => window.matchMedia?.(COMPACT_LAYOUT).matches ?? false);
+  useEffect(() => {
+    const query = window.matchMedia?.(COMPACT_LAYOUT);
+    if (!query) return undefined;
+    const update = () => setCompact(query.matches);
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return compact;
+}
+
+const activity = group => Date.parse(group.last_message_at ?? group.created_at) || 0;
+const byActivity = list => [...list].sort((a, b) => activity(b) - activity(a));
+const newestSeq = items => items.reduce((most, message) => (message.local ? most : Math.max(most, message.seq ?? 0)), 0);
+
+export default function GroupChats({ accountId, companions, roster: characters, profileName, mobile, loading, error, onRetry }) {
+  const compact = useCompactLayout();
+  const roster = useMemo(() => new Map(characters.map(character => [character.key, character])), [characters]);
+  const [groups, setGroups] = useState(null);
+  const [listError, setListError] = useState("");
+  const [listReload, setListReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
-  const [custom, setCustom] = useState(null);
-  const [weekend, setWeekend] = useState(null);
-  const [rooms, setRooms] = useState({});
+  const [threads, setThreads] = useState({});
+  const [drafts, setDrafts] = useState({});
+  const [held, setHeld] = useState({});          // replies waiting to be shown, per group
+  const [sending, setSending] = useState({});
+  const [notices, setNotices] = useState({});
+  const [search, setSearch] = useState("");
+  const [infoChoice, setInfoChoice] = useState(null);
   const [dialog, setDialog] = useState(null);
-  const heading = useRef(null);
+  const groupsRef = useRef(groups);
+  const threadsRef = useRef(threads);
+  const heldRef = useRef(held);
+  const loads = useRef(new Map());
+  const listHeading = useRef(null);
   const threadHeading = useRef(null);
-  const shouldFocus = useRef(false);
-  const roster = new Map(companions.map(companion => [companion.key, companion]));
-  const groups = groupPreviews.map(preset => resolvePreviewGroup(preset.id === "weekend" && weekend ? weekend : preset, roster));
-  if (custom) groups.push(resolvePreviewGroup(custom, roster));
-  const group = groups.find(item => item.id === selectedId) ?? (mobile ? null : groups[0]);
-  const room = rooms[group?.id] ?? emptyRoom;
-  const threadOpen = mobile && Boolean(group) && !loading && !error;
-  const canCreate = companions.length >= 2 && !loading && !error;
+  const focusTarget = useRef(null);
+  groupsRef.current = groups;
+  threadsRef.current = threads;
+  heldRef.current = held;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setListError("");
+    getGroups(accountId, controller.signal).then(list => setGroups(byActivity(list))).catch(failure => {
+      if (failure.name !== "AbortError") setListError(failure.message || "Your groups couldn’t be loaded.");
+    });
+    return () => controller.abort();
+  }, [accountId, listReload]);
+
+  useEffect(() => () => { for (const controller of loads.current.values()) controller.abort(); }, []);
+
+  const group = groups?.find(item => item.id === selectedId) ?? (mobile ? null : groups?.[0]) ?? null;
+  const thread = group ? threads[group.id] : undefined;
+  const members = useMemo(() => (group ? membersOf(group, roster) : []), [group, roster]);
+  const threadOpen = mobile && Boolean(group);
+  const infoOpen = !mobile && Boolean(group) && (infoChoice ?? !compact);
+  const waitingHere = group ? held[group.id] ?? [] : [];
+
+  const loadThread = useCallback(async id => {
+    loads.current.get(id)?.abort();
+    const controller = new AbortController();
+    loads.current.set(id, controller);
+    setThreads(previous => ({ ...previous, [id]: { items: [], ...previous[id], loaded: false, error: "" } }));
+    try {
+      const page = await getGroupMessages(accountId, id, { signal: controller.signal });
+      setThreads(previous => {
+        const sendingNow = (previous[id]?.items ?? []).filter(message => message.local);
+        return { ...previous, [id]: { items: mergeMessages(sendingNow, page.items), nextCursor: page.next_cursor, loaded: true,
+          error: "", epoch: page.epoch } };
+      });
+    } catch (failure) {
+      if (failure.name === "AbortError") return;
+      setThreads(previous => ({ ...previous, [id]: { ...previous[id], loaded: false, error: "Messages couldn’t be loaded." } }));
+    }
+  }, [accountId]);
+
+  useEffect(() => {
+    if (group && !threadsRef.current[group.id]) loadThread(group.id);
+  }, [group?.id, loadThread]);
+
+  const storeGroup = useCallback(next => {
+    const before = groupsRef.current?.find(item => item.id === next.id);
+    setGroups(previous => byActivity((previous ?? []).map(item => (item.id === next.id ? next : item))));
+    if (before && before.epoch !== next.epoch) {
+      setHeld(previous => ({ ...previous, [next.id]: [] }));
+      loadThread(next.id);
+    }
+  }, [loadThread]);
+
+  function reveal(id, count = Infinity) {
+    const waiting = heldRef.current[id] ?? [];
+    if (!waiting.length) return;
+    const shown = waiting.slice(0, count);
+    heldRef.current = { ...heldRef.current, [id]: waiting.slice(shown.length) };
+    setHeld(previous => ({ ...previous, [id]: (previous[id] ?? []).filter(message => !shown.includes(message)) }));
+    setThreads(previous => ({ ...previous, [id]: { ...previous[id], items: mergeMessages(previous[id]?.items ?? [], shown) } }));
+  }
+
+  // One held reply at a time, each a little after the last. A Saathi safety message is never held.
+  const nextHeld = waitingHere[0];
+  useEffect(() => {
+    if (!group || !nextHeld) return undefined;
+    const timer = setTimeout(() => reveal(group.id, 1), nextHeld.sender === "safety" ? 0 : replyDelay(nextHeld.seq));
+    return () => clearTimeout(timer);
+  }, [group?.id, nextHeld?.id]);
+
+  // Replies being written that this page didn't ask for, such as another tab's or its own from before a
+  // reload: check back until they are in, then show them like any others.
+  const elsewhere = Boolean(group?.generating) && !sending[group?.id];
+  useEffect(() => {
+    if (!group || !elsewhere || !thread?.loaded) return undefined;
+    const id = group.id;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const [latest, page] = await Promise.all([getGroup(accountId, id, controller.signal),
+          getGroupMessages(accountId, id, { signal: controller.signal })]);
+        const known = new Set([...(threadsRef.current[id]?.items ?? []), ...(heldRef.current[id] ?? [])].map(message => message.id));
+        const replies = page.items.filter(message => message.sender !== "user" && !known.has(message.id));
+        setThreads(previous => ({ ...previous, [id]: { ...previous[id], items: mergeMessages(previous[id]?.items ?? [],
+          page.items.filter(message => message.sender === "user")) } }));
+        if (replies.length) setHeld(previous => ({ ...previous, [id]: [...(previous[id] ?? []), ...replies] }));
+        storeGroup(latest);
+      } catch (failure) {
+        if (failure.name === "AbortError") return;
+        // Gone or signed out: stop waiting. Anything else: try again after the same pause.
+        const current = groupsRef.current?.find(item => item.id === id);
+        if (current) storeGroup({ ...current, generating: ![401, 404].includes(failure.status) });
+      }
+    }, recheckDelay());
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [group, elsewhere, thread?.loaded]);
+
+  // Replies the user has now seen are marked read on the server, which keeps the unread counts.
+  const shownSeq = newestSeq(thread?.items ?? []);
+  useEffect(() => {
+    if (!group || !thread?.loaded || nextHeld || !group.unread || shownSeq <= group.read_seq) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    markGroupRead(accountId, group.id, shownSeq).then(storeGroup).catch(() => {});
+  }, [group?.id, group?.unread, thread?.loaded, shownSeq, nextHeld?.id]);
 
   useLayoutEffect(() => {
-    if (!mobile || dialog || !shouldFocus.current) return;
-    (threadOpen ? threadHeading.current : heading.current)?.focus({ preventScroll: true });
-    shouldFocus.current = false;
+    if (!mobile || dialog || !focusTarget.current) return;
+    (focusTarget.current === "thread" ? threadHeading.current : listHeading.current)?.focus({ preventScroll: true });
+    focusTarget.current = null;
   }, [mobile, threadOpen, dialog]);
 
   function select(id) {
-    shouldFocus.current = mobile;
+    if (group && group.id !== id) reveal(group.id);    // moving on shows whatever was waiting
+    focusTarget.current = mobile ? (id ? "thread" : "list") : null;
     setSelectedId(id);
   }
 
-  function changeRoom(change) {
-    setRooms(previous => ({ ...previous, [group.id]: { ...emptyRoom, ...previous[group.id], ...change } }));
+  function setNotice(id, text) {
+    setNotices(previous => ({ ...previous, [id]: text }));
   }
 
-  function addNote(text) {
-    const note = { id: crypto.randomUUID(), text, createdAt: Date.now() };
-    setRooms(previous => ({ ...previous, [group.id]: {
-      ...emptyRoom, ...previous[group.id], draft: "", notes: [...(previous[group.id]?.notes ?? []), note],
-    } }));
+  function updateMessage(id, turnId, change) {
+    setThreads(previous => ({ ...previous, [id]: { ...previous[id], items: (previous[id]?.items ?? []).map(message => (
+      message.sender === "user" && message.turn_id === turnId ? { ...message, ...change } : message)) } }));
   }
 
-  function startCustom() {
-    setDialog({ type: "setup", group: resolvePreviewGroup(custom ?? newGroup, roster) });
+  async function send(target, text, turnId = newTurnId()) {
+    reveal(target.id);
+    setNotice(target.id, "");
+    const existing = threadsRef.current[target.id]?.items.find(message => message.sender === "user" && message.turn_id === turnId);
+    if (existing) updateMessage(target.id, turnId, { status: "sending", failure: null });
+    else {
+      const local = { id: `local-${turnId}`, local: true, sender: "user", text, turn_id: turnId, status: "sending",
+        created_at: new Date().toISOString(), mentions: [], not_asked: [] };
+      setThreads(previous => ({ ...previous, [target.id]: { loaded: true, ...previous[target.id],
+        items: [...(previous[target.id]?.items ?? []), local] } }));
+      setDrafts(previous => ({ ...previous, [target.id]: "" }));
+    }
+    setSending(previous => ({ ...previous, [target.id]: true }));
+    const latest = groupsRef.current?.find(item => item.id === target.id) ?? target;
+    try {
+      const result = await sendGroupMessage(accountId, target.id, { text, turn_id: turnId, epoch: latest.epoch, base_seq: latest.last_seq });
+      const [mine, ...replies] = result.messages;
+      setThreads(previous => ({ ...previous, [target.id]: { ...previous[target.id],
+        items: mergeMessages(previous[target.id]?.items ?? [], result.replayed ? result.messages : [mine]) } }));
+      if (!result.replayed) setHeld(previous => ({ ...previous, [target.id]: [...(previous[target.id] ?? []), ...replies] }));
+      storeGroup(result.group);
+    } catch (failure) {
+      const code = failure.code ?? (failure.status ? "" : "network");
+      if (failure.group) storeGroup(failure.group);
+      if (code === "conversation_cleared" || code === "stale_turn" || NOT_STORED.has(code)) {
+        if (existing) updateMessage(target.id, turnId, { status: "failed", failure: existing.failure });
+        else {
+          setThreads(previous => ({ ...previous, [target.id]: { ...previous[target.id],
+            items: (previous[target.id]?.items ?? []).filter(message => message.turn_id !== turnId || !message.local) } }));
+          setDrafts(previous => ({ ...previous, [target.id]: previous[target.id] || text }));
+        }
+        setNotice(target.id, sendErrorText(failure) || (code === "stale_turn" || code === "conversation_cleared"
+          ? "This conversation changed somewhere else, so your message wasn’t sent." : failure.message));
+        if (code === "conversation_cleared" || code === "stale_turn") loadThread(target.id);
+      } else {
+        updateMessage(target.id, turnId, { status: "failed", failure: FAILURE_OF[code] ?? code ?? "network" });
+        if (code === "usage_limit_reached") setNotice(target.id, failure.message);
+      }
+    } finally {
+      setSending(previous => ({ ...previous, [target.id]: false }));
+    }
   }
 
-  function saveSetup(details) {
-    const isCustom = dialog.group.id === "custom";
-    const original = isCustom ? (custom ?? newGroup) : groupPreviews.find(preset => preset.id === "weekend");
-    const updated = { ...original, ...details };
-    if (isCustom) setCustom(updated);
-    else setWeekend(updated);
-    select(updated.id);
+  async function olderMessages() {
+    const id = group.id;
+    const current = threads[id];
+    setThreads(previous => ({ ...previous, [id]: { ...previous[id], loadingOlder: true } }));
+    try {
+      const page = await getGroupMessages(accountId, id, { cursor: current.nextCursor });
+      setThreads(previous => ({ ...previous, [id]: { ...previous[id], items: mergeMessages(previous[id].items, page.items),
+        nextCursor: page.next_cursor, loadingOlder: false } }));
+    } catch {
+      setThreads(previous => ({ ...previous, [id]: { ...previous[id], loadingOlder: false } }));
+      setNotice(id, "Earlier messages couldn’t be loaded.");
+    }
+  }
+
+  async function clear(body) {
+    const result = await clearGroup(accountId, group.id, body);
+    if (body.conversation) {
+      setHeld(previous => ({ ...previous, [group.id]: [] }));
+      setThreads(previous => ({ ...previous, [group.id]: { items: [], loaded: true, nextCursor: null, epoch: result.epoch } }));
+    }
+    storeGroup(result);
+  }
+
+  async function remove() {
+    await deleteGroup(accountId, group.id);
+    const id = group.id;
+    setGroups(previous => previous.filter(item => item.id !== id));
     setDialog(null);
+    focusTarget.current = mobile ? "list" : null;
+    setSelectedId(null);
+  }
+
+  function created(next) {
+    setGroups(previous => byActivity([next, ...(previous ?? []).filter(item => item.id !== next.id)]));
+    setDialog(null);
+    focusTarget.current = mobile ? "thread" : null;
+    setSelectedId(next.id);
+  }
+
+  function openDialog(type) {
+    setDialog({ type });
+  }
+
+  const canCreate = companions.length >= 2 && Array.isArray(groups);
+  const visible = (groups ?? []).filter(item => matchesSearch(item, search, roster));
+  const infoProps = group && { accountId, group, members, profileName, onGroup: storeGroup, onDialog: openDialog };
+
+  let body;
+  if (loading || error) {
+    body = <div className="group-loading">{error ? <p role="alert">{error} <button className="text-button" onClick={onRetry}>Try again</button></p>
+      : <p role="status">Finding your companions…</p>}</div>;
+  } else if (listError) {
+    body = <div className="group-loading"><p role="alert">{listError}{" "}
+      <button className="text-button" onClick={() => setListReload(value => value + 1)}>Try again</button></p></div>;
+  } else if (!groups) {
+    body = <div className="group-loading"><p role="status">Opening your groups…</p></div>;
+  } else {
+    body = <div className="group-workspace" data-info={infoOpen ? "open" : undefined}>
+      {!threadOpen && <nav className="group-sidebar" aria-label="Group rooms">
+        <header className="group-sidebar-header">
+          <h2 ref={listHeading} tabIndex={-1}>Rooms</h2>
+          <button className="button primary group-new" onClick={() => openDialog("new")} disabled={!canCreate}>
+            <Icon name="plus" size={16}/>New group</button>
+        </header>
+        <label className="group-search"><Icon name="search" size={16}/>
+          <input type="search" aria-label="Search groups" placeholder="Search groups" value={search}
+            onChange={event => setSearch(event.target.value)}/></label>
+        <ul>
+          {visible.map(item => <li key={item.id}><button className="group-row" onClick={() => select(item.id)}
+            aria-current={item.id === group?.id ? "true" : undefined}>
+            <GroupArtwork group={item} accountId={accountId}/>
+            <span className="group-row-text"><strong>{item.name}</strong><small>{previewText(item, roster)}</small></span>
+            <span className="group-row-meta">
+              {item.last_message_at && <time dateTime={item.last_message_at}>{formatChatTimestamp(item.last_message_at)}</time>}
+              {item.unread > 0 && <span className="group-unread">{item.unread}<span className="sr-only"> unread</span></span>}
+            </span>
+          </button></li>)}
+        </ul>
+        {!visible.length && <p className="group-sidebar-empty">{search ? "No groups match your search."
+          : "No groups yet. Start one with New group."}</p>}
+      </nav>}
+      {group ? <GroupThread key={group.id} accountId={accountId} group={group} members={members} roster={roster} thread={thread}
+        draft={drafts[group.id] ?? ""} waiting={Boolean(sending[group.id]) || elsewhere} next={nextHeld} notice={notices[group.id]}
+        mobile={mobile} infoOpen={infoOpen} headingRef={threadHeading}
+        onBack={() => select(null)} onInfo={() => (mobile ? openDialog("info") : setInfoChoice(!infoOpen))}
+        onDraft={draft => setDrafts(previous => ({ ...previous, [group.id]: draft }))} onSend={text => send(group, text)}
+        onRetry={message => send(group, message.text, message.turn_id)} onOlder={olderMessages}
+        onReload={() => loadThread(group.id)} onMembers={() => openDialog("members")}/>
+        : !mobile && <div className="group-thread-placeholder"><h2>No group open</h2><p>Start one with New group.</p></div>}
+      {infoOpen && <aside className="group-info" id={`group-info-${group.id}`} aria-label="Group info">
+        {compact && <button className="icon-button group-info-close" aria-label="Close group info"
+          onClick={() => setInfoChoice(false)}><Icon name="close"/></button>}
+        <GroupInfo {...infoProps}/>
+      </aside>}
+    </div>;
   }
 
   return <main className="screen-page group-chats" tabIndex={-1} data-thread-open={threadOpen || undefined}>
-    {!threadOpen && <header className="group-page-header">
-      <div><div className="group-title-row"><h1 ref={heading} tabIndex={-1}>Group Chats</h1><span>Preview</span></div>
-        <p>Explore sample conversations with your favourite companions.</p></div>
-      <button className="button primary group-create" onClick={startCustom} disabled={!canCreate}>
-        <Icon name={custom ? "settings" : "plus"} size={18}/>{custom ? "Edit custom group" : "New group"}
-      </button>
-    </header>}
-    {loading || error ? <div className="group-loading">
-      {error ? <p role="alert">{error} <button className="text-button" onClick={onRetry}>Try again</button></p>
-        : <p role="status">Finding your companions…</p>}
-    </div> : <div className="group-workspace">
-      {!threadOpen && <nav className="group-sidebar" aria-label="Preview groups">
-        <h2>Rooms</h2>
-        <ul>
-          {groups.map(item => <li key={item.id}><button className="group-row" onClick={() => select(item.id)}
-            aria-current={item.id === group?.id ? "true" : undefined}>
-            <GroupArtwork group={item}/><span><strong>{item.name}</strong><small>{item.description}</small></span>
-            <Icon name="chevron" size={15}/>
-          </button></li>)}
-        </ul>
-        {!custom && <button className="group-row group-custom-row" onClick={startCustom} disabled={!canCreate}>
-          <GroupArtwork group={{ ...newGroup, icon: "plus" }}/><span><strong>Custom Group</strong><small>Choose your own lineup</small></span>
-          <Icon name="chevron" size={15}/>
-        </button>}
-      </nav>}
-      {group && <>
-        <GroupThread key={group.id} group={group} room={room} mobile={mobile} headingRef={threadHeading} onBack={() => select(null)}
-          onSettings={() => setDialog({ type: "settings" })} onDraft={draft => changeRoom({ draft })} onAdd={addNote}/>
-        <aside className="group-details" aria-label="Group members">
-          <header><h2>Members</h2><span>{group.members.length + 1}</span></header>
-          <GroupMemberList members={group.members} profileName={profileName}/>
-          {group.id === "weekend" && <button className="button soft" disabled={!canCreate} onClick={() => setDialog({ type: "setup", group })}>
-            Choose companions
-          </button>}
-        </aside>
-      </>}
-    </div>}
-    {dialog?.type === "settings" && group && <GroupSettings group={group} profileName={profileName} accents={room.accents}
-      onAccents={accents => changeRoom({ accents })} onEdit={() => setDialog({ type: "setup", group })} onClose={() => setDialog(null)}/>}
-    {dialog?.type === "setup" && <GroupSetup group={dialog.group} companions={companions} onSave={saveSetup} onClose={() => setDialog(null)}/>}
+    <h1 className="sr-only">Group Chats</h1>
+    {body}
+    {dialog?.type === "new" && <NewGroupDialog accountId={accountId} companions={companions} roster={roster} onCreated={created}
+      onClose={() => setDialog(null)}/>}
+    {group && dialog?.type === "info" && <Dialog title="Group info" className="group-dialog group-info-dialog" onClose={() => setDialog(null)}>
+      <GroupInfo {...infoProps}/></Dialog>}
+    {group && dialog?.type === "edit" && <EditGroupDialog accountId={accountId} group={group} onGroup={storeGroup} onClose={() => setDialog(null)}/>}
+    {group && dialog?.type === "members" && <MembersDialog accountId={accountId} group={group} members={members} companions={companions}
+      roster={roster} onGroup={storeGroup} onClose={() => setDialog(null)}/>}
+    {group && dialog?.type === "clear" && <ClearDialog group={group} onClear={clear} onClose={() => setDialog(null)}/>}
+    {group && dialog?.type === "delete" && <DeleteDialog group={group} onDelete={remove} onClose={() => setDialog(null)}/>}
   </main>;
 }

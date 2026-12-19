@@ -21,11 +21,12 @@ LATENCY_SAMPLES = 500
 
 @dataclass(frozen=True)
 class TurnMetrics:
-  route: str                 # text | voice
+  route: str                 # text | voice | group
   outcome: str               # answered | crisis | replayed | fallback | failed:<code> | conflict
   latency_ms: int
   persona: str = ""          # history key, never content
   provider_calls: int = 0    # chat model requests, including checker retries
+  provider_requests: int = 0  # HTTP requests sent, the SDK's retries included (Group Chats count them)
   checker_retries: int = 0
   fallback: bool = False
   salvaged: bool = False
@@ -57,7 +58,7 @@ class Metrics:
       self.routes[turn.route] += 1
       if turn.outcome not in {"conflict"}:
         self.latencies.append(turn.latency_ms)
-      for name in ("provider_calls", "checker_retries", "input_tokens", "output_tokens", "total_tokens",
+      for name in ("provider_calls", "provider_requests", "checker_retries", "input_tokens", "output_tokens", "total_tokens",
                    "voice_notes", "tts_characters"):
         self.totals[name] += getattr(turn, name)
       for name in ("fallback", "salvaged", "crisis", "local_crisis"):
@@ -81,6 +82,7 @@ class Metrics:
       "outcomes": outcomes,
       "latency_ms": latency_summary(latencies),
       "provider_calls": totals.get("provider_calls", 0),
+      "provider_requests": totals.get("provider_requests", 0),
       "checker_retries": totals.get("checker_retries", 0),
       "replays": outcomes.get("replayed", 0),
       "conflicts": outcomes.get("conflict", 0),

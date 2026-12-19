@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPersonas, getUsage, saveProfile, sendText, sendVoice } from '../src/api/client.js';
+import { getGroupImage, getGroupMessages, getPersonas, getUsage, saveProfile, sendGroupMessage, sendText, sendVoice, setGroupImage,
+  updateGroup } from '../src/api/client.js';
 
 test('text requests retain the character, memory, conversation, and voice preferences', async t => {
   const payload = { persona: 'aditya', message: 'Hello', remember: false, voice_replies: false, conversation_id: 'new-chat' };
@@ -80,4 +81,49 @@ test('chat requests can be cancelled and voice history is sent as JSON', async t
   await sendVoice(new Blob(['x'], { type: 'audio/webm' }),
     { persona: 'aarav', turn_id: 'turn-abcdef', history: [{ role: 'user', text: 'Earlier' }], voice_mode: undefined },
     'account', controller.signal);
+});
+test('group requests are account-scoped, and a group picture is read as a picture', async t => {
+  const seen = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    seen.push([url, options.method ?? 'GET', options.headers.get('X-Saathi-Account'), options.credentials]);
+    if (url.endsWith('/image')) return new Response(new Blob(['webp'], { type: 'image/webp' }));
+    return new Response(JSON.stringify({ items: [], next_cursor: null, epoch: 1 }));
+  });
+  const picture = await getGroupImage('account', 'group/1');
+  assert.equal(picture.type, 'image/webp');
+  await getGroupMessages('account', 'group-1', { cursor: '41', limit: 20 });
+  assert.deepEqual(seen, [
+    ['http://localhost:8000/groups/group%2F1/image', 'GET', 'account', 'include'],
+    ['http://localhost:8000/groups/group-1/messages?limit=20&cursor=41', 'GET', 'account', 'include'],
+  ]);
+});
+test('a group picture is uploaded as a form with the revision it changes', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'http://localhost:8000/groups/group-1/image');
+    assert.equal(options.method, 'PUT');
+    assert.equal(options.body.get('revision'), '3');
+    assert.equal(options.body.get('image').name, 'chai.png');
+    return new Response(JSON.stringify({ id: 'group-1', revision: 4 }));
+  });
+  const file = new File(['png'], 'chai.png', { type: 'image/png' });
+  assert.equal((await setGroupImage('account', 'group-1', file, 3)).revision, 4);
+});
+test('a refused group change or message carries the latest group with its code', async t => {
+  const latest = { id: 'group-1', revision: 5, epoch: 2 };
+  const mock = t.mock.method(globalThis, 'fetch', async () => new Response(
+    JSON.stringify({ detail: 'This group changed in another tab. Here is the latest.', code: 'version_conflict', group: latest }), { status: 409 }));
+  await assert.rejects(updateGroup('account', 'group-1', { revision: 4, name: 'Chai' }), error => {
+    assert.equal(error.code, 'version_conflict');
+    assert.deepEqual(error.group, latest);
+    return true;
+  });
+  mock.mock.mockImplementation(async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), { text: 'Hi', turn_id: 'turn-12345678', epoch: 1, base_seq: 7 });
+    return new Response(JSON.stringify({ detail: 'This conversation was cleared.', code: 'conversation_cleared', group: 'not a group' }), { status: 409 });
+  });
+  await assert.rejects(sendGroupMessage('account', 'group-1', { text: 'Hi', turn_id: 'turn-12345678', epoch: 1, base_seq: 7 }), error => {
+    assert.equal(error.code, 'conversation_cleared');
+    assert.equal(error.group, null);
+    return true;
+  });
 });
