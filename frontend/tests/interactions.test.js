@@ -48,7 +48,11 @@ let microphoneTrack;
 let mobile = false;
 let systemReduceMotion = false;
 let systemDark = false;
-window.matchMedia = query => ({ matches: query.includes('prefers-reduced-motion') ? systemReduceMotion : query.includes('prefers-color-scheme') ? systemDark : mobile,
+// Set to try one screen width; otherwise every width query follows `mobile`.
+let viewportWidth;
+const fitsWidth = query => viewportWidth <= Number(/max-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity);
+window.matchMedia = query => ({ matches: query.includes('prefers-reduced-motion') ? systemReduceMotion : query.includes('prefers-color-scheme') ? systemDark
+  : viewportWidth ? fitsWidth(query) : mobile,
   addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
 let memoryRequests = [];
@@ -156,7 +160,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -862,6 +866,95 @@ test('replies written while the page was away are picked up after a reload', asy
   assert.equal(groupLog().getAllByText('Maa reply 1').length, 1);
 });
 
+let otherTabTurns = 0;
+// What another tab of the same account would do: send straight to the server.
+function sendFromAnotherTab(group, text) {
+  otherTabTurns += 1;
+  return groups.handle(`http://localhost:8000/groups/${group.id}/messages`, { method: 'POST',
+    body: JSON.stringify({ text, turn_id: `turn-other-tab-${otherTabTurns}`, epoch: group.epoch, base_seq: group.last_seq }) });
+}
+
+test('a notice from another tab of the same account brings its messages in; any other notice is ignored', async () => {
+  await openGroups();
+  const family = groups.byTemplate('family');
+  const sameAccount = new BroadcastChannel(`saathi-groups:${testAccount.id}`);
+  const otherAccount = new BroadcastChannel('saathi-groups:supabase:someone-else');
+  try {
+    await sendFromAnotherTab(family, 'Hello from the other tab');
+    const before = groups.requests.length;
+    otherAccount.postMessage({ account: 'supabase:someone-else', group: family.id });
+    sameAccount.postMessage({ account: 'supabase:someone-else', group: family.id });
+    sameAccount.postMessage('not a notice');
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.equal(groups.requests.length, before, 'nothing is asked for after another account’s notice');
+    assert.equal(Boolean(groupLog().queryByText('Hello from the other tab')), false);
+
+    sameAccount.postMessage({ account: testAccount.id, group: family.id });
+    await groupLog().findByText('Hello from the other tab');
+    await groupLog().findByText('Maa reply 1');
+    const asked = groups.requests.slice(before).map(request => `${request.method} ${request.path}`);
+    assert.ok(asked.includes('GET /groups') && asked.includes(`GET /groups/${family.id}/messages`), asked.join(', '));
+    sameAccount.postMessage({ account: testAccount.id, group: family.id });
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.equal(groupLog().getAllByText('Maa reply 1').length, 1, 'shown once');
+    assert.equal(groupLog().getAllByText('Hello from the other tab').length, 1);
+    assert.equal(groups.sends.length, 1, 'this page sent nothing');
+  } finally {
+    sameAccount.close();
+    otherAccount.close();
+  }
+});
+
+test('changes made here tell the account’s other tabs which group to look at, and nothing more', async () => {
+  await openGroups();
+  const family = groups.byTemplate('family');
+  const listener = new BroadcastChannel(`saathi-groups:${testAccount.id}`);
+  const notices = [];
+  listener.onmessage = ({ data }) => notices.push(data);
+  try {
+    sendToGroup('A private plan for Sunday');
+    await groupLog().findByText('Maa reply 1');
+    await waitFor(() => assert.deepEqual(notices, [{ account: testAccount.id, group: family.id }]));
+    const info = within(screen.getByRole('complementary', { name: 'Group info' }));
+    fireEvent.click(info.getByRole('checkbox', { name: /Colour-code companions/ }));
+    await waitFor(() => assert.equal(notices.length, 2));
+    assert.ok(notices.every(notice => Object.keys(notice).join() === 'account,group'));
+    assert.equal(JSON.stringify(notices).includes('Sunday'), false);
+  } finally {
+    listener.close();
+  }
+});
+
+test('showing the page again, going back to the rooms and reopening a room catch up with other tabs', async () => {
+  viewportWidth = 820;
+  window.history.replaceState(null, '', '/group-chats');
+  render(React.createElement(App));
+  await screen.findByRole('navigation', { name: 'Group rooms' });
+  fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+  await groupLog().findByText('Say hello');
+  const friends = groups.byTemplate('friends');
+  const family = groups.byTemplate('family');
+  try {
+    await sendFromAnotherTab(friends, 'Sent while this tab was hidden');
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    await groupLog().findByText('Sent while this tab was hidden');
+    await groupLog().findByText('Aarav reply 1');
+
+    await sendFromAnotherTab(family, 'A family plan from the other tab');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to groups' }));
+    await waitFor(() => assert.match(rooms().getByRole('button', { name: /Family Room/ }).textContent, /Maa: Maa reply 1/));
+
+    await sendFromAnotherTab(friends, 'One more from the other tab');
+    fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+    await groupLog().findByText('One more from the other tab');
+    await groupLog().findByText('Aarav reply 2');
+    assert.equal(groupLog().getAllByText('Aarav reply 1').length, 1);
+  } finally {
+    delete document.visibilityState;
+  }
+});
+
 test('a phone shows rooms first, then a full thread, and manages a new group through dialogs', async () => {
   profiles.set(testAccount.id, { ...profile, age: 16 });
   mobile = true;
@@ -918,6 +1011,41 @@ test('a phone shows rooms first, then a full thread, and manages a new group thr
   await screen.findByRole('heading', { name: 'Best Friends', level: 2 });
   fireEvent.click(screen.getByRole('button', { name: 'Back to groups' }));
   assert.ok(rooms().getByRole('button', { name: /Best Friends/ }));
+});
+
+test('a tablet shows rooms, then a full-width thread with Back, and keeps the info panel as a drawer', async () => {
+  viewportWidth = 820;
+  window.history.replaceState(null, '', '/group-chats');
+  render(React.createElement(App));
+  await screen.findByRole('navigation', { name: 'Group rooms' });
+  assert.ok(document.querySelector('.app-rail') && !document.querySelector('.app-tab-bar'), 'a tablet keeps the side rail');
+  assert.equal(Boolean(screen.queryByRole('log', { name: 'Group conversation' })), false, 'no room opens by itself');
+  assert.equal(Boolean(screen.queryByText('No group open')), false);
+  fireEvent.click(rooms().getByRole('button', { name: /Best Friends/ }));
+  const heading = await screen.findByRole('heading', { name: 'Best Friends', level: 2 });
+  assert.equal(Boolean(screen.queryByRole('navigation', { name: 'Group rooms' })), false, 'the conversation has the whole width');
+  await waitFor(() => assert.equal(document.activeElement, heading));
+  await groupLog().findByText('Say hello');
+  assert.equal(Boolean(screen.queryByRole('complementary', { name: 'Group info' })), false, 'info starts closed');
+  const button = screen.getByRole('button', { name: 'Group info' });
+  fireEvent.click(button);
+  const drawer = screen.getByRole('complementary', { name: 'Group info' });
+  assert.equal(button.getAttribute('aria-expanded'), 'true');
+  assert.equal(Boolean(screen.queryByRole('dialog', { name: 'Group info' })), false, 'a drawer, not the phone dialog');
+  fireEvent.click(within(drawer).getByRole('button', { name: 'Close group info' }));
+  assert.equal(Boolean(screen.queryByRole('complementary', { name: 'Group info' })), false);
+  sendToGroup('Hi everyone');
+  await groupLog().findByText(/reply 1/);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to groups' }));
+  await waitFor(() => assert.equal(document.activeElement, screen.getByRole('heading', { name: 'Rooms', level: 2 })));
+  assert.equal(rooms().getByRole('button', { name: /Best Friends/ }).getAttribute('aria-current'), null);
+
+  cleanup();
+  viewportWidth = 1024;
+  render(React.createElement(App));
+  await screen.findByRole('log', { name: 'Group conversation' });
+  assert.ok(screen.getByRole('navigation', { name: 'Group rooms' }), 'wider screens keep rooms beside the conversation');
+  assert.equal(Boolean(screen.queryByRole('button', { name: 'Back to groups' })), false);
 });
 
 test('group settings, saved details and an unavailable Partner follow the server', async () => {

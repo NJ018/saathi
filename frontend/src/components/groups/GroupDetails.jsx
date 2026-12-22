@@ -66,10 +66,10 @@ function Toggle({ label, note, checked, disabled, onChange }) {
   </label>;
 }
 
-function SavedDetails({ accountId, group, onError }) {
+function SavedDetails({ accountId, group, looks, onForget, onError }) {
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
-  const revision = `${group.id}:${group.revision}:${group.epoch}:${group.last_seq}`;
+  const revision = `${group.id}:${group.revision}:${group.epoch}:${group.last_seq}:${looks}`;
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false);
@@ -83,6 +83,7 @@ function SavedDetails({ accountId, group, onError }) {
     try {
       await deleteGroupMemory(accountId, group.id, item.id);
       setItems(previous => previous.filter(entry => entry.id !== item.id));
+      onForget?.();
     } catch (error) {
       onError(error.message);
     }
@@ -101,7 +102,7 @@ function SavedDetails({ accountId, group, onError }) {
 }
 
 // What the side panel (or, on a phone, the group info dialog) shows about the open group.
-export function GroupInfo({ accountId, group, members, profileName, onGroup, onDialog }) {
+export function GroupInfo({ accountId, group, members, profileName, looks = 0, onGroup, onForget, onDialog }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const settings = group.settings;
@@ -138,7 +139,7 @@ export function GroupInfo({ accountId, group, members, profileName, onGroup, onD
     </section>
     <section aria-labelledby={`${group.id}-details`}>
       <h3 id={`${group.id}-details`}>Saved details</h3>
-      <SavedDetails accountId={accountId} group={group} onError={setError}/>
+      <SavedDetails accountId={accountId} group={group} looks={looks} onForget={onForget} onError={setError}/>
     </section>
     <p className="group-info-note">Saathi keeps the latest {group.history_limit.toLocaleString()} messages in each group. Older
       ones are removed as new ones arrive.</p>

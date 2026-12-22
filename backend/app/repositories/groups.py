@@ -20,9 +20,10 @@ def postgres(db: AsyncSession) -> bool:
 async def lock_account(db: AsyncSession, user_id: str) -> None:
     """Hold every group row of the account until the transaction ends, so that counting the account's
     groups or generations and then writing can't race another worker. SQLite has one writer at a time
-    already, so there it does nothing."""
+    already, so there it does nothing. The rows are locked in id order: in the order a scan finds them, two
+    requests could each hold a row the other wants, and PostgreSQL would end one with a deadlock error."""
     if postgres(db):
-        await db.execute(select(ChatGroup.id).where(ChatGroup.user_id == user_id).with_for_update())
+        await db.execute(select(ChatGroup.id).where(ChatGroup.user_id == user_id).order_by(ChatGroup.id).with_for_update())
 
 
 async def get_group(db: AsyncSession, user_id: str, group_id: str) -> ChatGroup | None:

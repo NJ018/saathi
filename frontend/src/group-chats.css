@@ -14,7 +14,8 @@
 .group-loading { padding: 18px; border: 1px solid var(--group-line); border-radius: 18px; background: var(--group-paper); }
 .group-loading p { color: var(--group-muted); font-size: 14px; }
 
-/* Rooms | conversation | info. The info column can be collapsed, and is a drawer below 1120px. */
+/* Rooms | conversation | info. The info column can be collapsed and is a drawer below 1120px; below 960px the rooms
+   and the conversation take turns. */
 .group-workspace {
   position: relative;
   display: grid;
@@ -284,6 +285,11 @@
     box-shadow: -10px 0 30px #5a3d6326;
     animation: companion-sheet-in .2s ease-out both;
   }
+}
+/* Tablets: the rooms list and the conversation take turns (SINGLE_PANE in GroupChats.jsx). */
+@media (max-width: 960px) {
+  .group-workspace, .group-workspace[data-info="open"] { grid-template-columns: minmax(0, 1fr); }
+  .group-sidebar { border-right: 0; }
 }
 @media (max-width: 760px) {
   .group-chats { padding: 0; }

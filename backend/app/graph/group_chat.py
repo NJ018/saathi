@@ -267,7 +267,8 @@ def batch_problem(replies: list[dict], candidates: Candidates) -> str:
 
 
 def review(state: GroupChatState, runtime: Runtime[GroupChatContext]) -> dict:
-    """Check the whole batch. On the last try, keep only the replies that pass, if any do."""
+    """Check the whole batch. On the last try, keep the replies that can stand on their own (`salvage`), as
+    long as everyone the user spoke to is among them, first and in order; otherwise use none."""
     context = runtime.context
     attempts = state.get("attempts", 0) + 1
     last_try = attempts >= settings.group_chat_generation_attempts
@@ -284,12 +285,41 @@ def review(state: GroupChatState, runtime: Runtime[GroupChatContext]) -> dict:
         return {"attempts": attempts, "feedback": "", "replies": draft, "dropped": 0}
     if not last_try:
         return {"attempts": attempts, "feedback": problem, "replies": []}
+    kept = salvage(draft, context)
+    if kept and not (problem := batch_problem(kept, context.candidates)):
+        return {"attempts": attempts, "feedback": "", "replies": kept, "dropped": len(draft) - len(kept)}
+    # Someone the user spoke to is missing, refused or out of turn: none of the batch is used.
+    return {"attempts": attempts, "feedback": problem or "No usable reply", "replies": [], "dropped": len(draft)}
+
+
+def salvage(draft: list[dict], context: GroupChatContext) -> list[dict]:
+    """On the last try, the replies that can stand without the ones that failed, in the order written.
+
+    A failed reply from someone the user spoke to sinks the whole batch (an empty list). Anyone else's
+    failed reply is left out, and so is any later reply that names them, since it may be answering words
+    nobody will see. Nothing is reordered or rewritten."""
+    required = set(context.candidates.required)
     kept: list[dict] = []
+    left_out: list[str] = []
     for reply in draft:
-        if (reply["speaker"] in context.candidates.keys and reply["speaker"] not in {item["speaker"] for item in kept}
-                and len(kept) < context.candidates.most and not reply_problem(reply, context, kept, True)):
+        key = reply["speaker"]
+        spoken = {item["speaker"] for item in kept}
+        if key in spoken:
+            continue                                   # a second line from the same companion
+        usable = (key in context.candidates.keys and len(kept) < context.candidates.most
+                  and not reply_problem(reply, context, kept, True) and not names_any(reply["text"], left_out))
+        if usable:
             kept.append(reply)
-    return {"attempts": attempts, "feedback": "" if kept else problem, "replies": kept, "dropped": len(draft) - len(kept)}
+        elif key in required:
+            return []
+        elif key in CHARACTERS:
+            left_out.append(key)
+    return kept
+
+
+def names_any(text: str, keys: list[str]) -> bool:
+    forms = [form for key in keys for form in group_talk._written(group_talk.Member(key, name_of(key), CHARACTERS[key].role))]
+    return bool(forms) and bool(re.search(r"(?<!\w)(?:" + "|".join(map(re.escape, forms)) + r")(?!\w)", text, re.I))
 
 
 def route_after_review(state: GroupChatState) -> str:

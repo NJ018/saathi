@@ -9,10 +9,12 @@ graph's checks, saving and the fixed safety reply all run as they do for a user.
 structured request (two when the first answer is refused, and the safety check after two refusals).
 
 Offline, tests/test_group_chats_eval.py runs every case with a scripted model. Live uses Groq quota, so
---live is required:
+--live is required, with a ledger file that eval/budget.py keeps across runs: every HTTP request to Groq,
+retries included, reserves its most possible cost there first and is never sent if that would pass the
+budget (default $0.25) or the request limit (default 144). Use the same ledger for a trial and the full run:
 
-    python -m eval.group_chats --live --output /tmp/saathi-group-chats.json
-    python -m eval.group_chats --live --case late-joiner
+    python -m eval.group_chats --live --ledger /tmp/saathi-group-budget.json --case one-mention
+    python -m eval.group_chats --live --ledger /tmp/saathi-group-budget.json --output /tmp/saathi-group-chats.json
 
 The database is a new SQLite file in a temporary folder, removed afterwards; the run refuses to start if the
 app would open any other database. The report gives each message's replies with coarse checks: the message
@@ -155,8 +157,9 @@ def checks(case: Case, step: Step, members: tuple[str, ...], status: int, turn: 
     }
 
 
-def run_case(case: Case, client) -> list[dict]:
-    """Every step of one case through the API; returns a record per message."""
+def run_case(case: Case, client, stopped=lambda: "") -> list[dict]:
+    """Every step of one case through the API; returns a record per message. Stops early once `stopped`
+    gives a reason, such as the spending guard's."""
     def call(method: str, path: str, **body):
         for _ in range(4):
             response = client.request(method, path, **body)
@@ -177,6 +180,8 @@ def run_case(case: Case, client) -> list[dict]:
                                                                "settings": {"remember_details": True}}).json()
     members, records = case.members, []
     for number, step in enumerate(case.steps, 1):
+        if stopped():
+            break
         if step.members:
             changed = call("PUT", f"/groups/{group['id']}/members", json={
                 "revision": group["revision"], "members": list(step.members), "share_history": list(step.share)})
@@ -287,21 +292,37 @@ def main() -> None:
     parser.add_argument("--live", action="store_true", help="call Groq (uses quota)")
     parser.add_argument("--case", choices=[case.id for case in CASES])
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--ledger", type=Path, help="spending ledger shared by every live run (required with --live)")
+    parser.add_argument("--budget", type=float, default=0.25, help="most to spend in US dollars, across the ledger's runs")
+    parser.add_argument("--max-requests", type=int, default=144, help="most HTTP requests to Groq, across the ledger's runs")
     args = parser.parse_args()
     if not args.live:
         parser.error("this calls Groq and uses quota: pass --live (offline runs are in the tests)")
+    if not args.ledger:
+        parser.error("--live needs --ledger, the file that keeps spending across runs")
     from app.config import settings
+    from eval.budget import PRICES, Budget, guarding
     if not settings.groq_api_key:
         parser.error("GROQ_API_KEY is not set")
+    if unpriced := {settings.chat_model, settings.guard_model} - set(PRICES):
+        parser.error(f"no price for {', '.join(sorted(unpriced))}; check Groq's pricing and add it to eval/budget.py")
     cases = [case for case in CASES if not args.case or case.id == args.case]
-    records = []
-    with scratch_client() as client:
+    budget = Budget(args.ledger, args.budget, args.max_requests, run=args.case or "all")
+    records, finished = [], []
+    with guarding(budget), scratch_client() as client:
         for case in cases:
-            records.extend(run_case(case, client))
+            if budget.stopped:
+                break
+            records.extend(run_case(case, client, stopped=lambda: budget.stopped))
+            if not budget.stopped:
+                finished.append(case.id)
             print(f"{case.id}: {sum(all(record['checks'].values()) for record in records if record['case'] == case.id)}"
                   f"/{sum(record['case'] == case.id for record in records)} messages passed every check")
-    report = {"cases": [asdict(case) for case in cases], "records": records, "summary": summarize(records)}
-    print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
+    report = {"cases": [asdict(case) for case in cases], "records": records, "summary": summarize(records),
+              "complete": finished == [case.id for case in cases], "budget": budget.summary()}
+    if not report["complete"]:
+        print(f"stopped early: {budget.stopped}; finished {len(finished)} of {len(cases)} cases")
+    print(json.dumps({"summary": report["summary"], "budget": report["budget"]}, ensure_ascii=False, indent=2))
     if args.output:
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2))
 

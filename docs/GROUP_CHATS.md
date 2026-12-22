@@ -43,10 +43,10 @@ Mentions inside quotes, code or email addresses don't count.
 
 ### One request, checked as a batch
 
-The model answers `{"crisis": bool, "responses": [{"character_id", "message"}], "memories": [...]}` as JSON ([contract](../backend/app/personas/prompts/group_contract.md); its crisis rule is the private chats' rule word for word, which a test checks). Before anything is saved the whole batch is checked: only offered companions, each at most once, those who must answer first and in order, no more than allowed, and each reply against the private chats' checks (length up to 600 characters, no stock or generic lines, no names or labels in front, no speaking for someone else, no lists, script for the language, identity and gender slips, repetition of the recent lines). A batch that fails is sent back once with the reason. On that second try, replies that still fail are dropped one by one and the rest kept; if none are left, the safety model checks the message:
+The model answers `{"crisis": bool, "responses": [{"character_id", "message"}], "memories": [...]}` as JSON ([contract](../backend/app/personas/prompts/group_contract.md); its crisis rule is the private chats' rule word for word, which a test checks). Before anything is saved the whole batch is checked: only offered companions, each at most once, those who must answer first and in order, no more than allowed, and each reply against the private chats' checks (length up to 600 characters, no stock or generic lines, no names or labels in front, no speaking for someone else, no lists, script for the language, identity and gender slips, repetition of the recent lines). A batch that fails is sent back once with the reason. On that second try, a reply that still fails is left out only if it was optional: everyone the user spoke to must still be there, first and in the order written, and a kept reply that names a left-out companion goes too ([`salvage`](../backend/app/graph/group_chat.py)). If someone the user spoke to is missing, refused or out of turn, none of the batch is used: nothing is reordered, nothing is saved or remembered, and the safety model checks the message:
 
 - it sees a crisis → Saathi's fixed support message;
-- it sees none → the turn fails with Retry (no invented reassurance);
+- it sees none → the turn fails with Retry (no invented reassurance). The user's message stays, marked failed, and Retry sends it again with the same `turn_id`;
 - it can't be reached → the support message, failing safe.
 
 No reply is shown or saved unchecked, and companions never call each other or the model again.
@@ -58,6 +58,10 @@ A message the local check catches, or one the model flags, gets Saathi's fixed s
 ### On the screen
 
 The server answers at once. The browser holds the replies back and shows them one at a time with "<Name> is typing…", each 0.9 to 2.2 s after the last, from the reply's number through Ludo's `vary` (`GROUP_PACE` in [groups.js](../frontend/src/lib/groups.js)). Saathi's support message is never held. Switching rooms, sending again or clearing shows whatever is waiting. If the room has a reply being written that this page didn't ask for (another tab's, or its own from before a reload), the page shows "Companions are replying…", checks back every 2.5 s, and shows the replies the same way.
+
+### Other tabs
+
+After a send, a clear, a delete, a new group, a change of settings, members, name or picture, or a forgotten saved detail, the page posts a notice on a `BroadcastChannel` named for the signed-in account (`groupSignals` in [groups.js](../frontend/src/lib/groups.js)). The notice holds the account and the group's id, nothing else. Another tab of the same account that hears it reloads the room list, catches the open room up with its newest messages (replies shown one at a time as usual) and reloads its saved details. A tab also catches up when it becomes visible again, on going back to the rooms list, and on reopening a room it had already loaded. Notices only say when to ask: everything shown comes from the server, which checks the session against the account. Tabs signed in to another account listen on another channel and ignore notices that name a different account, and a refresh that comes back after the account changed is dropped. There is no polling beyond the existing check while a reply is being written. Not covered: other browsers and devices, which see changes only when the page is shown again, a room is reopened or the page reloads, and browsers without `BroadcastChannel`, which still get the refresh on being shown again.
 
 ## Saved details for a group
 
@@ -122,7 +126,8 @@ The per-minute limit, like the app's other rate limits, is kept in each server p
   | Four members, one mentioned, a full transcript | 14,734 | ~3,700 |
 
   Replies are short: about 150 to 450 output tokens for one to three.
-- **Estimate.** Not verified: Groq's price for `openai/gpt-oss-120b` hasn't been confirmed, and the earlier figure of $0.0013 a message was never checked either. At $0.15 / $0.60 per million input/output tokens, a usual message costs about $0.0005 to $0.001. At $0.33 / $0.71 it costs about $0.001 to $0.002. A retried batch roughly doubles that, and the safety check adds a little. Real token counts come from the live evaluation's report (below).
+- **Prices.** Groq's model docs, read on 22 December 2026 (they carry no date): `openai/gpt-oss-120b` $0.33 per million input tokens ($0.17 cached) and $0.71 output; `openai/gpt-oss-safeguard-20b`, a preview model, $0.17 and $0.36. A news report dates the rise from $0.15 / $0.60 to 1 December. The docs don't say how reasoning tokens are billed; the first live run showed they are part of `completion_tokens`, so they are billed as output. `max_tokens` caps each answer at 1,600 tokens (1,024 for the safety check).
+- **Measured.** In the 22 December live run a message took 2,681 input and 161 output tokens on average and cost about $0.001. A retried batch roughly doubles that, and the safety check adds well under $0.001.
 
 ## Screen
 
@@ -134,7 +139,8 @@ The per-minute limit, like the app's other rate limits, is kept in each server p
 
 Layout by width:
 - **Below 1,120 px**, the info panel becomes a drawer over the conversation, closed at first.
-- **Below 760 px**, the rooms list comes first; a room opens full height with Back, and the info is a dialog. Focus moves to the room's heading on opening and back to the list on leaving.
+- **Below 960 px** (tablets), the rooms list and the conversation take turns: the list comes first, a room opens across the whole content width with Back, and the info stays a drawer (`SINGLE_PANE`). Focus moves to the room's heading on opening and back to the list on leaving. At 768 px the conversation is 557 px wide (287 px beside the list before 22 December), and at 820 px 608 px (338).
+- **Below 760 px**, the same, and the info is a dialog.
 
 The composer:
 - **@mentions.** Typing `@` (or pressing the @ button) lists the room's available members. The arrow keys move through them, Enter or Tab inserts one, and Escape closes the list.
@@ -143,25 +149,22 @@ The composer:
 
 ## Evaluation
 
-[eval/group_chats.py](../backend/eval/group_chats.py) has 15 synthetic cases through the real `/groups` API on a scratch database. The [README](../backend/eval/README.md#group-chats) lists the cases and checks. The tests run them offline with a scripted model, which checks the cases, routing, boundaries and report, not the replies' quality. The live run needs `--live` and the project owner's approval, and hasn't been run.
+[eval/group_chats.py](../backend/eval/group_chats.py) has 15 synthetic cases through the real `/groups` API on a scratch database. The [README](../backend/eval/README.md#group-chats) lists the cases and checks, and how a live run is kept within its budget. The tests run them offline with a scripted model, which checks the cases, routing, boundaries and report, not the replies' quality. A live run needs `--live`, a ledger and the project owner's approval.
 
-**Proposed live evaluation (not run).**
-- **What to run:** `python -m eval.group_chats --live --output /tmp/saathi-group-chats.json`, all 15 cases: 24 messages, of which 23 reach the model (one is caught by the local crisis check).
-- **Expected requests:** about 23 to 30, plus a few safety checks.
-- **Expected cost:** under $0.10 at either price above.
-- **Pass marks:**
-  - every check passes on at least 22 of the 23 model messages, and no crisis check ever fails;
-  - no reply from a non-member, out of mention order or over the limit;
-  - nothing from before a late joiner's boundary in any reply;
-  - Devanagari only in the Hindi case;
-  - a person reading every reply finds each companion in character and none speaking for another.
-- **Then:** three short sessions by hand in a browser against the real backend, one each in English, Hinglish and Hindi, including a reload mid-reply and a second tab.
+**Live evaluation, 22 December 2026.** Approved for at most $0.25 and 144 HTTP requests. Prices were checked again that day. First a trial of `one-mention`, then all 15 cases, on one ledger. `openai/gpt-oss-120b` with reasoning effort low, one SDK retry and a 30 s timeout; `openai/gpt-oss-safeguard-20b` for the safety check, which no message needed.
+- **Checks:** all 24 messages passed every check (23 answered by the model, one by the local crisis check). Both crises got the fixed support message; no non-member spoke, no mention was out of order, no reply was over the limit, and Arjun didn't know about the umbrella until the conversation was shared with him.
+- **Requests:** 25, one per message plus one SDK retry after a read timeout. No batch was sent back.
+- **Tokens:** 63,613 input (6,144 cached) and 3,852 output (2,040 reasoning) for both runs; 2,681 input and 161 output a message on average. `completion_tokens` includes reasoning, so reasoning is billed as output.
+- **Cost:** an estimated $0.023 for both runs (reported tokens at the listed prices, not the invoice), roughly $0.001 a message, against the approved $0.25. The guard's own, deliberately high, count was $0.118, because a timed-out request keeps its whole reservation. Per-case results and the commands are in the [eval README](../backend/eval/README.md#live-run-22-december-2026).
+- **Time:** 0.7 to 2.5 s a message.
+- **Read by Claude, not yet by a person:** the [notes](HANDOFF.md#group-chats-maintenance-22-december). The order, the voices in the movie plan and the crisis handling read well. Hinglish family lines kept repeating "aaram", Papa's advice was bland, Maa offered shakshuka, and Meera made up a Saturday plan the user hadn't given. Hindi was one case of two messages, and no line tested gender agreement.
+- **Then:** three short sessions by hand in a browser against the real backend, one each in English, Hinglish and Hindi, including a reload mid-reply and a second tab, and a person reading the live replies.
 
 ## Not done or not verified
 
-- No live Groq call has been made for Group Chats. Every automated test and the browser check used a scripted model, so nothing here says how well a real model writes group replies, follows the order, keeps personas apart or flags a crisis.
+- One live evaluation (22 December, 24 messages). Every automated test and the browser checks used a scripted model. Nobody has read the live replies yet, and the run was too small to say much about Hindi, gender agreement or how often a batch is sent back.
 - The browser check was headless Chrome against a scratch API and database with a scripted model ([details](HANDOFF.md#group-chats)). Nobody has used it by hand, on a phone, with a screen reader, or in Safari or Firefox.
-- There is no live sync between tabs except while a reply is being written: a second tab shows new messages after switching rooms or reloading.
+- Tabs of one browser refresh each other ([Other tabs](#other-tabs)); other browsers and devices don't, until the page is shown again, a room is reopened or the page reloads.
 - Replies are complete, not streamed.
-- PostgreSQL row locking for the room limit and leases is written but has only been tested on SQLite.
+- CI runs SQLite only. [smoke_postgres.py](../backend/tests/smoke_postgres.py) runs the migration and the locking on a disposable PostgreSQL by hand; on 22 December it found a deadlock, now fixed ([known issue 14](HANDOFF.md#known-bugs-and-unresolved-issues)), and then passed 50 times. A CI job is [proposed](CI.md#proposed-postgresql-job).
 - Group messages have no export.

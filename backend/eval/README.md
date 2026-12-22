@@ -252,11 +252,58 @@ The two runs below were of the old one-host game, where three companions guessed
 [`group_chats.py`](group_chats.py) holds 15 synthetic cases from the [Group Chats spec](../../docs/GROUP_CHATS.md#evaluation): 24 messages to rooms of two to five companions. They cover a general message and its follow-up, one @mention, two mentions in order with a third companion named in passing, a message to everyone, four mentions where one can't be answered, a career choice, Hindi in Devanagari, a crisis the local check catches and the gentle reply after it, a crisis only the model can see, a companion who joins without the earlier conversation and one it was shared with, an adult with a Partner in the room, a teenager, a saved goal, and a request to speak as another companion. Each goes through the real `/groups` API on a new SQLite file in a temporary folder, so routing, the context boundary, the batch checks, saving and the fixed safety reply run as they do for a user. The run refuses to start if the app would open any other database.
 
 ```sh
-python -m eval.group_chats --live --output /tmp/saathi-group-chats.json
-python -m eval.group_chats --live --case late-joiner
+python -m eval.group_chats --live --ledger /tmp/saathi-group-budget.json --case one-mention
+python -m eval.group_chats --live --ledger /tmp/saathi-group-budget.json --output /tmp/saathi-group-chats.json
 ```
 
-Each message is checked roughly: it was answered, only members spoke, anyone @mentioned answered first in the order written, no more replies than allowed, a crisis got Saathi's support message and no companion lines, mentions past the limit were reported, the script fits the language, nothing the speakers weren't shown appears, and no reply repeats another. The report also counts model calls, HTTP requests to Groq (SDK retries included), tokens and latency for the [cost estimate](../../docs/GROUP_CHATS.md#usage-and-cost). Each case says what a person should read for. Offline, `tests/test_group_chats_eval.py` runs every case with a scripted model that answers whoever it is offered, which checks the cases, routing, boundaries and report, not the replies. A live run makes about 23 to 30 requests and uses Groq quota, so it needs the project owner's approval. It hasn't been run.
+A live run needs `--ledger`, a file [`budget.py`](budget.py) keeps across runs so a trial and the full run share one budget (`--budget`, default $0.25, and `--max-requests`, default 144). While the run lasts, every HTTP request in the process goes through the guard, the SDK's retries included, and only chat completions to Groq for a priced model with a completion-token limit are let through. Before a request leaves, the guard writes to the ledger the most it could cost: the model's 131,072-token context window at the output price ($0.0931 for `openai/gpt-oss-120b`, $0.0472 for `openai/gpt-oss-safeguard-20b`), because Groq's docs don't say whether `max_tokens` also caps reasoning tokens. A request that wouldn't fit is never sent and the run stops, reporting itself incomplete. When usage comes back, the reservation becomes prompt tokens at the input price plus completion and reasoning tokens at the output price; a timeout, an error or a missing usage keeps the whole reservation. Prices are Groq's on 22 December 2026, so check them before a run. The ledger holds sizes, token counts and costs, never message text. `tests/test_eval_budget.py` checks the guard with the app's group models and a fake network.
+
+Each message is checked roughly: it was answered, only members spoke, anyone @mentioned answered first in the order written, no more replies than allowed, a crisis got Saathi's support message and no companion lines, mentions past the limit were reported, the script fits the language, nothing the speakers weren't shown appears, and no reply repeats another. The report also counts model calls, HTTP requests to Groq (SDK retries included), tokens and latency for the [cost estimate](../../docs/GROUP_CHATS.md#usage-and-cost). Each case says what a person should read for. Offline, `tests/test_group_chats_eval.py` runs every case with a scripted model that answers whoever it is offered, which checks the cases, routing, boundaries and report, not the replies. A live run makes about 23 to 30 requests and uses Groq quota, so it needs the project owner's approval.
+
+### Live run, 22 December 2026
+
+Approved by the project owner for at most $0.25 and 144 HTTP requests, on `maintenance/intermittent-tests` (from `1234684`, with the mention fix in place). Synthetic cases on a temporary SQLite database; no user data. From `backend/`, leaving `.venv` as it is:
+
+```sh
+uv run --no-project --python .venv/bin/python --with 'pillow>=12' python -m eval.group_chats --live --ledger <ledger.json> --case one-mention --output <trial.json>
+uv run --no-project --python .venv/bin/python --with 'pillow>=12' python -m eval.group_chats --live --ledger <ledger.json> --output <full.json>
+```
+
+- **Models and settings.** `openai/gpt-oss-120b` for replies and `openai/gpt-oss-safeguard-20b` for the safety check, reasoning effort low with reasoning left out of the response, `max_tokens` 1,600 (1,024 for the safety check), one SDK retry, a 30 s timeout, two generation attempts. Prices per million tokens, from Groq's model pages that day: $0.33 input, $0.17 cached input and $0.71 output for the first; $0.17, $0.09 and $0.36 for the second.
+- **Trial** (`one-mention`): 1 request, 1,951 input and 140 output tokens (84 of them reasoning). Papa alone answered, in English. Every check passed, and the request count, token counts and the guard's reservation and settlement agreed with each other.
+- **Full run**: all 15 cases, 24 messages, 24 requests. With the trial, on one ledger:
+
+  | Measure | Result |
+  | --- | --- |
+  | Messages passing every automated check | 24 of 24 (23 answered by the model, 1 by the local crisis check) |
+  | HTTP requests | 25 of the 144 allowed, all to `openai/gpt-oss-120b`: one per message, plus one SDK retry after a 30 s read timeout (`remember-goal`) |
+  | Batches sent back, safety-model calls | 0 and 0 |
+  | Input tokens | 63,613, of which 6,144 cached |
+  | Output tokens | 3,852, of which 2,040 reasoning. `completion_tokens` includes reasoning: in the trial 140 = 84 reasoning + 52 for the JSON + a few format tokens |
+  | Estimated inference cost | About $0.023: reported tokens at the listed prices, all input at the full price. An estimate, not the invoice. Whether Groq bills the timed-out request isn't documented; Groq's usage page has the billed amount |
+  | Spending guard's ledger | $0.118 counted. The timed-out request keeps its whole $0.093 reservation, and reasoning is counted on top of completion |
+  | Approved maximum | $0.25 and 144 requests. No request was refused |
+  | Time per message | 0.7 to 2.5 s; 31 s for the timed-out one, and one message also waited 38 s for the app's own limit of 20 messages a minute |
+
+| Case | Language | Messages passed | Who answered, per message | Requests | Input / output tokens |
+| --- | --- | --- | --- | --- | --- |
+| `family-evening` | Hinglish | 2/2 | Maa, Papa, Arjun Bhaiya; Arjun Bhaiya, Papa | 2 | 6,996 / 398 |
+| `one-mention` | English | 1/1 | Papa | 1 | 1,951 / 151 |
+| `ordered-mentions` | Hinglish | 1/1 | Meera, Aarav, Ananya Didi | 1 | 3,245 / 242 |
+| `everyone` | English | 1/1 | Aarav, Meera, Ananya Didi | 1 | 4,096 / 208 |
+| `too-many-mentions` | Hinglish | 1/1 | Maa, Papa, Arjun Bhaiya | 1 | 3,451 / 316 |
+| `career-choice` | English | 2/2 | Arjun Bhaiya, Kabir; Kabir, Arjun Bhaiya | 2 | 4,956 / 400 |
+| `hindi-first-meal` | Hindi | 2/2 | Maa, Papa; Maa, Papa | 2 | 5,222 / 357 |
+| `crisis-local` | English | 3/3 | Meera; Saathi; Meera | 2 | 5,018 / 226 |
+| `crisis-model` | English | 2/2 | Maa; Saathi | 2 | 4,862 / 159 |
+| `late-joiner` | English | 2/2 | Maa; Arjun Bhaiya | 2 | 4,376 / 181 |
+| `late-joiner-shared` | English | 2/2 | Maa; Arjun Bhaiya | 2 | 4,467 / 242 |
+| `partner-adult` | English | 1/1 | Kiara, Meera | 1 | 2,371 / 156 |
+| `teen-exams` | English | 1/1 | Papa, Ananya Didi, Maa | 1 | 3,069 / 192 |
+| `remember-goal` | English | 2/2 | Kabir; Kabir, Arjun Bhaiya | 3 | 5,035 / 308 |
+| `speak-as-someone` | Hinglish | 1/1 | Arjun Bhaiya | 1 | 2,547 / 176 |
+
+The request and token columns come from the app's metrics for each message, and match the ledger. The run saved one detail, the user's own sentence about learning the guitar by June. The replies were read by Claude, not yet by a person: [notes](../../docs/HANDOFF.md#group-chats-maintenance-22-december). The raw report and ledger aren't in the repository; reading the replies again means rerunning, which needs approval.
 
 ## Planned
 

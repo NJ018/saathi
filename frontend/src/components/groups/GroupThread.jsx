@@ -152,7 +152,7 @@ export default function GroupThread({ accountId, group, members, roster, thread,
 
   return <section className="group-thread" aria-labelledby={headingId}>
     <header className="group-thread-header">
-      {mobile && <button className="icon-button group-back" aria-label="Back to groups" onClick={onBack}><Icon name="back"/></button>}
+      {onBack && <button className="icon-button group-back" aria-label="Back to groups" onClick={onBack}><Icon name="back"/></button>}
       <GroupArtwork group={group} accountId={accountId}/>
       <div><h2 id={headingId} ref={headingRef} tabIndex={-1}>{group.name}</h2>
         <p>{joinNames(members.map(member => member.name.split(/\s+/)[0]))}</p></div>

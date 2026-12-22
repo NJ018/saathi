@@ -83,10 +83,42 @@ In rough order of value. None is set up.
 | Locked Python dependencies | Add pytest to `pyproject.toml` as a development group, then install from `uv.lock`. Removes the first limitation above. |
 | Dependency updates and vulnerability scanning | Dependabot for npm, pip and pinned actions; `npm audit` and `pip-audit` as a weekly job rather than a merge requirement. |
 | Secret scanning | GitHub's secret scanning and push protection, in the repository settings. |
-| Disposable PostgreSQL and Alembic checks | A `services: postgres` container in another job: `python -m app.db.migrate`, `alembic check`, then the database tests. Needs no secrets. SQLite migrations are already tested. |
+| Disposable PostgreSQL and Alembic checks | Run [smoke_postgres.py](../backend/tests/smoke_postgres.py) in a job of its own, like Chess Engine. See [the proposal](#proposed-postgresql-job). SQLite migrations are already tested. |
 | ESLint, Ruff and type checking | Start by reporting only, fix or baseline what they find, then require them. |
 | Test coverage | `pytest-cov` and Node's `--experimental-test-coverage`. Report first; set a floor once the numbers are known. |
 | Playwright | A separate job against a built frontend and a scratch backend, with fake providers. |
 | Docker images and container scanning | Build without pushing once a Dockerfile exists, then scan the image. |
 | Live AI evaluation | A separate, manually started workflow using a protected environment with a required reviewer, a spending cap and its own key. |
 | Staging and production deployment | A separate workflow on `main` after CI passes, using protected environments, with the migration as its own step. |
+
+### Proposed PostgreSQL job
+
+Not added: changing the workflow needs the project owner's approval. [smoke_postgres.py](../backend/tests/smoke_postgres.py) runs Group Chats' migration and locking on a real PostgreSQL and fails unless `SAATHI_TEST_POSTGRES_URL` names a `postgresql+psycopg` database whose name contains "test". A job of its own would keep the two required checks as they are:
+
+```yaml
+  postgres:
+    name: PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18          # pin by digest, like the actions
+        env:
+          POSTGRES_USER: saathi_test
+          POSTGRES_PASSWORD: saathi_test   # a throwaway container, not a secret
+          POSTGRES_DB: saathi_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U saathi_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SAATHI_TEST_POSTGRES_URL: postgresql+psycopg://saathi_test:saathi_test@localhost:5432/saathi_test
+    steps:
+      # checkout and setup-python as in Backend Tests, then:
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q tests/smoke_postgres.py
+```
+
+It needs no secrets and no new dependency (psycopg is already in `requirements.txt`). Each test makes and drops its own schema. The deadlock it found on 22 December failed 10 of 65 runs before the fix (none of 50 after), so a single green run is weak evidence for a locking change: run it a few times by hand as well. Make it a required check only after it has been stable for a while.

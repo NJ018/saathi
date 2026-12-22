@@ -73,6 +73,18 @@ export function matchesSearch(group, query, roster) {
 
 // The server's messages merged into what the page has, by ID, in message-number order. A message sent
 // from this page is first shown under a local ID and replaced when the server's copy arrives.
+// Tells this account's other tabs in the same browser that a group changed, so they ask the server again.
+// A notice names the group and nothing else: no text, settings or members. Tabs signed in to another account
+// listen on another channel, and a notice for a different account is ignored.
+export function groupSignals(accountId, onNotice) {
+  if (!accountId || typeof BroadcastChannel === "undefined") return { notify() {}, close() {} };
+  const channel = new BroadcastChannel(`saathi-groups:${accountId}`);
+  channel.onmessage = ({ data }) => {
+    if (data?.account === accountId) onNotice(typeof data.group === "string" ? data.group : null);
+  };
+  return { notify: group => channel.postMessage({ account: accountId, group: group ?? null }), close: () => channel.close() };
+}
+
 export function mergeMessages(current, incoming) {
   const byId = new Map(current.map(message => [message.id, message]));
   for (const message of incoming) {

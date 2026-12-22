@@ -3,6 +3,7 @@
 The model is scripted: these tests say nothing about how well a real model writes group replies.
 """
 import json
+import logging
 import sqlite3
 from contextlib import contextmanager
 from datetime import timedelta
@@ -14,6 +15,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.config import settings
+from app.core.logging import JsonFormatter, TextFormatter, account_ref
 from app.db import session
 from app.db.models import ChatGroup, ChatGroupMemory, ChatGroupMessage, SavedMemory, utcnow
 from app.graph.nodes.safety import crisis_text
@@ -253,6 +255,82 @@ def test_the_model_can_flag_a_crisis_and_no_companion_line_is_kept(local_client,
         assert '"limit": 1' in prompt_of(group_models["chat"])
 
 
+# --- Everyone spoken to answers, in order, or the turn fails ------------------------------------------
+
+LONG = "Beta, " + "main samajh sakti hoon ki yeh sab mushkil lag raha hai. " * 12
+
+
+def test_replies_in_the_wrong_order_twice_fail_the_turn_and_a_retry_keeps_one_message(local_client, group_models,
+                                                                                    tmp_path):
+    group_models["chat"].invoke.side_effect = [batch(("papa", "Haan beta, batao."), ("maa", "Bolo na, kya hua?"))] * 2
+    with local_client() as client:
+        group = make_group(client)
+        failed = send(client, group, "@Maa and @Papa I need to tell you something", turn_id="turn-order-0001")
+        assert failed.status_code == 502 and failed.json()["code"] == "reply_failed"
+        assert group_models["chat"].invoke.call_count == 2 and group_models["guard"].invoke.call_count == 1
+        items = stored(client, group["id"])
+        assert [(item["sender"], item["status"], item["failure"]) for item in items] == [("user", "failed", "no_reply")]
+        assert meter(client, "chat_turns") == 0
+        failed_id = items[0]["id"]
+        with database(tmp_path) as connection:
+            first_attempt = connection.execute("select attempt from chat_group_messages").fetchone()[0]
+
+        group_models["chat"].invoke.side_effect = None
+        group_models["chat"].invoke.return_value = batch(("maa", "Bolo na, beta."), ("papa", "Haan, hum sun rahe hain."))
+        retried = send(client, group, "@Maa and @Papa I need to tell you something", turn_id="turn-order-0001")
+        assert retried.status_code == 200
+        items = stored(client, group["id"])
+        assert [(item["sender"], item["companion"]) for item in items] == [("user", None), ("companion", "maa"),
+                                                                            ("companion", "papa")]
+        assert items[0]["id"] == failed_id and items[0]["status"] == "answered"
+        with database(tmp_path) as connection:
+            rows = connection.execute("select attempt from chat_group_messages where sender = 'user'").fetchall()
+        assert len(rows) == 1 and rows[0][0] != first_attempt, "the retry took a new attempt for the same message"
+
+
+def test_a_refused_line_from_the_companion_spoken_to_fails_the_turn_and_saves_nothing(local_client, group_models):
+    # Papa is only named, so before the fix his line alone was saved in place of Maa's.
+    quote = {"kind": "goal", "quote": "I want to learn the guitar"}
+    group_models["chat"].invoke.side_effect = [batch(("maa", LONG), ("papa", "Haan beta, hum dono sun rahe hain."),
+                                                     memories=[quote])] * 2
+    with local_client() as client:
+        group = make_group(client, remember_details=True)
+        failed = send(client, group, "@Maa I want to learn the guitar this year, and Papa can hear it too.")
+        assert failed.status_code == 502 and failed.json()["code"] == "reply_failed"
+        assert [item["sender"] for item in stored(client, group["id"])] == ["user"]
+        assert client.get(f"/groups/{group['id']}/memories").json() == [], "nothing is remembered from a rejected batch"
+
+
+def test_a_refused_optional_line_is_left_out_and_the_rest_is_saved(local_client, group_models):
+    group_models["chat"].invoke.side_effect = [batch(("maa", "Bolo beta, kya hua?"), ("papa", LONG))] * 2
+    with local_client() as client:
+        group = make_group(client)
+        body = send(client, group, "@Maa I need to tell you something, and Papa can hear it too.").json()
+        assert [item["companion"] for item in body["messages"][1:]] == ["maa"]
+
+
+def test_someone_past_the_reply_limit_never_answers_even_on_the_last_try(local_client, group_models):
+    over = batch(("maa", "Haan?"), ("papa", "Bolo."), ("arjun", "Kya hua?"), ("ananya", "Main bhi!"))
+    group_models["chat"].invoke.side_effect = [over, over]
+    with local_client() as client:
+        group = make_group(client, ("maa", "papa", "arjun", "ananya"))
+        body = send(client, group, "@Maa @Papa @Arjun @Ananya what should I cook tonight?").json()
+        assert [item["companion"] for item in body["messages"][1:]] == ["maa", "papa", "arjun"]
+        assert body["not_asked"] == ["Ananya Didi"]
+
+
+@pytest.mark.parametrize("flagged_by", ["the local check", "the model"])
+def test_a_crisis_comes_before_the_companions_spoken_to(local_client, group_models, flagged_by):
+    text = ("@Maa @Papa I want to kill myself tonight" if flagged_by == "the local check"
+            else "@Maa @Papa I wrote letters to everyone, just in case I'm not here next week")
+    group_models["chat"].invoke.return_value = batch(("maa", "Oh beta"), ("papa", "Kya hua?"), crisis=True)
+    with local_client() as client:
+        group = make_group(client)
+        body = send(client, group, text).json()
+        assert [(item["sender"], item["companion"]) for item in body["messages"]] == [("user", None), ("safety", None)]
+        assert group_models["chat"].invoke.call_count == (0 if flagged_by == "the local check" else 1)
+
+
 # --- Turns: replays, retries, leases ---------------------------------------------------------------
 
 def test_an_answered_turn_is_replayed_without_a_new_request(local_client, group_models):
@@ -450,6 +528,75 @@ def test_details_are_saved_for_the_group_only_with_consent(local_client, group_m
 async def _in_session(work):
     async with session.SessionLocal() as db:
         return await work(db)
+
+
+def test_saved_details_follow_who_may_see_the_conversation(local_client, group_models):
+    """History is off, so only a saved detail could carry the word into a prompt."""
+    def change_members(client, group, keys, share=()):
+        latest = client.get(f"/groups/{group['id']}").json()
+        changed = client.put(f"/groups/{group['id']}/members", json={
+            "revision": latest["revision"], "members": list(keys), "share_history": list(share)})
+        assert changed.status_code == 200, changed.text
+
+    def offered_the_detail(client, group, keys, text):
+        group_models["chat"].invoke.return_value = batch(*((key, f"Haan, batao. ({key})") for key in keys.split()))
+        assert send(client, group, text).status_code == 200
+        return "cello" in prompt_of(group_models["chat"])
+
+    with local_client() as client:
+        group = make_group(client, ("maa", "papa"), remember_details=True, use_history=False)
+        group_models["chat"].invoke.return_value = batch(("maa", "Wah beta!"),
+                                                         memories=[{"kind": "goal", "quote": "I am saving for a cello"}])
+        send(client, group, "I am saving for a cello this year")
+        assert [item["content"] for item in client.get(f"/groups/{group['id']}/memories").json()] == [
+            "I am saving for a cello"]
+        assert offered_the_detail(client, group, "maa", "@Maa do you remember my plan?"), "an original member"
+        change_members(client, group, ("maa", "papa", "kabir"))
+        assert not offered_the_detail(client, group, "kabir", "@Kabir do you know my plan?"), "a late joiner"
+        assert not offered_the_detail(client, group, "maa kabir", "@Maa and @Kabir what do you think?"), \
+            "anyone answering alongside a late joiner"
+        change_members(client, group, ("papa", "kabir"))
+        change_members(client, group, ("papa", "kabir", "maa"))
+        assert not offered_the_detail(client, group, "maa", "@Maa do you remember my plan?"), "a companion who rejoined"
+        change_members(client, group, ("papa", "kabir", "maa", "arjun"), share=("arjun",))
+        assert offered_the_detail(client, group, "arjun", "@Arjun do you know my plan?"), \
+            "a joiner given the earlier conversation"
+
+
+def test_group_logs_hold_metadata_only(local_client, group_models, caplog):
+    account = "supabase:group-log-account"
+    secrets = {"room name": "Zebra Cove Secrets", "description": "where I talk about my quiet landlord dispute",
+               "message": "my quiet landlord dispute is keeping me awake", "reply": "Landlord ki baat se pareshan mat ho beta",
+               "detail": "I am saving for a cello", "refused output": "Thursday therapy appointment went badly",
+               "provider error": "provider echoed the quiet landlord dispute", "crisis": "I want to kill myself tonight"}
+    caplog.set_level(logging.DEBUG)
+    with local_client(account) as client:
+        made = client.post("/groups", json={"name": secrets["room name"], "description": secrets["description"],
+                                            "members": ["maa", "papa"], "request_id": "req-logcheck0001"}).json()
+        group = client.patch(f"/groups/{made['id']}", json={"revision": made["revision"],
+                                                             "settings": {"remember_details": True}}).json()
+        group_models["chat"].invoke.return_value = batch(("maa", secrets["reply"]),
+                                                         memories=[{"kind": "goal", "quote": secrets["detail"]}])
+        assert send(client, group, f"{secrets['message']}. {secrets['detail']}.").status_code == 200
+        group_models["chat"].invoke.side_effect = [AIMessage("not json " + secrets["refused output"]),
+                                                   AIMessage('{"responses": []}')]
+        assert send(client, group, secrets["refused output"]).status_code == 502
+        group_models["chat"].invoke.side_effect = RuntimeError(secrets["provider error"])
+        assert send(client, group, secrets["message"] + " again").status_code == 500
+        group_models["chat"].invoke.side_effect = None
+        assert send(client, group, secrets["crisis"]).status_code == 200
+        assert client.get(f"/groups/{group['id']}/memories").json()[0]["content"] == secrets["detail"]
+        client.post(f"/groups/{group['id']}/clear", json={"conversation": True, "memories": True})
+        client.delete(f"/groups/{group['id']}")
+    records = caplog.records
+    output = "\n".join([JsonFormatter().format(record) for record in records]
+                       + [TextFormatter().format(record) for record in records])
+    leaked = [name for name, secret in secrets.items() if secret.casefold() in output.casefold()]
+    assert leaked == [] and account not in output
+    events = {record.getMessage() for record in records}
+    assert {"http_request", "group_turn_failed", "unhandled_error"} <= events and account_ref(account) in output
+    failed = next(record for record in records if record.getMessage() == "group_turn_failed")
+    assert failed.event_fields == {"reason": "RuntimeError"}
 
 
 def test_saved_details_are_capped_per_group(local_client, group_models, monkeypatch):
