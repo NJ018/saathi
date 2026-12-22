@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Group Chats became real conversations (2026-12-19, built on `feature/group-chats`, pushed to `main`).** Built from `b79ca81` on the project owner's approval of the Phase A design. [Group Chats](GROUP_CHATS.md)
+- **Group Chats became real conversations (2026-12-19, `27fa83d`).** Built on `feature/group-chats` from `b79ca81` on the project owner's approval of the Phase A design, then pushed to `main`; CI ([run 50463944978](https://github.com/NJ018/saathi/actions/runs/50463944978)) passed all three jobs. [Group Chats](GROUP_CHATS.md)
   - Storage: migration `0004_group_chats` adds `chat_groups`, `chat_group_members`, `chat_group_messages`, `chat_group_images` and `chat_group_memories`, with foreign keys to their room. An existing group table must match or the upgrade stops. Downgrading drops all group data.
   - API: `/groups` for rooms, members, settings, messages, read state, clearing, deleting, saved details and pictures, all scoped to the signed-in account ([contracts](API.md#group-chats-contracts)).
   - Replies: speakers chosen by plain rules from the text (`group_routing`), then one structured Groq request for up to three replies through a new graph (`graph/group_chat.py`), checked as a batch with one retry and the safety model as a last resort. A crisis gets Saathi's fixed support message as `sender: "safety"`.
