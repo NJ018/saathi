@@ -1,6 +1,7 @@
 """Tests can't spend provider credits, send email or touch a real database, whatever backend/.env holds."""
 import asyncio
 import socket
+import threading
 
 import httpx
 import pytest
@@ -20,8 +21,17 @@ def test_no_credentials_are_loaded():
 
 def test_the_default_database_cannot_be_opened():
     async def connect():
-        async with session.engine.connect() as connection:
-            await connection.execute(text("select 1"))
+        started = set(threading.enumerate())
+        try:
+            async with session.engine.connect() as connection:
+                await connection.execute(text("select 1"))
+        except OperationalError:
+            # When a database can't be opened, aiosqlite tells its worker thread to stop without waiting,
+            # and the thread then reports back to this event loop. Let it finish while the loop is open, or
+            # it dies later with "Event loop is closed" and the warning lands on another test.
+            for thread in set(threading.enumerate()) - started:
+                thread.join()
+            raise
 
     with pytest.raises(OperationalError):
         asyncio.run(connect())

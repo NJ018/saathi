@@ -236,13 +236,25 @@ def test_a_turn_is_the_users_move_then_the_companions(local_client, engine):
     assert engine.searches[0].moves == ("e2e4",) and engine.searches[0].lines == LEVELS["medium"].lines
 
 
+def without_ids_and_times(value):
+    """A view without its uuids and timestamps, which are random and can hold any run of digits."""
+    if isinstance(value, dict):
+        return {key: without_ids_and_times(item) for key, item in value.items()
+                if key not in ("id", "previous_match_id", "created_at", "updated_at", "completed_at")}
+    if isinstance(value, list):
+        return [without_ids_and_times(item) for item in value]
+    return value
+
+
 def test_the_engines_opinion_stays_on_the_server(local_client, engine):
     engine.score = -4321
     with local_client() as client:
         match = play(client, engine, create(client), "e2e4", "e7e5")
         state, _ = saved(client, match)
     assert state["analysis"] == {"ply": 1, "score": -2000, "agrees": True}
-    assert "analysis" not in str(match) and "2000" not in str(match) and "4321" not in str(match)
+    # A time such as 15:53:24.854321 would otherwise fail this about once in 500 runs.
+    shown = str(without_ids_and_times(match))
+    assert "analysis" not in str(match) and "2000" not in shown and "4321" not in shown
 
 
 def test_the_companion_cannot_move_on_the_users_turn(local_client, engine):
