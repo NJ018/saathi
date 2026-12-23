@@ -1,6 +1,6 @@
 # Saathi architecture
 
-This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026, Chess on 11 December 2026, Quiz Battle on 13 December 2026 (`a16dac3`), Truth or Dare on 13 December 2026 (`afb136b`), and Would You Rather on 13 December 2026 (`774faed`, laid out like Ludo in `f912616`, explanations paced in `7b903cd`). Group Chats followed on 19 December (`27fa83d`), and Relax Together on 23 December (committed locally on `feature/relax-together`, not pushed). See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
+This describes the checked-in implementation at source baseline `01d282f` on 8 December 2026, with the backend foundation added on 9 December 2026, and conversation hardening, the Play Together games (Tic-Tac-Toe, then Ludo), continuous integration and shared table talk on 10 December 2026, Chess on 11 December 2026, Quiz Battle on 13 December 2026 (`a16dac3`), Truth or Dare on 13 December 2026 (`afb136b`), and Would You Rather on 13 December 2026 (`774faed`, laid out like Ludo in `f912616`, explanations paced in `7b903cd`). Group Chats followed on 19 December (`27fa83d`), and Relax Together on 23 December (`c8645b4` on `feature/relax-together`, pushed and passing CI, not merged). See [project status](PROJECT_STATUS.md) for verification and rollout gaps.
 
 ## Repository map
 
