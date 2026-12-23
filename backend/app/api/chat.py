@@ -112,13 +112,14 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
                         *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
                         voice_mode: VoiceMode = "auto", game_context: str = "", group: GroupContext | None = None,
                         transcript: tuple[dict, ...] = (), choice: tuple[str, ...] = (), choice_game: str = "",
-                        action: GameAction | None = None, language: str | None = None) -> tuple[ChatResponse, dict]:
+                        action: GameAction | None = None, language: str | None = None,
+                        setting: str = "") -> tuple[ChatResponse, dict]:
   """One companion's reply and the graph's final state. A shared conversation passes `group` and its
   own `transcript` in place of the request's history. `choice` makes the reply a Would You Rather choice
   between those two options, made in the same request (the state's `selected_option`). `action` makes it
   a game move as well, such as a 20 Questions question (the state's `game_action`). `language` is a reply
   language the caller has already settled, as a game does for its own lines; ordinary turns leave it out
-  and follow the user's messages."""
+  and follow the user's messages. `setting` describes a Relax Together activity, in the server's words."""
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
@@ -143,6 +144,7 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
     choice_game=choice_game,
     action=action,
     language=language,
+    setting=setting,
   )
   graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))

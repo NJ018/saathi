@@ -78,6 +78,8 @@ class TurnContext:
     # The reply language when the caller has already settled it: a game's line, whose message may be the
     # game's own cue rather than anything the user said. Otherwise it comes from the user (reply_language).
     language: str | None = None
+    # Relax Together only: the calm activity the user is in, written by the server (never user text).
+    setting: str = ""
 
 
 def latest_user_text(state):

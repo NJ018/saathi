@@ -1,0 +1,1458 @@
+{
+ "environments": [
+  "rainy-window",
+  "peaceful-garden",
+  "cozy-cafe",
+  "mountain-sunset",
+  "moonlit-sky"
+ ],
+ "sounds": [
+  "rain",
+  "forest",
+  "ocean",
+  "fireplace",
+  "wind",
+  "brown-noise"
+ ],
+ "languages": [
+  "english",
+  "hinglish",
+  "hindi"
+ ],
+ "activities": [
+  {
+   "id": "breathing",
+   "timer": "always",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "minutes": {
+     "default": 5,
+     "minimum": 1,
+     "maximum": 30,
+     "type": "integer"
+    },
+    "inhale": {
+     "default": 4,
+     "minimum": 3,
+     "maximum": 8,
+     "type": "integer"
+    },
+    "exhale": {
+     "default": 6,
+     "minimum": 4,
+     "maximum": 10,
+     "type": "integer"
+    }
+   }
+  },
+  {
+   "id": "story",
+   "timer": "none",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "story": {
+     "default": null,
+     "type": "string"
+    }
+   }
+  },
+  {
+   "id": "ambient",
+   "timer": "optional",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "sound": {
+     "default": "rain",
+     "enum": [
+      "rain",
+      "forest",
+      "ocean",
+      "fireplace",
+      "wind",
+      "brown-noise"
+     ],
+     "type": "string"
+    },
+    "minutes": {
+     "default": null,
+     "minimum": 5,
+     "maximum": 180,
+     "type": "integer",
+     "optional": true
+    }
+   }
+  },
+  {
+   "id": "relaxation",
+   "timer": "always",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "script": {
+     "default": null,
+     "type": "string"
+    },
+    "minutes": {
+     "default": 5,
+     "enum": [
+      3,
+      5,
+      10
+     ],
+     "type": "integer"
+    }
+   }
+  },
+  {
+   "id": "gratitude",
+   "timer": "none",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "prompt": {
+     "default": null,
+     "type": "string",
+     "optional": true
+    }
+   }
+  },
+  {
+   "id": "quiet",
+   "timer": "optional",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "minutes": {
+     "default": null,
+     "minimum": 5,
+     "maximum": 120,
+     "type": "integer",
+     "optional": true
+    }
+   }
+  },
+  {
+   "id": "focus",
+   "timer": "always",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "minutes": {
+     "default": 25,
+     "minimum": 5,
+     "maximum": 120,
+     "type": "integer"
+    },
+    "sound": {
+     "default": null,
+     "enum": [
+      "rain",
+      "forest",
+      "ocean",
+      "fireplace",
+      "wind",
+      "brown-noise"
+     ],
+     "type": "string",
+     "optional": true
+    }
+   }
+  },
+  {
+   "id": "study",
+   "timer": "always",
+   "settings": {
+    "encouragement": {
+     "default": true,
+     "type": "boolean"
+    },
+    "work": {
+     "default": 25,
+     "minimum": 10,
+     "maximum": 60,
+     "type": "integer"
+    },
+    "short_break": {
+     "default": 5,
+     "minimum": 3,
+     "maximum": 15,
+     "type": "integer"
+    },
+    "long_break": {
+     "default": 15,
+     "minimum": 0,
+     "maximum": 30,
+     "type": "integer"
+    },
+    "rounds": {
+     "default": 4,
+     "minimum": 1,
+     "maximum": 8,
+     "type": "integer"
+    },
+    "chime": {
+     "default": true,
+     "type": "boolean"
+    },
+    "sound": {
+     "default": null,
+     "enum": [
+      "rain",
+      "forest",
+      "ocean",
+      "fireplace",
+      "wind",
+      "brown-noise"
+     ],
+     "type": "string",
+     "optional": true
+    }
+   }
+  }
+ ],
+ "stories": [
+  {
+   "id": "after-kite-festival",
+   "category": "village",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "After the Kite Festival",
+    "hinglish": "Patang Ke Tyohaar Ke Baad"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 341,
+    "hinglish": 345
+   }
+  },
+  {
+   "id": "banyan-visitors",
+   "category": "village",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish",
+    "hindi"
+   ],
+   "title": {
+    "english": "The Banyan Tree's Night Visitors",
+    "hinglish": "Bargad Ke Raat Ke Mehmaan",
+    "hindi": "बरगद के रात के मेहमान"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3,
+    "hindi": 3
+   },
+   "words": {
+    "english": 328,
+    "hinglish": 372,
+    "hindi": 370
+   }
+  },
+  {
+   "id": "cloud-shepherd",
+   "category": "fantasy",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Cloud Shepherd",
+    "hinglish": "Baadalon Ki Charwaahi"
+   },
+   "minutes": {
+    "english": 4,
+    "hinglish": 4
+   },
+   "words": {
+    "english": 396,
+    "hinglish": 460
+   }
+  },
+  {
+   "id": "desert-stars",
+   "category": "adventure",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "Camel Bells Under Desert Stars",
+    "hinglish": "Registaan Ke Taaron Ke Neeche Oont Ki Ghantiyan"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 353,
+    "hinglish": 353
+   }
+  },
+  {
+   "id": "first-snow",
+   "category": "cozy",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "First Snow in the Hill Town",
+    "hinglish": "Pahadi Shehar Mein Pehli Barf"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 342,
+    "hinglish": 357
+   }
+  },
+  {
+   "id": "houseboat-lake",
+   "category": "nature",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "A Night on the Houseboat",
+    "hinglish": "Houseboat Par Ek Raat"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 331,
+    "hinglish": 361
+   }
+  },
+  {
+   "id": "lantern-fireflies",
+   "category": "nature",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish",
+    "hindi"
+   ],
+   "title": {
+    "english": "The Lantern of Fireflies",
+    "hinglish": "Jugnuon Ki Laltein",
+    "hindi": "जुगनुओं की लालटेन"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3,
+    "hindi": 3
+   },
+   "words": {
+    "english": 343,
+    "hinglish": 369,
+    "hindi": 365
+   }
+  },
+  {
+   "id": "lighthouse-keeper",
+   "category": "adventure",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Lighthouse Keeper's Quiet Night",
+    "hinglish": "Lighthouse Ke Rakhwale Ki Shaant Raat"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 335,
+    "hinglish": 365
+   }
+  },
+  {
+   "id": "little-elephant-river",
+   "category": "animals",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish",
+    "hindi"
+   ],
+   "title": {
+    "english": "The Little Elephant and the River",
+    "hinglish": "Chhota Haathi Aur Nadi",
+    "hindi": "छोटा हाथी और नदी"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3,
+    "hindi": 3
+   },
+   "words": {
+    "english": 346,
+    "hinglish": 357,
+    "hindi": 356
+   }
+  },
+  {
+   "id": "mango-orchard-night",
+   "category": "village",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "A Night in the Mango Orchard",
+    "hinglish": "Aam Ke Baag Mein Ek Raat"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 345,
+    "hinglish": 348
+   }
+  },
+  {
+   "id": "moon-baker",
+   "category": "fantasy",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Baker Who Baked for the Moon",
+    "hinglish": "Chaand Ke Liye Bake Karne Waale Baker"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 4
+   },
+   "words": {
+    "english": 355,
+    "hinglish": 391
+   }
+  },
+  {
+   "id": "nani-garden",
+   "category": "nature",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish",
+    "hindi"
+   ],
+   "title": {
+    "english": "Nani's Garden at Dusk",
+    "hinglish": "Shaam Ko Nani Ka Bageecha",
+    "hindi": "शाम को नानी का बगीचा"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3,
+    "hindi": 3
+   },
+   "words": {
+    "english": 330,
+    "hinglish": 364,
+    "hindi": 364
+   }
+  },
+  {
+   "id": "night-train-hills",
+   "category": "adventure",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Night Train to the Hills",
+    "hinglish": "Pahadon Waali Raat Ki Train"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 323,
+    "hinglish": 337
+   }
+  },
+  {
+   "id": "owl-night-watch",
+   "category": "animals",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Owl Who Kept the Night Watch",
+    "hinglish": "Raat Ka Pehredaar Ullu"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 332,
+    "hinglish": 358
+   }
+  },
+  {
+   "id": "paper-boat",
+   "category": "adventure",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Journey of a Paper Boat",
+    "hinglish": "Kaagaz Ki Naav Ka Safar"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 349,
+    "hinglish": 374
+   }
+  },
+  {
+   "id": "rainy-library",
+   "category": "cozy",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish",
+    "hindi"
+   ],
+   "title": {
+    "english": "The Little Library on a Rainy Night",
+    "hinglish": "Baarish Ki Raat Aur Chhoti Library",
+    "hindi": "बारिश की रात और छोटा पुस्तकालय"
+   },
+   "minutes": {
+    "english": 4,
+    "hinglish": 4,
+    "hindi": 4
+   },
+   "words": {
+    "english": 403,
+    "hinglish": 436,
+    "hindi": 434
+   }
+  },
+  {
+   "id": "red-panda-sleep",
+   "category": "animals",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Red Panda Who Couldn't Sleep",
+    "hinglish": "Jis Red Panda Ko Neend Nahi Aati Thi"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 341,
+    "hinglish": 369
+   }
+  },
+  {
+   "id": "slow-tortoise-moon",
+   "category": "animals",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish",
+    "hindi"
+   ],
+   "title": {
+    "english": "The Tortoise Who Went to See the Moon",
+    "hinglish": "Chaand Dekhne Chala Kachhua",
+    "hindi": "चाँद देखने चला कछुआ"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 4,
+    "hindi": 4
+   },
+   "words": {
+    "english": 378,
+    "hinglish": 395,
+    "hindi": 393
+   }
+  },
+  {
+   "id": "star-stitcher",
+   "category": "fantasy",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "The Woman Who Stitched the Stars",
+    "hinglish": "Taare Silne Waali Amma"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 351,
+    "hinglish": 384
+   }
+  },
+  {
+   "id": "tea-stall-rain",
+   "category": "cozy",
+   "ages": "all",
+   "languages": [
+    "english",
+    "hinglish"
+   ],
+   "title": {
+    "english": "Chai at the Corner Stall",
+    "hinglish": "Kone Waali Dukaan Ki Chai"
+   },
+   "minutes": {
+    "english": 3,
+    "hinglish": 3
+   },
+   "words": {
+    "english": 345,
+    "hinglish": 382
+   }
+  }
+ ],
+ "story_themes": [
+  "forest",
+  "sea",
+  "moon",
+  "rain",
+  "garden",
+  "mountain",
+  "train",
+  "animal-friend"
+ ],
+ "story_lengths": [
+  "short",
+  "medium"
+ ],
+ "scripts": [
+  {
+   "id": "body-check-in",
+   "theme": "body",
+   "title": {
+    "english": "A gentle body check-in",
+    "hinglish": "Body ke saath ek chhota sa check-in",
+    "hindi": "शरीर के साथ एक हल्की-सी जाँच"
+   },
+   "summary": {
+    "english": "Notice each part of your body, from your feet to your face, without changing anything.",
+    "hinglish": "Pairon se chehre tak, body ke har hisse ko bas notice karo, kuch badle bina.",
+    "hindi": "पैरों से चेहरे तक, शरीर के हर हिस्से पर बस ध्यान दो, कुछ बदले बिना।"
+   },
+   "minutes": [
+    3,
+    5,
+    10
+   ],
+   "base_seconds": 300,
+   "steps": [
+    {
+     "at": 0,
+     "text": {
+      "english": "Find a position that feels comfortable. You can stop or skip ahead whenever you like.",
+      "hinglish": "Jo position comfortable lage, usmein aa jao. Jab chaho, rukna ya aage badhna bilkul theek hai.",
+      "hindi": "जो स्थिति आरामदायक लगे, उसमें आ जाओ। जब चाहो, रुकना या आगे बढ़ना बिल्कुल ठीक है।"
+     }
+    },
+    {
+     "at": 30,
+     "text": {
+      "english": "Let your breath move at its own pace. There is nothing to get right.",
+      "hinglish": "Saans ko apni speed se chalne do. Yahan kuch bhi sahi ya galat nahi hai.",
+      "hindi": "साँस को अपनी रफ़्तार से चलने दो। यहाँ कुछ भी सही या ग़लत नहीं है।"
+     }
+    },
+    {
+     "at": 60,
+     "text": {
+      "english": "Bring your attention to your feet. Notice how they rest, warm or cool, heavy or light.",
+      "hinglish": "Apna dhyan pairon par le aao. Dekho woh kaise tike hain, garam ya thande, bhaari ya halke.",
+      "hindi": "अपना ध्यान पैरों पर ले आओ। देखो वे कैसे टिके हैं, गर्म या ठंडे, भारी या हल्के।"
+     }
+    },
+    {
+     "at": 90,
+     "text": {
+      "english": "Move your attention up to your legs and knees. Just notice, without changing anything.",
+      "hinglish": "Ab dhyan ko taangon aur ghutnon tak le jao. Bas mehsoos karo, kuch badalna nahi hai.",
+      "hindi": "अब ध्यान को टाँगों और घुटनों तक ले जाओ। बस महसूस करो, कुछ बदलना नहीं है।"
+     }
+    },
+    {
+     "at": 120,
+     "text": {
+      "english": "Notice your belly and back. Let them be just as they are.",
+      "hinglish": "Pet aur kamar ko notice karo. Unhein jaise hain waise hi rehne do.",
+      "hindi": "पेट और पीठ पर ध्यान दो। उन्हें जैसे हैं वैसे ही रहने दो।"
+     }
+    },
+    {
+     "at": 150,
+     "text": {
+      "english": "Notice your hands and arms. If your fingers want to soften, let them.",
+      "hinglish": "Haathon aur baahon ko mehsoos karo. Ungliyan dheeli hona chahein, to hone do.",
+      "hindi": "हाथों और बाँहों को महसूस करो। उँगलियाँ ढीली होना चाहें, तो होने दो।"
+     }
+    },
+    {
+     "at": 180,
+     "text": {
+      "english": "Bring your attention to your shoulders and neck. Notice any tightness with kindness.",
+      "hinglish": "Ab kandhon aur gardan par dhyan do. Koi jakdan ho to use pyaar se notice karo.",
+      "hindi": "अब कंधों और गर्दन पर ध्यान दो। कोई जकड़न हो तो उसे प्यार से देखो।"
+     }
+    },
+    {
+     "at": 210,
+     "text": {
+      "english": "Notice your face: your jaw, your cheeks, the space around your eyes.",
+      "hinglish": "Apne chehre ko mehsoos karo: jabda, gaal, aur aankhon ke aas-paas ki jagah.",
+      "hindi": "अपने चेहरे को महसूस करो: जबड़ा, गाल, और आँखों के आस-पास की जगह।"
+     }
+    },
+    {
+     "at": 240,
+     "text": {
+      "english": "Now notice your whole body at once, resting here.",
+      "hinglish": "Ab poori body ko ek saath mehsoos karo, yahan aaram karte hue.",
+      "hindi": "अब पूरे शरीर को एक साथ महसूस करो, यहाँ आराम करते हुए।"
+     }
+    },
+    {
+     "at": 270,
+     "text": {
+      "english": "When you're ready, let your attention widen to the room around you.",
+      "hinglish": "Jab tayyar ho, apna dhyan dheere-dheere aas-paas ke kamre tak failne do.",
+      "hindi": "जब तैयार हो, अपना ध्यान धीरे-धीरे आस-पास के कमरे तक फैलने दो।"
+     }
+    }
+   ]
+  },
+  {
+   "id": "shoulders-and-posture",
+   "theme": "posture",
+   "title": {
+    "english": "Easy shoulders",
+    "hinglish": "Halke kandhe",
+    "hindi": "हल्के कंधे"
+   },
+   "summary": {
+    "english": "Small, comfortable movements for your neck, shoulders and back. Move only as far as feels easy.",
+    "hinglish": "Gardan, kandhon aur kamar ke liye chhoti, aaramdeh harkatein. Utna hi karo jitna aasaan lage.",
+    "hindi": "गर्दन, कंधों और पीठ के लिए छोटी, आरामदायक हरकतें। उतना ही करो जितना आसान लगे।"
+   },
+   "minutes": [
+    3,
+    5,
+    10
+   ],
+   "base_seconds": 300,
+   "steps": [
+    {
+     "at": 0,
+     "text": {
+      "english": "Sit or stand in a way that feels steady. Skip any movement that doesn't feel right for you.",
+      "hinglish": "Aise baitho ya khade ho jao ki sthir lage. Jo movement theek na lage, use chhod do.",
+      "hindi": "ऐसे बैठो या खड़े हो जाओ कि स्थिर लगे। जो हरकत ठीक न लगे, उसे छोड़ दो।"
+     }
+    },
+    {
+     "at": 30,
+     "text": {
+      "english": "Let your shoulders rest where they are. Notice whether they have crept up towards your ears.",
+      "hinglish": "Kandhon ko jahan hain wahin rehne do. Dekho kahin woh kaano ki taraf to nahi uth gaye.",
+      "hindi": "कंधों को जहाँ हैं वहीं रहने दो। देखो कहीं वे कानों की तरफ़ तो नहीं उठ गए।"
+     }
+    },
+    {
+     "at": 60,
+     "text": {
+      "english": "If it's comfortable, lift your shoulders a little, then let them drop slowly.",
+      "hinglish": "Agar aaram se ho sake, kandhon ko thoda upar uthao, phir dheere se neeche aane do.",
+      "hindi": "अगर आराम से हो सके, कंधों को थोड़ा ऊपर उठाओ, फिर धीरे से नीचे आने दो।"
+     }
+    },
+    {
+     "at": 90,
+     "text": {
+      "english": "Once more, only as much as feels easy. Lift a little, and let go.",
+      "hinglish": "Ek baar aur, bas utna jitna aasaan lage. Thoda uthao, aur chhod do.",
+      "hindi": "एक बार और, बस उतना जितना आसान लगे। थोड़ा उठाओ, और छोड़ दो।"
+     }
+    },
+    {
+     "at": 120,
+     "text": {
+      "english": "Let your head tip gently towards one shoulder. Stay there for a few breaths if it feels good.",
+      "hinglish": "Sir ko dheere se ek kandhe ki taraf jhukne do. Achha lage to kuch saanson tak wahin raho.",
+      "hindi": "सिर को धीरे से एक कंधे की तरफ़ झुकने दो। अच्छा लगे तो कुछ साँसों तक वहीं रहो।"
+     }
+    },
+    {
+     "at": 150,
+     "text": {
+      "english": "Bring your head back to the middle, then let it tip gently the other way.",
+      "hinglish": "Sir ko wapas beech mein lao, phir dheere se doosri taraf jhukne do.",
+      "hindi": "सिर को वापस बीच में लाओ, फिर धीरे से दूसरी तरफ़ झुकने दो।"
+     }
+    },
+    {
+     "at": 180,
+     "text": {
+      "english": "Return to the middle. Let your chin settle where it's comfortable.",
+      "hinglish": "Wapas beech mein aa jao. Thodi ko wahan tikne do jahan aaram lage.",
+      "hindi": "वापस बीच में आ जाओ। ठुड्डी को वहाँ टिकने दो जहाँ आराम लगे।"
+     }
+    },
+    {
+     "at": 210,
+     "text": {
+      "english": "Notice your back. Let it be tall without being stiff, as if it were resting against something soft.",
+      "hinglish": "Kamar ko mehsoos karo. Seedhi rahe par akdi nahi, jaise kisi naram cheez se tiki ho.",
+      "hindi": "पीठ को महसूस करो। सीधी रहे पर अकड़ी नहीं, जैसे किसी नरम चीज़ से टिकी हो।"
+     }
+    },
+    {
+     "at": 240,
+     "text": {
+      "english": "Let your hands rest wherever they're comfortable. Let your arms feel heavy.",
+      "hinglish": "Haathon ko jahan aaram lage wahan rakh do. Baahon ko bhaari mehsoos hone do.",
+      "hindi": "हाथों को जहाँ आराम लगे वहाँ रख दो। बाँहों को भारी महसूस होने दो।"
+     }
+    },
+    {
+     "at": 270,
+     "text": {
+      "english": "Take a moment to notice how your shoulders feel now, whatever that is.",
+      "hinglish": "Ek pal ruk kar dekho ki ab kandhe kaise lag rahe hain, jaise bhi lag rahe hon.",
+      "hindi": "एक पल रुककर देखो कि अब कंधे कैसे लग रहे हैं, जैसे भी लग रहे हों।"
+     }
+    }
+   ]
+  },
+  {
+   "id": "quiet-lake",
+   "theme": "nature",
+   "title": {
+    "english": "A quiet lake",
+    "hinglish": "Ek shaant jheel",
+    "hindi": "एक शांत झील"
+   },
+   "summary": {
+    "english": "Picture a still lake at the end of the day, one detail at a time.",
+    "hinglish": "Din dhalte ek thehri hui jheel ko socho, ek-ek cheez karke.",
+    "hindi": "दिन ढलते एक ठहरी हुई झील की कल्पना करो, एक-एक चीज़ करके।"
+   },
+   "minutes": [
+    3,
+    5,
+    10
+   ],
+   "base_seconds": 300,
+   "steps": [
+    {
+     "at": 0,
+     "text": {
+      "english": "Settle in. If you like, let your eyes close, or rest them on one spot.",
+      "hinglish": "Aaram se baith jao. Chaho to aankhein band kar lo, ya ek jagah par tika do.",
+      "hindi": "आराम से बैठ जाओ। चाहो तो आँखें बंद कर लो, या एक जगह पर टिका दो।"
+     }
+    },
+    {
+     "at": 30,
+     "text": {
+      "english": "Imagine you are sitting beside a quiet lake as the evening begins.",
+      "hinglish": "Socho ki shaam shuru ho rahi hai aur tum ek shaant jheel ke kinare ho.",
+      "hindi": "सोचो कि शाम हो रही है और तुम एक शांत झील के किनारे हो।"
+     }
+    },
+    {
+     "at": 60,
+     "text": {
+      "english": "The water is still. Here and there, a small ripple spreads and fades.",
+      "hinglish": "Paani thehra hua hai. Kahin-kahin ek chhoti si lehar uthti hai aur mit jaati hai.",
+      "hindi": "पानी ठहरा हुआ है। कहीं-कहीं एक छोटी-सी लहर उठती है और मिट जाती है।"
+     }
+    },
+    {
+     "at": 90,
+     "text": {
+      "english": "Notice the colours of the sky in the water: soft orange, pale blue, a little grey.",
+      "hinglish": "Paani mein aasmaan ke rang dekho: halka narangi, phika neela, thoda sa saleti.",
+      "hindi": "पानी में आसमान के रंग देखो: हल्का नारंगी, फीका नीला, थोड़ा-सा सलेटी।"
+     }
+    },
+    {
+     "at": 120,
+     "text": {
+      "english": "Somewhere nearby, leaves move in a light breeze. Listen for them.",
+      "hinglish": "Paas mein kahin patte halki hawa mein hil rahe hain. Unki awaaz suno.",
+      "hindi": "पास में कहीं पत्ते हल्की हवा में हिल रहे हैं। उनकी आवाज़ सुनो।"
+     }
+    },
+    {
+     "at": 150,
+     "text": {
+      "english": "Feel the cool air on your face and the ground holding you steady.",
+      "hinglish": "Chehre par thandi hawa mehsoos karo, aur zameen ko jo tumhe sambhale hue hai.",
+      "hindi": "चेहरे पर ठंडी हवा महसूस करो, और ज़मीन को जो तुम्हें संभाले हुए है।"
+     }
+    },
+    {
+     "at": 180,
+     "text": {
+      "english": "If a thought arrives, picture it as a ripple. Let it spread, and let the water go still again.",
+      "hinglish": "Koi khayal aaye, to use ek lehar samjho. Use failne do, aur paani ko phir thehar jaane do.",
+      "hindi": "कोई ख़याल आए, तो उसे एक लहर समझो। उसे फैलने दो, और पानी को फिर ठहर जाने दो।"
+     }
+    },
+    {
+     "at": 210,
+     "text": {
+      "english": "A bird calls once across the water, then everything is quiet.",
+      "hinglish": "Paani ke us paar ek chidiya ek baar bolti hai, phir sab shaant ho jaata hai.",
+      "hindi": "पानी के उस पार एक चिड़िया एक बार बोलती है, फिर सब शांत हो जाता है।"
+     }
+    },
+    {
+     "at": 240,
+     "text": {
+      "english": "Stay by the lake for a little longer. There is nowhere else you need to be right now.",
+      "hinglish": "Thodi der aur jheel ke paas raho. Abhi tumhe kahin aur nahi jaana.",
+      "hindi": "थोड़ी देर और झील के पास रहो। अभी तुम्हें कहीं और नहीं जाना।"
+     }
+    },
+    {
+     "at": 270,
+     "text": {
+      "english": "When you're ready, let the lake fade and notice the room around you again.",
+      "hinglish": "Jab tayyar ho, jheel ko dheere-dheere ojhal hone do aur phir se apne kamre ko mehsoos karo.",
+      "hindi": "जब तैयार हो, झील को धीरे-धीरे ओझल होने दो और फिर से अपने कमरे को महसूस करो।"
+     }
+    }
+   ]
+  },
+  {
+   "id": "evening-wind-down",
+   "theme": "evening",
+   "title": {
+    "english": "Evening wind-down",
+    "hinglish": "Shaam ka sukoon",
+    "hindi": "शाम का सुकून"
+   },
+   "summary": {
+    "english": "Set the day down, one small piece at a time, before the night begins.",
+    "hinglish": "Raat shuru hone se pehle din ko dheere-dheere, thoda-thoda karke rakh do.",
+    "hindi": "रात शुरू होने से पहले दिन को धीरे-धीरे, थोड़ा-थोड़ा करके रख दो।"
+   },
+   "minutes": [
+    3,
+    5,
+    10
+   ],
+   "base_seconds": 300,
+   "steps": [
+    {
+     "at": 0,
+     "text": {
+      "english": "Get comfortable, perhaps with the lights a little lower. You can stop at any time.",
+      "hinglish": "Aaram se ho jao, chaho to roshni thodi kam kar lo. Kabhi bhi rukna theek hai.",
+      "hindi": "आराम से हो जाओ, चाहो तो रोशनी थोड़ी कम कर लो। कभी भी रुकना ठीक है।"
+     }
+    },
+    {
+     "at": 30,
+     "text": {
+      "english": "Let your shoulders settle naturally. The day is nearly done.",
+      "hinglish": "Kandhon ko apne aap dheela hone do. Din lagbhag poora ho gaya hai.",
+      "hindi": "कंधों को अपने आप ढीला होने दो। दिन लगभग पूरा हो गया है।"
+     }
+    },
+    {
+     "at": 60,
+     "text": {
+      "english": "Think of one thing from today that went all right, even something very small.",
+      "hinglish": "Aaj ki ek baat socho jo theek rahi, chahe woh bahut chhoti si ho.",
+      "hindi": "आज की एक बात सोचो जो ठीक रही, चाहे वह बहुत छोटी-सी हो।"
+     }
+    },
+    {
+     "at": 90,
+     "text": {
+      "english": "If something from today is still on your mind, imagine placing it on a shelf for tomorrow.",
+      "hinglish": "Agar aaj ki koi baat abhi bhi mann mein hai, to use mann hi mann kal ke liye ek shelf par rakh do.",
+      "hindi": "अगर आज की कोई बात अभी भी मन में है, तो उसे मन ही मन कल के लिए एक ताक पर रख दो।"
+     }
+    },
+    {
+     "at": 120,
+     "text": {
+      "english": "It will still be there tomorrow. For now, you can let it rest.",
+      "hinglish": "Woh kal bhi wahin hogi. Abhi ke liye use aaram karne do.",
+      "hindi": "वह कल भी वहीं होगी। अभी के लिए उसे आराम करने दो।"
+     }
+    },
+    {
+     "at": 150,
+     "text": {
+      "english": "Notice the sounds around you: maybe traffic, a fan, or quiet.",
+      "hinglish": "Aas-paas ki awaazein suno: shayad traffic, pankha, ya bas khamoshi.",
+      "hindi": "आस-पास की आवाज़ें सुनो: शायद गाड़ियाँ, पंखा, या बस ख़ामोशी।"
+     }
+    },
+    {
+     "at": 180,
+     "text": {
+      "english": "Let your hands soften and your face relax.",
+      "hinglish": "Haathon ko dheela hone do aur chehre ko aaram karne do.",
+      "hindi": "हाथों को ढीला होने दो और चेहरे को आराम करने दो।"
+     }
+    },
+    {
+     "at": 210,
+     "text": {
+      "english": "Picture a warm, dim room where everything is already taken care of for the night.",
+      "hinglish": "Ek garam, halki roshni wale kamre ko socho, jahan raat ke liye sab kuch pehle se sambhal liya gaya hai.",
+      "hindi": "एक गर्म, हल्की रोशनी वाले कमरे की कल्पना करो, जहाँ रात के लिए सब कुछ पहले से संभाल लिया गया है।"
+     }
+    },
+    {
+     "at": 240,
+     "text": {
+      "english": "Let each breath out be a little slower than the one before, if that feels easy.",
+      "hinglish": "Har baahar jaati saans ko pichhli se thoda dheema hone do, agar yeh aasaan lage.",
+      "hindi": "हर बाहर जाती साँस को पिछली से थोड़ा धीमा होने दो, अगर यह आसान लगे।"
+     }
+    },
+    {
+     "at": 270,
+     "text": {
+      "english": "Rest here as long as you like. The evening is yours.",
+      "hinglish": "Jab tak chaho yahan aaram karo. Yeh shaam tumhari hai.",
+      "hindi": "जब तक चाहो यहाँ आराम करो। यह शाम तुम्हारी है।"
+     }
+    }
+   ]
+  },
+  {
+   "id": "busy-day-pause",
+   "theme": "pause",
+   "title": {
+    "english": "A pause after a busy day",
+    "hinglish": "Bhaag-daud ke baad ek thehraav",
+    "hindi": "भाग-दौड़ के बाद एक ठहराव"
+   },
+   "summary": {
+    "english": "A few quiet minutes to step out of the rush and notice where you are.",
+    "hinglish": "Kuch shaant minute, bhaag-daud se bahar nikal kar yeh dekhne ke liye ki tum kahan ho.",
+    "hindi": "कुछ शांत मिनट, भाग-दौड़ से बाहर निकलकर यह देखने के लिए कि तुम कहाँ हो।"
+   },
+   "minutes": [
+    3,
+    5,
+    10
+   ],
+   "base_seconds": 300,
+   "steps": [
+    {
+     "at": 0,
+     "text": {
+      "english": "You've stopped for a moment. That's enough for now.",
+      "hinglish": "Tumne ek pal rukne ka faisla kiya hai. Abhi ke liye itna kaafi hai.",
+      "hindi": "तुमने एक पल के लिए रुकने का फ़ैसला किया है। अभी के लिए इतना काफ़ी है।"
+     }
+    },
+    {
+     "at": 30,
+     "text": {
+      "english": "Put down anything you're holding, if you can. Let your hands be empty.",
+      "hinglish": "Haath mein jo hai, ho sake to neeche rakh do. Haathon ko khaali rehne do.",
+      "hindi": "हाथ में जो है, हो सके तो नीचे रख दो। हाथों को ख़ाली रहने दो।"
+     }
+    },
+    {
+     "at": 60,
+     "text": {
+      "english": "Notice where your body touches the chair, the bed or the floor.",
+      "hinglish": "Dekho ki body kahan kursi, bistar ya farsh ko chhoo rahi hai.",
+      "hindi": "देखो कि शरीर कहाँ कुर्सी, बिस्तर या फ़र्श को छू रहा है।"
+     }
+    },
+    {
+     "at": 90,
+     "text": {
+      "english": "Look around and find three things you can see. Name them quietly to yourself.",
+      "hinglish": "Aas-paas dekho aur teen cheezein dhoondo jo dikh rahi hain. Mann mein unke naam lo.",
+      "hindi": "आस-पास देखो और तीन चीज़ें ढूँढो जो दिख रही हैं। मन में उनके नाम लो।"
+     }
+    },
+    {
+     "at": 120,
+     "text": {
+      "english": "Now listen for two sounds, near or far.",
+      "hinglish": "Ab do awaazein suno, paas ki ya door ki.",
+      "hindi": "अब दो आवाज़ें सुनो, पास की या दूर की।"
+     }
+    },
+    {
+     "at": 150,
+     "text": {
+      "english": "Notice one thing you can feel: the air, your clothes, the warmth of your hands.",
+      "hinglish": "Ek cheez mehsoos karo: hawa, apne kapde, ya haathon ki garmahat.",
+      "hindi": "एक चीज़ महसूस करो: हवा, अपने कपड़े, या हाथों की गर्माहट।"
+     }
+    },
+    {
+     "at": 180,
+     "text": {
+      "english": "The list of things to do can wait a few minutes. Nothing needs you right now.",
+      "hinglish": "Kaamon ki list kuch minute ruk sakti hai. Abhi kisi cheez ko tumhari zaroorat nahi.",
+      "hindi": "कामों की सूची कुछ मिनट रुक सकती है। अभी किसी चीज़ को तुम्हारी ज़रूरत नहीं।"
+     }
+    },
+    {
+     "at": 210,
+     "text": {
+      "english": "Let your breath find its own easy rhythm.",
+      "hinglish": "Saans ko apni aasaan si lay dhoondhne do.",
+      "hindi": "साँस को अपनी आसान-सी लय ढूँढने दो।"
+     }
+    },
+    {
+     "at": 240,
+     "text": {
+      "english": "Think of something kind you could do for yourself this evening.",
+      "hinglish": "Socho ki aaj shaam apne liye kya achha kiya ja sakta hai.",
+      "hindi": "सोचो कि आज शाम अपने लिए क्या अच्छा किया जा सकता है।"
+     }
+    },
+    {
+     "at": 270,
+     "text": {
+      "english": "When you're ready, carry a little of this quiet with you.",
+      "hinglish": "Jab tayyar ho, is sukoon ka thoda sa hissa apne saath le chalo.",
+      "hindi": "जब तैयार हो, इस सुकून का थोड़ा-सा हिस्सा अपने साथ ले चलो।"
+     }
+    }
+   ]
+  }
+ ],
+ "prompts": [
+  {
+   "id": "pleasant-moment",
+   "theme": "today",
+   "text": {
+    "english": "What was one pleasant moment today, however small?",
+    "hinglish": "Aaj ka ek achha pal kaunsa tha, chahe kitna bhi chhota ho?",
+    "hindi": "आज का एक अच्छा पल कौन-सा था, चाहे कितना भी छोटा हो?"
+   }
+  },
+  {
+   "id": "ordinary-thing",
+   "theme": "today",
+   "text": {
+    "english": "What ordinary thing today would you quite like to remember?",
+    "hinglish": "Aaj ki kaunsi aam si baat yaad rakhne ka mann hai?",
+    "hindi": "आज की कौन-सी आम-सी बात याद रखने का मन है?"
+   }
+  },
+  {
+   "id": "felt-lighter",
+   "theme": "today",
+   "text": {
+    "english": "When did today feel a little lighter?",
+    "hinglish": "Aaj kab thoda halka mehsoos hua?",
+    "hindi": "आज कब थोड़ा हल्का महसूस हुआ?"
+   }
+  },
+  {
+   "id": "someone-appreciated",
+   "theme": "people",
+   "text": {
+    "english": "Who is someone you appreciate, and what do you value about them?",
+    "hinglish": "Kaun hai jiski tumhe kadar hai, aur unki kaunsi baat achhi lagti hai?",
+    "hindi": "कौन है जिसकी तुम्हें क़द्र है, और उनकी कौन-सी बात अच्छी लगती है?"
+   }
+  },
+  {
+   "id": "made-day-easier",
+   "theme": "people",
+   "text": {
+    "english": "Who made your day a bit easier recently, and how?",
+    "hinglish": "Haal hi mein kisne tumhara din thoda aasaan banaya, aur kaise?",
+    "hindi": "हाल ही में किसने तुम्हारा दिन थोड़ा आसान बनाया, और कैसे?"
+   }
+  },
+  {
+   "id": "good-conversation",
+   "theme": "people",
+   "text": {
+    "english": "Think of a conversation that left you feeling good. What made it so?",
+    "hinglish": "Koi aisi baatcheet yaad karo jiske baad achha laga. Usmein kya khaas tha?",
+    "hindi": "कोई ऐसी बातचीत याद करो जिसके बाद अच्छा लगा। उसमें क्या ख़ास था?"
+   }
+  },
+  {
+   "id": "small-win",
+   "theme": "achievement",
+   "text": {
+    "english": "What is one small thing you managed to do, even if nobody noticed?",
+    "hinglish": "Ek chhoti si cheez kaunsi hai jo tumse ho paayi, chahe kisi ne dekha na ho?",
+    "hindi": "एक छोटी-सी चीज़ कौन-सी है जो तुमसे हो पाई, चाहे किसी ने देखा न हो?"
+   }
+  },
+  {
+   "id": "kept-going",
+   "theme": "achievement",
+   "text": {
+    "english": "When did you keep going with something that wasn't easy?",
+    "hinglish": "Kab kisi mushkil kaam mein bhi tumse aage badhna ho paaya?",
+    "hindi": "कब किसी मुश्किल काम में भी तुमसे आगे बढ़ना हो पाया?"
+   }
+  },
+  {
+   "id": "learned-something",
+   "theme": "achievement",
+   "text": {
+    "english": "What is something you learned or figured out recently?",
+    "hinglish": "Haal hi mein kya naya seekhne ya samajhne ko mila?",
+    "hindi": "हाल ही में क्या नया सीखने या समझने को मिला?"
+   }
+  },
+  {
+   "id": "simple-pleasure",
+   "theme": "enjoyment",
+   "text": {
+    "english": "What simple pleasure did you enjoy lately: a taste, a song, a view?",
+    "hinglish": "Haal hi mein kaunsi simple si cheez achhi lagi: koi swaad, koi gaana, koi nazara?",
+    "hindi": "हाल ही में कौन-सी सीधी-सादी चीज़ अच्छी लगी: कोई स्वाद, कोई गाना, कोई नज़ारा?"
+   }
+  },
+  {
+   "id": "made-you-smile",
+   "theme": "enjoyment",
+   "text": {
+    "english": "What made you smile recently?",
+    "hinglish": "Haal hi mein kis baat par muskurahat aayi?",
+    "hindi": "हाल ही में किस बात पर मुस्कुराहट आई?"
+   }
+  },
+  {
+   "id": "comfortable-place",
+   "theme": "enjoyment",
+   "text": {
+    "english": "Where is a place that feels comfortable to you, and why?",
+    "hinglish": "Kaunsi jagah tumhe sukoon deti hai, aur kyun?",
+    "hindi": "कौन-सी जगह तुम्हें सुकून देती है, और क्यों?"
+   }
+  },
+  {
+   "id": "kindness-received",
+   "theme": "kindness",
+   "text": {
+    "english": "Think of a kindness someone showed you. How did it feel?",
+    "hinglish": "Kisi ki dikhayi hui koi meharbaani yaad karo. Kaisa laga tha?",
+    "hindi": "किसी की दिखाई हुई कोई मेहरबानी याद करो। कैसा लगा था?"
+   }
+  },
+  {
+   "id": "kindness-given",
+   "theme": "kindness",
+   "text": {
+    "english": "When were you able to be kind to someone, even in a small way?",
+    "hinglish": "Kab tumse kisi ke saath, chhote se tareeke se hi sahi, achha bartaav ho paaya?",
+    "hindi": "कब तुमसे किसी के साथ, छोटे-से तरीक़े से ही सही, अच्छा बर्ताव हो पाया?"
+   }
+  },
+  {
+   "id": "kind-to-yourself",
+   "theme": "kindness",
+   "text": {
+    "english": "What is one way you were kind to yourself this week?",
+    "hinglish": "Is hafte apne saath achha bartaav kaise hua?",
+    "hindi": "इस हफ़्ते अपने साथ अच्छा बर्ताव कैसे हुआ?"
+   }
+  },
+  {
+   "id": "looking-forward",
+   "theme": "ahead",
+   "text": {
+    "english": "What is something you're looking forward to?",
+    "hinglish": "Kis cheez ka intezaar achha lag raha hai?",
+    "hindi": "किस चीज़ का इंतज़ार अच्छा लग रहा है?"
+   }
+  },
+  {
+   "id": "tomorrow-gentle",
+   "theme": "ahead",
+   "text": {
+    "english": "What could make tomorrow morning a little gentler?",
+    "hinglish": "Kal subah ko thoda aaramdeh kya bana sakta hai?",
+    "hindi": "कल सुबह को थोड़ा आरामदायक क्या बना सकता है?"
+   }
+  },
+  {
+   "id": "small-plan",
+   "theme": "ahead",
+   "text": {
+    "english": "What small, pleasant thing would you like to make time for soon?",
+    "hinglish": "Jald hi kis chhoti, achhi cheez ke liye waqt nikaalne ka mann hai?",
+    "hindi": "जल्द ही किस छोटी, अच्छी चीज़ के लिए वक़्त निकालने का मन है?"
+   }
+  }
+ ],
+ "cues": {
+  "breathe_in": {
+   "english": "Breathe in",
+   "hinglish": "Saans andar lo",
+   "hindi": "साँस अंदर लो"
+  },
+  "breathe_out": {
+   "english": "Breathe out",
+   "hinglish": "Saans baahar chhodo",
+   "hindi": "साँस बाहर छोड़ो"
+  },
+  "breathing_intro": {
+   "english": "Breathe comfortably. There is no need to force your breath.",
+   "hinglish": "Aaram se saans lo. Saans par zor daalne ki koi zaroorat nahi.",
+   "hindi": "आराम से साँस लो। साँस पर ज़ोर डालने की कोई ज़रूरत नहीं।"
+  },
+  "breathing_stop": {
+   "english": "If you feel dizzy or uncomfortable, stop and breathe normally.",
+   "hinglish": "Chakkar aaye ya bechaini ho, to ruk jao aur normal saans lo.",
+   "hindi": "चक्कर आए या बेचैनी हो, तो रुक जाओ और सामान्य साँस लो।"
+  },
+  "breathing_done": {
+   "english": "That's the end of the session. Breathe however feels natural now.",
+   "hinglish": "Session poora hua. Ab jaise sahaj lage waise saans lo.",
+   "hindi": "सत्र पूरा हुआ। अब जैसे सहज लगे वैसे साँस लो।"
+  },
+  "relaxation_intro": {
+   "english": "Follow along at your own pace. You can skip any instruction or stop at any time.",
+   "hinglish": "Apni raftaar se saath chalo. Koi bhi instruction chhod dena ya kabhi bhi rukna theek hai.",
+   "hindi": "अपनी रफ़्तार से साथ चलो। कोई भी निर्देश छोड़ देना या कभी भी रुकना ठीक है।"
+  },
+  "relaxation_done": {
+   "english": "That's the end of this session. Take your time before moving on.",
+   "hinglish": "Yeh session yahin poora hota hai. Aage badhne se pehle thoda waqt lo.",
+   "hindi": "यह सत्र यहीं पूरा होता है। आगे बढ़ने से पहले थोड़ा वक़्त लो।"
+  },
+  "focus_intro": {
+   "english": "One thing at a time. The timer will keep track for you.",
+   "hinglish": "Ek waqt par ek kaam. Timer hisaab rakhega.",
+   "hindi": "एक वक़्त पर एक काम। टाइमर हिसाब रखेगा।"
+  },
+  "focus_done": {
+   "english": "The time you set is up. Take a moment before deciding what's next.",
+   "hinglish": "Jo waqt rakha tha woh poora hua. Aage kya karna hai, yeh tay karne se pehle ek pal lo.",
+   "hindi": "जो वक़्त रखा था वह पूरा हुआ। आगे क्या करना है, यह तय करने से पहले एक पल लो।"
+  },
+  "ended_early": {
+   "english": "Ended early. That's perfectly fine.",
+   "hinglish": "Jaldi khatam kiya. Bilkul theek hai.",
+   "hindi": "जल्दी ख़त्म किया। बिल्कुल ठीक है।"
+  },
+  "study_break": {
+   "english": "That round's timer is done. Start your break whenever you're ready.",
+   "hinglish": "Is round ka timer poora hua. Jab mann ho, break shuru karo.",
+   "hindi": "इस राउंड का टाइमर पूरा हुआ। जब मन हो, ब्रेक शुरू करो।"
+  },
+  "study_focus": {
+   "english": "Break time is over. Start the next round when you're ready.",
+   "hinglish": "Break ka waqt poora hua. Jab tayyar ho, agla round shuru karo.",
+   "hindi": "ब्रेक का वक़्त पूरा हुआ। जब तैयार हो, अगला राउंड शुरू करो।"
+  },
+  "study_last": {
+   "english": "Every round's timer is done. Take a long break, or finish here.",
+   "hinglish": "Saare rounds ke timer poore hue. Lamba break lo, ya yahin khatam karo.",
+   "hindi": "सारे राउंड के टाइमर पूरे हुए। लंबा ब्रेक लो, या यहीं ख़त्म करो।"
+  },
+  "study_done": {
+   "english": "Study Together is finished for now.",
+   "hinglish": "Study Together abhi ke liye poora hua.",
+   "hindi": "स्टडी टुगेदर अभी के लिए पूरा हुआ।"
+  },
+  "away": {
+   "english": "The timer finished while you were away.",
+   "hinglish": "Timer tumhari gair-maujoodgi mein poora hua.",
+   "hindi": "टाइमर तुम्हारी ग़ैरमौजूदगी में पूरा हुआ।"
+  },
+  "gratitude_intro": {
+   "english": "Write as much or as little as you like. Nothing is saved unless you choose to save it.",
+   "hinglish": "Jitna mann ho utna likho. Jab tak tum save na karo, kuch bhi save nahi hoga.",
+   "hindi": "जितना मन हो उतना लिखो। जब तक तुम सहेजना न चुनो, कुछ भी सहेजा नहीं जाएगा।"
+  },
+  "quiet_intro": {
+   "english": "There's no need to talk. Stay as long as you like.",
+   "hinglish": "Baat karna zaroori nahi. Jab tak mann ho, yahan raho.",
+   "hindi": "बात करना ज़रूरी नहीं। जब तक मन हो, यहाँ रहो।"
+  },
+  "story_done": {
+   "english": "The end. Sleep well.",
+   "hinglish": "Kahani khatam. Achhi neend aaye.",
+   "hindi": "कहानी ख़त्म। अच्छी नींद आए।"
+  }
+ }
+}

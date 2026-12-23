@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text,
-                        UniqueConstraint, false, text)
+from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, SmallInteger,
+                        String, Text, UniqueConstraint, false, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -256,5 +256,74 @@ class ChatGroupMemory(Base):
   kind: Mapped[str] = mapped_column(String(16))
   content: Mapped[str] = mapped_column(String(200))
   source_seq: Mapped[int] = mapped_column(Integer)
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class RelaxSession(Base):
+  """One Relax Together activity, from setup to its end. Timing comes from the server's clock.
+
+  The current timed phase is `phase_ms` long (None when the activity has no timer). It had run
+  `elapsed_ms` before `running_since`, which is set only while it runs. `state` holds the activity's
+  progress (a Study Together round, a story bookmark) and never anything the user wrote. `open_slot` is 1
+  while the session is unfinished and None afterwards, so the unique (user_id, open_slot) allows one
+  unfinished session per account. `version` is the optimistic lock, as in GameMatch.
+  """
+
+  __tablename__ = "relax_sessions"
+  __table_args__ = (
+    UniqueConstraint("user_id", "request_id", name="uq_relax_sessions_request"),
+    UniqueConstraint("user_id", "open_slot", name="uq_relax_sessions_open"),
+    Index("ix_relax_sessions_user_status_updated", "user_id", "status", "updated_at"),
+  )
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  activity: Mapped[str] = mapped_column(String(16))
+  environment: Mapped[str] = mapped_column(String(24))
+  companion: Mapped[str | None] = mapped_column(String(32))
+  language: Mapped[str] = mapped_column(String(16))
+  status: Mapped[str] = mapped_column(String(16))
+  finished: Mapped[str | None] = mapped_column(String(16))
+  config: Mapped[dict] = mapped_column(JSON)
+  state: Mapped[dict] = mapped_column(JSON)
+  phase_ms: Mapped[int | None] = mapped_column(BigInteger)
+  elapsed_ms: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+  running_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  open_slot: Mapped[int | None] = mapped_column(SmallInteger)
+  version: Mapped[int] = mapped_column(Integer)
+  request_id: Mapped[str | None] = mapped_column(String(64))
+  started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+  __mapper_args__ = {"version_id_col": version}
+
+
+class RelaxStory(Base):
+  """A bedtime story written by the model on request, kept for 30 days.
+
+  A row starts `pending` when generation begins, so a repeated request with the same `request_id` never
+  calls the model again. Only an `accepted` story, which passed the local checks and the safety review,
+  has a title and paragraphs, and only one that hasn't reached `expires_at` is ever shown or narrated.
+  A `rejected` story keeps no text at all.
+  """
+
+  __tablename__ = "relax_stories"
+  __table_args__ = (
+    UniqueConstraint("user_id", "request_id", name="uq_relax_stories_request"),
+    Index("ix_relax_stories_user_status_created", "user_id", "status", "created_at"),
+  )
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  status: Mapped[str] = mapped_column(String(16))
+  language: Mapped[str] = mapped_column(String(16))
+  theme: Mapped[str] = mapped_column(String(24))
+  ages: Mapped[str] = mapped_column(String(16))
+  title: Mapped[str | None] = mapped_column(String(120))
+  paragraphs: Mapped[list | None] = mapped_column(JSON)
+  request_id: Mapped[str] = mapped_column(String(64))
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

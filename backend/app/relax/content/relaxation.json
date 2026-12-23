@@ -1,0 +1,97 @@
+[
+  {
+    "id": "body-check-in",
+    "theme": "body",
+    "base_seconds": 300,
+    "title": {"english": "A gentle body check-in", "hinglish": "Body ke saath ek chhota sa check-in", "hindi": "शरीर के साथ एक हल्की-सी जाँच"},
+    "summary": {"english": "Notice each part of your body, from your feet to your face, without changing anything.", "hinglish": "Pairon se chehre tak, body ke har hisse ko bas notice karo, kuch badle bina.", "hindi": "पैरों से चेहरे तक, शरीर के हर हिस्से पर बस ध्यान दो, कुछ बदले बिना।"},
+    "steps": [
+      {"at": 0, "text": {"english": "Find a position that feels comfortable. You can stop or skip ahead whenever you like.", "hinglish": "Jo position comfortable lage, usmein aa jao. Jab chaho, rukna ya aage badhna bilkul theek hai.", "hindi": "जो स्थिति आरामदायक लगे, उसमें आ जाओ। जब चाहो, रुकना या आगे बढ़ना बिल्कुल ठीक है।"}},
+      {"at": 30, "text": {"english": "Let your breath move at its own pace. There is nothing to get right.", "hinglish": "Saans ko apni speed se chalne do. Yahan kuch bhi sahi ya galat nahi hai.", "hindi": "साँस को अपनी रफ़्तार से चलने दो। यहाँ कुछ भी सही या ग़लत नहीं है।"}},
+      {"at": 60, "text": {"english": "Bring your attention to your feet. Notice how they rest, warm or cool, heavy or light.", "hinglish": "Apna dhyan pairon par le aao. Dekho woh kaise tike hain, garam ya thande, bhaari ya halke.", "hindi": "अपना ध्यान पैरों पर ले आओ। देखो वे कैसे टिके हैं, गर्म या ठंडे, भारी या हल्के।"}},
+      {"at": 90, "text": {"english": "Move your attention up to your legs and knees. Just notice, without changing anything.", "hinglish": "Ab dhyan ko taangon aur ghutnon tak le jao. Bas mehsoos karo, kuch badalna nahi hai.", "hindi": "अब ध्यान को टाँगों और घुटनों तक ले जाओ। बस महसूस करो, कुछ बदलना नहीं है।"}},
+      {"at": 120, "text": {"english": "Notice your belly and back. Let them be just as they are.", "hinglish": "Pet aur kamar ko notice karo. Unhein jaise hain waise hi rehne do.", "hindi": "पेट और पीठ पर ध्यान दो। उन्हें जैसे हैं वैसे ही रहने दो।"}},
+      {"at": 150, "text": {"english": "Notice your hands and arms. If your fingers want to soften, let them.", "hinglish": "Haathon aur baahon ko mehsoos karo. Ungliyan dheeli hona chahein, to hone do.", "hindi": "हाथों और बाँहों को महसूस करो। उँगलियाँ ढीली होना चाहें, तो होने दो।"}},
+      {"at": 180, "text": {"english": "Bring your attention to your shoulders and neck. Notice any tightness with kindness.", "hinglish": "Ab kandhon aur gardan par dhyan do. Koi jakdan ho to use pyaar se notice karo.", "hindi": "अब कंधों और गर्दन पर ध्यान दो। कोई जकड़न हो तो उसे प्यार से देखो।"}},
+      {"at": 210, "text": {"english": "Notice your face: your jaw, your cheeks, the space around your eyes.", "hinglish": "Apne chehre ko mehsoos karo: jabda, gaal, aur aankhon ke aas-paas ki jagah.", "hindi": "अपने चेहरे को महसूस करो: जबड़ा, गाल, और आँखों के आस-पास की जगह।"}},
+      {"at": 240, "text": {"english": "Now notice your whole body at once, resting here.", "hinglish": "Ab poori body ko ek saath mehsoos karo, yahan aaram karte hue.", "hindi": "अब पूरे शरीर को एक साथ महसूस करो, यहाँ आराम करते हुए।"}},
+      {"at": 270, "text": {"english": "When you're ready, let your attention widen to the room around you.", "hinglish": "Jab tayyar ho, apna dhyan dheere-dheere aas-paas ke kamre tak failne do.", "hindi": "जब तैयार हो, अपना ध्यान धीरे-धीरे आस-पास के कमरे तक फैलने दो।"}}
+    ]
+  },
+  {
+    "id": "shoulders-and-posture",
+    "theme": "posture",
+    "base_seconds": 300,
+    "title": {"english": "Easy shoulders", "hinglish": "Halke kandhe", "hindi": "हल्के कंधे"},
+    "summary": {"english": "Small, comfortable movements for your neck, shoulders and back. Move only as far as feels easy.", "hinglish": "Gardan, kandhon aur kamar ke liye chhoti, aaramdeh harkatein. Utna hi karo jitna aasaan lage.", "hindi": "गर्दन, कंधों और पीठ के लिए छोटी, आरामदायक हरकतें। उतना ही करो जितना आसान लगे।"},
+    "steps": [
+      {"at": 0, "text": {"english": "Sit or stand in a way that feels steady. Skip any movement that doesn't feel right for you.", "hinglish": "Aise baitho ya khade ho jao ki sthir lage. Jo movement theek na lage, use chhod do.", "hindi": "ऐसे बैठो या खड़े हो जाओ कि स्थिर लगे। जो हरकत ठीक न लगे, उसे छोड़ दो।"}},
+      {"at": 30, "text": {"english": "Let your shoulders rest where they are. Notice whether they have crept up towards your ears.", "hinglish": "Kandhon ko jahan hain wahin rehne do. Dekho kahin woh kaano ki taraf to nahi uth gaye.", "hindi": "कंधों को जहाँ हैं वहीं रहने दो। देखो कहीं वे कानों की तरफ़ तो नहीं उठ गए।"}},
+      {"at": 60, "text": {"english": "If it's comfortable, lift your shoulders a little, then let them drop slowly.", "hinglish": "Agar aaram se ho sake, kandhon ko thoda upar uthao, phir dheere se neeche aane do.", "hindi": "अगर आराम से हो सके, कंधों को थोड़ा ऊपर उठाओ, फिर धीरे से नीचे आने दो।"}},
+      {"at": 90, "text": {"english": "Once more, only as much as feels easy. Lift a little, and let go.", "hinglish": "Ek baar aur, bas utna jitna aasaan lage. Thoda uthao, aur chhod do.", "hindi": "एक बार और, बस उतना जितना आसान लगे। थोड़ा उठाओ, और छोड़ दो।"}},
+      {"at": 120, "text": {"english": "Let your head tip gently towards one shoulder. Stay there for a few breaths if it feels good.", "hinglish": "Sir ko dheere se ek kandhe ki taraf jhukne do. Achha lage to kuch saanson tak wahin raho.", "hindi": "सिर को धीरे से एक कंधे की तरफ़ झुकने दो। अच्छा लगे तो कुछ साँसों तक वहीं रहो।"}},
+      {"at": 150, "text": {"english": "Bring your head back to the middle, then let it tip gently the other way.", "hinglish": "Sir ko wapas beech mein lao, phir dheere se doosri taraf jhukne do.", "hindi": "सिर को वापस बीच में लाओ, फिर धीरे से दूसरी तरफ़ झुकने दो।"}},
+      {"at": 180, "text": {"english": "Return to the middle. Let your chin settle where it's comfortable.", "hinglish": "Wapas beech mein aa jao. Thodi ko wahan tikne do jahan aaram lage.", "hindi": "वापस बीच में आ जाओ। ठुड्डी को वहाँ टिकने दो जहाँ आराम लगे।"}},
+      {"at": 210, "text": {"english": "Notice your back. Let it be tall without being stiff, as if it were resting against something soft.", "hinglish": "Kamar ko mehsoos karo. Seedhi rahe par akdi nahi, jaise kisi naram cheez se tiki ho.", "hindi": "पीठ को महसूस करो। सीधी रहे पर अकड़ी नहीं, जैसे किसी नरम चीज़ से टिकी हो।"}},
+      {"at": 240, "text": {"english": "Let your hands rest wherever they're comfortable. Let your arms feel heavy.", "hinglish": "Haathon ko jahan aaram lage wahan rakh do. Baahon ko bhaari mehsoos hone do.", "hindi": "हाथों को जहाँ आराम लगे वहाँ रख दो। बाँहों को भारी महसूस होने दो।"}},
+      {"at": 270, "text": {"english": "Take a moment to notice how your shoulders feel now, whatever that is.", "hinglish": "Ek pal ruk kar dekho ki ab kandhe kaise lag rahe hain, jaise bhi lag rahe hon.", "hindi": "एक पल रुककर देखो कि अब कंधे कैसे लग रहे हैं, जैसे भी लग रहे हों।"}}
+    ]
+  },
+  {
+    "id": "quiet-lake",
+    "theme": "nature",
+    "base_seconds": 300,
+    "title": {"english": "A quiet lake", "hinglish": "Ek shaant jheel", "hindi": "एक शांत झील"},
+    "summary": {"english": "Picture a still lake at the end of the day, one detail at a time.", "hinglish": "Din dhalte ek thehri hui jheel ko socho, ek-ek cheez karke.", "hindi": "दिन ढलते एक ठहरी हुई झील की कल्पना करो, एक-एक चीज़ करके।"},
+    "steps": [
+      {"at": 0, "text": {"english": "Settle in. If you like, let your eyes close, or rest them on one spot.", "hinglish": "Aaram se baith jao. Chaho to aankhein band kar lo, ya ek jagah par tika do.", "hindi": "आराम से बैठ जाओ। चाहो तो आँखें बंद कर लो, या एक जगह पर टिका दो।"}},
+      {"at": 30, "text": {"english": "Imagine you are sitting beside a quiet lake as the evening begins.", "hinglish": "Socho ki shaam shuru ho rahi hai aur tum ek shaant jheel ke kinare ho.", "hindi": "सोचो कि शाम हो रही है और तुम एक शांत झील के किनारे हो।"}},
+      {"at": 60, "text": {"english": "The water is still. Here and there, a small ripple spreads and fades.", "hinglish": "Paani thehra hua hai. Kahin-kahin ek chhoti si lehar uthti hai aur mit jaati hai.", "hindi": "पानी ठहरा हुआ है। कहीं-कहीं एक छोटी-सी लहर उठती है और मिट जाती है।"}},
+      {"at": 90, "text": {"english": "Notice the colours of the sky in the water: soft orange, pale blue, a little grey.", "hinglish": "Paani mein aasmaan ke rang dekho: halka narangi, phika neela, thoda sa saleti.", "hindi": "पानी में आसमान के रंग देखो: हल्का नारंगी, फीका नीला, थोड़ा-सा सलेटी।"}},
+      {"at": 120, "text": {"english": "Somewhere nearby, leaves move in a light breeze. Listen for them.", "hinglish": "Paas mein kahin patte halki hawa mein hil rahe hain. Unki awaaz suno.", "hindi": "पास में कहीं पत्ते हल्की हवा में हिल रहे हैं। उनकी आवाज़ सुनो।"}},
+      {"at": 150, "text": {"english": "Feel the cool air on your face and the ground holding you steady.", "hinglish": "Chehre par thandi hawa mehsoos karo, aur zameen ko jo tumhe sambhale hue hai.", "hindi": "चेहरे पर ठंडी हवा महसूस करो, और ज़मीन को जो तुम्हें संभाले हुए है।"}},
+      {"at": 180, "text": {"english": "If a thought arrives, picture it as a ripple. Let it spread, and let the water go still again.", "hinglish": "Koi khayal aaye, to use ek lehar samjho. Use failne do, aur paani ko phir thehar jaane do.", "hindi": "कोई ख़याल आए, तो उसे एक लहर समझो। उसे फैलने दो, और पानी को फिर ठहर जाने दो।"}},
+      {"at": 210, "text": {"english": "A bird calls once across the water, then everything is quiet.", "hinglish": "Paani ke us paar ek chidiya ek baar bolti hai, phir sab shaant ho jaata hai.", "hindi": "पानी के उस पार एक चिड़िया एक बार बोलती है, फिर सब शांत हो जाता है।"}},
+      {"at": 240, "text": {"english": "Stay by the lake for a little longer. There is nowhere else you need to be right now.", "hinglish": "Thodi der aur jheel ke paas raho. Abhi tumhe kahin aur nahi jaana.", "hindi": "थोड़ी देर और झील के पास रहो। अभी तुम्हें कहीं और नहीं जाना।"}},
+      {"at": 270, "text": {"english": "When you're ready, let the lake fade and notice the room around you again.", "hinglish": "Jab tayyar ho, jheel ko dheere-dheere ojhal hone do aur phir se apne kamre ko mehsoos karo.", "hindi": "जब तैयार हो, झील को धीरे-धीरे ओझल होने दो और फिर से अपने कमरे को महसूस करो।"}}
+    ]
+  },
+  {
+    "id": "evening-wind-down",
+    "theme": "evening",
+    "base_seconds": 300,
+    "title": {"english": "Evening wind-down", "hinglish": "Shaam ka sukoon", "hindi": "शाम का सुकून"},
+    "summary": {"english": "Set the day down, one small piece at a time, before the night begins.", "hinglish": "Raat shuru hone se pehle din ko dheere-dheere, thoda-thoda karke rakh do.", "hindi": "रात शुरू होने से पहले दिन को धीरे-धीरे, थोड़ा-थोड़ा करके रख दो।"},
+    "steps": [
+      {"at": 0, "text": {"english": "Get comfortable, perhaps with the lights a little lower. You can stop at any time.", "hinglish": "Aaram se ho jao, chaho to roshni thodi kam kar lo. Kabhi bhi rukna theek hai.", "hindi": "आराम से हो जाओ, चाहो तो रोशनी थोड़ी कम कर लो। कभी भी रुकना ठीक है।"}},
+      {"at": 30, "text": {"english": "Let your shoulders settle naturally. The day is nearly done.", "hinglish": "Kandhon ko apne aap dheela hone do. Din lagbhag poora ho gaya hai.", "hindi": "कंधों को अपने आप ढीला होने दो। दिन लगभग पूरा हो गया है।"}},
+      {"at": 60, "text": {"english": "Think of one thing from today that went all right, even something very small.", "hinglish": "Aaj ki ek baat socho jo theek rahi, chahe woh bahut chhoti si ho.", "hindi": "आज की एक बात सोचो जो ठीक रही, चाहे वह बहुत छोटी-सी हो।"}},
+      {"at": 90, "text": {"english": "If something from today is still on your mind, imagine placing it on a shelf for tomorrow.", "hinglish": "Agar aaj ki koi baat abhi bhi mann mein hai, to use mann hi mann kal ke liye ek shelf par rakh do.", "hindi": "अगर आज की कोई बात अभी भी मन में है, तो उसे मन ही मन कल के लिए एक ताक पर रख दो।"}},
+      {"at": 120, "text": {"english": "It will still be there tomorrow. For now, you can let it rest.", "hinglish": "Woh kal bhi wahin hogi. Abhi ke liye use aaram karne do.", "hindi": "वह कल भी वहीं होगी। अभी के लिए उसे आराम करने दो।"}},
+      {"at": 150, "text": {"english": "Notice the sounds around you: maybe traffic, a fan, or quiet.", "hinglish": "Aas-paas ki awaazein suno: shayad traffic, pankha, ya bas khamoshi.", "hindi": "आस-पास की आवाज़ें सुनो: शायद गाड़ियाँ, पंखा, या बस ख़ामोशी।"}},
+      {"at": 180, "text": {"english": "Let your hands soften and your face relax.", "hinglish": "Haathon ko dheela hone do aur chehre ko aaram karne do.", "hindi": "हाथों को ढीला होने दो और चेहरे को आराम करने दो।"}},
+      {"at": 210, "text": {"english": "Picture a warm, dim room where everything is already taken care of for the night.", "hinglish": "Ek garam, halki roshni wale kamre ko socho, jahan raat ke liye sab kuch pehle se sambhal liya gaya hai.", "hindi": "एक गर्म, हल्की रोशनी वाले कमरे की कल्पना करो, जहाँ रात के लिए सब कुछ पहले से संभाल लिया गया है।"}},
+      {"at": 240, "text": {"english": "Let each breath out be a little slower than the one before, if that feels easy.", "hinglish": "Har baahar jaati saans ko pichhli se thoda dheema hone do, agar yeh aasaan lage.", "hindi": "हर बाहर जाती साँस को पिछली से थोड़ा धीमा होने दो, अगर यह आसान लगे।"}},
+      {"at": 270, "text": {"english": "Rest here as long as you like. The evening is yours.", "hinglish": "Jab tak chaho yahan aaram karo. Yeh shaam tumhari hai.", "hindi": "जब तक चाहो यहाँ आराम करो। यह शाम तुम्हारी है।"}}
+    ]
+  },
+  {
+    "id": "busy-day-pause",
+    "theme": "pause",
+    "base_seconds": 300,
+    "title": {"english": "A pause after a busy day", "hinglish": "Bhaag-daud ke baad ek thehraav", "hindi": "भाग-दौड़ के बाद एक ठहराव"},
+    "summary": {"english": "A few quiet minutes to step out of the rush and notice where you are.", "hinglish": "Kuch shaant minute, bhaag-daud se bahar nikal kar yeh dekhne ke liye ki tum kahan ho.", "hindi": "कुछ शांत मिनट, भाग-दौड़ से बाहर निकलकर यह देखने के लिए कि तुम कहाँ हो।"},
+    "steps": [
+      {"at": 0, "text": {"english": "You've stopped for a moment. That's enough for now.", "hinglish": "Tumne ek pal rukne ka faisla kiya hai. Abhi ke liye itna kaafi hai.", "hindi": "तुमने एक पल के लिए रुकने का फ़ैसला किया है। अभी के लिए इतना काफ़ी है।"}},
+      {"at": 30, "text": {"english": "Put down anything you're holding, if you can. Let your hands be empty.", "hinglish": "Haath mein jo hai, ho sake to neeche rakh do. Haathon ko khaali rehne do.", "hindi": "हाथ में जो है, हो सके तो नीचे रख दो। हाथों को ख़ाली रहने दो।"}},
+      {"at": 60, "text": {"english": "Notice where your body touches the chair, the bed or the floor.", "hinglish": "Dekho ki body kahan kursi, bistar ya farsh ko chhoo rahi hai.", "hindi": "देखो कि शरीर कहाँ कुर्सी, बिस्तर या फ़र्श को छू रहा है।"}},
+      {"at": 90, "text": {"english": "Look around and find three things you can see. Name them quietly to yourself.", "hinglish": "Aas-paas dekho aur teen cheezein dhoondo jo dikh rahi hain. Mann mein unke naam lo.", "hindi": "आस-पास देखो और तीन चीज़ें ढूँढो जो दिख रही हैं। मन में उनके नाम लो।"}},
+      {"at": 120, "text": {"english": "Now listen for two sounds, near or far.", "hinglish": "Ab do awaazein suno, paas ki ya door ki.", "hindi": "अब दो आवाज़ें सुनो, पास की या दूर की।"}},
+      {"at": 150, "text": {"english": "Notice one thing you can feel: the air, your clothes, the warmth of your hands.", "hinglish": "Ek cheez mehsoos karo: hawa, apne kapde, ya haathon ki garmahat.", "hindi": "एक चीज़ महसूस करो: हवा, अपने कपड़े, या हाथों की गर्माहट।"}},
+      {"at": 180, "text": {"english": "The list of things to do can wait a few minutes. Nothing needs you right now.", "hinglish": "Kaamon ki list kuch minute ruk sakti hai. Abhi kisi cheez ko tumhari zaroorat nahi.", "hindi": "कामों की सूची कुछ मिनट रुक सकती है। अभी किसी चीज़ को तुम्हारी ज़रूरत नहीं।"}},
+      {"at": 210, "text": {"english": "Let your breath find its own easy rhythm.", "hinglish": "Saans ko apni aasaan si lay dhoondhne do.", "hindi": "साँस को अपनी आसान-सी लय ढूँढने दो।"}},
+      {"at": 240, "text": {"english": "Think of something kind you could do for yourself this evening.", "hinglish": "Socho ki aaj shaam apne liye kya achha kiya ja sakta hai.", "hindi": "सोचो कि आज शाम अपने लिए क्या अच्छा किया जा सकता है।"}},
+      {"at": 270, "text": {"english": "When you're ready, carry a little of this quiet with you.", "hinglish": "Jab tayyar ho, is sukoon ka thoda sa hissa apne saath le chalo.", "hindi": "जब तैयार हो, इस सुकून का थोड़ा-सा हिस्सा अपने साथ ले चलो।"}}
+    ]
+  }
+]

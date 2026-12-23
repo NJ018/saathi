@@ -111,6 +111,8 @@ def main():
     args = parser.parse_args()
     if not args.live:
         parser.error("Pass --live explicitly to use API quota. Run pytest for offline checks.")
+    from app.core.egress import require_online
+    require_online("a live evaluation")
     if args.suite == "scenarios":
         return run_scenarios(args)
     results = []

@@ -1,0 +1,33 @@
+{
+ "id": "banyan-visitors",
+ "category": "village",
+ "ages": "all",
+ "title": {
+  "english": "The Banyan Tree's Night Visitors",
+  "hinglish": "Bargad Ke Raat Ke Mehmaan",
+  "hindi": "बरगद के रात के मेहमान"
+ },
+ "paragraphs": {
+  "english": [
+   "In the middle of the village of Sonpur stands a banyan tree so old that nobody remembers who planted it. Its branches spread wide over the square, and its roots hang down like long curtains, swaying a little whenever the wind passes through. In the daytime the tree is busy. Old men play cards in its shade, children swing from its roots and the vegetable seller sets up his cart beneath it.",
+   "But in the evening, when everyone has gone home, the banyan tree has visitors of a different kind. First come the parrots, hundreds of them, chattering about their day as they settle on the high branches. Then come the sparrows, small and brown and tidy, tucking themselves into the knots of the trunk. A family of squirrels curls up in a hollow, their tails wrapped around them like scarves.",
+   "Last of all comes an old cow named Gauri, who has no particular home and likes to sleep under the banyan best of all. She lowers herself slowly onto the soft earth between two roots, folds her legs beneath her and gives a long, contented sigh. The tree seems to lean down a little, as if to make sure she is comfortable.",
+   "As the stars come out, the chattering in the branches grows softer and softer. A parrot mutters something sleepy to its neighbour. A sparrow fluffs its feathers and is still. The squirrels stop twitching their tails. Far off, the temple bell rings once for the evening prayer, and its sound floats over the rooftops and fades into the dark.",
+   "Now the whole tree is breathing slowly, its leaves rustling in long, gentle waves. Gauri closes her eyes. The parrots, the sparrows and the squirrels close theirs. And the old banyan, who has watched over Sonpur for longer than anyone can remember, spreads its branches over all of them, holding the night carefully, the way it always has, until the sun comes back to wake them."
+  ],
+  "hinglish": [
+   "Sonpur gaon ke beech mein ek bargad ka ped khada hai, itna purana ki kisi ko yaad nahi ki use kisne lagaaya tha. Uski shaakhein chowk ke upar door tak phaili hain, aur uski jadein lambe pardon ki tarah neeche latakti hain, jab bhi hawa guzarti hai thoda sa jhoolti hain. Din mein ped bahut vyast rehta hai. Bujurg uski chhaanv mein taash khelte hain, bachche uski jadon se jhoolte hain aur sabziwala apna thela uske neeche lagaata hai.",
+   "Par shaam ko, jab sab ghar chale jaate hain, bargad ke paas alag tarah ke mehmaan aate hain. Pehle tote aate hain, saikdon tote, apne din ki baatein karte hue oonchi shaakhon par baith jaate hain. Phir goraiya aati hain, chhoti, bhoori aur saaf suthri, tane ki gaanthon mein simat jaati hain. Gilahriyon ka ek parivaar ek khokhle mein gol ho kar so jaata hai, poonchh ko apne chaaron taraf muffler ki tarah lapete hue.",
+   "Sabse aakhir mein Gauri naam ki ek boodhi gaay aati hai, jiska koi khaas ghar nahi hai aur jise bargad ke neeche sona sabse achha lagta hai. Woh dheere dheere do jadon ke beech naram mitti par baith jaati hai, pair neeche mod leti hai aur ek lambi, santusht saans chhodti hai. Ped jaise thoda neeche jhuk jaata hai, yeh pakka karne ke liye ki woh aaram se hai.",
+   "Jaise jaise taare nikalte hain, shaakhon ki chahchahaahat dheemi aur dheemi hoti jaati hai. Ek tota apne padosi se kuch neend bhari baat budbudaata hai. Ek goraiya apne pankh phulaati hai aur shaant ho jaati hai. Gilahriyan poonchh hilaana band kar deti hain. Door mandir ki ghanti shaam ki aarti ke liye ek baar bajti hai, aur uski aawaz chhaton ke upar tairti hui andhere mein kho jaati hai.",
+   "Ab poora ped dheere dheere saans le raha hai, uske patte lambi, naram leheron mein sarsaraate hain. Gauri aankhein band kar leti hai. Tote, goraiya aur gilahriyan bhi apni aankhein band kar lete hain. Aur boodha bargad, jo kisi ki yaad se bhi zyada samay se Sonpur ki rakhwali kar raha hai, un sab ke upar apni shaakhein phaila deta hai, raat ko dhyaan se thaame hue, jaise hamesha thaamta aaya hai, jab tak sooraj unhe jagaane waapas nahi aata."
+  ],
+  "hindi": [
+   "सोनपुर गाँव के बीच में एक बरगद का पेड़ खड़ा है, इतना पुराना कि किसी को याद नहीं कि उसे किसने लगाया था। उसकी शाखाएँ चौक के ऊपर दूर तक फैली हैं, और उसकी जड़ें लंबे पर्दों की तरह नीचे लटकती हैं, जब भी हवा गुज़रती है थोड़ा-सा झूलती हैं। दिन में पेड़ बहुत व्यस्त रहता है। बुज़ुर्ग उसकी छाँव में ताश खेलते हैं, बच्चे उसकी जड़ों से झूलते हैं और सब्ज़ीवाला अपना ठेला उसके नीचे लगाता है।",
+   "पर शाम को, जब सब घर चले जाते हैं, बरगद के पास अलग तरह के मेहमान आते हैं। पहले तोते आते हैं, सैकड़ों तोते, अपने दिन की बातें करते हुए ऊँची शाखाओं पर बैठ जाते हैं। फिर गौरैया आती हैं, छोटी, भूरी और साफ़-सुथरी, तने की गाँठों में सिमट जाती हैं। गिलहरियों का एक परिवार एक खोखले में गोल होकर सो जाता है, पूँछ को अपने चारों तरफ़ मफ़लर की तरह लपेटे हुए।",
+   "सबसे आख़िर में गौरी नाम की एक बूढ़ी गाय आती है, जिसका कोई ख़ास घर नहीं है और जिसे बरगद के नीचे सोना सबसे अच्छा लगता है। वह धीरे-धीरे दो जड़ों के बीच नरम मिट्टी पर बैठ जाती है, पैर नीचे मोड़ लेती है और एक लंबी, संतुष्ट साँस छोड़ती है। पेड़ जैसे थोड़ा नीचे झुक जाता है, यह पक्का करने के लिए कि वह आराम से है।",
+   "जैसे-जैसे तारे निकलते हैं, शाखाओं की चहचहाहट धीमी और धीमी होती जाती है। एक तोता अपने पड़ोसी से कुछ नींद भरी बात बुदबुदाता है। एक गौरैया अपने पंख फुलाती है और शांत हो जाती है। गिलहरियाँ पूँछ हिलाना बंद कर देती हैं। दूर मंदिर की घंटी शाम की आरती के लिए एक बार बजती है, और उसकी आवाज़ छतों के ऊपर तैरती हुई अँधेरे में खो जाती है।",
+   "अब पूरा पेड़ धीरे-धीरे साँस ले रहा है, उसके पत्ते लंबी, कोमल लहरों में सरसराते हैं। गौरी आँखें बंद कर लेती है। तोते, गौरैया और गिलहरियाँ भी अपनी आँखें बंद कर लेते हैं। और बूढ़ा बरगद, जो किसी की याद से भी ज़्यादा समय से सोनपुर की रखवाली कर रहा है, उन सबके ऊपर अपनी शाखाएँ फैला देता है, रात को ध्यान से थामे हुए, जैसे हमेशा थामता आया है, जब तक सूरज उन्हें जगाने वापस नहीं आता।"
+  ]
+ }
+}

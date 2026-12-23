@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 import { personas, profile } from './fixtures.js';
 import { createGameServer } from './fakeGames.js';
 import { createGroupServer } from './fakeGroups.js';
+import { createRelaxServer } from './fakeRelax.js';
 import * as fakeQuiz from './fakeQuiz.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
@@ -69,6 +70,9 @@ let online = true;
 let games = createGameServer();
 const newGroupServer = () => createGroupServer(personas, { adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
 let groups = newGroupServer();
+const newRelaxServer = () => createRelaxServer({ adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
+let relax = newRelaxServer();
+let relaxAudio = [];
 Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
 
 class FakeRecorder {
@@ -96,6 +100,7 @@ before(async () => {
   groupPaceSettings = (await server.ssrLoadModule('/src/lib/groups.js')).GROUP_PACE;
   groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
+    if (url.startsWith('/audio/relax/')) { relaxAudio.push(url); return new Response(new ArrayBuffer(8)); }
     if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
     if (url.endsWith('/auth/me')) return currentAccount
       ? new Response(JSON.stringify(currentAccount))
@@ -149,6 +154,8 @@ before(async () => {
     const room = await groups.handle(url, options);
     options?.signal?.throwIfAborted();
     if (room) return room;
+    const calm = await relax.handle(url, options);
+    if (calm) return calm;
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
     if (chatFailures.length) {
@@ -160,7 +167,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -684,7 +691,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.' : label === 'Voice Lounge' ? 'Voice-message mode'
       : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data'
-      : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured preview' : 'Opening your groups…', { exact: true }));
+      : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured' : 'Opening your groups…', { exact: true }));
     if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
@@ -1221,7 +1228,7 @@ test('Mood Insights previews an optional note and intensity without saving or sh
   assert.ok(picker.getAllByRole('radio').every(option => !option.checked));
   fireEvent.click(picker.getByRole('radio', { name: 'Anxious' }));
   assert.ok(screen.getByRole('heading', { name: 'Take a minute to pause' }));
-  assert.equal(screen.getByRole('link', { name: 'Explore relaxation previews' }).getAttribute('href'), '/relax-together');
+  assert.equal(screen.getByRole('link', { name: 'Open Relax Together' }).getAttribute('href'), '/relax-together');
   fireEvent.click(screen.getByText('Add intensity or a note'));
   fireEvent.click(screen.getByRole('radio', { name: '4 of 5, Strong' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'A little about why' }), { target: { value: 'A note I have chosen to keep here.' } });
@@ -1277,49 +1284,861 @@ test('Mood Insights weekly chart, calendar and history share the same labelled s
   assert.equal(requests.length, 0);
 });
 
-test('Relax Together previews all activities, scenes and eligible companions without starting a session', async () => {
-  profiles.set(testAccount.id, { ...profile, age: 16 });
+const relaxAsked = () => relax.requests.map(request => `${request.method} ${request.path}`);
+const relaxActions = () => relax.requests.filter(request => request.path.endsWith('/actions')).map(request => request.body);
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function openRelax() {
   window.history.replaceState(null, '', '/relax-together');
-  const { container } = render(React.createElement(App));
+  const view = render(React.createElement(App));
   const library = within(await screen.findByRole('region', { name: 'Choose an activity' }));
+  await waitFor(() => assert.equal(library.getByRole('button', { name: 'Start Guided breathing' }).disabled, false));
+  await waitFor(() => assert.ok(relax.requests.some(request => request.path === '/relax/sessions/current')));
+  return { ...view, library };
+}
+
+const relaxLibrary = async () => within(await screen.findByRole('region', { name: 'Choose an activity' }));
+
+async function resumeRelax(name) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+  return within(await screen.findByRole('region', { name }));
+}
+
+test('Relax Together starts a session only when Begin is pressed, with the chosen scene, companion and settings', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  const { container, library } = await openRelax();
   assert.deepEqual(library.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent), [
     'Guided breathing', 'Bedtime stories', 'Ambient sounds', 'Guided relaxation', 'Gratitude reflections', 'Quiet conversation', 'Focus sessions', 'Study Together',
   ]);
-  let settings = within(screen.getByRole('group', { name: 'Set the scene' }));
-  assert.equal(settings.getAllByRole('radio').length, 5);
-  fireEvent.click(settings.getByRole('radio', { name: 'Peaceful garden' }));
+  assert.equal(library.queryAllByText('Preview').length, 0, 'every activity works, so none is labelled a preview');
+  const scenes = within(screen.getByRole('group', { name: 'Set the scene' }));
+  assert.equal(scenes.getAllByRole('radio').length, 5);
+  fireEvent.click(scenes.getByRole('radio', { name: 'Peaceful garden' }));
   assert.match(container.querySelector('.relax-hero img').getAttribute('src'), /peaceful-garden\.jpg$/);
-  fireEvent.click(library.getByRole('button', { name: 'Preview Study Together' }));
+  fireEvent.click(library.getByRole('button', { name: 'Start Study Together' }));
   let dialog = within(await screen.findByRole('dialog', { name: 'Set up Study Together' }));
   assert.equal(dialog.queryByRole('radio', { name: /Kiara|Aditya/ }), null);
+  assert.deepEqual(['Focus rounds', 'Short breaks', 'Long break', 'Rounds'].map(name => dialog.getByRole('combobox', { name }).value), ['25', '5', '15', '4']);
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  assert.deepEqual(relaxAsked().sort(), ['GET /relax/catalog', 'GET /relax/sessions/current'], 'looking around starts nothing');
+
+  fireEvent.click(library.getByRole('button', { name: 'Start Study Together' }));
+  dialog = within(await screen.findByRole('dialog', { name: 'Set up Study Together' }));
   fireEvent.click(await dialog.findByRole('radio', { name: 'Meera' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Open player preview' }));
-  const player = within(screen.getByRole('region', { name: 'Study Together' }));
+  assert.equal(dialog.getByRole('switch', { name: /Words of encouragement/ }).checked, true);
+  fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+  const player = within(await screen.findByRole('region', { name: 'Study Together' }));
+  const created = relax.requests.find(request => request.method === 'POST' && request.path === '/relax/sessions');
+  assert.match(created.body.request_id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual({ ...created.body, request_id: 'id' }, { request_id: 'id', activity: 'study', environment: 'peaceful-garden', companion: 'meera',
+    language: 'english', start: true, config: { encouragement: true, work: 25, short_break: 5, long_break: 15, rounds: 4, chime: true, sound: null } });
+  assert.equal(created.account, testAccount.id);
   assert.ok(player.getByText('Meera'));
-  assert.match(container.querySelector('.relax-player-portrait img').getAttribute('src'), /meera\.webp$/);
-  const time = player.getByRole('timer', { name: 'Sample time remaining' });
-  assert.equal(time.textContent, '17:30');
-  assert.equal(player.getByRole('progressbar', { name: 'Sample session progress' }).value, 450);
-  const pomodoro = within(screen.getByRole('region', { name: 'Pomodoro preview' }));
-  assert.ok(pomodoro.getByText('25 min'));
-  assert.ok(pomodoro.getByText('5 min'));
-  assert.equal(screen.getByRole('button', { name: 'Play audio' }).disabled, true);
-  assert.equal(screen.getByRole('slider', { name: 'Volume' }).disabled, true);
+  assert.equal(player.getByRole('timer').textContent, '25:00');
+  assert.ok(player.getByText('Focus · round 1 of 4'));
+  fireEvent.click(player.getByRole('button', { name: 'Pause' }));
+  await player.findByRole('button', { name: 'Resume' });
+  fireEvent.click(player.getByRole('button', { name: 'Resume' }));
+  await player.findByRole('button', { name: 'Pause' });
+  assert.deepEqual(relaxActions(), [{ type: 'pause', version: 1 }, { type: 'resume', version: 2 }]);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Scene' }), { target: { value: 'moonlit-sky' } });
+  await waitFor(() => assert.match(container.querySelector('.relax-player-stage > img').getAttribute('src'), /moonlit-sky\.jpg$/));
+  assert.deepEqual(relax.requests.find(request => request.method === 'PATCH').body, { version: 3, environment: 'moonlit-sky' });
+  assert.equal(player.getByRole('timer').textContent, '25:00', 'the scene never touches the timer');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activities' }));
+  const resume = within(await screen.findByRole('region', { name: 'Study Together' }));
+  assert.match(resume.getByText(/In progress/).textContent, /25:00 left · with Meera/);
   assert.equal(container.querySelector('audio'), null);
-  fireEvent.click(player.getByRole('button', { name: 'Pause preview' }));
-  assert.ok(player.getByText('Preview paused'));
-  assert.equal(time.textContent, '17:30');
-  fireEvent.click(player.getByRole('button', { name: 'Resume preview' }));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Environment' }), { target: { value: 'moonlit-sky' } });
-  assert.match(container.querySelector('.relax-player-stage > img').getAttribute('src'), /moonlit-sky\.jpg$/);
-  fireEvent.click(screen.getByRole('button', { name: 'Exit preview' }));
-  assert.equal(document.activeElement.getAttribute('data-relax-trigger'), 'study');
-  settings = within(screen.getByRole('group', { name: 'Set the scene' }));
-  assert.equal(settings.getByRole('radio', { name: 'Moonlit sky' }).checked, true);
-  fireEvent.click(screen.getByRole('button', { name: 'Preview Ambient sounds' }));
-  dialog = within(await screen.findByRole('dialog', { name: 'Set up Ambient sounds' }));
-  assert.equal(dialog.getByRole('radio', { name: 'Meera' }).checked, true);
+  assert.equal(requests.length, 0, 'no companion or model was asked for anything');
+});
+
+test('when the countdown reaches zero the page tells the server once and shows what the server recorded', async () => {
+  const focus = relax.open(testAccount.id, 'focus', { minutes: 5 });
+  relax.advance(5 * 60_000 - 1000);
+  await openRelax();
+  const player = await resumeRelax('Focus sessions');
+  assert.equal(player.getByRole('timer').textContent, '00:01');
+  relax.advance(1000);
+  await player.findByRole('heading', { name: 'Complete' }, { timeout: 4000 });
+  assert.deepEqual(relaxActions(), [{ type: 'complete', version: 1 }]);
+  assert.equal(relax.view(focus.id).finished, 'timer');
+  assert.ok(player.getByText('5 min'));
+  fireEvent.click(player.getByRole('button', { name: 'Back to activities' }));
+  await screen.findByRole('region', { name: 'Choose an activity' });
+  assert.equal(screen.queryByRole('button', { name: 'Resume' }), null);
+});
+
+test('a countdown that ends before the server’s does records nothing and counts on from the time the server says is left', async () => {
+  const focus = relax.open(testAccount.id, 'focus', { minutes: 5 });
+  relax.advance(5 * 60_000 - 1000);
+  await openRelax();
+  const player = await resumeRelax('Focus sessions');
+  await waitFor(() => assert.equal(relaxActions().length, 1), { timeout: 3000 });
+  assert.equal(relax.view(focus.id).status, 'running', 'the server’s clock has not reached zero, so nothing is recorded');
+  assert.equal(relax.view(focus.id).elapsed_ms, 5 * 60_000 - 1000);
+  assert.equal(player.queryByRole('heading', { name: 'Complete' }), null);
+  assert.equal(player.getByRole('timer').textContent, '00:01', 'counting from what the server says is left');
+  relax.advance(1000);
+  await player.findByRole('heading', { name: 'Complete' }, { timeout: 4000 });
+  assert.deepEqual(relaxActions(), [{ type: 'complete', version: 1 }, { type: 'complete', version: 1 }]);
+  assert.equal(relax.view(focus.id).finished, 'timer');
+  assert.equal(relax.view(focus.id).elapsed_ms, 5 * 60_000, 'never more than the time set');
+});
+
+test('a device that slept past the end of a countdown tells the server soon after it wakes', async () => {
+  const realNow = Date.now;
+  try {
+    const focus = relax.open(testAccount.id, 'focus', { minutes: 5 });
+    await openRelax();
+    const player = await resumeRelax('Focus sessions');
+    assert.equal(player.getByRole('timer').textContent, '05:00');
+    await pause(50);
+    assert.equal(relaxActions().length, 0);
+    // The page's own timer is set for five minutes from now; waking moves the clock past it at once.
+    relax.advance(5 * 60_000 + 1000);
+    Date.now = () => realNow() + 5 * 60_000 + 1000;
+    await player.findByRole('heading', { name: 'Complete' }, { timeout: 4000 });
+    assert.deepEqual(relaxActions(), [{ type: 'complete', version: 1 }]);
+    assert.equal(relax.view(focus.id).elapsed_ms, 5 * 60_000);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('a timer that ran out while the page was closed is closed at its due time and mentioned once', async () => {
+  const breathing = relax.open(testAccount.id, 'breathing', { minutes: 3 });
+  let view = await openRelax();
+  await screen.findByRole('button', { name: 'Resume' });
+  view.unmount();
+  relax.advance(10 * 60_000);
+  view = await openRelax();
+  await screen.findByText("Your guided breathing session finished while you were away (3 min). It's in your history.");
+  assert.equal(screen.queryByRole('button', { name: 'Resume' }), null);
+  assert.equal(relax.view(breathing.id).finished, 'away');
+  assert.equal(relax.view(breathing.id).completed_at, new Date(relax.now() - 7 * 60_000).toISOString(), 'recorded when it was due');
+  assert.equal(relaxActions().length, 0, 'the server closed it without being asked');
+  view.unmount();
+  await openRelax();
+  await pause(30);
+  assert.equal(screen.queryByText(/finished while you were away/), null, 'mentioned only once');
+});
+
+test('Study Together waits for the user between phases and never runs a round on its own', async () => {
+  const study = relax.open(testAccount.id, 'study', { work: 10, short_break: 3, long_break: 0, rounds: 2 });
+  relax.advance(10 * 60_000 + 5000);
+  await openRelax();
+  const player = await resumeRelax('Study Together');
+  assert.ok(player.getAllByText('Waiting for you').length >= 1);
+  assert.ok(player.getByRole('list', { name: '1 of 2 rounds completed' }));
+  relax.advance(60 * 60_000);
+  await act(async () => { window.dispatchEvent(new window.Event('pageshow')); await pause(30); });
+  assert.equal(relax.view(study.id).status, 'waiting', 'an hour later it is still waiting');
+  assert.ok(player.getByRole('button', { name: 'Start 3-minute break' }));
+  fireEvent.click(player.getByRole('button', { name: 'Skip break' }));
+  await player.findByText('Focus · round 2 of 2');
+  assert.deepEqual(relaxActions(), [{ type: 'skip_break', version: 2 }]);
+  assert.equal(player.getByRole('timer').textContent, '10:00');
+  fireEvent.click(player.getByRole('button', { name: 'End session' }));
+  fireEvent.click(within(player.getByRole('alertdialog', { name: 'End this session?' })).getByRole('button', { name: 'End session' }));
+  await player.findByRole('heading', { name: 'Ended early' });
+  assert.ok(player.getByText('1 of 2'));
+  assert.deepEqual(relaxActions().at(-1), { type: 'end', version: 3 });
+});
+
+test('a gratitude reflection is saved to My Diary once, updated in place, and never sent anywhere', async () => {
+  const { library } = await openRelax();
+  fireEvent.click(library.getByRole('button', { name: 'Start Gratitude reflections' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set up Gratitude reflections' }));
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Prompt' }), { target: { value: 'pleasant-moment' } });
+  fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+  const player = within(await screen.findByRole('region', { name: 'Gratitude reflections' }));
+  assert.equal(player.queryByRole('timer'), null);
+  assert.equal(player.queryByRole('button', { name: 'Pause' }), null, 'nothing to pause');
+  const box = player.getByRole('textbox', { name: 'What was one pleasant moment today, however small?' });
+  fireEvent.change(box, { target: { value: 'My sister called to check on me.' } });
+  fireEvent.click(player.getByRole('button', { name: 'Save to My Diary' }));
+  await player.findByText('Saved as a gratitude note in My Diary, in this browser only.');
+  const diary = () => JSON.parse(localStorage.getItem(`saathi_diary:${testAccount.id}`));
+  assert.equal(diary().length, 1);
+  assert.deepEqual(diary()[0].tags, ['gratitude']);
+  assert.equal(diary()[0].title, 'What was one pleasant moment today, however small?');
+  fireEvent.click(player.getByRole('button', { name: 'Saved' }));
+  fireEvent.change(box, { target: { value: 'My sister called. We laughed.' } });
+  fireEvent.click(player.getByRole('button', { name: 'Save changes' }));
+  await player.findByRole('button', { name: 'Saved' });
+  assert.equal(diary().length, 1, 'saving again updates the same entry');
+  assert.equal(diary()[0].body, 'My sister called. We laughed.');
+  fireEvent.change(box, { target: { value: 'My sister called. We laughed. Then rain.' } });
+  fireEvent.click(player.getByRole('button', { name: 'Finish' }));
+  await player.findByText("Your reflection isn't saved yet.");
+  fireEvent.click(player.getByRole('button', { name: 'Finish without saving' }));
+  await player.findByRole('heading', { name: 'Finished' });
+  assert.equal(diary()[0].body, 'My sister called. We laughed.');
+  assert.ok(relax.requests.every(request => !JSON.stringify(request.body ?? {}).includes('sister')), 'the reflection never left the browser');
   assert.equal(requests.length, 0);
+});
+
+test('another tab’s change reaches this page by notice, and a stale action gets the latest session back', async () => {
+  const focus = relax.open(testAccount.id, 'focus', { minutes: 25 });
+  await openRelax();
+  const player = await resumeRelax('Focus sessions');
+  const sameAccount = new BroadcastChannel(`saathi-relax:${testAccount.id}`);
+  const otherAccount = new BroadcastChannel('saathi-relax:supabase:someone-else');
+  try {
+    relax.act(focus.id, 'pause');
+    const before = relax.requests.length;
+    otherAccount.postMessage({ account: 'supabase:someone-else', kind: 'session', session: focus.id });
+    sameAccount.postMessage({ account: 'supabase:someone-else', kind: 'session', session: focus.id });
+    sameAccount.postMessage('not a notice');
+    await pause(60);
+    assert.equal(relax.requests.length, before, 'nothing is asked for after another account’s notice');
+    fireEvent.click(player.getByRole('button', { name: 'Restart' }));
+    await player.findByText('This session changed in another tab. It now shows the latest.');
+    assert.ok(player.getByRole('button', { name: 'Resume' }), 'the paused session from the other tab is shown');
+    assert.equal(relax.view(focus.id).status, 'paused', 'the stale restart changed nothing');
+    relax.act(focus.id, 'resume');
+    sameAccount.postMessage({ account: testAccount.id, kind: 'session', session: focus.id });
+    await player.findByRole('button', { name: 'Pause' });
+    assert.deepEqual(relax.requests.slice(before).filter(request => request.method === 'GET').map(request => request.path).at(-1), `/relax/sessions/${focus.id}`);
+  } finally {
+    sameAccount.close();
+    otherAccount.close();
+  }
+});
+
+test('starting another activity while one is open offers to resume it or end it first', async () => {
+  relax.open(testAccount.id, 'focus', { minutes: 25 });
+  const { library } = await openRelax();
+  await screen.findByRole('button', { name: 'Resume' });
+  fireEvent.click(library.getByRole('button', { name: 'Start Guided breathing' }));
+  let blocked = within(await screen.findByRole('dialog', { name: 'Another session is still open' }));
+  fireEvent.click(blocked.getByRole('button', { name: 'Resume it' }));
+  await screen.findByRole('region', { name: 'Focus sessions' });
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activities' }));
+  fireEvent.click((await relaxLibrary()).getByRole('button', { name: 'Start Guided breathing' }));
+  blocked = within(await screen.findByRole('dialog', { name: 'Another session is still open' }));
+  fireEvent.click(blocked.getByRole('button', { name: 'End it and continue' }));
+  const setup = within(await screen.findByRole('dialog', { name: 'Set up Guided breathing' }));
+  assert.deepEqual(relaxActions(), [{ type: 'end', version: 1 }]);
+  fireEvent.click(setup.getByRole('button', { name: /Begin/ }));
+  await screen.findByRole('region', { name: 'Guided breathing' });
+  assert.equal(relax.sessions.filter(session => ['ready', 'running', 'paused', 'waiting'].includes(session.status)).length, 1);
+
+  // A session opened elsewhere after this page looked is found when Begin is pressed.
+  fireEvent.click(screen.getByRole('button', { name: 'End session' }));
+  fireEvent.click(within(screen.getByRole('alertdialog', { name: 'End this session?' })).getByRole('button', { name: 'End session' }));
+  await screen.findByRole('heading', { name: 'Ended early' });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  relax.open(testAccount.id, 'study');
+  fireEvent.click((await relaxLibrary()).getByRole('button', { name: 'Start Focus sessions' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Set up Focus sessions' })).getByRole('button', { name: /Begin/ }));
+  blocked = within(await screen.findByRole('dialog', { name: 'Another session is still open' }));
+  assert.ok(blocked.getByText(/Your study together session hasn't finished/));
+  assert.equal(relax.sessions.filter(session => ['ready', 'running', 'paused', 'waiting'].includes(session.status)).length, 1);
+});
+
+test('guided breathing follows the server’s timer in the session’s language and keeps still with reduced motion', async () => {
+  systemReduceMotion = true;
+  relax.open(testAccount.id, 'breathing', { minutes: 5, inhale: 4, exhale: 6 }, { language: 'hindi' });
+  relax.advance(5000);
+  const { container } = await openRelax();
+  const player = await resumeRelax('Guided breathing');
+  assert.ok(player.getByText('साँस बाहर छोड़ो'), 'five seconds in, breathing out');
+  assert.equal(player.getByRole('timer').textContent, '04:55');
+  assert.equal(container.querySelector('.relax-breath-circle').getAttribute('style'), null);
+  assert.equal(container.querySelector('.relax-breath').dataset.still, 'true');
+  assert.ok(player.getByText('चक्कर आए या बेचैनी हो, तो रुक जाओ और सामान्य साँस लो।'));
+});
+
+test('Zen mode hides everything but the activity until Esc or Show controls, and asks the server nothing', async () => {
+  relax.open(testAccount.id, 'focus', { minutes: 25 });
+  await openRelax();
+  const player = await resumeRelax('Focus sessions');
+  const asked = relax.requests.length;
+  assert.ok(screen.getByRole('complementary', { name: 'Session settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Zen mode' }));
+  assert.equal(screen.queryByRole('complementary', { name: 'Session settings' }), null);
+  assert.equal(screen.queryByRole('button', { name: 'Back to activities' }), null);
+  assert.equal(document.activeElement, screen.getByRole('button', { name: 'Show controls' }));
+  assert.ok(player.getByRole('timer'), 'the activity itself stays');
+  assert.ok(player.getByRole('button', { name: 'Pause' }));
+  fireEvent.keyDown(window, { key: 'Escape' });
+  assert.ok(screen.getByRole('complementary', { name: 'Session settings' }));
+  assert.equal(document.activeElement, screen.getByRole('button', { name: 'Zen mode' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Zen mode' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show controls' }));
+  assert.ok(screen.getByRole('button', { name: 'Back to activities' }));
+  assert.equal(relax.requests.length, asked);
+});
+
+test('a guided relaxation step can be skipped without touching the timer', async () => {
+  const session = relax.open(testAccount.id, 'relaxation', { minutes: 3, script: 'body-check-in' });
+  await openRelax();
+  const player = await resumeRelax('Guided relaxation');
+  assert.ok(player.getByText('Step 1 of 10'));
+  assert.ok(player.getByText('Find a position that feels comfortable. You can stop or skip ahead whenever you like.'));
+  fireEvent.click(player.getByRole('button', { name: 'Skip to the next step' }));
+  await player.findByText('Step 2 of 10');
+  assert.deepEqual(relax.requests.find(request => request.method === 'PATCH').body, { version: 1, step: 1 });
+  assert.equal(relax.view(session.id).elapsed_ms, 0);
+  assert.equal(player.getByRole('timer').textContent, '03:00');
+});
+
+test('guided relaxation can read each step aloud with the device voice, only while the timer runs', async () => {
+  const spoken = [];
+  let cancelled = 0;
+  window.speechSynthesis = { getVoices: () => [{ lang: 'en-GB', name: 'Device English', localService: true }], speak: utterance => spoken.push(utterance.text),
+    cancel: () => { cancelled += 1; }, addEventListener() {}, removeEventListener() {} };
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  try {
+    relax.open(testAccount.id, 'relaxation', { minutes: 3, script: 'body-check-in' });
+    await openRelax();
+    const player = await resumeRelax('Guided relaxation');
+    assert.equal(spoken.length, 0, 'nothing is read until asked');
+    fireEvent.click(player.getByRole('button', { name: 'Read steps aloud' }));
+    assert.deepEqual(spoken, ['Find a position that feels comfortable. You can stop or skip ahead whenever you like.']);
+    fireEvent.click(player.getByRole('button', { name: 'Skip to the next step' }));
+    await player.findByText('Step 2 of 10');
+    assert.equal(spoken.length, 2);
+    assert.equal(spoken[1], player.getByRole('blockquote').textContent);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await screen.findByRole('button', { name: 'Resume' });
+    const stops = cancelled;
+    assert.ok(stops >= 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    await waitFor(() => assert.equal(spoken.length, 3), 'resuming reads the current step again');
+    fireEvent.click(player.getByRole('button', { name: 'Stop reading steps aloud' }));
+    assert.ok(cancelled > stops);
+    assert.equal(relax.requests.filter(request => /narrat|speech|tts/.test(request.path)).length, 0);
+  } finally {
+    delete window.speechSynthesis;
+    delete window.SpeechSynthesisUtterance;
+  }
+});
+
+// Web Audio as far as the ambient player uses it, so tests can see what plays and when.
+function installRelaxAudio() {
+  const made = [];
+  class Context {
+    constructor() { Object.assign(this, { state: 'running', currentTime: 0, destination: {}, sources: [], closed: false }); made.push(this); }
+    createGain() {
+      return { gain: { value: 0, cancelScheduledValues() {}, setValueAtTime(value) { this.value = value; }, linearRampToValueAtTime(value) { this.value = value; } },
+        connect() {}, disconnect() {} };
+    }
+    createBufferSource() {
+      const source = { started: null, stopped: false, connect() {}, disconnect() {}, start(when, offset) { this.started = offset; }, stop() { this.stopped = true; } };
+      this.sources.push(source);
+      return source;
+    }
+    decodeAudioData() { return Promise.resolve({ duration: 60 + 3088 / 44_100 }); }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+    close() { this.closed = true; this.state = 'closed'; return Promise.resolve(); }
+  }
+  globalThis.AudioContext = Context;
+  relaxAudio = [];
+  return { made, remove: () => { delete globalThis.AudioContext; } };
+}
+
+test('ambient sound starts only when Play is pressed, loops just the sound, and stops with the session', async () => {
+  const audio = installRelaxAudio();
+  try {
+    const { library } = await openRelax();
+    fireEvent.click(library.getByRole('button', { name: 'Start Ambient sounds' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set up Ambient sounds' }));
+    assert.equal(dialog.getByRole('combobox', { name: 'Length' }).value, '', 'no timer unless one is chosen');
+    fireEvent.click(within(dialog.getByRole('group', { name: 'Choose a sound' })).getByRole('radio', { name: 'Ocean waves' }));
+    fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+    const player = within(await screen.findByRole('region', { name: 'Ambient sounds' }));
+    assert.equal(relax.requests.find(request => request.method === 'POST').body.config.sound, 'ocean');
+    assert.ok(player.getByText('Ocean waves loops until you stop it.'));
+    await pause(30);
+    assert.equal(audio.made.length, 0, 'no audio context, and nothing downloaded, before Play');
+    assert.deepEqual(relaxAudio, []);
+
+    fireEvent.click(player.getByRole('button', { name: 'Play sound' }));
+    await player.findByRole('button', { name: 'Pause sound' });
+    const [context] = audio.made;
+    const [waves] = context.sources;
+    assert.deepEqual(relaxAudio, ['/audio/relax/ocean.m4a']);
+    assert.equal(waves.loop, true);
+    assert.equal(waves.loopStart, 2112 / 44_100, 'the encoder lead-in is skipped');
+    assert.equal(waves.loopEnd, 2112 / 44_100 + 60);
+    fireEvent.change(player.getByRole('slider', { name: 'Volume' }), { target: { value: '30' } });
+    assert.equal(JSON.parse(localStorage.getItem(`saathi_relax:${testAccount.id}`)).volume, 0.3);
+    fireEvent.click(player.getByRole('button', { name: 'Mute' }));
+    assert.equal(player.getByRole('button', { name: 'Unmute' }).getAttribute('aria-pressed'), 'true');
+
+    fireEvent.click(player.getByRole('radio', { name: 'Gentle rain' }));
+    await waitFor(() => assert.equal(context.sources.length, 2));
+    assert.equal(waves.stopped, true, 'one sound at a time');
+    assert.deepEqual(relax.requests.find(request => request.method === 'PATCH').body, { version: 1, sound: 'rain' });
+    await player.findByRole('button', { name: 'Pause sound' });
+    fireEvent.click(player.getByRole('button', { name: 'Pause sound' }));
+    await player.findByRole('button', { name: 'Resume sound' });
+    assert.equal(context.state, 'suspended');
+
+    fireEvent.click(player.getByRole('button', { name: 'Resume sound' }));
+    await player.findByRole('button', { name: 'Pause sound' });
+    fireEvent.click(player.getByRole('button', { name: 'End session' }));
+    fireEvent.click(within(player.getByRole('alertdialog', { name: 'End this session?' })).getByRole('button', { name: 'End session' }));
+    await player.findByRole('heading', { name: 'Ended early' });
+    assert.equal(context.sources[1].stopped, true, 'the sound ends with the session');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByRole('region', { name: 'Choose an activity' });
+    assert.equal(context.closed, true);
+    assert.equal(requests.length, 0);
+  } finally {
+    audio.remove();
+  }
+});
+
+test('a timed sound stops when its timer ends, and another tab starting sound pauses this one', async () => {
+  const audio = installRelaxAudio();
+  const sameAccount = new BroadcastChannel(`saathi-relax:${testAccount.id}`);
+  const heard = [];
+  sameAccount.onmessage = ({ data }) => heard.push(data);
+  try {
+    relax.open(testAccount.id, 'ambient', { sound: 'fireplace', minutes: 5 });
+    relax.advance(5 * 60_000 - 1500);
+    await openRelax();
+    const player = await resumeRelax('Ambient sounds');
+    relax.advance(1500);
+    assert.ok(player.getByText('The sound stops when the timer ends.'));
+    fireEvent.click(player.getByRole('button', { name: 'Play sound' }));
+    await player.findByRole('button', { name: 'Pause sound' });
+    await waitFor(() => assert.ok(heard.some(notice => notice.kind === 'audio' && notice.account === testAccount.id)), 'other tabs are told');
+    sameAccount.postMessage({ account: testAccount.id, tab: 'another-tab', kind: 'audio' });
+    await player.findByText('Paused because sound started in another tab.');
+    assert.equal(audio.made[0].state, 'suspended');
+    fireEvent.click(player.getByRole('button', { name: 'Resume sound' }));
+    await player.findByRole('button', { name: 'Pause sound' });
+    await player.findByRole('heading', { name: 'Complete' }, { timeout: 4000 });
+    assert.equal(audio.made[0].sources[0].stopped, true);
+    assert.deepEqual(relaxActions(), [{ type: 'complete', version: 1 }]);
+  } finally {
+    sameAccount.close();
+    audio.remove();
+  }
+});
+
+test('a story is read page by page in the language chosen, keeps its place, and is never switched language silently', async () => {
+  const { library } = await openRelax();
+  fireEvent.click(library.getByRole('button', { name: 'Start Bedtime stories' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set up Bedtime stories' }));
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Language' }), { target: { value: 'hindi' } });
+  const missing = await dialog.findByRole('alert');
+  assert.match(missing.textContent, /isn't available in हिंदी \(Hindi\)\. Read it in:/);
+  assert.deepEqual(within(missing).getAllByRole('button').map(button => button.textContent), ['English', 'Hinglish']);
+  assert.equal(dialog.getByRole('button', { name: /Begin/ }).disabled, true, 'not started in a language it lacks');
+  fireEvent.click(dialog.getByRole('radio', { name: /जुगनुओं की लालटेन/ }));
+  await waitFor(() => assert.equal(dialog.getByRole('button', { name: /Begin/ }).disabled, false));
+  fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+  const player = within(await screen.findByRole('region', { name: 'Bedtime stories' }));
+  const created = relax.requests.find(request => request.method === 'POST' && request.path === '/relax/sessions').body;
+  assert.deepEqual([created.language, created.config.story], ['hindi', 'lantern-fireflies']);
+  assert.ok(await player.findByRole('heading', { name: 'जुगनुओं की लालटेन' }));
+  assert.ok(player.getByText('Page 1 of 3'));
+  assert.ok(player.getByText('जुगनुओं की लालटेन, part 2.'));
+  assert.equal(player.queryByRole('button', { name: 'Pause' }), null, 'a story has no timer');
+  fireEvent.click(player.getByRole('button', { name: 'Next page' }));
+  await player.findByText('Page 2 of 3');
+  assert.deepEqual(relax.requests.filter(request => request.method === 'PATCH').map(request => request.body), [{ version: 1, bookmark: 2 }]);
+  fireEvent.change(player.getByRole('combobox', { name: 'Read in' }), { target: { value: 'english' } });
+  await player.findByRole('heading', { name: 'The Lantern of Fireflies' });
+  assert.ok(player.getByText('Page 2 of 3'), 'the place is kept');
+  assert.ok(player.getByText(/This device has no English voice of its own for reading aloud, and online voices aren't used\./));
+  fireEvent.click(player.getByRole('button', { name: 'Next page' }));
+  await player.findByText('The end. Sleep well.');
+  fireEvent.click(player.getByRole('button', { name: 'Finish' }));
+  await player.findByRole('heading', { name: 'Finished' });
+  assert.equal(relax.narrations.length, 0);
+  assert.equal(requests.length, 0);
+});
+
+test('writing a story is one explicit request that a retry repeats with the same ID, and a declined story shows nothing', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 30 });
+  const { library } = await openRelax();
+  fireEvent.click(library.getByRole('button', { name: 'Start Bedtime stories' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set up Bedtime stories' }));
+  fireEvent.click(await dialog.findByRole('radio', { name: 'Meera' }));
+  assert.ok(await dialog.findByText(/checked by a second AI reviewer before you see it\. 5 of 5 left today\./));
+  fireEvent.click(dialog.getByRole('button', { name: 'Write a new story' }));
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Theme' }), { target: { value: 'moon' } });
+  assert.ok(dialog.getByText(/told in Meera's storytelling style\. Only the theme, length and language are sent/));
+  relax.failNext('network');
+  fireEvent.click(dialog.getByRole('button', { name: 'Write it' }));
+  await dialog.findByText(/You seem to be offline/);
+  fireEvent.click(dialog.getByRole('button', { name: 'Write it' }));
+  await waitFor(() => assert.equal(dialog.getByRole('radio', { name: /A moon story/ }).checked, true));
+  const writes = relax.requests.filter(request => request.method === 'POST' && request.path === '/relax/stories').map(request => request.body);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[0].request_id, writes[1].request_id, 'the retry can only return the same story');
+  assert.deepEqual({ ...writes[1], request_id: 'id' }, { request_id: 'id', theme: 'moon', length: 'short', language: 'english', companion: 'meera' });
+  assert.equal(relax.written.length, 1);
+
+  relax.script.storyOutcome = 'rejected';
+  fireEvent.click(dialog.getByRole('button', { name: 'Write a new story' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Write it' }));
+  await dialog.findByText(/didn't pass Saathi's gentle-content check, so it isn't shown/);
+  assert.equal(relax.written.length, 1, 'nothing kept');
+  const third = relax.requests.filter(request => request.method === 'POST' && request.path === '/relax/stories').at(-1).body;
+  assert.notEqual(third.request_id, writes[0].request_id, 'a new story gets a new ID');
+
+  fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+  const player = within(await screen.findByRole('region', { name: 'Bedtime stories' }));
+  assert.ok(await player.findByText('Written paragraph 1.'));
+  assert.ok(player.getByText(/Written for you by an AI writer and checked by an AI reviewer/));
+  assert.equal(requests.length, 0, 'no chat turn was used');
+});
+
+test('a declined story offers a curated story in the same language to read instead', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 30 });
+  relax.script.storyOutcome = 'rejected';
+  const { library } = await openRelax();
+  fireEvent.click(library.getByRole('button', { name: 'Start Bedtime stories' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set up Bedtime stories' }));
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Language' }), { target: { value: 'hinglish' } });
+  fireEvent.click(await dialog.findByRole('button', { name: 'Write a new story' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Write it' }));
+  const declined = within(await dialog.findByRole('alert'));
+  assert.ok(declined.getByText(/didn't pass Saathi's gentle-content check, so it isn't shown/));
+  const instead = declined.getByRole('button', { name: /^Read “.+” instead$/ });
+  const title = instead.textContent.match(/^Read “(.+)” instead$/)[1];
+  fireEvent.click(instead);
+  assert.equal(dialog.queryByRole('alert'), null);
+  await waitFor(() => assert.equal(dialog.getByRole('radio', { name: new RegExp(title) }).checked, true));
+  assert.equal(relax.written.length, 0, 'nothing written was kept');
+  fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+  const player = within(await screen.findByRole('region', { name: 'Bedtime stories' }));
+  assert.ok(await player.findByRole('heading', { name: title }));
+  const created = relax.requests.find(request => request.method === 'POST' && request.path === '/relax/sessions').body;
+  assert.equal(created.language, 'hinglish');
+});
+
+test('a session whose written story is gone keeps its record and says so instead of showing anything', async () => {
+  relax.written.push({ id: '0000000a-aaaa-4bbb-8ccc-dddddddddddd', account: testAccount.id, request_id: 'r1', theme: 'sea', language: 'english',
+    title: 'The Small Boat', paragraphs: ['One.', 'Two.', 'Three.', 'Four.'], created: relax.now(), expires: relax.now() + 86_400_000 });
+  relax.open(testAccount.id, 'story', { story: '0000000a-aaaa-4bbb-8ccc-dddddddddddd' });
+  relax.advance(2 * 86_400_000);
+  await openRelax();
+  const player = await resumeRelax('Bedtime stories');
+  await player.findByRole('heading', { name: "This story isn't available any more" });
+  assert.equal(player.queryByText('One.'), null);
+  assert.ok(player.getByText(/kept for 30 days and can be deleted sooner/));
+  fireEvent.click(player.getByRole('button', { name: 'Finish this session' }));
+  await player.findByRole('heading', { name: 'Finished' });
+  assert.ok(!relax.requests.some(request => request.path.startsWith('/relax/stories/0000000a')), 'the server already said it was gone');
+});
+
+test('narration is asked for by story ID only when wanted, reused for the rest of the visit, and the text survives a failure', async () => {
+  relax.open(testAccount.id, 'story', { story: 'paper-boat' }, { companion: 'meera' });
+  await openRelax();
+  let player = await resumeRelax('Bedtime stories');
+  const listen = await player.findByRole('button', { name: 'Listen to the whole story with Meera' });
+  assert.ok(player.getByText(/uses your daily voice allowance/));
+  assert.equal(relax.narrations.length, 0, 'nothing is narrated until asked');
+  fireEvent.click(listen);
+  await player.findByRole('button', { name: 'Play narration' });
+  assert.deepEqual(relax.narrations, [{ story: 'paper-boat', language: 'english', companion: 'meera' }], 'an ID, never text');
+  assert.ok(player.getByText("Read in Meera's voice. The voice is AI-generated."));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activities' }));
+  player = await resumeRelax('Bedtime stories');
+  await player.findByRole('button', { name: 'Play narration' });
+  assert.equal(relax.narrations.length, 1, 'listening again asks for nothing');
+
+  fireEvent.change(player.getByRole('combobox', { name: 'Read in' }), { target: { value: 'hinglish' } });
+  const hinglish = await player.findByRole('button', { name: 'Listen to the whole story with Meera' });
+  relax.failNext({ status: 502, code: 'narration_failed', detail: "Reading aloud isn't available right now. The story is still here to read." });
+  fireEvent.click(hinglish);
+  await player.findByText(/Reading aloud isn't available right now/);
+  assert.ok(player.getByRole('heading', { level: 2, name: /.+/ }));
+  assert.ok(player.getByText(/, part 1\./), 'the text is still there');
+  assert.equal(requests.length, 0);
+});
+
+test('reading aloud on this device needs no server and offers only a voice that fits the language', async () => {
+  const spoken = [];
+  let cancelled = 0;
+  const synth = { getVoices: () => [{ lang: 'en-IN', name: 'Device India', localService: true }], speak: utterance => spoken.push(utterance),
+    cancel: () => { cancelled += 1; }, addEventListener() {}, removeEventListener() {} };
+  window.speechSynthesis = synth;
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  try {
+    relax.script.narration = false;
+    relax.open(testAccount.id, 'story', { story: 'lantern-fireflies' });
+    await openRelax();
+    const player = await resumeRelax('Bedtime stories');
+    fireEvent.click(await player.findByRole('button', { name: 'Read this page aloud' }));
+    assert.equal(spoken.length, 1);
+    assert.match(spoken[0].text, /^The Lantern of Fireflies\n\nThe Lantern of Fireflies, part 1\./);
+    assert.equal(spoken[0].lang, 'en-IN');
+    fireEvent.click(player.getByRole('button', { name: 'Stop reading' }));
+    assert.ok(cancelled >= 1);
+    assert.equal(player.queryByRole('button', { name: /Listen to the whole story/ }), null, 'no server voice when none is set up');
+    fireEvent.change(player.getByRole('combobox', { name: 'Read in' }), { target: { value: 'hindi' } });
+    await player.findByText(/This device has no हिंदी \(Hindi\) voice of its own for reading aloud, and online voices aren't used\. The story stays here to read\./);
+    assert.equal(relax.narrations.length, 0);
+  } finally {
+    delete window.speechSynthesis;
+    delete window.SpeechSynthesisUtterance;
+  }
+});
+
+test('online voices are never used to read aloud, and the story and its narration option stay', async () => {
+  const spoken = [];
+  window.speechSynthesis = { getVoices: () => [{ lang: 'en-IN', name: 'Online India', localService: false }, { lang: 'en-US', name: 'Online US', localService: false }],
+    speak: utterance => spoken.push(utterance), cancel() {}, addEventListener() {}, removeEventListener() {} };
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  try {
+    relax.open(testAccount.id, 'story', { story: 'lantern-fireflies' });
+    await openRelax();
+    const player = await resumeRelax('Bedtime stories');
+    await player.findByText(/This device has no English voice of its own for reading aloud, and online voices aren't used\. You can read the story here or listen to the narration\./);
+    assert.equal(player.queryByRole('button', { name: 'Read this page aloud' }), null);
+    assert.ok(player.getByText(/The Lantern of Fireflies, part 1\./), 'the story is still here to read');
+    assert.ok(player.getByRole('button', { name: /Listen to the whole story/ }), 'the narration option is still offered where it is set up');
+    assert.equal(spoken.length, 0);
+  } finally {
+    delete window.speechSynthesis;
+    delete window.SpeechSynthesisUtterance;
+  }
+});
+
+test('device voices that load late are picked up, and an interrupted reading can be started again', async () => {
+  const spoken = [];
+  const listeners = new Set();
+  let voices = [];
+  window.speechSynthesis = { getVoices: () => voices, speak: utterance => spoken.push(utterance), cancel() {},
+    addEventListener: (name, fn) => name === 'voiceschanged' && listeners.add(fn), removeEventListener: (name, fn) => listeners.delete(fn) };
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  try {
+    relax.script.narration = false;
+    relax.open(testAccount.id, 'story', { story: 'lantern-fireflies' });
+    await openRelax();
+    const player = await resumeRelax('Bedtime stories');
+    await player.findByText(/This device has no English voice of its own/);
+    voices = [{ lang: 'en-GB', name: 'Device UK', localService: true }];
+    act(() => { for (const fn of listeners) fn(); });
+    fireEvent.click(await player.findByRole('button', { name: 'Read this page aloud' }));
+    assert.equal(spoken[0].voice.name, 'Device UK');
+    assert.ok(player.getByRole('button', { name: 'Stop reading' }));
+    act(() => spoken[0].onerror({ error: 'interrupted' }));
+    fireEvent.click(await player.findByRole('button', { name: 'Read this page aloud' }));
+    assert.equal(spoken.length, 2);
+    act(() => spoken[1].onend());
+    await player.findByRole('button', { name: 'Read this page aloud' });
+    assert.equal(relax.narrations.length, 0);
+  } finally {
+    delete window.speechSynthesis;
+    delete window.SpeechSynthesisUtterance;
+  }
+});
+
+test('quiet conversation lives on this page only, with one turn ID per message that a retry reuses', async () => {
+  const { library } = await openRelax();
+  fireEvent.click(library.getByRole('button', { name: 'Start Quiet conversation' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set up Quiet conversation' }));
+  fireEvent.click(await dialog.findByRole('radio', { name: 'Meera' }));
+  fireEvent.click(dialog.getByRole('button', { name: /Begin/ }));
+  const player = within(await screen.findByRole('region', { name: 'Quiet conversation' }));
+  assert.ok(player.getByText('Meera is here with you. Talk only if you want to; sitting quietly is fine too.'));
+  assert.ok(player.getByText(/Nothing here is saved: no chat history, memories or saved details\. Reloading the page may lose this conversation\./));
+  assert.equal(relax.talks.length, 0, 'nothing is said for you');
+  const box = player.getByRole('textbox', { name: 'Message Meera' });
+  fireEvent.change(box, { target: { value: 'Long day.' } });
+  fireEvent.click(player.getByRole('button', { name: 'Send' }));
+  await player.findByText('I hear you. (9 characters)');
+  assert.match(relax.talks[0].body.turn_id, /^relax-[0-9a-f-]{36}$/);
+  assert.deepEqual({ ...relax.talks[0].body, turn_id: 'id' }, { message: 'Long day.', turn_id: 'id', history: [] });
+
+  relax.failNext('network');
+  fireEvent.change(box, { target: { value: 'Thanks for staying.' } });
+  fireEvent.click(player.getByRole('button', { name: 'Send' }));
+  await player.findByText(/Couldn’t reach Saathi/);
+  const failed = relax.requests.filter(request => request.path.endsWith('/talk')).at(-1).body;
+  fireEvent.click(player.getByRole('button', { name: 'Try again' }));
+  await player.findByText('I hear you. (19 characters)');
+  const retried = relax.talks.at(-1).body;
+  assert.equal(retried.turn_id, failed.turn_id, 'the retry is the same turn');
+  assert.deepEqual(retried.history, [{ role: 'user', text: 'Long day.' }, { role: 'assistant', text: 'I hear you. (9 characters)' }]);
+  assert.ok(Object.values({ ...localStorage }).every(value => !String(value).includes('Long day')), 'not kept in this browser either');
+  assert.ok(relax.requests.every(request => !request.path.endsWith('/talk') || request.method === 'POST'));
+  assert.ok(!relax.requests.some(request => request.method === 'PATCH'), 'the session is never sent the conversation');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activities' }));
+  const resumed = await resumeRelax('Quiet conversation');
+  assert.equal(resumed.queryByText('Long day.'), null, 'gone once the page leaves it');
+  assert.equal(requests.length, 0);
+});
+
+test('a gratitude reflection reaches a companion only after its exact words are shown and confirmed', async () => {
+  relax.open(testAccount.id, 'gratitude', {}, { companion: 'meera' });
+  await openRelax();
+  const player = await resumeRelax('Gratitude reflections');
+  assert.ok(player.getByText("Your reflection stays in this browser. It's sent to a companion only if you choose Share and confirm."));
+  assert.equal(player.queryByRole('button', { name: 'Share with Meera' }), null, 'nothing to share yet');
+  fireEvent.change(player.getByRole('textbox'), { target: { value: '  The tea my neighbour brought over.  ' } });
+  fireEvent.click(player.getByRole('button', { name: 'Share with Meera' }));
+  let confirm = within(player.getByRole('alertdialog', { name: 'Share with Meera?' }));
+  assert.ok(confirm.getByText('The tea my neighbour brought over.'));
+  fireEvent.click(confirm.getByRole('button', { name: "Don't share" }));
+  assert.equal(relax.talks.length, 0);
+  fireEvent.click(player.getByRole('button', { name: 'Share with Meera' }));
+  confirm = within(player.getByRole('alertdialog', { name: 'Share with Meera?' }));
+  fireEvent.click(confirm.getByRole('button', { name: 'Share it' }));
+  await player.findByText('I hear you. (34 characters)');
+  assert.equal(relax.talks.length, 1);
+  assert.equal(relax.talks[0].body.message, 'The tea my neighbour brought over.');
+  assert.equal(localStorage.getItem(`saathi_diary:${testAccount.id}`), null, 'sharing is not saving');
+});
+
+test('a local word costs nothing, and words written by the companion are asked for only with their own button', async () => {
+  relax.open(testAccount.id, 'focus', { minutes: 25 }, { companion: 'meera' });
+  await openRelax();
+  await resumeRelax('Focus sessions');
+  const card = within(screen.getByRole('region', { name: 'Companion' }));
+  fireEvent.click(card.getByRole('button', { name: 'A word from Meera' }));
+  await screen.findByText('A kind word from meera, number 1.');
+  assert.equal(relax.talks.length, 0, 'the local line asks no model');
+  assert.ok(card.getByText(/Written by Meera's AI just for now, using one chat message from your daily allowance/));
+  fireEvent.click(card.getByRole('button', { name: 'Ask Meera for a few words' }));
+  await card.findByText('You are doing fine. Take all the time you need.');
+  assert.equal(relax.talks.length, 1);
+  assert.equal(relax.talks[0].kind, 'words');
+  assert.deepEqual(Object.keys(relax.talks[0].body), ['turn_id']);
+  assert.equal(requests.length, 0);
+});
+
+test('Relax history is read only when asked for, shows only what the records hold, and deletes after confirmation', async () => {
+  const finished = (activity, minutes, how) => {
+    const s = relax.open(testAccount.id, activity);
+    relax.advance(minutes * 60_000);
+    relax.act(s.id, how);
+    relax.advance(60_000);
+    return s;
+  };
+  finished('breathing', 5, 'complete');
+  finished('focus', 10, 'end');
+  finished('study', 25, 'end');
+  for (let i = 0; i < 19; i += 1) finished('gratitude', 2, 'finish');
+  relax.open(testAccount.id, 'ambient');
+  await openRelax();
+  assert.equal(relaxAsked().some(asked => /stats|GET \/relax\/sessions\?/.test(asked)), false, 'the library reads no history by itself');
+
+  const history = within(screen.getByRole('region', { name: 'Your Relax history' }));
+  fireEvent.click(history.getByRole('button', { name: 'Show history' }));
+  await history.findByText('Sessions completed');
+  const stat = name => history.getByText(name).nextElementSibling.textContent;
+  assert.deepEqual(['Sessions completed', 'Ended early', 'Focus time', 'Relaxation time'].map(stat), ['20', '2', '35 min', '5 min']);
+  assert.ok(history.getByText(/last 365 days\. Records are deleted after 365 days/));
+  assert.equal(history.getAllByRole('listitem').length, 20, 'the session still open is not a record');
+  assert.match(history.getAllByRole('listitem')[19].textContent, /Study Together.*Ended early · 25 min focused · 1 round$/);
+
+  fireEvent.click(history.getByRole('button', { name: 'Show older sessions' }));
+  await waitFor(() => assert.equal(history.getAllByRole('listitem').length, 22));
+  assert.equal(history.queryByRole('button', { name: 'Show older sessions' }), null);
+  const breathing = history.getAllByRole('listitem')[21];
+  assert.match(breathing.textContent, /Guided breathing.*Complete · 5 min$/);
+  assert.match(history.getAllByRole('listitem')[20].textContent, /Focus sessions.*Ended early · 10 min$/);
+
+  fireEvent.click(within(breathing).getByRole('button', { name: /^Delete the guided breathing record from / }));
+  fireEvent.click(within(breathing).getByRole('button', { name: 'Keep' }));
+  fireEvent.click(within(breathing).getByRole('button', { name: /^Delete the guided breathing record from / }));
+  fireEvent.click(within(breathing).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => assert.equal(history.getAllByRole('listitem').length, 21));
+  await waitFor(() => assert.equal(stat('Relaxation time'), '0 sec'));
+  assert.equal(relax.requests.filter(request => request.method === 'DELETE').length, 1);
+
+  fireEvent.click(history.getByRole('button', { name: 'Delete all history' }));
+  const confirm = within(history.getByRole('alertdialog', { name: 'Delete all Relax history?' }));
+  fireEvent.click(confirm.getByRole('button', { name: 'Keep my history' }));
+  assert.equal(relax.requests.filter(request => request.method === 'DELETE').length, 1);
+  fireEvent.click(history.getByRole('button', { name: 'Delete all history' }));
+  fireEvent.click(within(history.getByRole('alertdialog')).getByRole('button', { name: 'Delete all' }));
+  await history.findByText('No finished sessions yet.');
+  assert.equal(stat('Sessions completed'), '0');
+  assert.deepEqual(relax.sessions.map(s => s.status), ['running'], 'the open session is kept');
+  assert.ok(screen.getByRole('button', { name: 'Resume' }));
+});
+
+const relaxStored = (account = testAccount.id) => JSON.parse(localStorage.getItem(`saathi_relax:${account}`) ?? '{}');
+const storeIntentions = (intentions, account = testAccount.id) =>
+  localStorage.setItem(`saathi_relax:${account}`, JSON.stringify({ ...relaxStored(account), intentions }));
+
+test('a focus intention stays in this browser only while its session is open, and is never sent anywhere', async () => {
+  const focus = relax.open(testAccount.id, 'focus', { minutes: 25 });
+  let view = await openRelax();
+  let player = await resumeRelax('Focus sessions');
+  fireEvent.change(player.getByRole('textbox', { name: /What will you focus on/ }), { target: { value: 'Chapter 4 notes' } });
+  await waitFor(() => assert.deepEqual(relaxStored().intentions, { [focus.id]: 'Chapter 4 notes' }));
+  view.unmount();
+  view = await openRelax();
+  player = await resumeRelax('Focus sessions');
+  assert.equal(player.getByRole('textbox', { name: /What will you focus on/ }).value, 'Chapter 4 notes', 'kept while the session is open');
+  fireEvent.click(player.getByRole('button', { name: 'End session' }));
+  fireEvent.click(within(player.getByRole('alertdialog', { name: 'End this session?' })).getByRole('button', { name: 'End session' }));
+  await player.findByRole('heading', { name: 'Ended early' });
+  assert.deepEqual(relaxStored().intentions, {}, 'forgotten as soon as the session ends');
+  await pause(350);
+  assert.deepEqual(relaxStored().intentions, {}, 'a save still waiting does not bring it back');
+  assert.equal(JSON.stringify(relax.requests).includes('Chapter 4'), false);
+  assert.equal(JSON.stringify(requests).includes('Chapter 4'), false);
+});
+
+test('a focus intention goes when its session completes or the server closed it, and stale ones are pruned on opening', async () => {
+  const focus = relax.open(testAccount.id, 'focus', { minutes: 5 });
+  relax.advance(5 * 60_000 - 1000);
+  storeIntentions({ [focus.id]: 'Chapter 4', 'relax-finished-elsewhere': 'old goal' });
+  storeIntentions({ 'relax-theirs': 'their goal' }, 'someone-else');
+  await openRelax();
+  await waitFor(() => assert.deepEqual(relaxStored().intentions, { [focus.id]: 'Chapter 4' }), 'only the open session’s is kept');
+  assert.deepEqual(relaxStored('someone-else').intentions, { 'relax-theirs': 'their goal' }, 'another account’s is never touched');
+  const player = await resumeRelax('Focus sessions');
+  relax.advance(1000);
+  await player.findByRole('heading', { name: 'Complete' }, { timeout: 4000 });
+  assert.deepEqual(relaxStored().intentions, {});
+  cleanup();
+
+  const later = relax.open(testAccount.id, 'focus', { minutes: 5 });
+  await openRelax();
+  await screen.findByRole('button', { name: 'Resume' });
+  storeIntentions({ [later.id]: 'Revise' });
+  cleanup();
+  relax.advance(10 * 60_000);
+  await openRelax();
+  await screen.findByText(/finished while you were away/);
+  assert.equal(relax.view(later.id).finished, 'away');
+  await waitFor(() => assert.deepEqual(relaxStored().intentions, {}), 'closed by the server while away, so forgotten');
+  assert.deepEqual(relaxStored('someone-else').intentions, { 'relax-theirs': 'their goal' });
+});
+
+test('deleting Relax history removes the intentions of the deleted sessions and keeps the open one’s', async () => {
+  const done = [];
+  for (const minutes of [10, 15]) {
+    const s = relax.open(testAccount.id, 'focus', { minutes });
+    relax.advance(minutes * 60_000 / 2);
+    relax.act(s.id, 'end');
+    done.push(s);
+  }
+  const open = relax.open(testAccount.id, 'focus', { minutes: 25 });
+  await openRelax();
+  // As if another tab of this account still had these written down.
+  storeIntentions({ [done[0].id]: 'first', [done[1].id]: 'second', [open.id]: 'current' });
+  const history = within(screen.getByRole('region', { name: 'Your Relax history' }));
+  fireEvent.click(history.getByRole('button', { name: 'Show history' }));
+  await waitFor(() => assert.equal(history.getAllByRole('listitem').length, 2));
+  const first = history.getAllByRole('listitem')[1];
+  assert.match(first.textContent, /Focus sessions.*Ended early · 5 min$/, 'the oldest record');
+  fireEvent.click(within(first).getByRole('button', { name: /^Delete the .* record from / }));
+  fireEvent.click(within(first).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => assert.equal(history.getAllByRole('listitem').length, 1));
+  assert.deepEqual(relaxStored().intentions, { [done[1].id]: 'second', [open.id]: 'current' });
+  fireEvent.click(history.getByRole('button', { name: 'Delete all history' }));
+  fireEvent.click(within(history.getByRole('alertdialog')).getByRole('button', { name: 'Delete all' }));
+  await history.findByText('No finished sessions yet.');
+  assert.deepEqual(relaxStored().intentions, { [open.id]: 'current' });
 });
 
 test('Relax Together keeps the motion choice for this account and follows device reduced motion', async () => {
@@ -1428,7 +2247,7 @@ test('Home routes its feature previews and active voice-note card through the ex
   assert.ok(screen.getByRole('heading', { name: 'Today’s reflection' }));
   const activities = within(screen.getByRole('region', { name: 'Make some time for you' }));
   assert.equal(activities.getAllByRole('link').length, 4);
-  assert.equal(activities.getAllByText('Preview').length, 1, 'only Relax together');
+  assert.equal(activities.queryAllByText('Preview').length, 0, 'Relax together works now, so nothing here is a preview');
   const play = activities.getByRole('link', { name: /Play together/ });
   assert.equal(play.getAttribute('href'), '/play-together');
   assert.ok(within(play).getByText('Ludo, chess, quizzes and more'));

@@ -461,7 +461,8 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       navigate("chats");
     }}/>;
   } else if (currentScreen.id === "relax-together") {
-    screen = <RelaxTogether companions={rows.map(row => row.character)} loading={loading} error={apiError}
+    screen = <RelaxTogether accountId={accountId} companions={rows.map(row => row.character)} language={profile?.preferred_language}
+      loading={loading} error={apiError}
       onRetry={() => setReload(value => value + 1)} reduceMotion={preferences.relaxReduceMotion}
       onMotion={value => changePreferences({ relaxReduceMotion: value })}/>;
   }

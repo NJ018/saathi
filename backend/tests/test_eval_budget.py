@@ -197,3 +197,47 @@ def test_a_live_run_needs_a_ledger(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         group_chats.main()
     assert "--ledger" in capsys.readouterr().err
+
+
+@pytest.fixture
+def story_models(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("a test tried to reach the network")
+    monkeypatch.setattr(httpcore.AsyncConnectionPool, "handle_async_request", refuse)
+    llm.story_model.cache_clear()
+    llm.story_guard_model.cache_clear()
+    yield
+    llm.story_model.cache_clear()
+    llm.story_guard_model.cache_clear()
+
+
+def ask_async(model):
+    import asyncio
+    return asyncio.run(model.ainvoke([SystemMessage("Write the story."), HumanMessage("A forest")]))
+
+
+def test_async_requests_from_the_story_models_are_reserved_and_settled_too(tmp_path, story_models):
+    ledger = tmp_path / "ledger.json"
+    budget = Budget(ledger, 0.25, 60, run="relax")
+    network = Network(ledger)
+    with guarding(budget, send=network):
+        ask_async(llm.story_model())
+        ask_async(llm.story_guard_model())
+    assert network.seen_reserved == [True, True]
+    writer, reviewer = json.loads(ledger.read_text())["requests"]
+    assert (writer["model"], reviewer["model"]) == ("openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b")
+    assert writer["max_completion_tokens"] == settings.relax_story_output_tokens and reviewer["max_completion_tokens"] == 1024
+    assert all(entry["cost_usd"] is not None for entry in (writer, reviewer))
+    assert "A forest" not in ledger.read_text(), "no story text in the ledger"
+
+
+def test_an_async_request_past_the_budget_never_leaves(tmp_path, story_models):
+    ledger = tmp_path / "ledger.json"
+    budget = Budget(ledger, round(BIG * 0.5, 6), 60, run="relax")
+
+    def never(_request):
+        raise AssertionError("sent")
+
+    with guarding(budget, send=never), pytest.raises(groq.APIConnectionError):
+        ask_async(llm.story_model())
+    assert json.loads(ledger.read_text())["requests"] == [] and "may cost" in budget.stopped

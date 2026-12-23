@@ -144,6 +144,20 @@ class Settings(BaseSettings):
   group_image_max_side: int = Field(default=8_000, ge=512, le=16_000)    # uploads larger than this are refused
   group_image_max_pixels: int = Field(default=24_000_000, ge=1_000_000, le=100_000_000)
 
+  # Relax Together (docs/RELAX_TOGETHER.md). Finished session records are kept at most a year and generated
+  # stories at most 30 days, as approved; startup removes older ones.
+  relax_history_days: int = Field(default=365, ge=1, le=365)
+  relax_idle_days: int = Field(default=7, ge=1, le=30)                   # an open session left this long is closed
+  relax_story_days: int = Field(default=30, ge=1, le=30)
+  relax_story_daily_limit: int = Field(default=5, ge=0, le=20)          # stories delivered per account per UTC day
+  relax_story_global_daily_limit: int = Field(default=0, ge=0)         # across all accounts; 0 is no limit
+  relax_story_saved_limit: int = Field(default=10, ge=1, le=30)         # generated stories an account keeps at once
+  relax_story_daily_attempts: int = Field(default=10, ge=1, le=40)      # writing attempts per account per UTC day, never given back
+  relax_story_global_daily_attempts: int = Field(default=0, ge=0)      # across all accounts; 0 is no limit
+  relax_story_attempts: int = Field(default=2, ge=1, le=2)              # the request and one rewrite if checks fail
+  relax_story_output_tokens: int = Field(default=3_000, ge=1_000, le=6_000)
+  relax_narration_chars: int = Field(default=4_500, ge=500, le=9_000)   # longest text narrated in one request
+
   # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
   chess_engine_path: str = ""
   chess_engine_processes: int = Field(default=1, ge=1, le=8)         # searches running at once

@@ -3,7 +3,7 @@ import { Icon, Waveform } from "./Ui";
 import { formatDuration } from "../lib/state";
 
 export default function AudioPlayer({ src, blob, seconds = 0, speed = "1", volume = 1, muted = false, autoPlay = false,
-  onPlayback, onPlayingChange }) {
+  label = "voice note", onPlayback, onPlayingChange }) {
   const audio = useRef(null);
   const [objectUrl, setObjectUrl] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -71,12 +71,12 @@ export default function AudioPlayer({ src, blob, seconds = 0, speed = "1", volum
         onPlayingChange?.(false, event.currentTarget);
         setError("Playback is unavailable. You can try again.");
       }}/>
-    <button type="button" className="audio-play" aria-label={playing ? "Pause voice note" : "Play voice note"} onClick={toggle} disabled={!source}>
+    <button type="button" className="audio-play" aria-label={`${playing ? "Pause" : "Play"} ${label}`} onClick={toggle} disabled={!source}>
       <Icon name={playing ? "pause" : "play"} size={20}/>
     </button>
     <div className="audio-track" style={{ "--audio-progress": `${progress * 100}%` }}>
       <Waveform animated={playing}/>
-      <input aria-label="Voice note progress" aria-valuetext={`${formatDuration(elapsed)} of ${formatDuration(length)}`}
+      <input aria-label={`${label[0].toUpperCase()}${label.slice(1)} progress`} aria-valuetext={`${formatDuration(elapsed)} of ${formatDuration(length)}`}
         type="range" min="0" max={length || 1} step="0.1" value={Math.min(elapsed, length)} disabled={!length} onChange={seek}/>
     </div>
     <span className="audio-time">{formatDuration(playing || elapsed > 0 ? elapsed : length)}</span>

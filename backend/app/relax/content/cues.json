@@ -1,0 +1,20 @@
+{
+  "breathe_in": {"english": "Breathe in", "hinglish": "Saans andar lo", "hindi": "साँस अंदर लो"},
+  "breathe_out": {"english": "Breathe out", "hinglish": "Saans baahar chhodo", "hindi": "साँस बाहर छोड़ो"},
+  "breathing_intro": {"english": "Breathe comfortably. There is no need to force your breath.", "hinglish": "Aaram se saans lo. Saans par zor daalne ki koi zaroorat nahi.", "hindi": "आराम से साँस लो। साँस पर ज़ोर डालने की कोई ज़रूरत नहीं।"},
+  "breathing_stop": {"english": "If you feel dizzy or uncomfortable, stop and breathe normally.", "hinglish": "Chakkar aaye ya bechaini ho, to ruk jao aur normal saans lo.", "hindi": "चक्कर आए या बेचैनी हो, तो रुक जाओ और सामान्य साँस लो।"},
+  "breathing_done": {"english": "That's the end of the session. Breathe however feels natural now.", "hinglish": "Session poora hua. Ab jaise sahaj lage waise saans lo.", "hindi": "सत्र पूरा हुआ। अब जैसे सहज लगे वैसे साँस लो।"},
+  "relaxation_intro": {"english": "Follow along at your own pace. You can skip any instruction or stop at any time.", "hinglish": "Apni raftaar se saath chalo. Koi bhi instruction chhod dena ya kabhi bhi rukna theek hai.", "hindi": "अपनी रफ़्तार से साथ चलो। कोई भी निर्देश छोड़ देना या कभी भी रुकना ठीक है।"},
+  "relaxation_done": {"english": "That's the end of this session. Take your time before moving on.", "hinglish": "Yeh session yahin poora hota hai. Aage badhne se pehle thoda waqt lo.", "hindi": "यह सत्र यहीं पूरा होता है। आगे बढ़ने से पहले थोड़ा वक़्त लो।"},
+  "focus_intro": {"english": "One thing at a time. The timer will keep track for you.", "hinglish": "Ek waqt par ek kaam. Timer hisaab rakhega.", "hindi": "एक वक़्त पर एक काम। टाइमर हिसाब रखेगा।"},
+  "focus_done": {"english": "The time you set is up. Take a moment before deciding what's next.", "hinglish": "Jo waqt rakha tha woh poora hua. Aage kya karna hai, yeh tay karne se pehle ek pal lo.", "hindi": "जो वक़्त रखा था वह पूरा हुआ। आगे क्या करना है, यह तय करने से पहले एक पल लो।"},
+  "ended_early": {"english": "Ended early. That's perfectly fine.", "hinglish": "Jaldi khatam kiya. Bilkul theek hai.", "hindi": "जल्दी ख़त्म किया। बिल्कुल ठीक है।"},
+  "study_break": {"english": "That round's timer is done. Start your break whenever you're ready.", "hinglish": "Is round ka timer poora hua. Jab mann ho, break shuru karo.", "hindi": "इस राउंड का टाइमर पूरा हुआ। जब मन हो, ब्रेक शुरू करो।"},
+  "study_focus": {"english": "Break time is over. Start the next round when you're ready.", "hinglish": "Break ka waqt poora hua. Jab tayyar ho, agla round shuru karo.", "hindi": "ब्रेक का वक़्त पूरा हुआ। जब तैयार हो, अगला राउंड शुरू करो।"},
+  "study_last": {"english": "Every round's timer is done. Take a long break, or finish here.", "hinglish": "Saare rounds ke timer poore hue. Lamba break lo, ya yahin khatam karo.", "hindi": "सारे राउंड के टाइमर पूरे हुए। लंबा ब्रेक लो, या यहीं ख़त्म करो।"},
+  "study_done": {"english": "Study Together is finished for now.", "hinglish": "Study Together abhi ke liye poora hua.", "hindi": "स्टडी टुगेदर अभी के लिए पूरा हुआ।"},
+  "away": {"english": "The timer finished while you were away.", "hinglish": "Timer tumhari gair-maujoodgi mein poora hua.", "hindi": "टाइमर तुम्हारी ग़ैरमौजूदगी में पूरा हुआ।"},
+  "gratitude_intro": {"english": "Write as much or as little as you like. Nothing is saved unless you choose to save it.", "hinglish": "Jitna mann ho utna likho. Jab tak tum save na karo, kuch bhi save nahi hoga.", "hindi": "जितना मन हो उतना लिखो। जब तक तुम सहेजना न चुनो, कुछ भी सहेजा नहीं जाएगा।"},
+  "quiet_intro": {"english": "There's no need to talk. Stay as long as you like.", "hinglish": "Baat karna zaroori nahi. Jab tak mann ho, yahan raho.", "hindi": "बात करना ज़रूरी नहीं। जब तक मन हो, यहाँ रहो।"},
+  "story_done": {"english": "The end. Sleep well.", "hinglish": "Kahani khatam. Achhi neend aaye.", "hindi": "कहानी ख़त्म। अच्छी नींद आए।"}
+}

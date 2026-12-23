@@ -15,10 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Environment variables beat backend/.env, so a developer's real keys, databases and chess engine stay
 # out of the tests. The database path can't be opened: a test that forgets `local_client` fails.
+# SAATHI_OFFLINE turns on app.core.egress's offline mode before the app is imported, in this process and in
+# every process a test starts.
 NO_DATABASE = str(Path(__file__).with_name("use-the-local_client-fixture") / "none.db")
 os.environ.update(GROQ_API_KEY="", ELEVENLABS_API_KEY="", SUPABASE_URL="", SUPABASE_PUBLISHABLE_KEY="",
                   METRICS_TOKEN="", DATABASE_URL=f"sqlite+aiosqlite:///{NO_DATABASE}", CHECKPOINT_PATH=NO_DATABASE,
-                  CHESS_ENGINE_PATH="not-installed")
+                  CHESS_ENGINE_PATH="not-installed", SAATHI_OFFLINE="1")
 
 
 @pytest.fixture(autouse=True)
@@ -39,6 +41,9 @@ def no_network(monkeypatch):
 
     for owner, name in ((socket, "getaddrinfo"), (socket.socket, "connect"), (socket.socket, "connect_ex")):
         monkeypatch.setattr(owner, name, guard(getattr(owner, name)))
+    # httpx requests are stopped earlier, in its transports, before they reach a socket.
+    from app.core import egress
+    monkeypatch.setattr(egress, "observer", attempts.append)
     yield attempts
     assert not attempts, f"this test tried to reach {attempts[0]}"
 

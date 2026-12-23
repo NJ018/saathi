@@ -239,6 +239,8 @@ def main() -> None:
     args = parser.parse_args()
     if not args.live:
         parser.error("this calls Groq and uses quota: pass --live (offline runs are in the tests)")
+    from app.core.egress import require_online
+    require_online("a live evaluation")
     from app.llm import chat_model
     from eval.run import Calls
     calls = Calls()

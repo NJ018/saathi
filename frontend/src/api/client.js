@@ -19,6 +19,10 @@ async function request(path, { accountId, as = "json", ...options } = {}) {
       match: body.match && typeof body.match === "object" ? body.match : null,
       // Group Chats conflicts carry the latest group the same way.
       group: body.group && typeof body.group === "object" ? body.group : null,
+      // Relax Together conflicts carry the latest session, or the session that is still open.
+      session: body.session && typeof body.session === "object" ? body.session : null,
+      // A story that isn't written in the language asked for lists the languages it has.
+      languages: Array.isArray(body.languages) ? body.languages : null,
     });
   }
   return as === "blob" ? response.blob() : response.json();
@@ -220,4 +224,91 @@ export function getGroupMemories(accountId, groupId, signal) {
 
 export function deleteGroupMemory(accountId, groupId, memoryId) {
   return request(groupPath(groupId, `/memories/${encodeURIComponent(memoryId)}`), { method: "DELETE", accountId });
+}
+
+// Relax Together. Sessions, history and statistics never ask a model for anything; the server keeps the
+// time, so these send what the user did and the version last seen, never elapsed times.
+const relaxPath = (sessionId, rest = "") => `/relax/sessions/${encodeURIComponent(sessionId)}${rest}`;
+
+export function getRelaxCatalog(accountId, signal) {
+  return request("/relax/catalog", { accountId, signal });
+}
+
+export function getCurrentRelax(accountId, signal) {
+  return request("/relax/sessions/current", { accountId, signal });
+}
+
+export function getRelaxSession(accountId, sessionId, signal) {
+  return request(relaxPath(sessionId), { accountId, signal });
+}
+
+// body: { request_id, activity, environment, companion, language, config, start }
+export function createRelaxSession(accountId, body) {
+  return request("/relax/sessions", jsonRequest("POST", body, accountId));
+}
+
+export function relaxAction(accountId, sessionId, type, version) {
+  return request(relaxPath(sessionId, "/actions"), jsonRequest("POST", { type, version }, accountId));
+}
+
+// body: { version, environment?, language?, sound?, bookmark?, step? }: nothing here touches the timer.
+export function updateRelaxSession(accountId, sessionId, body) {
+  return request(relaxPath(sessionId), jsonRequest("PATCH", body, accountId));
+}
+
+export function relaxEncouragement(accountId, sessionId, version) {
+  return request(relaxPath(sessionId, "/encourage"), jsonRequest("POST", { version }, accountId));
+}
+
+export function deleteRelaxSession(accountId, sessionId) {
+  return request(relaxPath(sessionId), { method: "DELETE", accountId });
+}
+
+export function getRelaxHistory(accountId, { cursor, limit = 20, signal } = {}) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return request(`/relax/sessions?${query}`, { accountId, signal });
+}
+
+export function deleteRelaxHistory(accountId) {
+  return request("/relax/sessions", { method: "DELETE", accountId });
+}
+
+export function getRelaxStats(accountId, signal) {
+  return request("/relax/stats", { accountId, signal });
+}
+
+// Bedtime stories. Reading and listing ask no model. Writing a story is one explicit request (the server
+// asks a writer and a reviewer) and reading aloud is one explicit request by story ID; both draw on the
+// account's daily allowance, and retrying with the same request ID never writes a second story.
+const storyPath = storyId => `/relax/stories/${encodeURIComponent(storyId)}`;
+
+export function getRelaxStories(accountId, signal) {
+  return request("/relax/stories", { accountId, signal });
+}
+
+export function getRelaxStory(accountId, storyId, language, signal) {
+  return request(`${storyPath(storyId)}?${new URLSearchParams({ language })}`, { accountId, signal });
+}
+
+export function writeRelaxStory(accountId, body) {
+  return request("/relax/stories", jsonRequest("POST", body, accountId));
+}
+
+export function deleteRelaxStory(accountId, storyId) {
+  return request(storyPath(storyId), { method: "DELETE", accountId });
+}
+
+export function narrateRelaxStory(accountId, { story, language, companion }) {
+  return request("/relax/narration", jsonRequest("POST", { story, language, companion: companion || null }, accountId));
+}
+
+// Talking with the companion: Quiet Conversation, a gratitude reflection the user chose to share, or words
+// of encouragement on request. Each is one budgeted chat turn; the server keeps none of it.
+export function relaxTalk(accountId, sessionId, { message, turnId, history = [] }) {
+  return request(relaxPath(sessionId, "/talk"), jsonRequest("POST", { message, turn_id: turnId, history }, accountId));
+}
+
+export function relaxWords(accountId, sessionId, turnId) {
+  return request(relaxPath(sessionId, "/words"), jsonRequest("POST", { turn_id: turnId }, accountId));
 }

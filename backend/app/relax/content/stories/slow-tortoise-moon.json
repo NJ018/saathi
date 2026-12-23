@@ -1,0 +1,36 @@
+{
+ "id": "slow-tortoise-moon",
+ "category": "animals",
+ "ages": "all",
+ "title": {
+  "english": "The Tortoise Who Went to See the Moon",
+  "hinglish": "Chaand Dekhne Chala Kachhua",
+  "hindi": "चाँद देखने चला कछुआ"
+ },
+ "paragraphs": {
+  "english": [
+   "In a pond at the bottom of a quiet hill lived a tortoise called Dhimu. Dhimu did everything slowly. He ate his breakfast slowly, one leaf at a time. He swam slowly, in long lazy circles. Even his thoughts seemed to move slowly, the way clouds move on a day without wind.",
+   "One evening, the full moon rose over the top of the hill, round and pale and enormous. Dhimu looked up at it for a long time. “I would like to see the moon up close,” he said to himself. “I think I will walk to the top of the hill.” The frogs laughed kindly. “It will take you all night,” they said. “That is all right,” said Dhimu. “I have all night.”",
+   "So he began to climb. He passed the reeds where the herons were sleeping on one leg. He passed the stone where a family of crickets was singing a soft, steady song. He passed a sleepy rabbit, who opened one eye, said “Good evening,” and closed it again. Dhimu nodded to each of them and kept going, one slow step after another.",
+   "The path was long, but Dhimu did not mind. He noticed the cool grass under his feet. He noticed the smell of wet earth and wild jasmine. He noticed how the moon seemed to climb with him, as if it were keeping him company. Every few steps he stopped, took a long breath, and let it out again. There was no need to rush.",
+   "Near midnight, he reached the top. The moon was still far away, of course, sitting high above the world. But from up here Dhimu could see everything it touched: the silver pond below, the sleeping village, the river like a ribbon, the trees with their soft shining edges. “Oh,” he said quietly. “So this is what the moon sees.”",
+   "He found a smooth flat rock that still held a little warmth from the day, and he settled down on it. He tucked in his legs. He tucked in his head, just a little, so that only his nose and eyes peeked out. The moon shone down on his shell like a gentle hand. And there, at the top of the hill, Dhimu the tortoise fell slowly, happily asleep."
+  ],
+  "hinglish": [
+   "Ek shaant pahadi ke neeche ek talaab mein Dhimu naam ka ek kachhua rehta tha. Dhimu sab kuch dheere dheere karta tha. Woh apna naashta dheere khaata, ek ek patta karke. Woh dheere tairta, lambe aalsi gol chakkaron mein. Uske khayal bhi jaise dheere chalte the, jaise bina hawa waale din baadal chalte hain.",
+   "Ek shaam poora chaand pahadi ke upar se nikla, gol, peela aur bahut bada. Dhimu der tak use dekhta raha. “Main chaand ko paas se dekhna chahta hoon,” usne khud se kaha. “Main pahadi ki choti tak chal kar jaaunga.” Mendhak pyaar se hanse. “Tumhe poori raat lag jaayegi,” unhone kaha. “Koi baat nahi,” Dhimu bola. “Mere paas poori raat hai.”",
+   "To usne chadhna shuru kiya. Woh un sarkandon ke paas se guzra jahan bagule ek taang par so rahe the. Woh us patthar ke paas se guzra jahan jhingur ka ek parivaar dheema, sthir gaana gaa raha tha. Woh ek neend bhare khargosh ke paas se guzra, jisne ek aankh kholi, “Shubh sandhya” kaha, aur phir aankh band kar li. Dhimu ne sabko sar hila kar namaste kiya aur chalta raha, ek dheema kadam, phir doosra.",
+   "Raasta lamba tha, par Dhimu ko koi pareshani nahi thi. Usne pairon ke neeche thandi ghaas mehsoos ki. Usne geeli mitti aur jungli chameli ki khushboo mehsoos ki. Usne dekha ki chaand bhi jaise uske saath saath chadh raha tha, jaise uska saath de raha ho. Har kuch kadam par woh rukta, ek lambi saans leta, aur phir chhod deta. Jaldi karne ki koi zaroorat nahi thi.",
+   "Aadhi raat ke kareeb woh choti par pahunch gaya. Chaand ab bhi door tha, zaahir hai, duniya ke bahut upar baitha hua. Par yahan se Dhimu woh sab dekh sakta tha jise chaand chhoo raha tha: neeche chaandi jaisa talaab, sota hua gaon, ribbon jaisi nadi, aur naram chamakte kinaaron waale ped. “Oh,” usne dheere se kaha. “To chaand yeh sab dekhta hai.”",
+   "Use ek chikna sapaat patthar mila jismein din ki thodi garmi ab bhi baaki thi, aur woh us par aaram se baith gaya. Usne apne pair andar kar liye. Apna sar bhi thoda sa andar kar liya, bas itna ki sirf naak aur aankhein baahar jhaank rahi thin. Chaand uske khol par ek naram haath ki tarah chamak raha tha. Aur wahin, pahadi ki choti par, Dhimu kachhua dheere dheere, khushi khushi so gaya."
+  ],
+  "hindi": [
+   "एक शांत पहाड़ी के नीचे एक तालाब में धीमू नाम का एक कछुआ रहता था। धीमू सब कुछ धीरे-धीरे करता था। वह अपना नाश्ता धीरे खाता, एक-एक पत्ता करके। वह धीरे तैरता, लंबे आलसी गोल चक्करों में। उसके ख़याल भी जैसे धीरे चलते थे, जैसे बिना हवा वाले दिन बादल चलते हैं।",
+   "एक शाम पूरा चाँद पहाड़ी के ऊपर से निकला, गोल, पीला और बहुत बड़ा। धीमू देर तक उसे देखता रहा। “मैं चाँद को पास से देखना चाहता हूँ,” उसने ख़ुद से कहा। “मैं पहाड़ी की चोटी तक चलकर जाऊँगा।” मेंढक प्यार से हँसे। “तुम्हें पूरी रात लग जाएगी,” उन्होंने कहा। “कोई बात नहीं,” धीमू बोला। “मेरे पास पूरी रात है।”",
+   "तो उसने चढ़ना शुरू किया। वह उन सरकंडों के पास से गुज़रा जहाँ बगुले एक टाँग पर सो रहे थे। वह उस पत्थर के पास से गुज़रा जहाँ झींगुरों का एक परिवार धीमा, स्थिर गाना गा रहा था। वह एक नींद भरे ख़रगोश के पास से गुज़रा, जिसने एक आँख खोली, “शुभ संध्या” कहा, और फिर आँख बंद कर ली। धीमू ने सबको सिर हिलाकर नमस्ते किया और चलता रहा, एक धीमा क़दम, फिर दूसरा।",
+   "रास्ता लंबा था, पर धीमू को कोई परेशानी नहीं थी। उसने पैरों के नीचे ठंडी घास महसूस की। उसने गीली मिट्टी और जंगली चमेली की ख़ुशबू महसूस की। उसने देखा कि चाँद भी जैसे उसके साथ-साथ चढ़ रहा था, जैसे उसका साथ दे रहा हो। हर कुछ क़दम पर वह रुकता, एक लंबी साँस लेता, और फिर छोड़ देता। जल्दी करने की कोई ज़रूरत नहीं थी।",
+   "आधी रात के क़रीब वह चोटी पर पहुँच गया। चाँद अब भी दूर था, ज़ाहिर है, दुनिया के बहुत ऊपर बैठा हुआ। पर यहाँ से धीमू वह सब देख सकता था जिसे चाँद छू रहा था: नीचे चाँदी जैसा तालाब, सोता हुआ गाँव, रिबन जैसी नदी, और कोमल चमकते किनारों वाले पेड़। “ओह,” उसने धीरे से कहा। “तो चाँद यह सब देखता है।”",
+   "उसे एक चिकना सपाट पत्थर मिला जिसमें दिन की थोड़ी गर्मी अब भी बाक़ी थी, और वह उस पर आराम से बैठ गया। उसने अपने पैर अंदर कर लिए। अपना सिर भी थोड़ा-सा अंदर कर लिया, बस इतना कि सिर्फ़ नाक और आँखें बाहर झाँक रही थीं। चाँद उसके खोल पर एक कोमल हाथ की तरह चमक रहा था। और वहीं, पहाड़ी की चोटी पर, धीमू कछुआ धीरे-धीरे, ख़ुशी-ख़ुशी सो गया।"
+  ]
+ }
+}

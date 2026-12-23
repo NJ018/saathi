@@ -240,7 +240,7 @@ def summarize(records: list[dict]) -> dict:
 
 
 @contextmanager
-def scratch_client():
+def scratch_client(user_id: str = "eval-group-chats", prefix: str = "saathi-group-eval-"):
     """A signed-in TestClient on a new SQLite database in a temporary folder, like the tests' local_client."""
     from datetime import timedelta
     from hashlib import sha256
@@ -254,7 +254,7 @@ def scratch_client():
     from app.db import session
     from app.db.models import AuthSession, utcnow
 
-    with tempfile.TemporaryDirectory(prefix="saathi-group-eval-") as folder:
+    with tempfile.TemporaryDirectory(prefix=prefix) as folder:
         url = f"sqlite+aiosqlite:///{Path(folder) / 'eval.db'}"
         engine = create_async_engine(url)
         sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -274,7 +274,7 @@ def scratch_client():
 
                 async def sign_in():
                     async with sessions() as db:
-                        db.add(AuthSession(token_hash=sha256(token.encode()).hexdigest(), user_id="eval-group-chats",
+                        db.add(AuthSession(token_hash=sha256(token.encode()).hexdigest(), user_id=user_id,
                                            email="eval@example.com", expires_at=utcnow() + timedelta(hours=2)))
                         await db.commit()
 
@@ -300,6 +300,8 @@ def main() -> None:
         parser.error("this calls Groq and uses quota: pass --live (offline runs are in the tests)")
     if not args.ledger:
         parser.error("--live needs --ledger, the file that keeps spending across runs")
+    from app.core.egress import require_online
+    require_online("a live evaluation")
     from app.config import settings
     from eval.budget import PRICES, Budget, guarding
     if not settings.groq_api_key:

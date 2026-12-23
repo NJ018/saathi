@@ -1,0 +1,36 @@
+{
+ "id": "lantern-fireflies",
+ "category": "nature",
+ "ages": "all",
+ "title": {
+  "english": "The Lantern of Fireflies",
+  "hinglish": "Jugnuon Ki Laltein",
+  "hindi": "जुगनुओं की लालटेन"
+ },
+ "paragraphs": {
+  "english": [
+   "At the edge of the village of Amrapur, where the rice fields met a line of old neem trees, lived a girl named Meher and her grandfather. Every evening, after the cows were brought home and the last cooking fires were put out, the two of them walked to the low wall at the end of the field and sat down to watch the dark arrive.",
+   "The dark did not come all at once. First the sky turned the colour of a ripe guava, then a soft grey, then a deep and gentle blue. One by one the sounds of the day went quiet. The bicycle bells stopped. The crows settled in the trees. Somewhere far away, a dog gave one sleepy bark and then said nothing more.",
+   "Then the fireflies came. They rose out of the tall grass like tiny lanterns that someone had forgotten to put away. One blinked near Meher's knee. Two more drifted over the water channel. Soon there were dozens, then hundreds, flickering slowly, as if they were breathing light in and breathing it out again.",
+   "“Grandfather,” Meher whispered, “where do they go in the daytime?” Her grandfather smiled. “They rest under the leaves,” he said, “and wait. They are in no hurry. They know the night will come for them, the way it always does.” Meher liked that. She liked the idea of something waiting calmly, knowing that its time would come.",
+   "She tried to count them, but they would not stay still. So instead she counted her breaths. In, as one firefly glowed. Out, as it faded. In again, as another one woke. Her shoulders grew soft. Her eyelids grew heavy. The wall beneath her was still warm from the afternoon sun.",
+   "After a while, her grandfather lifted her gently and carried her home along the narrow path between the fields. The fireflies followed them part of the way, blinking their small goodnights. By the time they reached the door, Meher was fast asleep, and the whole field behind them glowed quietly, keeping watch until morning."
+  ],
+  "hinglish": [
+   "Amrapur gaon ke kinaare, jahan dhaan ke khet purane neem ke pedon ki qataar se milte the, Meher naam ki ek ladki apne dadaji ke saath rehti thi. Har shaam, jab gaayein ghar laut aatin aur aakhri chulhe bujh jaate, dono khet ke aakhir mein bani neechi deewar tak jaate aur baith kar andhere ko aate hue dekhte.",
+   "Andhera ek saath nahi aata tha. Pehle aasmaan pake hue amrood jaisa rang le leta, phir halka sa grey, phir ek gehra aur naram neela. Ek ek karke din ki aawazein shaant ho jaatin. Cycle ki ghantiyan ruk jaatin. Kauwe pedon par baith jaate. Kahin door ek kutta ek baar neend bhari aawaz mein bhaunkta, aur phir chup ho jaata.",
+   "Phir jugnu aate. Woh oonchi ghaas se aise uthte jaise kisi ne chhoti chhoti lalteinein rakh kar bhula di hon. Ek Meher ke ghutne ke paas timtimaaya. Do aur paani ki naali ke upar tairte hue nikle. Thodi hi der mein darjanon, phir saikdon jugnu dheere dheere chamakne lage, jaise roshni ko saans ki tarah andar le rahe hon aur phir baahar chhod rahe hon.",
+   "“Dadaji,” Meher ne dheere se poocha, “din mein yeh kahan chale jaate hain?” Dadaji muskuraaye. “Patton ke neeche aaram karte hain,” unhone kaha, “aur intezaar karte hain. Unhe koi jaldi nahi hoti. Unhe pata hai ki raat unke liye aayegi, jaise hamesha aati hai.” Meher ko yeh baat achhi lagi. Use yeh khayal pasand aaya ki koi cheez shaanti se intezaar kar sakti hai, yeh jaante hue ki uska waqt aayega.",
+   "Usne unhe ginne ki koshish ki, par woh ek jagah tikte hi nahi the. To usne apni saansein ginni shuru kar di. Andar, jab ek jugnu chamka. Baahar, jab woh madham hua. Phir andar, jab doosra jaaga. Uske kandhe dheele pad gaye. Palkein bhaari hone lagin. Neeche ki deewar ab bhi dopahar ki dhoop se garam thi.",
+   "Kuch der baad dadaji ne use pyaar se uthaya aur khet ke beech ki patli pagdandi se ghar le chale. Jugnu kuch door tak unke peeche peeche aaye, apni chhoti chhoti shubh ratri timtimaate hue. Darwaaze tak pahunchte pahunchte Meher gehri neend mein so chuki thi, aur peeche poora khet chupchaap chamakta raha, subah tak pehra dete hue."
+  ],
+  "hindi": [
+   "अमरपुर गाँव के किनारे, जहाँ धान के खेत पुराने नीम के पेड़ों की कतार से मिलते थे, मेहर नाम की एक लड़की अपने दादाजी के साथ रहती थी। हर शाम, जब गायें घर लौट आतीं और आख़िरी चूल्हे बुझ जाते, दोनों खेत के आख़िर में बनी नीची दीवार तक जाते और बैठकर अँधेरे को आते हुए देखते।",
+   "अँधेरा एक साथ नहीं आता था। पहले आसमान पके हुए अमरूद जैसा रंग ले लेता, फिर हल्का सलेटी, फिर एक गहरा और कोमल नीला। एक-एक करके दिन की आवाज़ें शांत हो जातीं। साइकिल की घंटियाँ रुक जातीं। कौवे पेड़ों पर बैठ जाते। कहीं दूर एक कुत्ता एक बार नींद भरी आवाज़ में भौंकता, और फिर चुप हो जाता।",
+   "फिर जुगनू आते। वे ऊँची घास से ऐसे उठते जैसे किसी ने छोटी-छोटी लालटेनें रखकर भुला दी हों। एक मेहर के घुटने के पास टिमटिमाया। दो और पानी की नाली के ऊपर तैरते हुए निकले। थोड़ी ही देर में दर्जनों, फिर सैकड़ों जुगनू धीरे-धीरे चमकने लगे, जैसे रोशनी को साँस की तरह अंदर ले रहे हों और फिर बाहर छोड़ रहे हों।",
+   "“दादाजी,” मेहर ने धीरे से पूछा, “दिन में ये कहाँ चले जाते हैं?” दादाजी मुस्कुराए। “पत्तों के नीचे आराम करते हैं,” उन्होंने कहा, “और इंतज़ार करते हैं। उन्हें कोई जल्दी नहीं होती। उन्हें पता है कि रात उनके लिए आएगी, जैसे हमेशा आती है।” मेहर को यह बात अच्छी लगी। उसे यह ख़याल पसंद आया कि कोई चीज़ शांति से इंतज़ार कर सकती है, यह जानते हुए कि उसका समय आएगा।",
+   "उसने उन्हें गिनने की कोशिश की, पर वे एक जगह टिकते ही नहीं थे। तो उसने अपनी साँसें गिननी शुरू कर दीं। अंदर, जब एक जुगनू चमका। बाहर, जब वह मद्धम हुआ। फिर अंदर, जब दूसरा जागा। उसके कंधे ढीले पड़ गए। पलकें भारी होने लगीं। नीचे की दीवार अब भी दोपहर की धूप से गरम थी।",
+   "कुछ देर बाद दादाजी ने उसे प्यार से उठाया और खेत के बीच की पतली पगडंडी से घर ले चले। जुगनू कुछ दूर तक उनके पीछे-पीछे आए, अपनी छोटी-छोटी शुभरात्रि टिमटिमाते हुए। दरवाज़े तक पहुँचते-पहुँचते मेहर गहरी नींद में सो चुकी थी, और पीछे पूरा खेत चुपचाप चमकता रहा, सुबह तक पहरा देते हुए।"
+  ]
+ }
+}

@@ -105,6 +105,9 @@ API keys does not remove it. Check your account's available built-in voices.
 | `WOULD_YOU_RATHER_VOTE_ATTEMPTS`, `WOULD_YOU_RATHER_REACTION_REQUESTS`, `WOULD_YOU_RATHER_REACTIONS`, `WOULD_YOU_RATHER_FOLLOW_UP_REQUESTS`, `WOULD_YOU_RATHER_FOLLOW_UPS`, `WOULD_YOU_RATHER_REQUESTS_PER_MATCH` | Would You Rather, each request one model call: 2 tries for each companion's choice (1–3), 2 for lines after a reveal (0–3), of which 1 reaction the game plans itself (0–1), 2 for each message the user adds (1–3), 3 such messages a round (0–10), and 120 requests a match (0–400). [Limits](../docs/WOULD_YOU_RATHER.md#limits) |
 | `TWENTY_QUESTIONS_ACTION_ATTEMPTS`, `TWENTY_QUESTIONS_HOST_ATTEMPTS`, `TWENTY_QUESTIONS_CLOSING_REACTIONS`, `TWENTY_QUESTIONS_FOLLOW_UP_REQUESTS`, `TWENTY_QUESTIONS_FOLLOW_UPS`, `TWENTY_QUESTIONS_REQUESTS_PER_MATCH` | 20 Questions, each request one model call: 3 tries for each of the companion's turns (1–5), 2 for each answer it writes about its own secret (1–3), its line once the game is over (0 turns it off; 0–3, one at most is said), 2 for each message the user adds (1–3), 3 such messages a turn (0–10), and 100 requests a match (0–400). Answers from a secret's facts and judged guesses make none. [Limits](../docs/TWENTY_QUESTIONS.md#limits) |
 | `CHESS_ENGINE_*` | Where Stockfish is and how much CPU, memory and time it may use. [Chess settings](../docs/CHESS.md#settings) |
+| `RELAX_HISTORY_DAYS`, `RELAX_IDLE_DAYS` | Relax Together: finished session records kept at most 365 days (1–365); an unfinished session untouched for 7 days (1–30) is closed as ended |
+| `RELAX_STORY_DAILY_LIMIT`, `RELAX_STORY_GLOBAL_DAILY_LIMIT`, `RELAX_STORY_DAILY_ATTEMPTS`, `RELAX_STORY_GLOBAL_DAILY_ATTEMPTS`, `RELAX_STORY_SAVED_LIMIT`, `RELAX_STORY_DAYS`, `RELAX_STORY_ATTEMPTS`, `RELAX_STORY_OUTPUT_TOKENS` | Written bedtime stories: 5 delivered per account a day (0 turns writing off), no all-account limit (0); 10 requests per account a day, delivered or not (1–40), which a failure never gives back once Groq was reached, and no all-account limit (0); 10 kept at once for 30 days, 2 writer attempts per story, 3,000 output tokens. Each story is a writer request and a reviewer request. [Stories](../docs/RELAX_TOGETHER.md#written-stories) |
+| `RELAX_NARRATION_CHARS` | Longest story narrated in one ElevenLabs request: 4,500 characters (500–9,000) |
 
 See [.env.example](.env.example) for every limit and its default, and
 [request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.
@@ -134,7 +137,8 @@ and `alembic check` to inspect the schema. `alembic check` creates an empty
 Revision 0002 adds the `provider_usage_daily` counters table. Revision 0003 adds
 the `game_matches`, `game_participants` and `game_moves` tables. Revision 0004
 adds the five Group Chats tables; downgrading it deletes every room and group
-conversation. Existing profiles,
+conversation. Revision 0005 adds `relax_sessions` and `relax_stories`; downgrading
+it deletes every Relax Together record and written story. Existing profiles,
 auth sessions, saved details, and usage events keep their IDs. The previous
 `is_adult` value cannot establish eligibility. Existing accounts complete
 onboarding once, with their previous display name used when available.
@@ -176,9 +180,21 @@ python -m pytest
 
 Tests isolate storage in temporary SQLite files and mock provider calls. They
 exercise the real startup, graph, HTTP routes, and checkpoint reopening without
-requiring credentials. They also run the 134 multi-turn scenarios in
-[eval/](eval/README.md) with a scripted model. PostgreSQL connectivity and real provider output require
+requiring credentials. They also run the multi-turn scenarios and the game, Group Chats and Relax Together
+cases in [eval/](eval/README.md) with scripted models. PostgreSQL connectivity and real provider output require
 a separate live check with your configured services.
+
+The suite runs in offline mode (`SAATHI_OFFLINE=1`, set by `tests/conftest.py`): every request that would leave
+the machine, SDK retries included, is refused before it is sent, and so is a Groq or ElevenLabs request whenever
+that key is empty, in any mode. Processes the tests start inherit it. For browser checks, start a scratch backend
+with `python scripts/offline_server.py --data <folder outside the repository>`, which turns offline mode on, puts
+the database and checkpoints in that folder, empties the provider keys and Supabase, and prints its settings
+before starting. Live evaluations refuse to start in offline mode. [Offline mode](../docs/ARCHITECTURE.md#offline-mode)
+
+Run by path, not by default: `tests/smoke_chess.py` needs Stockfish, and `tests/smoke_postgres.py` and
+`tests/smoke_postgres_relax.py` need `SAATHI_TEST_POSTGRES_URL` set to a disposable PostgreSQL database whose
+name contains "test" (each test migrates its own schema and drops it). `python scripts/relax_audio.py --check`
+checks the committed Relax Together sounds against their manifest (macOS, as it decodes with `afconvert`).
 
 Try `/health`, `/personas`, a normal `/chat`, a Partner turn with a saved age
 under 18, and an unknown character. Test a recorded Hindi voice message through the frontend,

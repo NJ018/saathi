@@ -1,0 +1,33 @@
+{
+ "id": "nani-garden",
+ "category": "nature",
+ "ages": "all",
+ "title": {
+  "english": "Nani's Garden at Dusk",
+  "hinglish": "Shaam Ko Nani Ka Bageecha",
+  "hindi": "शाम को नानी का बगीचा"
+ },
+ "paragraphs": {
+  "english": [
+   "Behind Nani's house there is a garden that is at its best just after sunset. In the daytime it is bright and busy, full of bees and butterflies and the hum of the neighbour's radio. But when the sun goes down, the garden changes. The colours soften. The air grows cool. And the whole place seems to take a deep, slow breath.",
+   "Every evening during the summer holidays, Vihaan helped his Nani water the plants. He carried the small brass watering can, and she carried the big plastic one. Together they gave a drink to the tulsi in its clay pot, the rows of mint and coriander, the tomato plants leaning on their sticks and the old rose bush by the gate, which Nani said was older than Vihaan's mother.",
+   "As they worked, the evening flowers began to open. The raat ki rani by the wall released its sweet perfume, so strong that it seemed to fill the whole sky. The four o'clock flowers, which had been waiting all afternoon, unfolded their pink and yellow petals. Moths came fluttering out of the hedges to visit them, soft and silent as falling ash.",
+   "When the watering was done, Nani and Vihaan sat on the step of the back porch. Nani rubbed a mint leaf between her fingers and held it under his nose. It smelled cool and green and clean. “Plants rest at night too,” she told him. “They work hard all day, drinking sunlight. At night they slow down and grow quietly, while nobody is watching.”",
+   "Vihaan liked the idea of the garden growing in the dark, a little taller, a little stronger, while everyone slept. He leaned his head against Nani's shoulder. The sky turned from orange to violet to deep blue. A single star came out above the rose bush. The garden breathed its sweet night breath, and Vihaan's eyes slowly closed, as calm and quiet as the plants around him, resting and growing in the gentle dark."
+  ],
+  "hinglish": [
+   "Nani ke ghar ke peeche ek bageecha hai jo sooraj dhalne ke theek baad sabse sundar lagta hai. Din mein woh chamakdaar aur vyast rehta hai, madhumakkhiyon, titliyon aur padosi ke radio ki gungunaahat se bhara. Par jab sooraj dhalta hai, bageecha badal jaata hai. Rang naram ho jaate hain. Hawa thandi ho jaati hai. Aur poori jagah jaise ek gehri, dheemi saans leti hai.",
+   "Garmi ki chhuttiyon mein har shaam Vihaan apni Nani ki paudhon ko paani dene mein madad karta tha. Woh chhota peetal ka jhaara uthaata, aur Nani bada plastic waala. Dono milkar mitti ke gamle waali tulsi ko, pudine aur dhaniye ki qataaron ko, lakdiyon ke sahaare jhuke tamatar ke paudhon ko aur gate ke paas purani gulaab ki jhaadi ko paani dete, jiske baare mein Nani kehti thin ki woh Vihaan ki maa se bhi purani hai.",
+   "Jab woh kaam kar rahe the, shaam ke phool khilne lage. Deewar ke paas waali raat ki rani ne apni meethi khushboo chhodi, itni tez ki jaise poore aasmaan mein bhar gayi ho. Gulabaas ke phool, jo dopahar bhar intezaar kar rahe the, apni gulaabi aur peeli pankhudiyan kholne lage. Jhaadiyon se patange pharpharaate hue unse milne aaye, girti raakh jaise naram aur khamosh.",
+   "Jab paani dena ho gaya, Nani aur Vihaan peeche ke baramde ki seedhi par baith gaye. Nani ne pudine ka ek patta ungliyon ke beech masla aur uski naak ke paas kiya. Usmein thandi, hari aur saaf khushboo thi. “Paudhe bhi raat ko aaram karte hain,” unhone use bataaya. “Din bhar woh mehnat karte hain, dhoop peete hain. Raat ko woh dheeme ho jaate hain aur chupchaap badhte hain, jab koi dekh nahi raha hota.”",
+   "Vihaan ko yeh khayal achha laga ki andhere mein bageecha badh raha hai, thoda lamba, thoda mazboot, jab sab so rahe hain. Usne apna sar Nani ke kandhe par tika diya. Aasmaan narangi se baingani, phir gehra neela ho gaya. Gulaab ki jhaadi ke upar ek akela taara nikla. Bageeche ne apni meethi raat waali saans li, aur Vihaan ki aankhein dheere dheere band ho gayin, apne aas paas ke paudhon jitni shaant aur khamosh, naram andhere mein aaram karte aur badhte hue."
+  ],
+  "hindi": [
+   "नानी के घर के पीछे एक बगीचा है जो सूरज ढलने के ठीक बाद सबसे सुंदर लगता है। दिन में वह चमकदार और व्यस्त रहता है, मधुमक्खियों, तितलियों और पड़ोसी के रेडियो की गुनगुनाहट से भरा। पर जब सूरज ढलता है, बगीचा बदल जाता है। रंग नरम हो जाते हैं। हवा ठंडी हो जाती है। और पूरी जगह जैसे एक गहरी, धीमी साँस लेती है।",
+   "गर्मी की छुट्टियों में हर शाम विहान अपनी नानी की पौधों को पानी देने में मदद करता था। वह छोटा पीतल का झारा उठाता, और नानी बड़ा प्लास्टिक वाला। दोनों मिलकर मिट्टी के गमले वाली तुलसी को, पुदीने और धनिये की कतारों को, लकड़ियों के सहारे झुके टमाटर के पौधों को और गेट के पास पुरानी गुलाब की झाड़ी को पानी देते, जिसके बारे में नानी कहती थीं कि वह विहान की माँ से भी पुरानी है।",
+   "जब वे काम कर रहे थे, शाम के फूल खिलने लगे। दीवार के पास वाली रात की रानी ने अपनी मीठी ख़ुशबू छोड़ी, इतनी तेज़ कि जैसे पूरे आसमान में भर गई हो। गुलाबास के फूल, जो दोपहर भर इंतज़ार कर रहे थे, अपनी गुलाबी और पीली पंखुड़ियाँ खोलने लगे। झाड़ियों से पतंगे फड़फड़ाते हुए उनसे मिलने आए, गिरती राख जैसे नरम और ख़ामोश।",
+   "जब पानी देना हो गया, नानी और विहान पीछे के बरामदे की सीढ़ी पर बैठ गए। नानी ने पुदीने का एक पत्ता उँगलियों के बीच मसला और उसकी नाक के पास किया। उसमें ठंडी, हरी और साफ़ ख़ुशबू थी। “पौधे भी रात को आराम करते हैं,” उन्होंने उसे बताया। “दिन भर वे मेहनत करते हैं, धूप पीते हैं। रात को वे धीमे हो जाते हैं और चुपचाप बढ़ते हैं, जब कोई देख नहीं रहा होता।”",
+   "विहान को यह ख़याल अच्छा लगा कि अँधेरे में बगीचा बढ़ रहा है, थोड़ा लंबा, थोड़ा मज़बूत, जब सब सो रहे हैं। उसने अपना सिर नानी के कंधे पर टिका दिया। आसमान नारंगी से बैंगनी, फिर गहरा नीला हो गया। गुलाब की झाड़ी के ऊपर एक अकेला तारा निकला। बगीचे ने अपनी मीठी रात वाली साँस ली, और विहान की आँखें धीरे-धीरे बंद हो गईं, अपने आस-पास के पौधों जितनी शांत और ख़ामोश, कोमल अँधेरे में आराम करते और बढ़ते हुए।"
+  ]
+ }
+}

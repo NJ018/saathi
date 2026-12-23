@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, games, groups, internal, memories, personas, profile, usage
+from app.api import auth, chat, games, groups, internal, memories, personas, profile, relax, usage
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
 from app.core.logging import configure_logging
@@ -18,7 +18,8 @@ from app.db import session as database
 from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
-from app.services import stockfish, usage as usage_service
+from app.relax import content as relax_content
+from app.services import relax as relax_service, stockfish, usage as usage_service
 
 configure_logging()
 
@@ -30,8 +31,10 @@ async def lifespan(app: FastAPI):
       await init_db()
     else:
       await ensure_schema_current()
+    relax_content.load_all()
     async with database.SessionLocal() as db:
       await usage_service.prune_expired(db)
+      await relax_service.prune_expired(db)
     async with AsyncExitStack() as stack:
       database_url = make_url(settings.database_url)
       if database_url.get_backend_name() == "sqlite":
@@ -99,7 +102,7 @@ app.add_middleware(
   expose_headers=["X-Request-ID", "Retry-After"],
 )
 
-PRIVATE_PREFIXES = {"auth", "chat", "games", "groups", "internal", "memories", "profile", "usage"}
+PRIVATE_PREFIXES = {"auth", "chat", "games", "groups", "internal", "memories", "profile", "relax", "usage"}
 
 
 @app.middleware("http")
@@ -123,6 +126,7 @@ app.include_router(usage.router)
 app.include_router(internal.router)
 app.include_router(games.router)
 app.include_router(groups.router)
+app.include_router(relax.router)
 
 @app.get("/health")
 def health():

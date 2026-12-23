@@ -1,5 +1,5 @@
-"""A spending guard for live evals. Every HTTP request this process sends through httpx passes it, the
-Groq SDK's own retries included, and only chat completions to Groq are let through.
+"""A spending guard for live evals. Every HTTP request this process sends through httpx passes it, sync or
+async, the Groq SDK's own retries included, and only chat completions to Groq are let through.
 
 Before a request goes out, the guard reserves the most it could cost from Groq's documented limits: a
 model's input and generated tokens together fit in its 131,072-token context window, so no request can be
@@ -175,9 +175,16 @@ def guarding(budget: Budget, send=None):
         return response
 
     async def handle_async_request(transport, request):
-        # The group graph calls the model synchronously; nothing here should send without the guard.
-        with budget.lock:
-            budget._refuse(None, "asynchronous requests are not guarded")
+        # Relax Together's stories ask the model with ainvoke; the same rules apply.
+        entry = budget.reserve(request)
+        try:
+            response = send(request) if send else await async_original(transport, request)
+            await response.aread()
+        except BaseException as error:
+            budget.settle(entry, error=type(error).__name__)
+            raise
+        budget.settle(entry, response.status_code, response.content)
+        return response
 
     httpx.HTTPTransport.handle_request = handle_request
     httpx.AsyncHTTPTransport.handle_async_request = handle_async_request

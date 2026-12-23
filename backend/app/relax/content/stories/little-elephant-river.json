@@ -1,0 +1,33 @@
+{
+ "id": "little-elephant-river",
+ "category": "animals",
+ "ages": "all",
+ "title": {
+  "english": "The Little Elephant and the River",
+  "hinglish": "Chhota Haathi Aur Nadi",
+  "hindi": "छोटा हाथी और नदी"
+ },
+ "paragraphs": {
+  "english": [
+   "In a forest of tall sal trees lived a little elephant called Motu, who loved the river more than anything in the world. Every evening, when the heat of the day had faded, his whole family walked together down the old elephant path to the water: his grandmother first, then his mother and aunts, and Motu last of all, holding on to his mother's tail with his trunk.",
+   "At the river's edge, the grown-ups waded in slowly, letting the cool water wash the dust from their legs. Motu splashed straight in. He sprayed water over his back, then over his mother's back, then, very carefully, over his grandmother's back, who rumbled with pleasure. He blew bubbles. He tried to catch a leaf as it floated past. The river was gentle and slow and seemed to enjoy playing with him.",
+   "As the sun went down, the river turned the colour of honey. Birds flew low over the water, heading home to their nests. A family of deer came to drink on the far bank, lifting their heads now and then to look around before bending down again. Motu stood still and watched them, the water swirling softly around his knees.",
+   "Then his grandmother called, a deep, low sound that meant it was time to go. The elephants climbed out of the river and shook themselves, sending sparkling drops in every direction. They walked back up the path in a slow line, under trees that were full of the sounds of evening: the last calls of the birds, the creak of branches, the first soft songs of the crickets.",
+   "In a clearing among the sal trees, the family stopped for the night. The grown-ups stood close together in a circle, and Motu lay down in the middle, where it was safest and warmest of all. He could hear his mother's slow breathing above him and feel the ground still cool from the river on his skin. He curled his trunk, closed his eyes and dreamed of the honey-coloured water, flowing gently on through the dark."
+  ],
+  "hinglish": [
+   "Oonche saal ke pedon ke ek jungle mein Motu naam ka ek chhota haathi rehta tha, jise duniya mein sabse zyada nadi pasand thi. Har shaam, jab din ki garmi utar jaati, uska poora parivaar saath milkar purane haathi waale raaste se paani tak jaata: sabse aage daadi, phir maa aur mausiyan, aur sabse peeche Motu, apni soond se maa ki poonchh pakde hue.",
+   "Nadi ke kinaare bade haathi dheere dheere andar utarte, thande paani ko apne pairon ki dhool dhone dete. Motu seedha chhapaak se andar kood jaata. Woh apni peeth par paani udaata, phir maa ki peeth par, phir, bahut dhyaan se, daadi ki peeth par, jo khushi se gurraati. Woh bulbule banaata. Tairte hue ek patte ko pakadne ki koshish karta. Nadi naram aur dheemi thi aur jaise uske saath khelna use bhi achha lagta tha.",
+   "Jaise jaise sooraj dhala, nadi shahad ke rang ki ho gayi. Panchhi paani ke upar neeche udte hue apne ghonslon ki taraf laut rahe the. Hiranon ka ek parivaar doosre kinaare par paani peene aaya, beech beech mein sar utha kar idhar udhar dekhta aur phir jhuk jaata. Motu chupchaap khada unhe dekhta raha, uske ghutno ke aas paas paani dheere dheere ghoom raha tha.",
+   "Phir daadi ne pukaara, ek gehri, dheemi aawaz jiska matlab tha ki jaane ka waqt ho gaya. Haathi nadi se baahar nikle aur apne aap ko jhatka, har taraf chamakti boondein udaate hue. Woh dheemi qataar mein raaste par waapas chale, un pedon ke neeche jo shaam ki aawazon se bhare the: panchhiyon ki aakhri pukaar, daaliyon ki charmaraahat, jhingur ke pehle naram geet.",
+   "Saal ke pedon ke beech ek khuli jagah mein parivaar raat ke liye ruk gaya. Bade haathi ek gol ghere mein paas paas khade ho gaye, aur Motu beech mein let gaya, jahan sabse surakshit aur sabse garam tha. Use apne upar maa ki dheemi saans sunaai de rahi thi aur apni twacha par nadi se ab bhi thandi zameen mehsoos ho rahi thi. Usne apni soond mod li, aankhein band ki aur shahad ke rang ke paani ka sapna dekha, jo andhere mein dheere dheere beh raha tha."
+  ],
+  "hindi": [
+   "ऊँचे साल के पेड़ों के एक जंगल में मोटू नाम का एक छोटा हाथी रहता था, जिसे दुनिया में सबसे ज़्यादा नदी पसंद थी। हर शाम, जब दिन की गर्मी उतर जाती, उसका पूरा परिवार साथ मिलकर पुराने हाथी वाले रास्ते से पानी तक जाता: सबसे आगे दादी, फिर माँ और मौसियाँ, और सबसे पीछे मोटू, अपनी सूँड से माँ की पूँछ पकड़े हुए।",
+   "नदी के किनारे बड़े हाथी धीरे-धीरे अंदर उतरते, ठंडे पानी को अपने पैरों की धूल धोने देते। मोटू सीधा छपाक से अंदर कूद जाता। वह अपनी पीठ पर पानी उड़ाता, फिर माँ की पीठ पर, फिर, बहुत ध्यान से, दादी की पीठ पर, जो ख़ुशी से गुर्रातीं। वह बुलबुले बनाता। तैरते हुए एक पत्ते को पकड़ने की कोशिश करता। नदी कोमल और धीमी थी और जैसे उसके साथ खेलना उसे भी अच्छा लगता था।",
+   "जैसे-जैसे सूरज ढला, नदी शहद के रंग की हो गई। पंछी पानी के ऊपर नीचे उड़ते हुए अपने घोंसलों की तरफ़ लौट रहे थे। हिरणों का एक परिवार दूसरे किनारे पर पानी पीने आया, बीच-बीच में सिर उठाकर इधर-उधर देखता और फिर झुक जाता। मोटू चुपचाप खड़ा उन्हें देखता रहा, उसके घुटनों के आस-पास पानी धीरे-धीरे घूम रहा था।",
+   "फिर दादी ने पुकारा, एक गहरी, धीमी आवाज़ जिसका मतलब था कि जाने का समय हो गया। हाथी नदी से बाहर निकले और अपने आप को झटका, हर तरफ़ चमकती बूँदें उड़ाते हुए। वे धीमी कतार में रास्ते पर वापस चले, उन पेड़ों के नीचे जो शाम की आवाज़ों से भरे थे: पंछियों की आख़िरी पुकार, डालियों की चरमराहट, झींगुरों के पहले कोमल गीत।",
+   "साल के पेड़ों के बीच एक खुली जगह में परिवार रात के लिए रुक गया। बड़े हाथी एक गोल घेरे में पास-पास खड़े हो गए, और मोटू बीच में लेट गया, जहाँ सबसे सुरक्षित और सबसे गरम था। उसे अपने ऊपर माँ की धीमी साँस सुनाई दे रही थी और अपनी त्वचा पर नदी से अब भी ठंडी ज़मीन महसूस हो रही थी। उसने अपनी सूँड मोड़ ली, आँखें बंद कीं और शहद के रंग के पानी का सपना देखा, जो अँधेरे में धीरे-धीरे बह रहा था।"
+  ]
+ }
+}

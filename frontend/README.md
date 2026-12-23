@@ -4,15 +4,23 @@ Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
-**Play Together** has eight real games. **Mood Insights**
-and **Relax Together** show labelled previews.
+**Play Together** has eight real games and **Relax Together** eight working
+activities. **Mood Insights** shows a labelled preview.
 
-**Relax Together** supports eight activity previews across five illustrated
-settings. Choose an eligible companion or preview an activity on your own. The
-player shows sample time and progress, and Pause controls the scene animation.
-Audio and guided activities await their own implementations. The lounge follows
-the device’s reduced-motion setting and saves its own Reduce motion preference
-per account in this browser.
+**Relax Together** has eight activities in five illustrated settings: guided
+breathing, bedtime stories, ambient sounds, guided relaxation, gratitude
+reflections, quiet conversation, focus sessions and Study Together. Pressing
+**Begin** creates one session on the server; its timer counts down in the
+browser from the server's timestamps and makes no request while it runs, so a
+reload or another tab picks up the same session. Do it alone, with a companion
+keeping quiet company, or with one who talks. Sounds play only after **Play**,
+in one tab at a time. Gratitude reflections are saved to My Diary only on
+**Save**, focus intentions stay in this browser only while their session is
+open, and Quiet Conversation is a temporary chat. Reading aloud uses only voices
+on the device. History and statistics load only when opened. **Zen mode**
+hides everything but the activity until Esc. The lounge follows the device’s
+reduced-motion setting and saves its own Reduce motion preference per account
+in this browser. See [Relax Together](../docs/RELAX_TOGETHER.md).
 
 **Memory Lane** uses the existing saved-details API for its timeline, sharing
 and deletion. Cards show the saving companion and the date Saathi saved the
@@ -48,8 +56,7 @@ Home greets the signed-in user using the device's local time. Its recent chat
 rows and companion cards open the same conversations as Chats. The optional
 daily mood check-in stores the latest choice per account on this device, and
 **Clear mood** removes the choice. Home links to existing voice notes through
-Chats, to Play Together and its featured Ludo, and to the labelled Relax
-Together preview.
+Chats, to Play Together and its featured Ludo, and to Relax Together.
 
 **Your companions** lists individual characters with previews and timestamps for
 chat activity. Search by name or relationship. Desktop restores the most recent
@@ -203,6 +210,10 @@ Use case: illustration-story. Asset: standalone landscape 3:2 illustration for a
 
 The built-in ImageGen tool created the [five environment illustrations](public/images/relax/).
 The full scenes and thumbnails use the same art at different export sizes.
+The six ambient loops in [public/audio/relax/](public/audio/relax/) are
+synthesized by `backend/scripts/relax_audio.py`, with no recordings; their
+[manifest](public/audio/relax/manifest.json) records how each was made and
+whether a person has listened to it (nobody has yet).
 Each prompt used the following brief and one scene description.
 
 ```text
@@ -225,5 +236,7 @@ npm run build
 ```
 
 Tests cover OTP and profile persistence, age gating, partner preferences,
-companion search, saved threads, unread replies, shared details, and voice recording.
+companion search, saved threads, unread replies, shared details, voice recording,
+the games, Group Chats and Relax Together (against fake `/games`, `/groups` and
+`/relax` servers in `tests/`).
 Microphone and API responses are simulated.

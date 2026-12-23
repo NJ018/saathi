@@ -45,6 +45,13 @@ def _count_request(request)-> None:
 def _counting_client()-> groq.DefaultHttpxClient:
   return groq.DefaultHttpxClient(event_hooks={"request": [_count_request]})
 
+async def _count_async_request(request)-> None:
+  _count_request(request)
+
+def _counting_async_client()-> groq.DefaultAsyncHttpxClient:
+  # ainvoke sends through the async client, which needs its own (awaitable) hook.
+  return groq.DefaultAsyncHttpxClient(event_hooks={"request": [_count_async_request]})
+
 @lru_cache
 def group_model()-> ChatGroq:
   # One structured request writes every companion's reply to a group message.
@@ -59,3 +66,20 @@ def group_guard_model()-> ChatGroq:
   return ChatGroq(model=settings.guard_model, api_key=settings.groq_api_key, temperature=0, max_tokens=1024,
                   timeout=min(10, settings.groq_timeout_seconds), max_retries=settings.provider_max_retries,
                   http_client=_counting_client(), **reasoning_options(settings.guard_model))
+
+# Relax Together stories: one request writes the story and one reviews it, both counted the same way.
+# The service awaits them, so the async client carries the count.
+@lru_cache
+def story_model()-> ChatGroq:
+  return ChatGroq(model=settings.chat_model, api_key=settings.groq_api_key,
+                  temperature=0.9, max_tokens=settings.relax_story_output_tokens,
+                  timeout=settings.groq_timeout_seconds, max_retries=settings.provider_max_retries,
+                  http_client=_counting_client(), http_async_client=_counting_async_client(),
+                  **reasoning_options(settings.chat_model))
+
+@lru_cache
+def story_guard_model()-> ChatGroq:
+  return ChatGroq(model=settings.guard_model, api_key=settings.groq_api_key, temperature=0, max_tokens=1024,
+                  timeout=min(15, settings.groq_timeout_seconds), max_retries=settings.provider_max_retries,
+                  http_client=_counting_client(), http_async_client=_counting_async_client(),
+                  **reasoning_options(settings.guard_model))

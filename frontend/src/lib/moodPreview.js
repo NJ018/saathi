@@ -13,7 +13,7 @@ export const insightMoodById = Object.fromEntries(insightMoods.map(mood => [mood
 export const intensityLabels = ["Very mild", "Mild", "Moderate", "Strong", "Very strong"];
 
 const diary = { to: "my-diary", action: "Open My Diary", icon: "book" };
-const relax = { to: "relax-together", action: "Explore relaxation previews", icon: "leaf" };
+const relax = { to: "relax-together", action: "Open Relax Together", icon: "leaf" };
 export const moodActivities = {
   happy: { ...diary, title: "Keep a little of the good", text: "Write down one detail from today you’d like to remember." },
   calm: { ...diary, title: "Notice what helped you settle", text: "Take a moment to write about what made today feel unhurried." },

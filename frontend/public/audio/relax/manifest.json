@@ -1,0 +1,271 @@
+{
+ "about": "Original ambient loops for Relax Together, synthesized by the script named in each entry. No third-party audio is used. Programmatic checks only; see docs/RELAX_TOGETHER.md for the listening checklist.",
+ "generator": "backend/scripts/relax_audio.py",
+ "limits": {
+  "peak_dbfs": -1.0,
+  "rms_dbfs": [
+   -34.0,
+   -18.0
+  ],
+  "quietest_100ms_dbfs": -55.0,
+  "dc_offset": 0.005,
+  "seam_ratio": 2.0,
+  "edge_rms_db": 6.0,
+  "duration_tolerance": 0.05,
+  "max_bytes": 600000
+ },
+ "sounds": [
+  {
+   "id": "rain",
+   "title": "Gentle rain",
+   "file": "rain.m4a",
+   "description": "Steady filtered hiss with thousands of small drop taps.",
+   "origin": "synthesized",
+   "author": "Saathi contributors",
+   "method": "Procedural synthesis with seed 1101 by backend/scripts/relax_audio.py; no recordings or samples",
+   "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)",
+   "attribution_required": false,
+   "seconds": 45,
+   "loops": true,
+   "format": "AAC-LC 64 kbps, mono, 44100 Hz, M4A",
+   "frames": 1984500,
+   "priming": 2112,
+   "bytes": 372815,
+   "sha256": "25062e27bf49626395abde4988ac2b1b36469ce8337403de3a2d0614890f2031",
+   "target_rms_dbfs": -24,
+   "checks": {
+    "source": {
+     "peak_dbfs": -13.16,
+     "rms_dbfs": -24.0,
+     "quietest_100ms_dbfs": -25.6,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.721,
+     "edge_rms_db": 0.25
+    },
+    "decoded": {
+     "peak_dbfs": -11.98,
+     "rms_dbfs": -24.58,
+     "quietest_100ms_dbfs": -26.17,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.728,
+     "edge_rms_db": 0.22,
+     "decoded_samples": 1984500
+    },
+    "passed": true
+   },
+   "human_listening_review": "not yet done"
+  },
+  {
+   "id": "forest",
+   "title": "Forest",
+   "file": "forest.m4a",
+   "description": "Leaves in a light breeze with occasional synthesized bird calls.",
+   "origin": "synthesized",
+   "author": "Saathi contributors",
+   "method": "Procedural synthesis with seed 2202 by backend/scripts/relax_audio.py; no recordings or samples",
+   "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)",
+   "attribution_required": false,
+   "seconds": 60,
+   "loops": true,
+   "format": "AAC-LC 64 kbps, mono, 44100 Hz, M4A",
+   "frames": 2646000,
+   "priming": 2112,
+   "bytes": 496936,
+   "sha256": "9aeed7cb26f8cde08540c4536b4d799520f140b7a8a293f5802110d07109bc33",
+   "target_rms_dbfs": -29,
+   "checks": {
+    "source": {
+     "peak_dbfs": -14.92,
+     "rms_dbfs": -29.0,
+     "quietest_100ms_dbfs": -36.01,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.768,
+     "edge_rms_db": 0.78
+    },
+    "decoded": {
+     "peak_dbfs": -13.48,
+     "rms_dbfs": -29.48,
+     "quietest_100ms_dbfs": -36.48,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.672,
+     "edge_rms_db": 0.78,
+     "decoded_samples": 2646000
+    },
+    "passed": true
+   },
+   "human_listening_review": "not yet done"
+  },
+  {
+   "id": "ocean",
+   "title": "Ocean waves",
+   "file": "ocean.m4a",
+   "description": "Slow swells of filtered noise that brighten as each wave breaks.",
+   "origin": "synthesized",
+   "author": "Saathi contributors",
+   "method": "Procedural synthesis with seed 3303 by backend/scripts/relax_audio.py; no recordings or samples",
+   "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)",
+   "attribution_required": false,
+   "seconds": 60,
+   "loops": true,
+   "format": "AAC-LC 64 kbps, mono, 44100 Hz, M4A",
+   "frames": 2646000,
+   "priming": 2112,
+   "bytes": 496904,
+   "sha256": "b3f12265c25a9f3accd03c527342e0927323795d328c17e76143d6294cc386a0",
+   "target_rms_dbfs": -24,
+   "checks": {
+    "source": {
+     "peak_dbfs": -6.68,
+     "rms_dbfs": -24.0,
+     "quietest_100ms_dbfs": -29.01,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.578,
+     "edge_rms_db": 0.4
+    },
+    "decoded": {
+     "peak_dbfs": -7.02,
+     "rms_dbfs": -24.08,
+     "quietest_100ms_dbfs": -29.06,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.536,
+     "edge_rms_db": 0.38,
+     "decoded_samples": 2646000
+    },
+    "passed": true
+   },
+   "human_listening_review": "not yet done"
+  },
+  {
+   "id": "fireplace",
+   "title": "Fireplace",
+   "file": "fireplace.m4a",
+   "description": "A low rumble, soft flame hiss and irregular crackles.",
+   "origin": "synthesized",
+   "author": "Saathi contributors",
+   "method": "Procedural synthesis with seed 4404 by backend/scripts/relax_audio.py; no recordings or samples",
+   "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)",
+   "attribution_required": false,
+   "seconds": 45,
+   "loops": true,
+   "format": "AAC-LC 64 kbps, mono, 44100 Hz, M4A",
+   "frames": 1984500,
+   "priming": 2112,
+   "bytes": 372822,
+   "sha256": "2d600963c73a0f5825fa57654cb7c83c57cb1d5a2d2371b63b3fdf0189e09115",
+   "target_rms_dbfs": -27,
+   "checks": {
+    "source": {
+     "peak_dbfs": -11.36,
+     "rms_dbfs": -27.0,
+     "quietest_100ms_dbfs": -30.43,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 1.049,
+     "edge_rms_db": 0.26
+    },
+    "decoded": {
+     "peak_dbfs": -12.46,
+     "rms_dbfs": -27.07,
+     "quietest_100ms_dbfs": -30.61,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 1.119,
+     "edge_rms_db": 0.24,
+     "decoded_samples": 1984500
+    },
+    "passed": true
+   },
+   "human_listening_review": "not yet done"
+  },
+  {
+   "id": "wind",
+   "title": "Soft wind",
+   "file": "wind.m4a",
+   "description": "Band-passed noise whose pitch and strength drift in slow gusts.",
+   "origin": "synthesized",
+   "author": "Saathi contributors",
+   "method": "Procedural synthesis with seed 5505 by backend/scripts/relax_audio.py; no recordings or samples",
+   "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)",
+   "attribution_required": false,
+   "seconds": 60,
+   "loops": true,
+   "format": "AAC-LC 64 kbps, mono, 44100 Hz, M4A",
+   "frames": 2646000,
+   "priming": 2112,
+   "bytes": 496890,
+   "sha256": "e967144d2005b656aac2a58d7f6686d165a2ffa6e9ac10fbad0b059bd3ac1b1f",
+   "target_rms_dbfs": -25,
+   "checks": {
+    "source": {
+     "peak_dbfs": -10.64,
+     "rms_dbfs": -25.0,
+     "quietest_100ms_dbfs": -29.42,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.676,
+     "edge_rms_db": 0.01
+    },
+    "decoded": {
+     "peak_dbfs": -10.49,
+     "rms_dbfs": -25.07,
+     "quietest_100ms_dbfs": -29.49,
+     "clipped_samples": 0,
+     "dc_offset": 3e-05,
+     "seam_ratio": 0.661,
+     "edge_rms_db": 0.02,
+     "decoded_samples": 2646000
+    },
+    "passed": true
+   },
+   "human_listening_review": "not yet done"
+  },
+  {
+   "id": "brown-noise",
+   "title": "Brown noise",
+   "file": "brown-noise.m4a",
+   "description": "Integrated white noise, deep and steady.",
+   "origin": "synthesized",
+   "author": "Saathi contributors",
+   "method": "Procedural synthesis with seed 6606 by backend/scripts/relax_audio.py; no recordings or samples",
+   "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)",
+   "attribution_required": false,
+   "seconds": 30,
+   "loops": true,
+   "format": "AAC-LC 64 kbps, mono, 44100 Hz, M4A",
+   "frames": 1323000,
+   "priming": 2112,
+   "bytes": 248699,
+   "sha256": "1bfbf57b741f2195ddd45e5e0da61adfe014dd74a10efb54ec3651c54a8e1eec",
+   "target_rms_dbfs": -22,
+   "checks": {
+    "source": {
+     "peak_dbfs": -8.62,
+     "rms_dbfs": -22.0,
+     "quietest_100ms_dbfs": -23.94,
+     "clipped_samples": 0,
+     "dc_offset": 0.0,
+     "seam_ratio": 0.91,
+     "edge_rms_db": 0.21
+    },
+    "decoded": {
+     "peak_dbfs": -8.6,
+     "rms_dbfs": -22.05,
+     "quietest_100ms_dbfs": -24.03,
+     "clipped_samples": 0,
+     "dc_offset": 5e-05,
+     "seam_ratio": 1.136,
+     "edge_rms_db": 0.2,
+     "decoded_samples": 1323000
+    },
+    "passed": true
+   },
+   "human_listening_review": "not yet done"
+  }
+ ]
+}

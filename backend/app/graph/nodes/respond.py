@@ -96,6 +96,12 @@ def build_system_prompt(state, context: TurnContext | None = None):
                      "You cannot move, undo, or change the board or score through chat, so never offer to. Never "
                      "claim a move, block, threat or result that isn't in this state. Keep replies short, warm and "
                      "playful, and answer what the user actually said.")
+    if context.setting:
+        parts.append("You are keeping the user company in Saathi's Relax Together, inside the app: " + context.setting
+                     + " Keep replies short (one to three sentences), calm and gentle. There's no need to keep the "
+                     "conversation going or to ask a question every time; a quiet pause is fine. You can't see or "
+                     "change the session's timer or sounds. Relax Together isn't medical care: don't diagnose or "
+                     "give medical advice.")
     if context.choice:
         options = "; ".join(f"{letter}: {json.dumps(text, ensure_ascii=False)}" for letter, text in zip("AB", context.choice))
         parts.append(
