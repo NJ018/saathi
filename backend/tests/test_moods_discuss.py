@@ -136,7 +136,23 @@ def test_shared_text_that_needs_crisis_support_gets_it_without_a_model_or_budget
         reply = discuss(client, excerpt=f"Mood: Sad. Note: {note}", message="Can we talk about this?")
         assert reply["crisis"] is True and reply["reply"]
         fake_models["chat"].invoke.assert_not_called()
+        fake_models["guard"].invoke.assert_not_called()
         assert turns_used(client) == 0
+
+
+def test_a_hinted_crisis_in_shared_text_gets_crisis_support_from_the_safety_model(local_client, fake_models, caplog):
+    from langchain_core.messages import AIMessage
+
+    # No listed wording, so the quick check misses it; the live chat model missed a note like it (24 December 2026).
+    hinted = "Mood: Low. Note: A synthetic line: gave my guitar and books away and wrote everyone a letter."
+    fake_models["guard"].invoke.return_value = AIMessage("CRISIS")
+    with caplog.at_level(logging.INFO), local_client() as client:
+        reply = discuss(client, excerpt=hinted, message="Just wanted someone to know.")
+        assert reply["crisis"] is True and "14416" in reply["reply"]
+        fake_models["chat"].invoke.assert_not_called()
+        fake_models["guard"].invoke.assert_called_once()
+        assert turns_used(client) == 1, "the safety model's request is budgeted as the turn"
+    assert "guitar" not in caplog.text
 
 
 def test_when_the_model_gives_no_answer_the_safety_check_reads_the_shared_text_too(local_client, fake_models):
@@ -144,9 +160,11 @@ def test_when_the_model_gives_no_answer_the_safety_check_reads_the_shared_text_t
 
     hinted = "Mood: Lonely. Note: A synthetic line: I gave my guitar and books away and wrote everyone a letter."
     fake_models["chat"].invoke.side_effect = [AIMessage('{"reply": "unfinish'), AIMessage('{"reply": "unfinish')]
-    fake_models["guard"].invoke.return_value = AIMessage("CRISIS")
+    # The first check, before any reply, clears it; the one after two unusable replies doesn't.
+    fake_models["guard"].invoke.side_effect = [AIMessage("OK"), AIMessage("CRISIS")]
     with local_client() as client:
         reply = discuss(client, excerpt=hinted, message="Can we talk about this?")
+    assert fake_models["guard"].invoke.call_count == 2
     [messages] = fake_models["guard"].invoke.call_args.args
     said = json.loads(messages[1].content)
     assert said["earlier"][0] == hinted and said["latest"] == "Can we talk about this?"

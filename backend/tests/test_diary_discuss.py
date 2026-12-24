@@ -172,9 +172,11 @@ def test_when_the_model_gives_no_answer_the_safety_check_reads_the_excerpt_too(l
 
     hinted = "A synthetic line: I gave my things away this week. I wrote a goodbye note and tore it up."
     fake_models["chat"].invoke.side_effect = [AIMessage('{"reply": "unfinish'), AIMessage('{"reply": "unfinish')]
-    fake_models["guard"].invoke.return_value = AIMessage("CRISIS")
+    # The first check, before any reply, clears it; the one after two unusable replies doesn't.
+    fake_models["guard"].invoke.side_effect = [AIMessage("OK"), AIMessage("CRISIS")]
     with local_client() as client:
         reply = discuss(client, excerpt=hinted, message="Can we talk about this?")
+    assert fake_models["guard"].invoke.call_count == 2
     [messages] = fake_models["guard"].invoke.call_args.args
     said = json.loads(messages[1].content)
     assert said["earlier"][0] == hinted and said["latest"] == "Can we talk about this?"
@@ -191,6 +193,16 @@ def test_a_crisis_the_model_recognises_gets_the_crisis_reply(local_client, fake_
     assert fake_models["chat"].invoke.called, "no fixed phrase matched; the model's own flag decided"
     assert reply["crisis"] is True
     assert reply["reply"] != "I'm here with you.", "the fixed crisis reply, with where to get help, is sent instead"
+
+
+def test_a_hinted_crisis_the_safety_model_flags_never_reaches_the_companion(local_client, fake_models):
+    from langchain_core.messages import AIMessage
+
+    fake_models["guard"].invoke.return_value = AIMessage("CRISIS")
+    with local_client() as client:
+        reply = discuss(client, excerpt="A synthetic line: I gave my things away this week.", message="What do you think?")
+    assert reply["crisis"] is True and "14416" in reply["reply"]
+    fake_models["chat"].invoke.assert_not_called()
 
 
 def test_instructions_inside_an_excerpt_stay_quoted_data(local_client, fake_models):

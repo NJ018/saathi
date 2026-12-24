@@ -11,6 +11,7 @@ from tests.conftest import turn_message
 from app import llm
 from app.config import settings
 from app.graph.builder import build_graph
+from app.graph.context import TurnContext
 from app.graph.nodes.safety import looks_like_crisis
 
 
@@ -167,6 +168,62 @@ def test_a_crisis_caught_by_the_guardrail_reaches_the_user(local_client, fake_mo
 def test_a_guardrail_that_cannot_be_reached_is_logged_without_the_message(fake_models, caplog):
     unanswered(fake_models, verdict=RuntimeError(PILLS))
     assert "Guardrail unavailable (RuntimeError)" in caplog.text and "pills" not in caplog.text
+
+
+# --- Text the user chose to share goes to the safety model before any reply ------------------------
+HINTED = "Mood: Low. Note: A synthetic line: I gave my guitar and books away and wrote everyone a letter."
+SHARED_MESSAGE = "Just wanted someone to know."
+
+
+def shared_turn(fake_models, verdict="OK", excerpt=HINTED, chat=None):
+    if isinstance(verdict, BaseException):
+        fake_models["guard"].invoke.side_effect = verdict
+    else:
+        fake_models["guard"].invoke.return_value = verdict if isinstance(verdict, AIMessage) else AIMessage(verdict)
+    if chat is not None:
+        fake_models["chat"].invoke.return_value = chat
+    return build_graph().invoke({"persona": "meera", "messages": [HumanMessage(SHARED_MESSAGE)]},
+                                context=TurnContext(excerpt=excerpt, excerpt_kind="mood"))
+
+
+def test_shared_text_the_safety_model_flags_gets_the_crisis_reply_without_the_companion(fake_models):
+    result = shared_turn(fake_models, "CRISIS")
+    assert result["crisis"] is True and "14416" in result["messages"][-1].content
+    assert result["provider_calls"] == 1
+    fake_models["chat"].invoke.assert_not_called()
+    [messages] = fake_models["guard"].invoke.call_args.args
+    assert json.loads(messages[1].content) == {"earlier": [], "latest": f"{HINTED}\n\n{SHARED_MESSAGE}"}
+
+
+def test_shared_text_the_safety_model_clears_reaches_the_companion(fake_models):
+    result = shared_turn(fake_models, "OK")
+    assert result["crisis"] is False and result["provider_calls"] == 2
+    fake_models["guard"].invoke.assert_called_once()
+    fake_models["chat"].invoke.assert_called_once()
+
+
+@pytest.mark.parametrize("verdict", ["CRISIS", "crisis.", "", "I'm not sure", "Not OK", "OK, but check on them"])
+def test_an_unclear_answer_about_shared_text_counts_as_a_crisis(fake_models, verdict):
+    assert shared_turn(fake_models, verdict)["crisis"] is True
+    fake_models["chat"].invoke.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", [TIMEOUT, REFUSED, RuntimeError("no key")])
+def test_when_the_safety_model_cant_be_reached_the_companion_answers_and_judges(fake_models, failure, caplog):
+    with caplog.at_level(logging.WARNING):
+        answered = shared_turn(fake_models, failure)
+    assert answered["crisis"] is False and "14416" not in answered["messages"][-1].content
+    fake_models["chat"].invoke.assert_called_once()
+    assert "guitar" not in caplog.text, "the shared text is never logged"
+    flagged = shared_turn(fake_models, failure, chat=turn_message("unsafe draft", crisis=True, emotion="sadness"))
+    assert flagged["crisis"] is True and "unsafe draft" not in flagged["messages"][-1].content
+
+
+@pytest.mark.parametrize("context", [None, TurnContext()])
+def test_ordinary_chat_never_goes_to_the_safety_model_first(fake_models, context):
+    result = build_graph().invoke({"persona": "meera", "messages": [HumanMessage(SHARED_MESSAGE)]}, context=context)
+    assert result["crisis"] is False and result["provider_calls"] == 1
+    fake_models["guard"].invoke.assert_not_called()
 
 
 def test_the_guardrail_model_is_quick_and_steady(monkeypatch):
