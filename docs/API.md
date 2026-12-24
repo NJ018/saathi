@@ -138,6 +138,17 @@ Budgets are reserved before each provider call and refunded when the call fails.
 - **Discuss.** `{companion, excerpt, message, turn_id, history}` only; extra fields are refused with 422. Answers `{reply, crisis, ai_notice, companion}`. Uses the chat rate limit and the chat usage reservation.
 - **Never in URLs, logs or error bodies:** titles, writing, tags, moods, excerpts and search terms.
 
+## Mood Insights contracts
+
+On `feature/mood-insights`, not merged ([Mood Insights](MOOD_INSIGHTS.md#api)).
+
+- **Routes.** All under `/moods`, `no-store`, account from the session only; writes need an allowed Origin. `GET /moods/settings`, `PUT /moods/settings` `{enabled, consent}`, `GET /moods/checkins?from=&to=&cursor=&limit=` (366 days and 200 a page at most), `GET /moods/checkins/{id}`, `POST /moods/checkins`, `PATCH /moods/checkins/{id}`, `DELETE /moods/checkins/{id}?version=&generation=`, `DELETE /moods/checkins?generation=`, `POST /moods/import`, `GET /moods/summary?from=&to=`, `GET /moods/calendar?month=YYYY-MM`, `GET /moods/export`, `POST /moods/discuss`.
+- **Without `MOOD_CLOUD_ENABLED`** every write is 404 `mood_unavailable`; reading, export and deletion still work, and Discuss doesn't depend on it.
+- **Check-in body (`CheckinOut`).** `{id, client_id, mood, intensity, note, has_note, day, recorded_at, time_zone, source, version, note_bytes, created_at, updated_at}`. Lists, the summary and the calendar never carry notes (`has_note` instead).
+- **Writes.** A create sends `{client_id, mood, intensity?, note, day, recorded_at?, time_zone?, source, created_ms?, generation}` and answers 201, or 200 with the stored check-in when `client_id` is already saved; an update sends `{version, generation}` and the changed mood, intensity or note. 409 `mood_conflict`, `mood_exists` and `mood_home_exists` carry the stored `checkin`; 409 `mood_sync_changed` and `mood_sync_off` carry the current `settings`. Updates never create, and a deleted check-in answers 410 `mood_deleted` until the user revives it through `POST /moods/import` `{generation, checkins, revive}`, whose results are each `imported`, `skipped`, `conflict`, `deleted`, `unsupported` or `failed`.
+- **Discuss.** `{companion, excerpt, message, turn_id, history}` only; extra fields are refused with 422, and an excerpt over `MOOD_DISCUSS_CHARS` (1,000) is 422 `mood_excerpt_too_long`, never cut. Answers `{reply, crisis, ai_notice, companion}`. Uses the chat rate limit and the chat usage reservation, and saves nothing.
+- **Never in URLs, logs or error bodies:** moods, intensities, notes and excerpts. Mood routes log counts only.
+
 ## Provider boundaries
 
 | Provider | Current use | Relevant configuration names |

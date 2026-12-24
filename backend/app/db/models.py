@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, SmallInteger,
-                        String, Text, UniqueConstraint, false, text)
+from sqlalchemy import (JSON, BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, LargeBinary,
+                        SmallInteger, String, Text, UniqueConstraint, false, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -378,6 +378,70 @@ class DiarySetting(Base):
   generation: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
   entry_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
   content_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+  consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# Home's quick check-in: at most one live one per account and day, counting an imported legacy one.
+QUICK_DAY = "source IN ('home', 'legacy-home') AND deleted_at IS NULL"
+
+
+class MoodCheckin(Base):
+  """A cloud mood check-in, kept only for an account that turned the cloud mood history on and chose to
+  save it (docs/MOOD_INSIGHTS.md).
+
+  `client_id` is the check-in's ID on the device that made it, so saving it twice finds it. `local_date`
+  is the date where it was made, fixed then and never worked out again. `recorded_at` and `time_zone`
+  are null for a check-in imported from Home's old one-value storage. `note_bytes` is what the note counts
+  towards the account's limit (its UTF-8 bytes). A deleted check-in stays for a while as a marker:
+  `deleted_at` is set and the mood, intensity, note, date, time and source are cleared, so a device that
+  was away learns it was deleted instead of saving it again. `version` goes up with every change.
+  """
+
+  __tablename__ = "mood_checkins"
+  __table_args__ = (
+    UniqueConstraint("user_id", "client_id", name="uq_mood_checkins_client"),
+    CheckConstraint("intensity IS NULL OR (intensity >= 1 AND intensity <= 5)", name="ck_mood_checkins_intensity"),
+    Index("ix_mood_checkins_user_listing", "user_id", "deleted_at", "local_date", "recorded_at", "id"),
+    Index("ix_mood_checkins_deleted_at", "deleted_at"),
+    Index("uq_mood_checkins_home_day", "user_id", "local_date", unique=True,
+          sqlite_where=text(QUICK_DAY), postgresql_where=text(QUICK_DAY)),
+  )
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  client_id: Mapped[str] = mapped_column(String(64))
+  mood: Mapped[str | None] = mapped_column(String(32))
+  intensity: Mapped[int | None] = mapped_column(SmallInteger)
+  note: Mapped[str | None] = mapped_column(Text)
+  note_bytes: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  local_date: Mapped[date | None] = mapped_column(Date)
+  time_zone: Mapped[str | None] = mapped_column(String(64))
+  source: Mapped[str | None] = mapped_column(String(16))
+  version: Mapped[int] = mapped_column(Integer)
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MoodSetting(Base):
+  """One account's cloud mood history switch, its sync generation, and running totals for the limits.
+
+  Separate from the cloud journal's: consenting to one doesn't turn on the other. `generation` goes up when
+  the history is turned off, when every cloud check-in is deleted, and when old deletion markers are
+  removed; every write names the generation it was made in. `checkin_count` and `note_bytes` count live
+  check-ins and change in the same statement that checks the limits.
+  """
+
+  __tablename__ = "mood_settings"
+
+  user_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+  sync_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+  generation: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+  checkin_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  note_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
   consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

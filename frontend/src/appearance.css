@@ -38,7 +38,7 @@
 :root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(.icon-button, .button.soft):hover { background: var(--night-active); }
 :root[data-theme="dark"] .button.primary { background: linear-gradient(130deg, #78508c, #684078); color: #fff4fb; }
 :root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(.setting-field :is(input, select), .search-field, .chat-history select,
-  .diary-filters select, .mood-history-filters input, .memory-filters select, .relax-player-settings select, .memory-edit-input textarea, .mood-check-note textarea) {
+  .diary-filters select, .mood-history-filters input, .memory-filters select, .relax-player-settings select, .memory-edit-input textarea) {
   border-color: var(--night-line); background: var(--night-field); color: var(--night-text);
 }
 :root[data-theme="dark"] :where(.app-screen, .app-dialog) :where(input, textarea)::placeholder { color: #baa8c0; }
@@ -71,7 +71,7 @@
   .game-board-panel, .game-dice-panel, .game-conversation, .game-table-tools button, .game-table-message > div,
   .group-sidebar, .group-info, .group-thread-header, .group-composer, .group-mention-menu, .group-search, .group-memories li,
   .lounge-transcript, .lounge-history, .lounge-empty, .lounge-switch, .lounge-draft,
-  .diary-paper, .insights-card, .insights-preview, .mood-reflection, .memory-card, .memory-side-card, .memory-empty,
+  .diary-paper, .insights-card, .memory-card, .memory-side-card, .memory-empty,
   .relax-activity-card, .relax-detail-card, .relax-motion.preference-toggle, .relax-setup-scene, .relax-setup-choice, .relax-exit,
   .relax-resume, .relax-away, .relax-load-error, .relax-setup-toggle, .relax-setup-field select, .relax-setup .relax-sound-choice, .relax-story-writer, .relax-history-confirm, .relax-words-reply) {
   border-color: var(--night-line); background: var(--night-panel); color: var(--night-text);
@@ -105,8 +105,8 @@
   .memory-card-heading time, .memory-owner small, .memory-preview-button small, .relax-setup-choice small, .relax-motion small, .relax-resume p, .relax-setup-hint, .relax-setup-toggle small, .relax-blocked p,
   .companion-chat-picker li small) { color: var(--night-muted); }
 :root[data-theme="dark"] :where(.chat-back, .chat-play, .conversation-date span, .welcome-icon, .game-tag, .group-thread-divider, .lounge-state,
-  .lounge-mode span, .diary-entry li, .insights-sample, .memory-save-status, .relax-library > header > span, .relax-card-badge,
-  .calendar-nav .icon-button, .mood-week-controls, .mood-bar-day) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent); }
+  .lounge-mode span, .diary-entry li, .memory-save-status, .relax-library > header > span, .relax-card-badge,
+  .calendar-nav .icon-button) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent); }
 :root[data-theme="dark"] .chat-header-actions .voice-replies[aria-pressed="true"] { background: var(--night-active); color: var(--night-accent); }
 
 /* Keep illustrations and the game board in their original colours. */
@@ -219,17 +219,61 @@
 :root[data-theme="dark"] .diary-import-report { border-color: var(--night-line); background: var(--night-wash); color: var(--night-text); }
 :root[data-theme="dark"] .diary-cloud-facts { color: var(--night-muted); }
 :root[data-theme="dark"] .calendar-days button:not([data-mood]) { color: var(--night-text); }
-:root[data-theme="dark"] :where(.calendar-grid > span, .mood-week-scale) { color: var(--night-muted); }
+:root[data-theme="dark"] :where(.calendar-grid > span) { color: var(--night-muted); }
 :root[data-theme="dark"] .calendar-days button[data-outside]:not([data-mood]) { color: var(--night-muted); }
 :root[data-theme="dark"] .calendar-days [aria-pressed="true"] { border-color: #bb88cc; background: var(--night-active); color: var(--night-text); }
-:root[data-theme="dark"] .mood-insights { --insight-ink: var(--night-text); --insight-muted: var(--night-muted); --insight-line: var(--night-line); --insight-paper: var(--night-panel); }
-:root[data-theme="dark"] :where(.mood-check-heading > span, .insights-picker .mood-option, .mood-intensity label > span, .mood-week-detail, .mood-check-details summary) {
-  border-color: var(--night-line); background: var(--night-wash); color: var(--night-text);
+/* Mood Insights in the evening: midnight charcoal, dark plum, muted lavender and warm amber under a moon. As on
+   My Diary, redefining the night colours here keeps the shared dark rules above in step with the page. */
+:root[data-theme="dark"] .mood-insights {
+  --night-base: #141318; --night-panel: #201b26; --night-field: #1a1720; --night-wash: #2b2536; --night-active: #3a3047;
+  --night-line: #38313f; --night-text: #f2ebe3; --night-muted: #c6bac6; --night-accent: #cdb8ea;
+  --night-danger: #ffbdcb; --night-danger-fill: #3c2531;
+  --mi-bg: #141318; --mi-paper: #201b26; --mi-sheet: #1a1720; --mi-ink: #f2ebe3; --mi-muted: #c6bac6; --mi-line: #38313f; --mi-track: #2d2735;
+  --mi-primary: #cdb8ea; --mi-primary-fill: #c3addf; --mi-on-primary: #1d1626; --mi-lavender-soft: #2b2536; --mi-lavender-line: #45394f;
+  --mi-sage-ink: #bcd3b2; --mi-sage-soft: #1f2a23; --mi-sage-line: #34443d; --mi-peach: #d8a2ad; --mi-peach-soft: #3a2b28; --mi-amber: #e6b873;
+  --mi-focus: #dcc9f2; --mi-danger-ink: #ffbdcb; --mi-danger-fill: #3c2531; --mi-danger-line: #6c4255;
+  --mi-shadow: inset 0 1px 0 #ffffff07, 0 16px 32px -24px #000000c0;
+  --mi-hero: radial-gradient(ellipse 70% 80% at 100% 0, #2e2540 0, transparent 70%), radial-gradient(ellipse 60% 70% at 0 100%, #2b2223 0, transparent 70%), #1d1924;
+  --mi-page: radial-gradient(ellipse 55% 40% at 96% 0, #2a2235, transparent 72%), radial-gradient(ellipse 45% 38% at 0 48%, #1c1920, transparent 72%), var(--mi-bg);
+  --diary-soft: #8f8297;
+  background: var(--mi-page);
 }
-:root[data-theme="dark"] :where(.mood-suggestion-copy h3, .mood-action-link, .mood-discuss, .mood-check-note, .mood-intensity legend, .insights-picker legend,
-  .mood-history-list li small, .mood-week-detail strong, .mood-check-details small, .mood-history-filters label) { color: var(--night-accent); }
-:root[data-theme="dark"] .insights-picker .mood-option:has(input:checked) { background: var(--night-active); }
-:root[data-theme="dark"] .mood-week-days { background-image: repeating-linear-gradient(to top, var(--night-line) 0 1px, transparent 1px 20%); }
+:root[data-theme="dark"] .mood-insights [data-mood] { --mood-bar: #8b7f92; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="low"], .tone-lilac) { --mood-tint: #352b45; --mood-ink: #dccaf1; --mood-bar: #a58bc4; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="tense"], .tone-peach) { --mood-tint: #41302b; --mood-ink: #f2c8b7; --mood-bar: #cc8f77; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="okay"], .tone-sand) { --mood-tint: #3a3229; --mood-ink: #e7d5b6; --mood-bar: #b8a17b; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="good"], .tone-sage) { --mood-tint: #2b392d; --mood-ink: #c7dcbd; --mood-bar: #8aa679; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="great"], .tone-honey) { --mood-tint: #3d3320; --mood-ink: #efd597; --mood-bar: #cca452; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="happy"], .tone-rose) { --mood-tint: #422939; --mood-ink: #f0c0d1; --mood-bar: #c8889e; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="calm"], .tone-teal) { --mood-tint: #1e3735; --mood-ink: #b5dfd7; --mood-bar: #72aa9f; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="sad"], .tone-slate) { --mood-tint: #25303e; --mood-ink: #c2d2e7; --mood-bar: #879db9; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="anxious"], .tone-apricot) { --mood-tint: #44311f; --mood-ink: #f4cfa5; --mood-bar: #d2985b; }
+:root[data-theme="dark"] .mood-insights :is([data-mood="frustrated"], .tone-clay) { --mood-tint: #422b27; --mood-ink: #ebc0b4; --mood-bar: #ba8071; }
+/* What the shared dark rules above reach first */
+:root[data-theme="dark"] .mood-insights .insights-card.mood-check-in { border-color: var(--mi-lavender-line); background: var(--mi-hero); }
+:root[data-theme="dark"] .mood-insights .insights-card.mood-prompt { background: radial-gradient(ellipse 80% 70% at 0 100%, var(--mi-sage-soft), transparent 75%), var(--mi-paper); }
+:root[data-theme="dark"] .mood-insights .insights-card.mood-unreadable { border-color: var(--mi-danger-line); background: var(--mi-danger-fill); }
+:root[data-theme="dark"] .mood-insights .button.primary { background: var(--mi-primary-fill); color: var(--mi-on-primary); }
+:root[data-theme="dark"] .mood-insights :is(.mood-choices, .mood-intensity) legend, :root[data-theme="dark"] .mood-insights .mood-record-note h3 { color: var(--mi-muted); }
+:root[data-theme="dark"] .mood-insights .mood-record-head strong { color: var(--mood-ink); }
+:root[data-theme="dark"] .mood-insights :is(.mood-prompt-text, .mood-unreadable p, .mood-record-confirm p, .diary-discuss-log p) { color: var(--mi-ink); }
+:root[data-theme="dark"] .mood-insights :is(p.mood-save-done, p.mood-notice) { color: var(--mi-sage-ink); }
+:root[data-theme="dark"] .mood-insights :is(p.mood-save-failed, .mood-note-field p.mood-note-over, .diary-discuss-dialog > .diary-error, p.diary-over, .diary-decision p, .diary-discuss-log small[role="alert"]) { color: var(--mi-danger-ink); }
+:root[data-theme="dark"] .mood-insights :is(.diary-discuss-dialog > p.diary-discuss-step, .diary-discuss-shared summary) { color: var(--mi-primary); }
+:root[data-theme="dark"] .mood-insights .diary-discuss-notice p { color: inherit; }
+:root[data-theme="dark"] .mood-insights .calendar-days button[data-mood] { border-color: color-mix(in srgb, var(--mood-bar) 70%, transparent); background: var(--mood-tint); color: var(--mood-ink); }
+:root[data-theme="dark"] .mood-insights .calendar-days [aria-pressed="true"] { border-color: transparent; }
+:root[data-theme="dark"] .mood-insights .calendar-days [aria-current="date"] { box-shadow: inset 0 0 0 1.5px var(--mi-amber); }
+:root[data-theme="dark"] .mood-insights .mood-art-day { display: none; }
+:root[data-theme="dark"] .mood-insights .mood-art-night { display: inline; }
+:root[data-theme="dark"] .mood-insights .mood-art-header { opacity: .8; }
+:root[data-theme="dark"] .mood-insights .mood-art-check { opacity: .5; }
+/* Also on Home */
+:root[data-theme="dark"] :is(.mood-conflicts, .mood-home-choices:not(.insights-card), .mood-home-choices.insights-card > div) { border-color: #574630; background: #2e261d; color: #f0dcc0; }
+:root[data-theme="dark"] :is(.mood-conflicts, .mood-home-choices) p { color: inherit; }
+:root[data-theme="dark"] .mood-conflicts li + li { border-color: #4a3c2b; }
+:root[data-theme="dark"] .mood-conflict-version { border-color: #8a6c45; }
+:root[data-theme="dark"] .mood-conflicts .mood-conflict-failure { color: var(--night-danger); }
 :root[data-theme="dark"] .memory-lane { --memory-ink: var(--night-text); --memory-muted: var(--night-muted); --memory-line: var(--night-line); }
 :root[data-theme="dark"] .memory-hero { border-color: var(--night-line); background: linear-gradient(120deg, #33263d, #4c344c); }
 :root[data-theme="dark"] :where(.memory-owner strong, .memory-month h3, .memory-card blockquote, .memory-preview-button strong, .memory-edit-input) { color: var(--night-text); }

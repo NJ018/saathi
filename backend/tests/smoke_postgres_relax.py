@@ -66,13 +66,13 @@ def test_the_relax_tables_migrate_and_downgrade(on_postgres):
 
         await migrate.migrate_database()
         assert {"relax_sessions", "relax_stories"} <= await table_names()
-        assert await migrate.current_revision() == "0006_diary_entries"
+        assert await migrate.current_revision() == "0007_mood_checkins"
         async with engine.begin() as connection:
             await connection.run_sync(lambda sync: command.downgrade(migrate.alembic_config(sync), "0004_group_chats"))
         after = await table_names()
         assert not {"relax_sessions", "relax_stories"} & after and "chat_groups" in after
         await migrate.migrate_database()
-        assert await migrate.current_revision() == "0006_diary_entries"
+        assert await migrate.current_revision() == "0007_mood_checkins"
 
     on_postgres(scenario, migrated=False)
 

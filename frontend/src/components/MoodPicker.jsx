@@ -1,9 +1,9 @@
 import { useId } from "react";
 import { MoodFace } from "./Ui";
 
-export default function MoodPicker({ options, value, onChange, legend, className, describedBy }) {
+export default function MoodPicker({ options, value, onChange, legend, className, describedBy, disabled = false }) {
   const name = useId();
-  return <fieldset className={className} aria-describedby={describedBy}>
+  return <fieldset className={className} aria-describedby={describedBy} disabled={disabled}>
     <legend>{legend}</legend>
     <div className="mood-options">
       {options.map(mood => <label className="mood-option" key={mood.id} data-mood={mood.id}>

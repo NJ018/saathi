@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, diary, games, groups, internal, memories, personas, profile, relax, usage
+from app.api import auth, chat, diary, games, groups, internal, memories, moods, personas, profile, relax, usage
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
 from app.core.logging import configure_logging
@@ -19,7 +19,7 @@ from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
 from app.relax import content as relax_content
-from app.services import diary as diary_service, relax as relax_service, stockfish, usage as usage_service
+from app.services import diary as diary_service, moods as mood_service, relax as relax_service, stockfish, usage as usage_service
 
 configure_logging()
 
@@ -36,6 +36,7 @@ async def lifespan(app: FastAPI):
       await usage_service.prune_expired(db)
       await relax_service.prune_expired(db)
       await diary_service.prune_markers(db)
+      await mood_service.prune_markers(db)
     async with AsyncExitStack() as stack:
       database_url = make_url(settings.database_url)
       if database_url.get_backend_name() == "sqlite":
@@ -103,7 +104,7 @@ app.add_middleware(
   expose_headers=["X-Request-ID", "Retry-After"],
 )
 
-PRIVATE_PREFIXES = {"auth", "chat", "diary", "games", "groups", "internal", "memories", "profile", "relax", "usage"}
+PRIVATE_PREFIXES = {"auth", "chat", "diary", "games", "groups", "internal", "memories", "moods", "profile", "relax", "usage"}
 
 
 @app.middleware("http")
@@ -129,6 +130,7 @@ app.include_router(games.router)
 app.include_router(groups.router)
 app.include_router(relax.router)
 app.include_router(diary.router)
+app.include_router(moods.router)
 
 @app.get("/health")
 def health():

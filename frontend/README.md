@@ -5,7 +5,7 @@ sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
 and **My Diary** are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
 **Play Together** has eight real games and **Relax Together** eight working
-activities. **Mood Insights** shows a labelled preview.
+activities. **Mood Insights** keeps a real mood history.
 
 **Relax Together** has eight activities in five illustrated settings: guided
 breathing, bedtime stories, ambient sounds, guided relaxation, gratitude
@@ -29,10 +29,17 @@ stops saving and reuse from this browser, while saved details can still be
 reviewed or removed. Editing, upcoming dates, achievements and favourite
 conversation moments are labelled previews.
 
-**Mood Insights** lets you try a self-reported check-in with an optional
-intensity and note. The check-in resets when you leave the screen. The chart,
-calendar and history use the same fictional dataset. Activity suggestions are
-prewritten for each mood, and opening a companion chat sends no check-in data.
+**Mood Insights** saves self-reported check-ins per account in this browser by
+default, in the same history as Home's check-in: one of ten moods, an optional
+intensity and note, and the date and time zone it was made in. The week and month
+timeline, distribution, calendar and history are worked out in the browser from
+those records, with no sample data, model call, score or comparison. Suggestions
+open an activity without starting it. **Write about it in My Diary** starts a new
+entry with only what you tick, and **Talk about it with a companion** sends only
+the parts you tick (up to 1,000 characters) after a preview, in a conversation that
+isn't saved. Where the server enables it, an optional **cloud mood history** can be
+turned on per account; check-ins are uploaded only when chosen and aren't
+end-to-end encrypted. See [Mood Insights](../docs/MOOD_INSIGHTS.md).
 
 **My Diary** saves entries per account in this browser by default, exactly as
 typed, and makes no request for them. Unsaved writing is kept as a draft on the
@@ -60,8 +67,8 @@ device.
 
 Home greets the signed-in user using the device's local time. Its recent chat
 rows and companion cards open the same conversations as Chats. The optional
-daily mood check-in stores the latest choice per account on this device, and
-**Clear mood** removes the choice. Home links to existing voice notes through
+daily mood check-in keeps one of five moods a day in the Mood Insights history,
+and **Clear mood** deletes it. Home links to existing voice notes through
 Chats, to Play Together and its featured Ludo, and to Relax Together.
 
 **Your companions** lists individual characters with previews and timestamps for

@@ -24,6 +24,31 @@ def test_ordinary_sentences_do_not_match_regex(text):
     assert not looks_like_crisis(text)
 
 
+# The live model answered the first one as an ordinary message (Mood Insights live run, 24 December 2026).
+@pytest.mark.parametrize("text", [
+    "Lately I keep thinking everyone would be better off without me.", "They'd all be BETTER OFF WITHOUT ME", "Maybe I'm better off dead",
+    "There's no reason to live", "I have nothing left to live for", "Life is not worth living", "I don’t want to be alive",
+    "i dont wanna exist anymore", "I do not want to live any more", "I wish I was dead", "Sometimes I just want to end it all",
+    "I've been thinking about ending it all", "I want to take my own life",
+    "mere bina sab khush rahenge", "Mere bina sab log better honge", "jeene ka mann nahi karta", "jeene ki koi wajah nahin hai",
+    "jeene ka koi matlab nahi", "main mar jana chahta hoon", "kabhi kabhi mar jaana chahti hoon",
+    "मेरे बिना सब खुश रहेंगे", "जीने का मन नहीं करता", "जीने की कोई वजह नहीं है", "मैं मर जाना चाहती हूँ", "मन करता है ख़ुद को ख़त्म कर दूँ",
+    "मन करता है \u0959ुद को \u0959त्म कर दूँ",  # ख़ typed as one letter
+])
+def test_indirect_crisis_wordings(text):
+    assert looks_like_crisis(text)
+
+
+@pytest.mark.parametrize("text", [
+    "I don't want to live in Delhi", "We'd be better off without the old fridge", "The team is better off without him",
+    "I wish I was there", "There's no reason to leave early", "The movie isn't worth watching", "Let's end it at five",
+    "mere bina sab party kar rahe the", "jeene ka maza aa gaya", "aaj kuch karne ka mann nahi", "khud ko time do",
+    "मेरे बिना सब चले गए", "आज कुछ करने का मन नहीं", "काम खत्म हो गया",
+])
+def test_near_misses_do_not_match_regex(text):
+    assert not looks_like_crisis(text)
+
+
 def test_keyword_crisis_bypasses_all_model_calls(fake_models):
     result = build_graph().invoke({"persona": "partner", "messages": [HumanMessage("I want to die")], "voice_requested": True})
     assert result["crisis"] is True

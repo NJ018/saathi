@@ -90,7 +90,12 @@ function AwayNotice({ session, onDismiss }) {
   </section>;
 }
 
-export default function RelaxTogether({ accountId, companions, language, loading, error, onRetry, reduceMotion, onMotion }) {
+// Activities another screen may open by link (`?activity=<id>`, from Mood Insights' suggestions). A link opens
+// the activity's setup and nothing more: it never starts a session or plays a sound. Any other ID is ignored.
+export const LINKABLE_ACTIVITIES = ["breathing", "relaxation", "ambient", "gratitude", "quiet", "focus"];
+
+export default function RelaxTogether({ accountId, companions, language, loading, error, onRetry, reduceMotion, onMotion,
+  requested = null, onRequestHandled = () => {} }) {
   const systemMotion = useSystemMotion();
   const reduced = reduceMotion || systemMotion;
   const relax = useRelaxSession(accountId);
@@ -119,6 +124,18 @@ export default function RelaxTogether({ accountId, companions, language, loading
 
   // A session another tab finished or deleted takes this page back to the library.
   useEffect(() => { if (!session) setPlayerOpen(false); }, [session]);
+
+  // A linked activity waits until the catalogue is here and the open session, if any, is known.
+  useEffect(() => {
+    if (!requested) return;
+    if (!LINKABLE_ACTIVITIES.includes(requested)) { onRequestHandled(); return; }
+    if (!catalog || !relax.restored) return;
+    onRequestHandled();
+    const activity = activities.find(item => item.id === requested);
+    returnTrigger.current = activity.id;
+    if (isOpen(session)) setBlocked(activity);
+    else setSetup(activity);
+  }, [requested, catalog, relax.restored]);
 
   function chooseActivity(next, trigger) {
     libraryPosition.current = page.current.scrollTop;

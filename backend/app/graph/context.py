@@ -80,9 +80,11 @@ class TurnContext:
     language: str | None = None
     # Relax Together only: the calm activity the user is in, written by the server (never user text).
     setting: str = ""
-    # My Diary's Discuss only: the excerpt the user chose and confirmed to share for this conversation.
-    # User text, so the prompt quotes it as data. It is never stored or remembered.
+    # My Diary's and Mood Insights' Discuss only: the text the user chose and confirmed to share for this
+    # conversation. User text, so the prompt quotes it as data. It is never stored or remembered.
     excerpt: str = ""
+    # Where that text came from, in the server's words: "diary" or "mood" (a mood check-in).
+    excerpt_kind: str = "diary"
 
 
 def latest_user_text(state):

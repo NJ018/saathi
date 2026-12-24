@@ -136,7 +136,7 @@ function ActivityCards({ navigate }) {
   </section>;
 }
 
-export default function HomeScreen({ profile, accountId, rows, loading, error, onRetry, navigate, onOpenChat }) {
+export default function HomeScreen({ profile, accountId, rows, loading, error, moodCloud = false, moodNewCheckins = "device", onRetry, navigate, onOpenChat }) {
   const now = useHomeClock();
   const greeting = greetingFor(now);
   const recent = rows.filter(row => row.lastMessage).slice(0, 3);
@@ -155,7 +155,7 @@ export default function HomeScreen({ profile, accountId, rows, loading, error, o
 
       <div className="home-daily-row">
         <RecentChats rows={recent} navigate={navigate} onOpenChat={onOpenChat}/>
-        <HomeMood accountId={accountId} day={localDay(now)}/>
+        <HomeMood accountId={accountId} day={localDay(now)} language={profile.preferred_language} cloud={moodCloud} newIn={moodNewCheckins} navigate={navigate}/>
       </div>
 
       <CompanionCards rows={rows} loading={loading} error={error} onRetry={onRetry} onOpenChat={onOpenChat}/>

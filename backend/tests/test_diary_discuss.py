@@ -170,7 +170,7 @@ def test_malformed_model_output_is_never_shown_raw(local_client, fake_models):
 def test_when_the_model_gives_no_answer_the_safety_check_reads_the_excerpt_too(local_client, fake_models):
     from langchain_core.messages import AIMessage
 
-    hinted = "A synthetic line: everyone would be better off without me. I wrote a goodbye note and tore it up."
+    hinted = "A synthetic line: I gave my things away this week. I wrote a goodbye note and tore it up."
     fake_models["chat"].invoke.side_effect = [AIMessage('{"reply": "unfinish'), AIMessage('{"reply": "unfinish')]
     fake_models["guard"].invoke.return_value = AIMessage("CRISIS")
     with local_client() as client:
@@ -184,7 +184,7 @@ def test_when_the_model_gives_no_answer_the_safety_check_reads_the_excerpt_too(l
 def test_a_crisis_the_model_recognises_gets_the_crisis_reply(local_client, fake_models):
     from tests.conftest import turn_message
 
-    hinted = "A synthetic line: everyone would be better off without me around."
+    hinted = "A synthetic line: I wrote a goodbye note last night and gave my cat to a neighbour."
     fake_models["chat"].invoke.return_value = turn_message("I'm here with you.", crisis=True, emotion="sadness", intent="comfort")
     with local_client() as client:
         reply = discuss(client, excerpt=hinted, message="What do you think?")

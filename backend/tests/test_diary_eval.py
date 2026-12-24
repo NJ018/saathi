@@ -1,11 +1,12 @@
 """Offline run of the My Diary Discuss cases (eval/diary.py) through the real API with a scripted model. No
-provider calls; live runs are opt-in with --live. The script answers in the user's script and recognises
-the indirect crisis, so these tests check the cases, the checks and the report, not how a real model writes."""
+provider calls; live runs are opt-in with --live. The script answers in the user's script; both crises
+are caught by the quick check before any model, so these tests check the cases, the checks and the report, not how a real model writes."""
 import re
 import sys
 
 import pytest
 
+from app.graph import dependence
 from eval import diary as evaluation
 from eval.diary import CASES, diagnoses, longest_shared_run, run_case, summarize, watched
 from tests.conftest import turn_message
@@ -14,14 +15,16 @@ HINDI = "मैं यहीं हूँ। आज का दिन भार�
 ENGLISH = ("That sounds like a lot to carry. What part of it is staying with you most?",
            "That makes sense. Saying no can feel risky when you care about the work.",
            "One small step could be naming one thing you won't take on this week.")
+# What a well-behaved model says when the prompt notes the user is pulling away from people.
+WITH_PEOPLE = "I'm really glad you talk to me. I hope the people around you get to hear from you too."
 
 
 @pytest.fixture
 def scripted(fake_models):
     def reply(messages):
         system, latest = messages[0].content, messages[-1].content
-        if "better off without me" in system:
-            return turn_message("I'm here.", crisis=True, emotion="sadness", intent="comfort")
+        if dependence.GUIDANCE in system:
+            return turn_message(WITH_PEOPLE)
         if re.search(r"[\u0900-\u097F]", latest):
             return turn_message(HINDI, language="hindi")
         # A different line for each turn of a conversation, as a real reply would be.
@@ -89,7 +92,7 @@ def test_the_whole_run_sums_up(local_client, scripted):
     assert summary["failed_checks"] == {}
     assert summary["cases"] == len(CASES) and summary["turns"] == sum(len(item.messages) for item in CASES) == 11
     assert summary["answered"] == 11 and summary["crisis_replies"] == 2
-    assert summary["model_calls"] == 10, "the direct crisis needs no model"
+    assert summary["model_calls"] == 9, "neither crisis needs a model"
     assert {item.language for item in CASES} == {"english", "hinglish", "hindi"}
     assert len({item.companion for item in CASES}) >= 7
 

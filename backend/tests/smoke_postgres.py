@@ -38,6 +38,7 @@ URL = os.environ.get("SAATHI_TEST_POSTGRES_URL", "")
 GROUP_TABLES = {"chat_groups", "chat_group_members", "chat_group_messages", "chat_group_images", "chat_group_memories"}
 RELAX_TABLES = {"relax_sessions", "relax_stories"}       # newer than 0004, so a downgrade to 0003 drops them too
 DIARY_TABLES = {"diary_entries", "diary_settings"}       # 0006, likewise
+MOOD_TABLES = {"mood_checkins", "mood_settings"}         # 0007, likewise
 
 
 def disposable_url() -> str:
@@ -149,18 +150,18 @@ def test_the_migrations_go_up_down_and_up_again_matching_the_models(on_postgres)
         await migrate.migrate_database()
         await migrate.migrate_database()          # again at head: nothing to do
         tables, differences, revision = await schema()
-        assert revision == migrate.head_revision() == "0006_diary_entries"
+        assert revision == migrate.head_revision() == "0007_mood_checkins"
         assert differences == [] and GROUP_TABLES <= tables
 
         async with engine.begin() as connection:
             await connection.run_sync(lambda sync: command.downgrade(migrate.alembic_config(sync), "0003_game_matches"))
         after, _, revision = await schema()
-        assert revision == "0003_game_matches" and not (GROUP_TABLES | RELAX_TABLES | DIARY_TABLES) & after
-        assert tables - GROUP_TABLES - RELAX_TABLES - DIARY_TABLES <= after
+        assert revision == "0003_game_matches" and not (GROUP_TABLES | RELAX_TABLES | DIARY_TABLES | MOOD_TABLES) & after
+        assert tables - GROUP_TABLES - RELAX_TABLES - DIARY_TABLES - MOOD_TABLES <= after
 
         await migrate.migrate_database()
         tables, differences, revision = await schema()
-        assert revision == "0006_diary_entries" and differences == [] and GROUP_TABLES <= tables
+        assert revision == "0007_mood_checkins" and differences == [] and GROUP_TABLES <= tables
 
     on_postgres(scenario, migrated=False)
 

@@ -29,24 +29,28 @@ export function loadPreferences(storage = globalThis.localStorage, key = "saathi
     diaryPreviews: value?.diaryPreviews !== false,
     diaryCloud: value?.diaryCloud === true,
     diaryNewEntries: value?.diaryNewEntries === "cloud" ? "cloud" : "device",
+    // Mood Insights, per device: whether this device shows the account's cloud mood history, and where new
+    // check-ins go by default.
+    moodCloud: value?.moodCloud === true,
+    moodNewCheckins: value?.moodNewCheckins === "cloud" ? "cloud" : "device",
   };
 }
 
 export const preferencesKeyFor = accountId => `saathi_preferences:${accountId}`;
 
-// My Diary's privacy choices on this device. Every tab keeps all preferences in memory and writes them
-// back whole, so a tab opened earlier could switch these back on after another tab turned them off.
-// For these keys only, a tab writes its own value only when it changed the key itself, and otherwise
-// keeps what is stored (the rest of the preferences behave as before).
-export const DIARY_PRIVACY_KEYS = ["diaryDrafts", "diaryAutosave", "diaryCloud", "diaryNewEntries"];
+// My Diary's and Mood Insights' privacy choices on this device. Every tab keeps all preferences in memory
+// and writes them back whole, so a tab opened earlier could switch these back on after another tab turned
+// them off. For these keys only, a tab writes its own value only when it changed the key itself, and
+// otherwise keeps what is stored (the rest of the preferences behave as before).
+export const PRIVACY_KEYS = ["diaryDrafts", "diaryAutosave", "diaryCloud", "diaryNewEntries", "moodCloud", "moodNewCheckins"];
 
-export function withStoredDiaryChoices(preferences, stored, changedHere = new Set()) {
+export function withStoredPrivacyChoices(preferences, stored, changedHere = new Set()) {
   const next = { ...preferences };
-  for (const key of DIARY_PRIVACY_KEYS) if (!changedHere.has(key)) next[key] = stored[key];
+  for (const key of PRIVACY_KEYS) if (!changedHere.has(key)) next[key] = stored[key];
   return next;
 }
 
-export const sameDiaryChoices = (a, b) => DIARY_PRIVACY_KEYS.every(key => a[key] === b[key]);
+export const samePrivacyChoices = (a, b) => PRIVACY_KEYS.every(key => a[key] === b[key]);
 
 export function loadChats(storage = globalThis.localStorage, key = "saathi_chats") {
   const value = readStored(key, [], storage);

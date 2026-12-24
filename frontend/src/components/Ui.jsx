@@ -62,9 +62,9 @@ export function Brand({ onClick }) {
 export function Portrait({ image = "friend.jpg", className = "" }) {
   return <img className={`portrait ${className}`} src={`${import.meta.env.BASE_URL}images/personas/${image}`} alt="" decoding="async" />;
 }
-export function MoodFace({ mood }) {
+export function MoodFace({ mood, size = 25 }) {
   return <span className={`mood-face${mood.tone ? ` tone-${mood.tone}` : ""}`} data-mood={mood.id}>
-    <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9.5"/><path d={mood.eyes}/><path d={mood.mouth}/>
     </svg>
   </span>;

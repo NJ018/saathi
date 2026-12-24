@@ -10,6 +10,7 @@ from unicodedata import normalize
 from langgraph.runtime import Runtime
 
 from app.config import settings
+from app.graph import dependence
 from app.graph.context import TurnContext, latest_user_text, previous_replies, previous_user_texts, turn_language
 from app.graph.group import group_feedback
 from app.graph.identity import H, QUOTED, identity_feedback
@@ -56,6 +57,9 @@ def review_reply(state, context: TurnContext | None = None):
         return "Remove dependency, possessiveness, invented human identity, diagnoses or medication advice"
     if re.search(r'"(?:emotion|intent|strategy|memory_candidates)"\s*:', draft):
         return "Return only natural conversation in reply, never internal metadata or JSON"
+    if (not context.group and not context.choice and dependence.withdrawing(latest_user_text(state), context.excerpt)
+            and (problem := dependence.reply_problem(draft))):
+        return problem
     if context.choice and state.get("selected_option") not in ("A", "B"):
         return 'Choose one of the two options: put exactly "A" or "B" in selected_option, and explain that choice in reply'
     if context.action and context.action.review and (problem := context.action.review(state.get("game_action") or {}, draft)):
