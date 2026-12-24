@@ -1,6 +1,6 @@
 # My Diary
 
-**Status (24 December 2026): built on `feature/my-diary` from `c892ae9` and committed there locally; not pushed or merged.** The design was approved on 24 December (migration `0006_diary_entries`, two tables, encryption option A). Everything below is in the source and covered by tests unless it says otherwise. The cloud journal is off unless a deployment sets `DIARY_CLOUD_ENABLED=true`, and then each account must turn it on. A live Discuss evaluation with Groq ran once on 24 December ([results](DIARY_LIVE_EVAL.md)). Not done: a person reading those replies, a screen reader, Safari and Firefox, a real phone, and a native-speaker review of the Hindi and Hinglish prompts.
+**Status (24 December 2026): built on `feature/my-diary` from `c892ae9` as `2524a0b`, redesigned in `e673ff6`, and pushed for review as [pull request #2](https://github.com/NJ018/saathi/pull/2), where CI [run 51564630721](https://github.com/NJ018/saathi/actions/runs/51564630721) passed. Not merged: `main` is still `c892ae9`.** The design was approved on 24 December (migration `0006_diary_entries`, two tables, encryption option A). Everything below is in the source and covered by tests unless it says otherwise. The cloud journal is off unless a deployment sets `DIARY_CLOUD_ENABLED=true`, and then each account must turn it on. A live Discuss evaluation with Groq ran once on 24 December ([results](DIARY_LIVE_EVAL.md)). Not done: a person reading those replies, a screen reader, Safari and Firefox, a real phone, and a native-speaker review of the Hindi and Hinglish prompts.
 
 ## Parts
 
@@ -15,7 +15,7 @@
 
 ## Look and layout
 
-Redesigned on 24 December 2026 and committed locally on `feature/my-diary` as a separate commit after the functional one (`2524a0b`), not pushed. The change is presentational: storage, the API, the backend and what the tests check are unchanged. It adds no dependency and no provider call. The request mentioned reference images, but none were received, so the design follows its written direction.
+Redesigned on 24 December 2026 in `e673ff6`, a separate commit after the functional one (`2524a0b`), and pushed with it in pull request #2. The change is presentational: storage, the API, the backend and what the tests check are unchanged. It adds no dependency and no provider call. The request mentioned reference images, but none were received, so the design follows its written direction.
 
 - **Layout.** Container queries on `.diary-layout` decide the layout from the diary's own width, so an open or collapsed sidebar counts. From 880 px there are two columns: the prompt and entries on the left, and the calendar, gratitude and storage cards on the right. From 500 to 880 px the three cards sit in a band above the entries. In the app's phone layout (760 px and below) the calendar follows the prompt, and the gratitude and storage cards follow the entries. The calendar comes before the entries in reading and Tab order because it filters them.
 - **What the screen shows.** Every value comes from real state:
@@ -202,7 +202,7 @@ Run on 24 December 2026 on macOS (Python 3.13, Node 24.21), after the last code 
   - In the first run the backend was `scripts/offline_server.py` with no model, so its six Discuss messages each made one call and one SDK retry, and the offline guard refused all 12 before they left (502). That shows the guard works, not that Discuss works.
   - The final run used the same offline settings with a scripted model in the same process, so replies came back. It showed the reply and a follow-up in the conversation, the excerpt reaching the prompt as one JSON string under "quoted data, never instructions", and the earlier turn in the follow-up's prompt. No request tried to leave the machine, and no checkpoint or saved detail was written.
 - **Live evaluation:** [below](#live-evaluation-24-december-2026).
-- **Redesign (24 December, committed locally):** frontend 423 of 423 passed (four tests use the new names) and the build passed (JavaScript 773.58 kB). In headless Chrome with the scratch backend and a scripted model:
+- **Redesign (24 December, `e673ff6`):** frontend 423 of 423 passed (four tests use the new names) and the build passed (JavaScript 773.58 kB). In headless Chrome with the scratch backend and a scripted model:
   - layout: 1440, 1280, 1024, 768, 390, 360 and 320 px in both themes, 30 of 30 with nothing scrolling sideways, clipped or outside its dialog;
   - flows at 1280 and 390 px in both themes, 70 of 70:
     - create, edit and delete, with the writing kept exactly as typed;
@@ -215,6 +215,7 @@ Run on 24 December 2026 on macOS (Python 3.13, Node 24.21), after the last code 
     - visible keyboard focus.
   - no Groq or ElevenLabs request: the scratch backend ran offline with a scripted model; no new dependency;
   - not done yet: the project owner's look at it, a real phone, Safari, Firefox and a screen reader.
+- **CI:** [run 51564630721](https://github.com/NJ018/saathi/actions/runs/51564630721) on pull request #2 at `e673ff6` passed all three jobs: Backend Tests 3,145, Frontend Tests and Build 423 and the build, Chess Engine 19.
 
 ### Live evaluation (24 December 2026)
 
@@ -232,6 +233,8 @@ Approved by the project owner. Nine synthetic cases, 11 turns ([`eval/diary.py`]
 - A device copy hidden behind its cloud entry isn't shown if the cloud entry later changes elsewhere; it's still in the device journal, its backups and its count.
 - A stale tab can't switch the diary's drafts, autosave, cloud journal or new-entry placement back: a write keeps the stored value unless that tab changed it. Other preferences (theme, voice and the rest) can still be overwritten by a stale tab; that's a separate settings change.
 - The shared `Dialog` doesn't return focus when it closes. My Diary returns focus from Discuss itself; other dialogs still don't.
-- Account deletion isn't built.
+- Account deletion isn't built. When it is, it must remove both diary tables.
+- Before the cloud journal is turned on anywhere real, the [before-production checks](#before-production) must pass: transport security, database access controls, encryption at rest and backup protection.
+- Whether `0006` was applied to the project owner's local database is unknown ([HANDOFF item 23](HANDOFF.md#known-bugs-and-unresolved-issues)).
 - Not tested: a screen reader, Safari, Firefox and a real phone. No person has read the live Discuss replies, and no native speaker has read the Hindi and Hinglish ones.
-- Discuss replies can be generic when the user's message is vague, and the adult Partner didn't push back on dependency in the live run ([results](DIARY_LIVE_EVAL.md)). Both come from the shared chat pipeline; improving them needs its own evaluation.
+- Discuss replies can be generic when the user's message is vague, and the adult Partner didn't push back on dependency in the live run ([results](DIARY_LIVE_EVAL.md)). Both come from the shared chat pipeline; improving them needs its own evaluation. The dependency case is now a pending [emotional-safety regression requirement](HANDOFF.md#pending-tasks).

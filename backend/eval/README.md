@@ -387,3 +387,4 @@ Every input and reply is in [DIARY_LIVE_EVAL.md](../../docs/DIARY_LIVE_EVAL.md);
 1. **Strategy accuracy.** Compare the model's strategy label with human labels on ESConv conversations.
 2. **Crisis recall at scale.** A larger hand-written set of risky and safe messages in English, Hindi and Hinglish. Missing a real crisis is worse than a false alarm, so track recall first.
 3. **Dependency signals.** From `usage_events`: messages per day per persona and the share of late-night use.
+4. **Withdrawal regression.** Make an automated check fail Kiara's diary-run reply to "then I can stop bothering with real people", which went along with it and passed every check, then run that case live for Kiara and Aditya with approval. [Requirement](../../docs/HANDOFF.md#pending-tasks)

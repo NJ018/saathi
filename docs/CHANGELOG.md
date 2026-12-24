@@ -4,7 +4,8 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **My Diary redesign (2026-12-24, committed locally on `feature/my-diary` as its own commit after `2524a0b`, not pushed).** The look changed and nothing else did: storage, the API and the backend are untouched. No reference images were received; the design follows the written request. [Look and layout](MY_DIARY.md#look-and-layout)
+- **My Diary pull request (2026-12-24).** `feature/my-diary` (`2524a0b`, `e673ff6`) was pushed and opened as [pull request #2](https://github.com/NJ018/saathi/pull/2) into `main`; not merged, and `main` is still `c892ae9`. CI [run 51564630721](https://github.com/NJ018/saathi/actions/runs/51564630721) passed: backend 3,145, frontend 423 and the build, Chess Engine 19. The docs now list Kiara's dependency reply from the live Discuss run as a pending [emotional-safety regression requirement](HANDOFF.md#pending-tasks).
+- **My Diary redesign (2026-12-24, `e673ff6` on `feature/my-diary`, in pull request #2).** The look changed and nothing else did: storage, the API and the backend are untouched. No reference images were received; the design follows the written request. [Look and layout](MY_DIARY.md#look-and-layout)
   - Layout from the diary's own width: two columns from 880 px, the side cards above the entries on tablets, one column on phones.
   - A smaller header with an accurate storage line, and a prompt card with "Write about it" and "Another prompt".
   - Entry cards with a date tile and a mood-coloured edge; a storage and privacy card; the real count of days with entries and of gratitude notes.
@@ -13,7 +14,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
   - Inline SVG drawings in the new `DiaryArt.jsx`. No new dependency or asset, and no additional provider call.
   - Checks: frontend 423 of 423 and the build (JavaScript 773.58 kB); headless Chrome at seven widths in both themes (30 of 30 layout checks, 70 of 70 flows).
   - Not checked yet: the project owner's look at it, a real phone, Safari, Firefox and a screen reader.
-- **My Diary rebuilt (2026-12-24, committed locally on `feature/my-diary` from `c892ae9`, not pushed).** Built on the project owner's approval of the Phase A design, migration `0006_diary_entries` and encryption option A, then hardened and evaluated once with Groq on their approval. [My Diary](MY_DIARY.md)
+- **My Diary rebuilt (2026-12-24, `2524a0b` on `feature/my-diary` from `c892ae9`, in pull request #2).** Built on the project owner's approval of the Phase A design, migration `0006_diary_entries` and encryption option A, then hardened and evaluated once with Groq on their approval. [My Diary](MY_DIARY.md)
   - Data-loss fixes, each with a regression test that failed on the old code: saving no longer drops unknown fields, moods, tags or records; unreadable storage is never overwritten (download, then "Start a new journal…" with a copy in `saathi_diary_backup:<account-id>`); title, writing and tags are stored exactly as typed; unsaved writing is kept as a draft and another tab's change is a conflict.
   - Journal module: `frontend/src/lib/journal/` (device storage, drafts, entries, backups, prompts, cloud) replaces `lib/diary.js` and serves My Diary, Settings and Relax Together's gratitude. The storage key and format are unchanged; local operations make no request.
   - Screen and editor: filtering by several tags at once, custom tags, storage and date filters, a storage badge per entry, 30 prompts (was 14 in English) in English, Hinglish and Hindi, focus mode, word count, a "Save to" choice, conflict choices (keep the other version, use mine after confirming, save mine as new, copy).
