@@ -10,6 +10,7 @@ import { gratitudePrompt, promptAt, promptIndexFor } from "../../lib/journal/pro
 import useCloudJournal from "../../lib/journal/useCloudJournal";
 import Dialog from "../Dialog";
 import { Icon, MoodFace } from "../Ui";
+import { CloudGlyph, EmptyArt, PromptArt, Sprig } from "./DiaryArt";
 import DiaryCalendar from "./DiaryCalendar";
 import DiaryDiscuss from "./DiaryDiscuss";
 import DiaryEditor from "./DiaryEditor";
@@ -22,34 +23,41 @@ function preview(text) {
 }
 
 function EntryCard({ entry, draft, showPreview, onOpen }) {
-  const date = formatLocalDay(entry.day, { month: "long", day: "numeric", year: "numeric" });
+  const date = options => formatLocalDay(entry.day, options);
   const mood = knownMood(entry.mood);
   const edited = entry.updatedAt ? formatChatTimestamp(entry.updatedAt) : "";
-  return <article className="diary-entry diary-paper">
-    <div className="diary-entry-meta"><time dateTime={entry.day}>{date}</time>{mood && <span><MoodFace mood={mood}/>{mood.label}</span>}
-      <span className={`diary-badge${entry.location === "cloud" ? " diary-badge-cloud" : ""}`}>{entry.location === "cloud" ? "Cloud" : "On this device"}</span>
-      {draft && <span className="diary-badge diary-badge-warn">{draft.state === "failed" ? "Not saved yet" : draft.state === "conflict" ? "Two versions" : "Unsaved changes"}</span>}</div>
-    <h3><button onClick={onOpen}>{entryTitle(entry)}<Icon name="arrow" size={18}/></button></h3>
-    {showPreview && <p className="diary-entry-preview">{preview(entry.body)}</p>}
-    <div className="diary-entry-foot">
-      {entry.tags.length > 0 && <ul aria-label="Entry tags">{entry.tags.map(tag => <li key={tag}>{tagLabel(tag)}</li>)}</ul>}
-      {edited && <small>Edited {edited}</small>}
-      {entry.copyKept && <small>A copy is also kept on this device</small>}
+  return <article className="diary-entry diary-paper" data-tone={mood?.tone ?? "none"}>
+    <time className="diary-entry-date" dateTime={entry.day}>
+      <span>{date({ weekday: "short" })}</span> <strong>{date({ day: "numeric" })}</strong> <span>{date({ month: "short", year: "numeric" })}</span>
+    </time>
+    <div className="diary-entry-body">
+      <div className="diary-entry-meta">{mood && <span className="diary-entry-mood"><MoodFace mood={mood}/>{mood.label}</span>}
+        <span className={`diary-badge${entry.location === "cloud" ? " diary-badge-cloud" : ""}`}>{entry.location === "cloud" ? "Cloud" : "On this device"}</span>
+        {draft && <span className="diary-badge diary-badge-warn">{draft.state === "failed" ? "Not saved yet" : draft.state === "conflict" ? "Two versions" : "Unsaved changes"}</span>}</div>
+      <h3><button onClick={onOpen}>{entryTitle(entry)}<Icon name="arrow" size={17}/></button></h3>
+      {showPreview && <p className="diary-entry-preview">{preview(entry.body)}</p>}
+      <div className="diary-entry-foot">
+        {entry.tags.length > 0 && <ul aria-label="Entry tags">{entry.tags.map(tag => <li key={tag}>{tagLabel(tag)}</li>)}</ul>}
+        {edited && <small>Edited {edited}</small>}
+        {entry.copyKept && <small>A copy is also kept on this device</small>}
+      </div>
     </div>
   </article>;
 }
 
 function EmptyEntries({ filters, hasEntries, onWrite, onClear }) {
   const searching = filters.query.trim() || filters.mood || filters.tags.length || filters.from || filters.to || filters.location;
-  const title = searching ? "No matching entries" : filters.day ? "A blank page for this day"
-    : filters.gratitude ? "No gratitude notes yet" : "Your first page is waiting";
+  const kind = searching ? "search" : filters.day ? "day" : filters.gratitude ? "gratitude" : "journal";
+  const title = { search: "No matching entries", day: "A blank page for this day", gratitude: "No gratitude notes yet",
+    journal: hasEntries ? "A blank page" : "Every story begins with a page" }[kind];
   const text = searching ? "Try a different search or clear the filters." : filters.gratitude ? "Start with one small thing you’re grateful for."
     : hasEntries || filters.day ? "Write down something you’d like to remember." : "Start with a thought, a feeling, or a detail from your day.";
-  return <div className="diary-empty diary-paper">
-    <span className="diary-empty-art" aria-hidden="true"><Icon name={searching ? "search" : filters.gratitude ? "heart" : "book"} size={34}/></span>
+  const action = { day: "Write an entry", gratitude: "Write a gratitude note", journal: hasEntries ? "Write an entry" : "Write your first entry" }[kind];
+  return <div className="diary-empty diary-paper" data-kind={kind}>
+    <EmptyArt kind={kind}/>
     <div><h3>{title}</h3><p>{text}</p>
       {searching ? <button className="text-button" onClick={onClear}>Clear filters</button>
-        : <button className="text-button" onClick={onWrite}>{filters.gratitude ? "Write a gratitude note" : "Write an entry"}<Icon name="arrow" size={15}/></button>}</div>
+        : <button className="button primary diary-empty-write" onClick={onWrite}><Icon name="pen" size={15}/>{action}</button>}</div>
   </div>;
 }
 
@@ -85,12 +93,31 @@ function Unreadable({ accountId, journal, onReplaced }) {
 
 function CloudNotice({ cloud, onOpenSettings }) {
   if (cloud.status === "loading") return <p className="diary-notice" role="status">Loading your cloud journal…</p>;
-  if (cloud.status === "error") return <p className="diary-notice" role="alert">{cloud.error} <button className="text-button" onClick={cloud.reload}>Try again</button></p>;
-  if (cloud.settings && !cloud.writable) return <p className="diary-notice" role="status">
+  if (cloud.status === "error") return <p className="diary-notice diary-notice-cloud" role="alert"><CloudGlyph/>{cloud.error} <button className="text-button" onClick={cloud.reload}>Try again</button></p>;
+  if (cloud.settings && !cloud.writable) return <p className="diary-notice diary-notice-cloud" role="status"><CloudGlyph/>
     {cloud.settings.available ? "The cloud journal is off." : "The cloud journal isn’t available right now."} New entries are saved on this device.
     {cloud.entries.length > 0 && " Entries already in the cloud can still be read, downloaded and deleted."}
     {onOpenSettings && <> <button className="text-button" onClick={onOpenSettings}>Cloud journal settings</button></>}</p>;
   return null;
+}
+
+// A short, accurate summary of where this journal is kept right now, for the header.
+function storageState(journal, cloud) {
+  if (journal.status === "unavailable") return ["problem", "This browser’s storage isn’t available"];
+  if (journal.status !== "ready") return ["problem", "Your diary on this device needs attention"];
+  if (!cloud) return ["device", "Saved in this browser only"];
+  if (cloud.status === "loading") return ["pending", "Checking your cloud journal…"];
+  if (cloud.status === "error") return ["problem", "Cloud journal not reachable · saved in this browser"];
+  if (cloud.writable) return ["cloud", "Saved in this browser and your cloud journal"];
+  return ["device", `${cloud.settings?.available ? "Cloud journal off" : "Cloud journal unavailable"} · saved in this browser`];
+}
+
+function StorageCard({ cloud, onOpenSettings }) {
+  return <section className="diary-storage diary-paper" aria-labelledby="diary-storage-heading">
+    <header className="diary-aside-heading"><Icon name="lock" size={17}/><h2 id="diary-storage-heading">Storage and privacy</h2></header>
+    <p><strong>{cloud?.writable ? "Saved in this browser, and in your cloud journal for entries you choose." : "Saved in this browser."}</strong> Anyone with access to this browser profile may be able to read entries kept here.</p>
+    {onOpenSettings && <button className="text-button" onClick={onOpenSettings}><Icon name="settings" size={15}/>Storage, export and privacy</button>}
+  </section>;
 }
 
 function Drafts({ drafts, entries, onOpen, onDiscard }) {
@@ -217,77 +244,83 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
   const locations = cloud?.writable ? ["device", "cloud"] : ["device"];
   const openDrafts = drafts.filter(draft => !editor || draft.id !== editor.restored?.id);
 
+  const [storageTone, storageLabel] = storageState(journal, cloud);
+  const gratitudeCard = <section className="diary-gratitude diary-paper" aria-labelledby="diary-gratitude-heading">
+    <Sprig className="diary-gratitude-sprig"/>
+    <header className="diary-aside-heading"><Icon name="heart" size={18}/><h2 id="diary-gratitude-heading">Gratitude journal</h2></header>
+    <p>{gratitudePrompt(language)}</p>
+    {gratitudeCount > 0 && <p className="diary-gratitude-count">{gratitudeCount} {gratitudeCount === 1 ? "note" : "notes"} so far</p>}
+    <div className="diary-gratitude-actions"><button className="button diary-gratitude-add" disabled={!ready} onClick={writeGratitude}><Icon name="plus" size={15}/>Add gratitude</button>
+      {gratitudeCount > 0 && !filters.gratitude && <button className="text-button" onClick={() => setFilters({ ...emptyFilters, gratitude: true })}>View gratitude entries</button>}</div>
+  </section>;
+  const storageCard = <StorageCard cloud={cloud} onOpenSettings={onOpenSettings}/>;
+
   return <main className="screen-page diary-screen" tabIndex={-1}>
     <div className="diary-layout">
       <header className="diary-header">
-        <div><h1>My Diary</h1><p>A quiet place to put your thoughts into words.</p></div>
-        <button className="button primary" disabled={!ready} onClick={() => openEditor()}><Icon name="pen" size={18}/>New entry</button>
+        <div className="diary-title"><Sprig className="diary-title-sprig"/>
+          <div><h1>My Diary</h1><p>A quiet place to put your thoughts into words.</p>
+            <p className="diary-storage-state" data-tone={storageTone}><Icon name={storageTone === "problem" ? "info" : "lock"} size={13}/>{storageLabel}</p></div>
+        </div>
+        <button className="button primary diary-new" disabled={!ready} onClick={() => openEditor()}><Icon name="pen" size={17}/>New entry</button>
       </header>
-      <p className="diary-privacy"><Icon name="lock" size={17}/><span><strong>{cloud ? "Saved in this browser, and in your cloud journal for entries you choose." : "Saved in this browser."}</strong> Anyone with access to this browser profile may be able to read entries kept here.
-        {onOpenSettings && <> <button className="text-button" onClick={onOpenSettings}>Storage, export and privacy</button></>}</span></p>
       {cloud && <CloudNotice cloud={cloud} onOpenSettings={onOpenSettings}/>}
       {(journal.status === "invalid" || journal.status === "unsupported") && <Unreadable accountId={accountId} journal={journal} onReplaced={reload}/>}
-      {journal.status === "unavailable" && <p className="diary-error" role="alert">This browser isn’t letting Saathi use its storage, so entries can’t be read or saved on this device.</p>}
+      {journal.status === "unavailable" && <p className="diary-error diary-storage-error" role="alert"><Icon name="info" size={16}/>This browser isn’t letting Saathi use its storage, so entries can’t be read or saved on this device.</p>}
       {journal.unsupported.length > 0 && <p className="diary-notice" role="status">{journal.unsupported.length} saved {journal.unsupported.length === 1 ? "record" : "records"} can’t be shown in this version of Saathi. {journal.unsupported.length === 1 ? "It is" : "They are"} kept exactly as {journal.unsupported.length === 1 ? "it was" : "they were"}.{" "}
         <button className="text-button" onClick={() => download("saathi-diary-records.json", JSON.stringify(journal.unsupported, null, 2))}>Download {journal.unsupported.length === 1 ? "it" : "them"}</button></p>}
       {keepDrafts && <Drafts drafts={openDrafts} entries={entries} onOpen={openDraft} onDiscard={discardDraft}/>}
       <div className="diary-columns">
-        <div className="diary-main-column">
-          <section className="diary-prompt" aria-labelledby="diary-prompt-heading">
-            <header><Icon name="sun" size={18}/><h2 id="diary-prompt-heading">Today’s writing prompt</h2></header>
-            <p>{prompt}</p>
-            <div className="diary-prompt-actions"><button className="diary-link" disabled={!ready} onClick={() => openEditor({ prompt })}>Write with this prompt<Icon name="arrow" size={16}/></button>
-              <button className="text-button" onClick={() => setPromptIndex(index => index + 1)}>Another prompt</button></div>
-            <Icon className="diary-prompt-leaf" name="leaf" size={128}/>
-          </section>
-          {mobile && calendar}
-          <section className="diary-entries" aria-labelledby="diary-entries-heading">
-            <header className="diary-entries-heading"><h2 id="diary-entries-heading">{filters.gratitude ? "Gratitude entries" : "Journal entries"}</h2>
-              {filters.gratitude && <button className="text-button" onClick={() => updateFilters({ gratitude: false })}>Show all entries</button>}
-            </header>
-            <div className="diary-filters" role="group" aria-label="Search and filter entries">
-              <div className="search-field"><Icon name="search" size={18}/><input type="search" aria-label="Search entries" placeholder="Search your entries…"
-                value={filters.query} onChange={event => updateFilters({ query: event.target.value })}/>
-                {filters.query && <button className="clear-chat-search" aria-label="Clear search" onClick={() => updateFilters({ query: "" })}><Icon name="close" size={16}/></button>}
-              </div>
-              <select aria-label="Filter by mood" value={filters.mood} onChange={event => updateFilters({ mood: event.target.value })}>
-                <option value="">All moods</option>{moods.map(mood => <option key={mood.id} value={mood.id}>{mood.label}</option>)}
-              </select>
-              <select aria-label="Filter by tag" value="" onChange={event => event.target.value && updateFilters({ tags: [...new Set([...filters.tags, event.target.value])] })}>
-                <option value="">{filters.tags.length ? "Add a tag" : "All tags"}</option>
-                {[...new Set([...PRESET_TAGS.map(tag => tag.id), ...entries.flatMap(entry => entry.tags)])].filter(tag => !filters.tags.includes(tag))
-                  .map(tag => <option key={tag} value={tag}>{tagLabel(tag)}</option>)}
-              </select>
-              {cloud && <select aria-label="Filter by storage" value={filters.location} onChange={event => updateFilters({ location: event.target.value })}>
-                <option value="">Everywhere</option><option value="device">On this device</option><option value="cloud">Cloud</option></select>}
-              <details className="diary-more-filters"><summary>Dates</summary>
-                <label>From<input type="date" value={filters.from} max={filters.to || undefined} onChange={event => updateFilters({ from: event.target.value })}/></label>
-                <label>To<input type="date" value={filters.to} min={filters.from || undefined} onChange={event => updateFilters({ to: event.target.value })}/></label>
-              </details>
+        <section className="diary-prompt" aria-labelledby="diary-prompt-heading">
+          <div className="diary-prompt-copy">
+            <h2 id="diary-prompt-heading"><Icon name="sun" size={16}/>Today’s writing prompt</h2>
+            <p className="diary-prompt-text">{prompt}</p>
+            <div className="diary-prompt-actions"><button className="button primary diary-write" disabled={!ready} onClick={() => openEditor({ prompt })}><Icon name="pen" size={16}/>Write about it</button>
+              <button className="text-button" onClick={() => setPromptIndex(index => index + 1)}><Icon name="restart" size={15}/>Another prompt</button></div>
+          </div>
+          <PromptArt/>
+        </section>
+        {/* The calendar filters the entries, so it comes before them: beside them on wide screens, above them on
+            tablets, and on its own on phones, where the gratitude and storage cards follow the entries. */}
+        {mobile ? calendar : <aside className="diary-side-column" aria-label="Calendar, gratitude and storage">{calendar}{gratitudeCard}{storageCard}</aside>}
+        <section className="diary-entries" aria-labelledby="diary-entries-heading">
+          <header className="diary-entries-heading"><h2 id="diary-entries-heading">{filters.gratitude ? "Gratitude entries" : "Journal entries"}</h2>
+            {filters.gratitude && <button className="text-button" onClick={() => updateFilters({ gratitude: false })}>Show all entries</button>}
+          </header>
+          <div className="diary-filters" role="group" aria-label="Search and filter entries">
+            <div className="search-field"><Icon name="search" size={18}/><input type="search" aria-label="Search entries" placeholder="Search your entries…"
+              value={filters.query} onChange={event => updateFilters({ query: event.target.value })}/>
+              {filters.query && <button className="clear-chat-search" aria-label="Clear search" onClick={() => updateFilters({ query: "" })}><Icon name="close" size={16}/></button>}
             </div>
-            {filters.tags.length > 0 && <ul className="diary-active-tags" aria-label="Tag filters">{filters.tags.map(tag => <li key={tag}>
-              <button className="diary-tag" aria-label={`Stop filtering by ${tagLabel(tag)}`} onClick={() => updateFilters({ tags: filters.tags.filter(item => item !== tag) })}>
-                {tagLabel(tag)}<Icon name="close" size={13}/></button></li>)}</ul>}
-            {hasFilters && <div className="diary-filter-summary"><p role="status">{visibleEntries.length} {visibleEntries.length === 1 ? "entry" : "entries"}{filters.day ? ` · ${formatLocalDay(filters.day)}` : ""}</p>
-              {filters.day && ready && <button className="text-button" onClick={() => openEditor()}>Write for this day</button>}
-              <button className="text-button" onClick={() => setFilters({ ...emptyFilters, gratitude: filters.gratitude })}>Reset filters</button>
-            </div>}
-            {visibleEntries.length > 0 ? <div className="diary-entry-list">{visibleEntries.map(entry => <EntryCard key={`${entry.location}:${entry.id}`} entry={entry}
-              draft={pending.get(`${entry.location}:${entry.id}`)} showPreview={preferences?.diaryPreviews !== false} onOpen={() => openEntry(entry)}/>)}</div>
-              : ready && <EmptyEntries filters={filters} hasEntries={entries.length > 0} onWrite={filters.gratitude ? writeGratitude : () => openEditor()}
-                onClear={() => setFilters({ ...emptyFilters, gratitude: filters.gratitude })}/>}
-            {feedback && <p className="diary-feedback" role="status">{feedback}</p>}
-          </section>
-        </div>
-        <aside className="diary-side-column" aria-label={mobile ? "Gratitude" : "Calendar and gratitude"}>
-          {!mobile && calendar}
-          <section className="diary-gratitude diary-paper" aria-labelledby="diary-gratitude-heading">
-            <header className="diary-aside-heading"><Icon name="heart" size={20}/><h2 id="diary-gratitude-heading">Gratitude journal</h2></header>
-            <p>{gratitudePrompt(language)}</p>
-            <div><button className="diary-link" disabled={!ready} onClick={writeGratitude}>Add gratitude<Icon name="plus" size={16}/></button>
-              {gratitudeCount > 0 && !filters.gratitude && <button className="text-button" onClick={() => setFilters({ ...emptyFilters, gratitude: true })}>View gratitude entries</button>}</div>
-          </section>
-        </aside>
+            <select aria-label="Filter by mood" value={filters.mood} onChange={event => updateFilters({ mood: event.target.value })}>
+              <option value="">All moods</option>{moods.map(mood => <option key={mood.id} value={mood.id}>{mood.label}</option>)}
+            </select>
+            <select aria-label="Filter by tag" value="" onChange={event => event.target.value && updateFilters({ tags: [...new Set([...filters.tags, event.target.value])] })}>
+              <option value="">{filters.tags.length ? "Add a tag" : "All tags"}</option>
+              {[...new Set([...PRESET_TAGS.map(tag => tag.id), ...entries.flatMap(entry => entry.tags)])].filter(tag => !filters.tags.includes(tag))
+                .map(tag => <option key={tag} value={tag}>{tagLabel(tag)}</option>)}
+            </select>
+            {cloud && <select aria-label="Filter by storage" value={filters.location} onChange={event => updateFilters({ location: event.target.value })}>
+              <option value="">Everywhere</option><option value="device">On this device</option><option value="cloud">Cloud</option></select>}
+            <details className="diary-more-filters"><summary><Icon name="calendar" size={15}/>Dates</summary>
+              <label>From<input type="date" value={filters.from} max={filters.to || undefined} onChange={event => updateFilters({ from: event.target.value })}/></label>
+              <label>To<input type="date" value={filters.to} min={filters.from || undefined} onChange={event => updateFilters({ to: event.target.value })}/></label>
+            </details>
+          </div>
+          {filters.tags.length > 0 && <ul className="diary-active-tags" aria-label="Tag filters">{filters.tags.map(tag => <li key={tag}>
+            <button className="diary-tag" aria-label={`Stop filtering by ${tagLabel(tag)}`} onClick={() => updateFilters({ tags: filters.tags.filter(item => item !== tag) })}>
+              {tagLabel(tag)}<Icon name="close" size={13}/></button></li>)}</ul>}
+          {hasFilters && <div className="diary-filter-summary"><p role="status">{visibleEntries.length} {visibleEntries.length === 1 ? "entry" : "entries"}{filters.day ? ` · ${formatLocalDay(filters.day)}` : ""}</p>
+            {filters.day && ready && <button className="text-button" onClick={() => openEditor()}>Write for this day</button>}
+            <button className="text-button" onClick={() => setFilters({ ...emptyFilters, gratitude: filters.gratitude })}>Reset filters</button>
+          </div>}
+          {visibleEntries.length > 0 ? <div className="diary-entry-list">{visibleEntries.map(entry => <EntryCard key={`${entry.location}:${entry.id}`} entry={entry}
+            draft={pending.get(`${entry.location}:${entry.id}`)} showPreview={preferences?.diaryPreviews !== false} onOpen={() => openEntry(entry)}/>)}</div>
+            : ready && <EmptyEntries filters={filters} hasEntries={entries.length > 0} onWrite={filters.gratitude ? writeGratitude : () => openEditor()}
+              onClear={() => setFilters({ ...emptyFilters, gratitude: filters.gratitude })}/>}
+          {feedback && <p className="diary-feedback" role="status">{feedback}</p>}
+        </section>
+        {mobile && <aside className="diary-side-column" aria-label="Gratitude and storage">{gratitudeCard}{storageCard}</aside>}
       </div>
     </div>
     {editor && <DiaryEditor key={editor.restored?.id ?? editor.entry?.id ?? "new"} accountId={accountId} entry={editor.entry} restored={editor.restored}

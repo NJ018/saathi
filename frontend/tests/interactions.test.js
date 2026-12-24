@@ -1123,8 +1123,8 @@ test('an adult is offered their preferred Partner, and a group keeps a Partner t
 test('diary entries save locally and support calendar browsing, search, filters and gratitude', async () => {
   window.history.replaceState(null, '', '/my-diary');
   let view = render(React.createElement(App));
-  await screen.findByRole('heading', { name: 'Your first page is waiting' });
-  fireEvent.click(screen.getByRole('button', { name: 'Write with this prompt' }));
+  await screen.findByRole('heading', { name: 'Every story begins with a page' });
+  fireEvent.click(screen.getByRole('button', { name: 'Write about it' }));
   let editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
   assert.ok(editor.getByRole('blockquote'));
   fireEvent.change(editor.getByRole('textbox', { name: 'Title' }), { target: { value: 'A quiet evening' } });
@@ -1169,7 +1169,7 @@ test('diary entries save locally and support calendar browsing, search, filters 
   currentAccount = { id: 'other-diary-account', email: 'other@example.device' };
   profiles.set(currentAccount.id, profile);
   render(React.createElement(App));
-  assert.ok(await screen.findByRole('heading', { name: 'Your first page is waiting' }));
+  assert.ok(await screen.findByRole('heading', { name: 'Every story begins with a page' }));
   assert.equal(screen.queryByText(/jacaranda/), null);
 });
 
@@ -1359,7 +1359,7 @@ test('diary data that can’t be read is never written over and can be downloade
   fireEvent.click(confirm.getByRole('button', { name: 'Keep a copy and start fresh' }));
   assert.equal(localStorage.getItem(`saathi_diary_backup:${testAccount.id}`), '{"entries":[]}');
   assert.equal(localStorage.getItem(key), '[]');
-  assert.ok(await screen.findByRole('heading', { name: 'Your first page is waiting' }));
+  assert.ok(await screen.findByRole('heading', { name: 'Every story begins with a page' }));
   assert.equal(screen.getByRole('button', { name: 'New entry' }).disabled, false);
 });
 
@@ -1511,7 +1511,7 @@ test('with no room for a copy, unreadable diary data is replaced only when the u
   } finally {
     restore();
   }
-  assert.ok(await screen.findByRole('heading', { name: 'Your first page is waiting' }));
+  assert.ok(await screen.findByRole('heading', { name: 'Every story begins with a page' }));
   assert.equal(localStorage.getItem(diaryKey()), '[]');
 });
 
@@ -2023,7 +2023,7 @@ test('a cloud save that can’t reach the server keeps the writing as a draft, a
   diary.enable(other.id);
   diaryPreferences({ diaryCloud: true }, other);
   view = render(React.createElement(App));
-  await screen.findByRole('heading', { name: 'Your first page is waiting' });
+  await screen.findByRole('heading', { name: 'Every story begins with a page' });
   await waitFor(() => assert.ok(diary.requests.some(request => request.account === other.id && request.path === '/diary/entries')));
   release();
   await pause(40);

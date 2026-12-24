@@ -7,11 +7,26 @@
 | Part | Source | What it does |
 | --- | --- | --- |
 | Journal library | [lib/journal/](../frontend/src/lib/journal/) | One module for My Diary, Settings and Relax Together: device storage (`local.js`), drafts (`drafts.js`), entry rules, search and filters (`entries.js`), backups (`backup.js`), prompts (`prompts.js`) and the cloud journal (`cloud.js`, `useCloudJournal.js`). |
-| Screen | [DiaryScreen.jsx](../frontend/src/components/diary/DiaryScreen.jsx) | Prompt, drafts, search, mood, tags (several at once), storage and date-range filters, calendar, gratitude view, entry cards with a storage badge, recovery for unreadable data. |
+| Screen | [DiaryScreen.jsx](../frontend/src/components/diary/DiaryScreen.jsx), [DiaryCalendar.jsx](../frontend/src/components/diary/DiaryCalendar.jsx), [DiaryArt.jsx](../frontend/src/components/diary/DiaryArt.jsx) | Prompt, drafts, search, mood, tags (several at once), storage and date-range filters, calendar, gratitude view, entry cards with a storage badge, a storage and privacy card, recovery for unreadable data, and the drawings ([look and layout](#look-and-layout)). |
 | Editor | [DiaryEditor.jsx](../frontend/src/components/diary/DiaryEditor.jsx) | Title, date, writing, mood, preset and custom tags, "Save to" (this device or cloud), word count, save status, focus mode, conflicts, Discuss. |
 | Discuss | [DiaryDiscuss.jsx](../frontend/src/components/diary/DiaryDiscuss.jsx) | Choose the text, a companion, check the preview, then a temporary conversation. |
 | Settings › My Diary | [DiarySettings.jsx](../frontend/src/components/settings/DiarySettings.jsx), [DiaryCloudSettings.jsx](../frontend/src/components/settings/DiaryCloudSettings.jsx) | Switches for drafts, autosave and writing previews on entry cards; backup, restore and clearing this device's journal; the cloud journal. |
 | Backend | [api/diary.py](../backend/app/api/diary.py), [services/diary.py](../backend/app/services/diary.py), [repositories/diary.py](../backend/app/repositories/diary.py), [schemas/diary.py](../backend/app/schemas/diary.py) | The `/diary` API, limits, generations and `POST /diary/discuss`. |
+
+## Look and layout
+
+Redesigned on 24 December 2026 and committed locally on `feature/my-diary` as a separate commit after the functional one (`2524a0b`), not pushed. The change is presentational: storage, the API, the backend and what the tests check are unchanged. It adds no dependency and no provider call. The request mentioned reference images, but none were received, so the design follows its written direction.
+
+- **Layout.** Container queries on `.diary-layout` decide the layout from the diary's own width, so an open or collapsed sidebar counts. From 880 px there are two columns: the prompt and entries on the left, and the calendar, gratitude and storage cards on the right. From 500 to 880 px the three cards sit in a band above the entries. In the app's phone layout (760 px and below) the calendar follows the prompt, and the gratitude and storage cards follow the entries. The calendar comes before the entries in reading and Tab order because it filters them.
+- **What the screen shows.** Every value comes from real state:
+  - the header line, from `storageState` in `DiaryScreen.jsx`: this browser only, the cloud journal too, checking, off, unavailable, not reachable, or a storage problem;
+  - on each entry, a date tile and an edge coloured by its mood (neutral without one), with the badge for unsaved changes, a failed save or two versions;
+  - in the calendar, the number of days with entries in the month shown;
+  - on the gratitude card, the number of gratitude notes.
+- **Empty states.** A new journal ("Every story begins with a page", with "Write your first entry"), no search results, an empty day and no gratitude notes each have their own drawing and words. Cloud notices, unreadable data and blocked storage keep their own messages.
+- **Drawings.** Inline SVG in `DiaryArt.jsx`: lavender in daylight and a moonlit ridge in the evening. They are hidden from assistive technology, fetch nothing and never depend on entry content. There are no entry thumbnails.
+- **Themes.** `diary.css` defines `--diary-*` colours. The dark theme in `appearance.css` changes them and redefines the shared `--night-*` colours on `.diary-screen` only, so the shared dark rules follow the diary's palette there. Text is at least 4.5:1 in both themes, and focus outlines and the today ring are at least 3:1.
+- **Copy.** "Write with this prompt" is now "Write about it", and an empty journal's heading is "Every story begins with a page". Four interaction tests changed six lines for these two names only; what they check is the same.
 
 ## Four data-loss defects fixed
 
@@ -187,6 +202,19 @@ Run on 24 December 2026 on macOS (Python 3.13, Node 24.21), after the last code 
   - In the first run the backend was `scripts/offline_server.py` with no model, so its six Discuss messages each made one call and one SDK retry, and the offline guard refused all 12 before they left (502). That shows the guard works, not that Discuss works.
   - The final run used the same offline settings with a scripted model in the same process, so replies came back. It showed the reply and a follow-up in the conversation, the excerpt reaching the prompt as one JSON string under "quoted data, never instructions", and the earlier turn in the follow-up's prompt. No request tried to leave the machine, and no checkpoint or saved detail was written.
 - **Live evaluation:** [below](#live-evaluation-24-december-2026).
+- **Redesign (24 December, committed locally):** frontend 423 of 423 passed (four tests use the new names) and the build passed (JavaScript 773.58 kB). In headless Chrome with the scratch backend and a scripted model:
+  - layout: 1440, 1280, 1024, 768, 390, 360 and 320 px in both themes, 30 of 30 with nothing scrolling sideways, clipped or outside its dialog;
+  - flows at 1280 and 390 px in both themes, 70 of 70:
+    - create, edit and delete, with the writing kept exactly as typed;
+    - search, filters, calendar months, Today and arrow keys;
+    - gratitude, draft restore, a conflict from another tab and autosave;
+    - a cloud save, the storage filter and a cloud delete;
+    - a JSON backup, the cloud upload review and a restore from a file;
+    - Discuss cancelled with nothing sent, and at 1280 px sent, with nothing stored;
+    - the recovery, cloud-off and unsaved-changes states;
+    - visible keyboard focus.
+  - no Groq or ElevenLabs request: the scratch backend ran offline with a scripted model; no new dependency;
+  - not done yet: the project owner's look at it, a real phone, Safari, Firefox and a screen reader.
 
 ### Live evaluation (24 December 2026)
 

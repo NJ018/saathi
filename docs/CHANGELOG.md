@@ -4,6 +4,15 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **My Diary redesign (2026-12-24, committed locally on `feature/my-diary` as its own commit after `2524a0b`, not pushed).** The look changed and nothing else did: storage, the API and the backend are untouched. No reference images were received; the design follows the written request. [Look and layout](MY_DIARY.md#look-and-layout)
+  - Layout from the diary's own width: two columns from 880 px, the side cards above the entries on tablets, one column on phones.
+  - A smaller header with an accurate storage line, and a prompt card with "Write about it" and "Another prompt".
+  - Entry cards with a date tile and a mood-coloured edge; a storage and privacy card; the real count of days with entries and of gratitude notes.
+  - Empty states for a new journal, a search, a day and gratitude.
+  - A notebook editor, companion cards in Discuss, and an evening palette in midnight, plum, lavender, amber and sage.
+  - Inline SVG drawings in the new `DiaryArt.jsx`. No new dependency or asset, and no additional provider call.
+  - Checks: frontend 423 of 423 and the build (JavaScript 773.58 kB); headless Chrome at seven widths in both themes (30 of 30 layout checks, 70 of 70 flows).
+  - Not checked yet: the project owner's look at it, a real phone, Safari, Firefox and a screen reader.
 - **My Diary rebuilt (2026-12-24, committed locally on `feature/my-diary` from `c892ae9`, not pushed).** Built on the project owner's approval of the Phase A design, migration `0006_diary_entries` and encryption option A, then hardened and evaluated once with Groq on their approval. [My Diary](MY_DIARY.md)
   - Data-loss fixes, each with a regression test that failed on the old code: saving no longer drops unknown fields, moods, tags or records; unreadable storage is never overwritten (download, then "Start a new journal…" with a copy in `saathi_diary_backup:<account-id>`); title, writing and tags are stored exactly as typed; unsaved writing is kept as a draft and another tab's change is a conflict.
   - Journal module: `frontend/src/lib/journal/` (device storage, drafts, entries, backups, prompts, cloud) replaces `lib/diary.js` and serves My Diary, Settings and Relax Together's gratitude. The storage key and format are unchanged; local operations make no request.
