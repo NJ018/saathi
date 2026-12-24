@@ -13,7 +13,7 @@ export function SettingsPanel({ title, icon, description, children }) {
   </section>;
 }
 
-function Toggle({ label, description, checked, disabled, onChange }) {
+export function Toggle({ label, description, checked, disabled, onChange }) {
   const id = useId();
   return <label className="preference-toggle settings-toggle">
     <span><strong>{label}</strong><small id={id}>{description}</small></span>
@@ -140,8 +140,8 @@ export function PrivacySettings({ navigate }) {
   return <SettingsPanel title="Privacy and data management" icon="lock" description="Know what Saathi stores and where you can manage it.">
     <div className="settings-option"><div><strong>Chats in this browser</strong><p>Review local history and clear saved chats.</p></div>
       <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
-    <div className="settings-option"><div><strong>Diary entries</strong><p>Entries live in this browser. Open an entry to edit or delete it.</p></div>
-      <ScreenLink to="my-diary" navigate={navigate} className="settings-link">My Diary<Icon name="arrow" size={16}/></ScreenLink></div>
+    <div className="settings-option"><div><strong>Diary entries</strong><p>Entries are kept in this browser. Download, restore or clear them in My Diary settings.</p></div>
+      <ScreenLink to="settings" search="?section=diary" navigate={navigate} className="settings-link">My Diary settings<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Details Saathi remembers</strong><p>Review the companion that saved a detail and choose who can use it.</p></div>
       <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Memory Lane<Icon name="arrow" size={16}/></ScreenLink></div>
     <Planned name="Download account data" description="Request a downloadable copy of your account data."/>

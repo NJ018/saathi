@@ -25,8 +25,12 @@ test('corrupted or unavailable storage does not prevent startup', () => {
 });
 
 test('preferences validate stored values and preserve explicit opt-outs', () => {
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' });
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', theme: 'automatic', gameSpeed: 'toString', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, theme: 'light', gameSpeed: 'normal', partner: '' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya', diaryDrafts: true, diaryAutosave: false, diaryPreviews: true, diaryCloud: false, diaryNewEntries: 'device' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', theme: 'automatic', gameSpeed: 'toString', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, theme: 'light', gameSpeed: 'normal', partner: '', diaryDrafts: true, diaryAutosave: false, diaryPreviews: true, diaryCloud: false, diaryNewEntries: 'device' });
+  const diary = loadPreferences(storage({ saathi_preferences: JSON.stringify({ diaryDrafts: false, diaryAutosave: true, diaryPreviews: false, diaryCloud: true, diaryNewEntries: 'cloud' }) }));
+  assert.deepEqual([diary.diaryDrafts, diary.diaryAutosave, diary.diaryPreviews, diary.diaryCloud, diary.diaryNewEntries], [false, true, false, true, 'cloud']);
+  const odd = loadPreferences(storage({ saathi_preferences: JSON.stringify({ diaryDrafts: 0, diaryAutosave: 'yes', diaryCloud: 1, diaryNewEntries: 'server' }) }));
+  assert.deepEqual([odd.diaryDrafts, odd.diaryAutosave, odd.diaryCloud, odd.diaryNewEntries], [true, false, false, 'device'], 'only exact values change a diary preference');
 });
 
 test('invalid conversation records are discarded', () => {

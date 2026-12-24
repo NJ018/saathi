@@ -327,3 +327,57 @@ class RelaxStory(Base):
   request_id: Mapped[str] = mapped_column(String(64))
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DiaryEntry(Base):
+  """A cloud journal entry, kept only for an account that turned the cloud journal on and chose to save it.
+
+  `client_id` is the entry's ID on the device that wrote it, so importing the same entry twice finds it.
+  `content_bytes` is what this entry counts towards the account's limit (UTF-8 bytes of title, body and
+  tags). A deleted entry stays for a while as a marker: `deleted_at` is set and every field that held
+  writing is cleared, so a device that was away can learn the entry was deleted instead of saving it again.
+  `version` goes up with every change; a change made from an older version is a conflict.
+  """
+
+  __tablename__ = "diary_entries"
+  __table_args__ = (
+    UniqueConstraint("user_id", "client_id", name="uq_diary_entries_client"),
+    Index("ix_diary_entries_user_listing", "user_id", "deleted_at", "journal_date", "created_at", "id"),
+    Index("ix_diary_entries_deleted_at", "deleted_at"),
+  )
+
+  id: Mapped[str] = mapped_column(String(36), primary_key=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  client_id: Mapped[str] = mapped_column(String(64))
+  title: Mapped[str | None] = mapped_column(String(120))
+  body: Mapped[str | None] = mapped_column(Text)
+  journal_date: Mapped[date | None] = mapped_column(Date)
+  mood: Mapped[str | None] = mapped_column(String(32))
+  tags: Mapped[list | None] = mapped_column(JSON)
+  content_bytes: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  version: Mapped[int] = mapped_column(Integer)
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DiarySetting(Base):
+  """One account's cloud journal switch, its sync generation, and running totals for the limits.
+
+  `generation` goes up when the journal is turned off, when every cloud entry is deleted, and when old
+  deletion markers are removed. Every write names the generation it was made in, so a device that
+  hasn't heard about one of those changes can't write until it has refreshed. `entry_count` and
+  `content_bytes` count live entries; they change in the same statement that checks the limits, so two
+  requests at once can't both get past them.
+  """
+
+  __tablename__ = "diary_settings"
+
+  user_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+  sync_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+  generation: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+  entry_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  content_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+  consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

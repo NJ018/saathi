@@ -37,7 +37,12 @@ def guard(state: ChatState, runtime: Runtime[TurnContext])-> dict:
 
   It fails safe: a crisis reply nobody needed does far less harm than a stock reply to someone in danger.
   """
-  crisis, used = guard_verdict(previous_user_texts(state, runtime.context or TurnContext())[-3:], latest_user_text(state))
+  context = runtime.context or TurnContext()
+  earlier = previous_user_texts(state, context)[-3:]
+  if context.excerpt:
+    # A diary excerpt the user chose to share is their own writing, and may be where the worry is.
+    earlier = [context.excerpt, *earlier]
+  crisis, used = guard_verdict(earlier, latest_user_text(state))
   return {"provider_calls": state.get("provider_calls", 0) + 1,
           **{name: state.get(name, 0) + count for name, count in used.items()}, "crisis": crisis}
 

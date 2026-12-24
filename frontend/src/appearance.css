@@ -105,7 +105,7 @@
   .memory-card-heading time, .memory-owner small, .memory-preview-button small, .relax-setup-choice small, .relax-motion small, .relax-resume p, .relax-setup-hint, .relax-setup-toggle small, .relax-blocked p,
   .companion-chat-picker li small) { color: var(--night-muted); }
 :root[data-theme="dark"] :where(.chat-back, .chat-play, .conversation-date span, .welcome-icon, .game-tag, .group-thread-divider, .lounge-state,
-  .lounge-mode span, .diary-link, .diary-entry li, .insights-sample, .memory-save-status, .relax-library > header > span, .relax-card-badge,
+  .lounge-mode span, .diary-entry li, .insights-sample, .memory-save-status, .relax-library > header > span, .relax-card-badge,
   .calendar-nav .icon-button, .mood-week-controls, .mood-bar-day) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent); }
 :root[data-theme="dark"] .chat-header-actions .voice-replies[aria-pressed="true"] { background: var(--night-active); color: var(--night-accent); }
 
@@ -139,12 +139,85 @@
 }
 :root[data-theme="dark"] .group-message-safety .group-bubble { border-color: #896d53; background: #45342e; }
 :root[data-theme="dark"] :where(.group-message-failure, .group-form-error, .group-composer > p[data-warning]) { color: var(--night-danger); }
-:root[data-theme="dark"] .diary-screen { --diary-ink: var(--night-text); --diary-muted: var(--night-muted); --diary-border: var(--night-line); --diary-paper: var(--night-panel); }
-:root[data-theme="dark"] :where(.diary-prompt, .diary-privacy, .diary-editor-prompt, .diary-tag, .diary-mood-options label:has(input:checked)) {
-  border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
+/* My Diary in the evening: midnight paper, plum cards, lavender, amber and sage. Redefining the night colours on
+   the diary keeps the shared dark rules above in step; the rest only reaches what those rules colour. */
+:root[data-theme="dark"] .diary-screen {
+  --night-panel: #221e29; --night-field: #1c1922; --night-wash: #2c2637; --night-active: #3a3047; --night-line: #3a3243;
+  --night-text: #f3ece2; --night-muted: #c8bcc6; --night-accent: #d2bdea;
+  --diary-bg: #16141b; --diary-paper: #221e29; --diary-sheet: #1d1a23; --diary-ink: #f3ece2; --diary-muted: #c8bcc6; --diary-soft: #8f8297;
+  --diary-border: #3a3243; --diary-line: #302a39; --diary-rule: #342c3d; --diary-margin: #573a48;
+  --diary-primary: #d2bdea; --diary-primary-fill: #c6b0e0; --diary-on-primary: #1e1626;
+  --diary-lavender-soft: #2c2637; --diary-lavender-line: #45394f; --diary-rose: #d8a2ad; --diary-amber: #e6b97c;
+  --diary-sage: #a9c7b2; --diary-sage-ink: #d9e6dc; --diary-sage-line: #34443d;
+  --diary-cloud-ink: #c4d3e8; --diary-cloud-fill: #232a36; --diary-cloud-line: #36435a;
+  --diary-warn-ink: #f0cf9f; --diary-warn-fill: #2e261d; --diary-warn-line: #574630;
+  --diary-danger-ink: #ffbdcb; --diary-danger-fill: #3c2531; --diary-danger-line: #6c4255;
+  --diary-focus: #dcc9f2; --diary-shadow: inset 0 1px 0 #ffffff07, 0 16px 32px -24px #000000c0;
+  --mood-lilac: #9f87bb; --mood-peach: #cf917a; --mood-sand: #b49c7a; --mood-sage: #87a985; --mood-honey: #d1a24f; --mood-none: #4a4153;
+  --diary-prompt-bg: linear-gradient(104deg, #1f1b27 0%, #251f2f 52%, #2e2539 100%);
+  --diary-gratitude-bg: linear-gradient(165deg, #1f2724, #1b211f);
+  --paper-grain: repeating-linear-gradient(20deg, #ffffff03 0 1px, transparent 1px 5px);
+  background: radial-gradient(ellipse 60% 42% at 100% 0, #2a2235, transparent 72%), var(--diary-bg);
 }
-:root[data-theme="dark"] .diary-editor textarea { border-color: var(--night-line); background: repeating-linear-gradient(transparent 0 27px, #4d3c54 27px 28px) content-box, var(--night-field); }
-:root[data-theme="dark"] :where(.diary-privacy strong, .diary-prompt header, .diary-editor legend, .diary-editor-field, .diary-mood-options label) { color: var(--night-accent); }
+:root[data-theme="dark"] .diary-screen .diary-prompt-text { color: var(--diary-ink); }
+:root[data-theme="dark"] .diary-screen .diary-prompt h2 { color: var(--diary-amber); }
+:root[data-theme="dark"] .diary-screen :is(.diary-aside-heading h2, .diary-editor legend, .diary-entry-date span) { color: var(--diary-muted); }
+:root[data-theme="dark"] .diary-screen :is(.diary-gratitude .diary-aside-heading h2, .diary-gratitude > p.diary-gratitude-count) { color: var(--diary-sage); }
+:root[data-theme="dark"] .diary-screen .diary-gratitude > p { color: var(--diary-sage-ink); }
+:root[data-theme="dark"] .diary-screen .diary-header p.diary-storage-state { color: var(--diary-primary); }
+:root[data-theme="dark"] .diary-screen .diary-header p.diary-storage-state[data-tone="cloud"] { color: var(--diary-cloud-ink); }
+:root[data-theme="dark"] .diary-screen .diary-header p.diary-storage-state[data-tone="pending"] { color: var(--diary-amber); }
+:root[data-theme="dark"] .diary-screen .diary-header p.diary-storage-state[data-tone="problem"] { color: var(--diary-danger-ink); }
+:root[data-theme="dark"] .diary-screen .diary-storage strong { color: var(--diary-ink); }
+:root[data-theme="dark"] .diary-screen .diary-notice { color: var(--diary-warn-ink); }
+:root[data-theme="dark"] .diary-screen .diary-notice-cloud { color: var(--diary-cloud-ink); }
+:root[data-theme="dark"] .diary-screen .diary-discuss-notice p { color: inherit; }
+:root[data-theme="dark"] .diary-screen :is(.diary-editor .diary-error, .diary-editor .diary-decision p, .diary-discuss-dialog .diary-decision p,
+  .diary-discuss-dialog > .diary-error, .diary-over, .diary-discuss-log small[role="alert"], .diary-layout > .diary-error, .diary-recovery .diary-error) { color: var(--diary-danger-ink); }
+:root[data-theme="dark"] .diary-screen :is(.diary-discuss-dialog > p.diary-discuss-step, .diary-discuss-shared summary, .diary-save-status) { color: var(--diary-primary); }
+:root[data-theme="dark"] .diary-screen .diary-drafts > p, :root[data-theme="dark"] .diary-screen .diary-recovery p { color: var(--diary-muted); }
+:root[data-theme="dark"] .diary-screen .diary-discuss-log p { color: var(--diary-ink); }
+:root[data-theme="dark"] .diary-screen .diary-gratitude { border-color: var(--diary-sage-line); background: var(--paper-grain), var(--diary-gratitude-bg); }
+:root[data-theme="dark"] .diary-screen .diary-drafts { border-color: var(--diary-warn-line); background: var(--paper-grain), var(--diary-warn-fill); }
+:root[data-theme="dark"] .diary-screen .diary-recovery { border-color: var(--diary-danger-line); }
+:root[data-theme="dark"] .diary-screen .diary-entry:hover { border-color: color-mix(in srgb, var(--entry-accent) 60%, var(--diary-border)); }
+:root[data-theme="dark"] .diary-screen .button.primary { background: var(--diary-primary-fill); color: var(--diary-on-primary); }
+:root[data-theme="dark"] .diary-screen .diary-gratitude-add { background: var(--diary-sage); color: #14201a; }
+:root[data-theme="dark"] .diary-screen .diary-danger { border-color: var(--diary-danger-line); background: var(--diary-danger-fill); color: var(--diary-danger-ink); }
+:root[data-theme="dark"] .diary-screen .diary-gratitude .text-button { color: var(--diary-sage); }
+:root[data-theme="dark"] .diary-screen .diary-delete { color: var(--diary-danger-ink); }
+:root[data-theme="dark"] .diary-screen .diary-entry li { border-color: transparent; background: var(--diary-lavender-soft); color: var(--diary-primary); }
+:root[data-theme="dark"] .diary-screen .diary-editor-fields .diary-editor-field:first-child input { border-color: var(--diary-border); background: transparent; }
+:root[data-theme="dark"] .diary-screen .diary-editor-fields .diary-editor-field:first-child input:focus-visible { border-bottom-color: var(--diary-focus); }
+:root[data-theme="dark"] .diary-screen :where(.tone-lilac) { --screen-tint: #352c44; --screen-ink: #d7c4ee; }
+:root[data-theme="dark"] .diary-screen :where(.tone-peach) { --screen-tint: #3d2c28; --screen-ink: #f0c2ad; }
+:root[data-theme="dark"] .diary-screen :where(.tone-sand) { --screen-tint: #362f26; --screen-ink: #e5d0ae; }
+:root[data-theme="dark"] .diary-screen :where(.tone-sage) { --screen-tint: #283429; --screen-ink: #c2dbb9; }
+:root[data-theme="dark"] .diary-screen :where(.tone-honey) { --screen-tint: #3a3020; --screen-ink: #f0d18f; }
+:root[data-theme="dark"] .diary-screen .diary-calendar .calendar-days button:not([data-mood]) { color: var(--diary-ink); }
+:root[data-theme="dark"] .diary-screen .diary-calendar .calendar-days button[data-outside]:not([data-mood]) { color: var(--diary-soft); }
+:root[data-theme="dark"] .diary-screen .diary-calendar .calendar-days [aria-current="date"] { border-color: var(--diary-amber); }
+:root[data-theme="dark"] .diary-screen .diary-calendar .calendar-days button[aria-pressed="true"] { border-color: transparent; background: var(--diary-primary-fill); color: var(--diary-on-primary); }
+:root[data-theme="dark"] .diary-screen .diary-art .art-stem { stroke: #6f6377; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-leaf { fill: #5f7a68; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-bud { fill: #9d86bd; }
+:root[data-theme="dark"] .diary-screen .diary-art-day { display: none; }
+:root[data-theme="dark"] .diary-screen .diary-art-night { display: inline; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-glow { fill: #cdb7e8; opacity: .16; filter: blur(10px); }
+:root[data-theme="dark"] .diary-screen .diary-art .art-moon { fill: #efe2cc; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-star { fill: #e8dcc6; opacity: .75; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-ridge-far { fill: #2f2839; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-ridge-near { fill: #1b1821; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-lamp { fill: #e8b46c; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-lamp-glow { fill: #e8b46c; opacity: .32; filter: blur(4px); }
+:root[data-theme="dark"] .diary-screen .diary-art :is(.art-page, .art-lens) { stroke: #6e5f7c; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-line { stroke: #43394d; }
+:root[data-theme="dark"] .diary-screen .diary-art :is(.art-handle, .art-ring, .art-mark) { stroke: #b39ccd; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-mark { fill: #352c41; }
+:root[data-theme="dark"] .diary-screen .diary-art .art-heart { fill: #3c2a33; stroke: #d29aa6; }
+:root[data-theme="dark"] .diary-screen .diary-empty-art-gratitude .art-wash { fill: #222c27; }
+:root[data-theme="dark"] .diary-import-report { border-color: var(--night-line); background: var(--night-wash); color: var(--night-text); }
+:root[data-theme="dark"] .diary-cloud-facts { color: var(--night-muted); }
 :root[data-theme="dark"] .calendar-days button:not([data-mood]) { color: var(--night-text); }
 :root[data-theme="dark"] :where(.calendar-grid > span, .mood-week-scale) { color: var(--night-muted); }
 :root[data-theme="dark"] .calendar-days button[data-outside]:not([data-mood]) { color: var(--night-muted); }

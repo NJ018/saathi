@@ -108,6 +108,10 @@ API keys does not remove it. Check your account's available built-in voices.
 | `RELAX_HISTORY_DAYS`, `RELAX_IDLE_DAYS` | Relax Together: finished session records kept at most 365 days (1–365); an unfinished session untouched for 7 days (1–30) is closed as ended |
 | `RELAX_STORY_DAILY_LIMIT`, `RELAX_STORY_GLOBAL_DAILY_LIMIT`, `RELAX_STORY_DAILY_ATTEMPTS`, `RELAX_STORY_GLOBAL_DAILY_ATTEMPTS`, `RELAX_STORY_SAVED_LIMIT`, `RELAX_STORY_DAYS`, `RELAX_STORY_ATTEMPTS`, `RELAX_STORY_OUTPUT_TOKENS` | Written bedtime stories: 5 delivered per account a day (0 turns writing off), no all-account limit (0); 10 requests per account a day, delivered or not (1–40), which a failure never gives back once Groq was reached, and no all-account limit (0); 10 kept at once for 30 days, 2 writer attempts per story, 3,000 output tokens. Each story is a writer request and a reviewer request. [Stories](../docs/RELAX_TOGETHER.md#written-stories) |
 | `RELAX_NARRATION_CHARS` | Longest story narrated in one ElevenLabs request: 4,500 characters (500–9,000) |
+| `DIARY_CLOUD_ENABLED` | Offers My Diary's cloud journal: `false` by default, and each account must still turn it on. Entries aren't end-to-end encrypted; do the [checks before production](../docs/MY_DIARY.md#before-production) first. |
+| `DIARY_BODY_CHARS`, `DIARY_MAX_ENTRIES`, `DIARY_MAX_BYTES`, `DIARY_IMPORT_BATCH`, `DIARY_MARKER_DAYS`, `DIARY_DISCUSS_CHARS` | 50,000 characters an entry, 1,000 entries and 1 MiB of UTF-8 an account (enforced atomically), 25 entries an import request, deletion markers kept 30 days, 2,000 characters a Discuss excerpt |
+| `DIARY_TOTAL_BYTES`, `DIARY_MAX_ACCOUNTS` | Deployment budget for counted diary bytes and the number of accounts using the cloud journal; 0 (default) means no limit. [Sizing](../docs/MY_DIARY.md#limits-and-storage) |
+| `RATE_LIMIT_DIARY_SEARCH` | `POST /diary/entries/search` per account |
 
 See [.env.example](.env.example) for every limit and its default, and
 [request and usage limits](../docs/API.md#request-and-usage-limits) for behavior.
@@ -138,7 +142,9 @@ Revision 0002 adds the `provider_usage_daily` counters table. Revision 0003 adds
 the `game_matches`, `game_participants` and `game_moves` tables. Revision 0004
 adds the five Group Chats tables; downgrading it deletes every room and group
 conversation. Revision 0005 adds `relax_sessions` and `relax_stories`; downgrading
-it deletes every Relax Together record and written story. Existing profiles,
+it deletes every Relax Together record and written story. Revision 0006 adds
+`diary_entries` and `diary_settings`; downgrading it deletes every cloud diary
+entry (download them first). Existing profiles,
 auth sessions, saved details, and usage events keep their IDs. The previous
 `is_adult` value cannot establish eligibility. Existing accounts complete
 onboarding once, with their previous display name used when available.
@@ -191,10 +197,12 @@ with `python scripts/offline_server.py --data <folder outside the repository>`, 
 the database and checkpoints in that folder, empties the provider keys and Supabase, and prints its settings
 before starting. Live evaluations refuse to start in offline mode. [Offline mode](../docs/ARCHITECTURE.md#offline-mode)
 
-Run by path, not by default: `tests/smoke_chess.py` needs Stockfish, and `tests/smoke_postgres.py` and
-`tests/smoke_postgres_relax.py` need `SAATHI_TEST_POSTGRES_URL` set to a disposable PostgreSQL database whose
+Run by path, not by default: `tests/smoke_chess.py` needs Stockfish, and `tests/smoke_postgres.py`,
+`tests/smoke_postgres_relax.py` and `tests/smoke_postgres_diary.py` need `SAATHI_TEST_POSTGRES_URL` set to a disposable PostgreSQL database whose
 name contains "test" (each test migrates its own schema and drops it). `python scripts/relax_audio.py --check`
 checks the committed Relax Together sounds against their manifest (macOS, as it decodes with `afconvert`).
+`python scripts/measure_diary_storage.py` measures what cloud diary entries take on a temporary SQLite file, and
+with `--postgres URL` on a disposable PostgreSQL database whose name contains "test".
 
 Try `/health`, `/personas`, a normal `/chat`, a Partner turn with a saved age
 under 18, and an unknown character. Test a recorded Hindi voice message through the frontend,

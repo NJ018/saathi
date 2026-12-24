@@ -34,11 +34,17 @@ intensity and note. The check-in resets when you leave the screen. The chart,
 calendar and history use the same fictional dataset. Activity suggestions are
 prewritten for each mood, and opening a companion chat sends no check-in data.
 
-**My Diary** saves entries per account in the current browser. There is no
-server sync or Saathi-managed encryption. Calendar marks, search, filters and
-gratitude notes use the local entries. **Discuss with a companion** opens a
-regular chat with an empty composer. The diary sends no entry text or metadata
-to Chats or to any AI service.
+**My Diary** saves entries per account in this browser by default, exactly as
+typed, and makes no request for them. Unsaved writing is kept as a draft on the
+device (Settings can turn that off), autosave is off unless chosen, and an entry
+changed in another tab becomes a conflict instead of being overwritten. If the
+stored journal can't be read, My Diary offers a download and never overwrites it
+silently. Settings › My Diary has JSON and Markdown backups and a reviewed restore.
+Where the server enables it, an optional **cloud journal** can be turned on per
+account; entries are uploaded only when chosen, search still runs in the browser,
+and entries aren't end-to-end encrypted. **Discuss** sends only the text you select
+or edit (up to 2,000 characters) to the companion you choose, after a preview, in
+a conversation that isn't saved. See [My Diary](../docs/MY_DIARY.md).
 
 **Group Chats** rooms, members, messages and pictures are stored on the server
 for the signed-in account. Each message gets up to three companion replies,

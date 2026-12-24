@@ -130,6 +130,14 @@ Budgets are reserved before each provider call and refunded when the call fails.
 - **Never stored or sent by these routes:** reflection text (except a shared reflection, as one temporary chat message), focus intentions, conversation history beyond the request's own `history`.
 - [Relax Together](RELAX_TOGETHER.md) describes the engine, the story checks, narration and retention.
 
+## My Diary contracts
+
+- **Routes.** All under `/diary`, `no-store`, account from the session only ([list](MY_DIARY.md#api)). `GET /diary/settings`, `PUT /diary/settings` `{enabled, consent}`, `GET /diary/entries?cursor=&limit=` (100 at most), `POST /diary/entries/search`, `GET /diary/calendar?month=YYYY-MM`, `GET/PUT/DELETE /diary/entries/{id}`, `POST /diary/entries`, `DELETE /diary/entries?generation=`, `POST /diary/import`, `GET /diary/export`, `POST /diary/discuss`.
+- **Entry body (`EntryOut`).** `{id, client_id, title, body, day, mood, tags, version, bytes, created_at, updated_at}`. `id` is the server's; `client_id` is the device's stable ID and the idempotency key.
+- **Writes.** A create sends `{client_id, title, body, day, mood, tags, created_ms?, generation}`; an update sends `{version, generation}` and the changed fields; a delete sends `?version=&generation=`. 409 `diary_conflict` and `diary_exists` carry the stored `entry`; 409 `diary_sync_changed` and `diary_sync_off` carry the current `settings`. Updates never create (404), and a deleted entry answers 410 `diary_deleted` until the user revives it through `POST /diary/import` `{generation, entries, revive}`.
+- **Discuss.** `{companion, excerpt, message, turn_id, history}` only; extra fields are refused with 422. Answers `{reply, crisis, ai_notice, companion}`. Uses the chat rate limit and the chat usage reservation.
+- **Never in URLs, logs or error bodies:** titles, writing, tags, moods, excerpts and search terms.
+
 ## Provider boundaries
 
 | Provider | Current use | Relevant configuration names |

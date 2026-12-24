@@ -95,7 +95,9 @@ test('Study Together names each phase', () => {
 test('a reflection saved twice is one diary entry, kept as a gratitude note with its day and tags', () => {
   store.clear();
   const first = saveReflection('acct', { entryId: 'e1', prompt: 'What made you smile?', body: '  A warm cup of tea.  ', now: new Date(2026, 11, 23, 21) });
-  assert.deepEqual({ ...first, updatedAt: 0 }, { id: 'e1', title: 'What made you smile?', body: 'A warm cup of tea.', day: '2026-12-23', mood: '', tags: ['gratitude'], updatedAt: 0 });
+  // Kept exactly as written, spaces included (approved 24 December 2026; it used to be trimmed).
+  assert.deepEqual({ ...first, updatedAt: 0, createdAt: 0 }, { id: 'e1', title: 'What made you smile?', body: '  A warm cup of tea.  ', day: '2026-12-23', mood: '', tags: ['gratitude'], createdAt: 0, updatedAt: 0, uploadedAt: null, location: 'device' });
+  assert.equal(JSON.parse(store.get('saathi_diary:acct'))[0].body, '  A warm cup of tea.  ');
   saveReflection('acct', { entryId: 'e1', prompt: 'Another prompt', body: 'Tea and a call.', now: new Date(2026, 11, 24, 1) });
   const entries = JSON.parse(store.get('saathi_diary:acct'));
   assert.equal(entries.length, 1);

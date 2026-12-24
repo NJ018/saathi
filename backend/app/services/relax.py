@@ -184,18 +184,20 @@ async def refreshed(db: AsyncSession, user_id: str, row: RelaxSession, profile: 
     result = engine.reconcile(snapshot(row), now, idle_after())
     if not result.changed:
         return row
+    # Read before the try: a rollback expires `row`, and loading it again from there isn't allowed in async.
+    row_id = row.id
     try:
         if result.snapshot.status == engine.DISCARDED:
-            await repository.delete_session(db, user_id, row.id)
+            await repository.delete_session(db, user_id, row_id)
             await db.commit()
             return None
-        speak(result.snapshot, row.companion, profile, result.moments, f"{row.id}:{row.version}")
+        speak(result.snapshot, row.companion, profile, result.moments, f"{row_id}:{row.version}")
         store(row, result.snapshot, now)
         await db.commit()
     except (StaleDataError, IntegrityError):
         # Another tab saved first; its version is the one to show.
         await db.rollback()
-        fresh = await repository.get(db, user_id, row.id)
+        fresh = await repository.get(db, user_id, row_id)
         return fresh
     return row
 
