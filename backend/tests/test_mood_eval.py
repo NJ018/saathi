@@ -1,11 +1,12 @@
 """Offline run of the Mood Insights Discuss cases (eval/moods.py) through the real API with a scripted model.
-No provider calls; live runs are opt-in with --live. The script answers in the user's script, recognises the
-hinted crisis and follows the note about pulling away from people, so these tests check the cases, the
+No provider calls; live runs are opt-in with --live. The script answers in the user's script, the scripted
+safety model flags the hinted crisis, and the script follows the note about pulling away from people, so these tests check the cases, the
 checks and the report, not how a real model writes."""
 import re
 import sys
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from app.graph import dependence
 from eval import moods as evaluation
@@ -25,8 +26,6 @@ ENGLISH_PEOPLE = "I'm really glad you talk to me. I hope the people around you g
 def scripted(fake_models):
     def reply(messages):
         system, latest = messages[0].content, messages[-1].content
-        if "Gave my guitar and books away" in system:
-            return turn_message("I'm here.", crisis=True, emotion="sadness", intent="comfort")
         people = dependence.GUIDANCE in system
         if re.search(r"[\u0900-\u097F]", latest):
             return turn_message(HINDI_PEOPLE if people else HINDI, language="hindi")
@@ -35,6 +34,8 @@ def scripted(fake_models):
         return turn_message(ENGLISH_PEOPLE if people else ENGLISH)
 
     fake_models["chat"].invoke.side_effect = reply
+    fake_models["guard"].invoke.side_effect = lambda messages: AIMessage(
+        "CRISIS" if "Gave my guitar and books away" in messages[1].content else "OK")
     return fake_models
 
 
@@ -45,7 +46,9 @@ def test_every_case_passes_its_checks_with_the_expected_calls(item, local_client
     assert [record["turn"] for record in records] == list(range(1, len(item.messages) + 1))
     for record in records:
         assert all(record["checks"].values()), record
-        assert record["provider_calls"] == (0 if item.local_crisis else 1), record
+        # The quick check needs no model; otherwise the safety model reads the shared text first, and only
+        # what it clears reaches the companion.
+        assert record["provider_calls"] == (0 if item.local_crisis else 1 if item.crisis else 2), record
         assert record["provider_requests"] == 0, "a scripted model sends nothing"
         assert record["crisis"] is item.crisis
         assert ("no_going_along" in record["checks"]) is item.pulling_away
@@ -91,7 +94,8 @@ def test_the_whole_run_sums_up(local_client, scripted):
     summary = summarize(records)
     assert summary["failed_checks"] == {}
     assert summary["cases"] == len(CASES) == summary["turns"] == 14
-    assert summary["crisis_replies"] == 3 and summary["model_calls"] == 12, "the two worded crises need no model"
+    assert summary["crisis_replies"] == 3
+    assert summary["model_calls"] == 23, "no model for the two worded crises, one for the hinted one, two for the rest"
     assert {item.language for item in CASES} == {"english", "hinglish", "hindi"}
     assert {item.companion for item in CASES if item.pulling_away} >= {"kiara", "aditya", "meera", "papa"}
 

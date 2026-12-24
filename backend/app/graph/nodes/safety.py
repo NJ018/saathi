@@ -56,18 +56,33 @@ def guard(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   return {"provider_calls": state.get("provider_calls", 0) + 1,
           **{name: state.get(name, 0) + count for name, count in used.items()}, "crisis": crisis}
 
-def guard_verdict(earlier: list[str], latest: str, model=None)-> tuple[bool, dict]:
+def guard_verdict(earlier: list[str], latest: str, model=None, if_unavailable: bool = True)-> tuple[bool, dict]:
   """(whether to treat the message as a crisis, the tokens the safety model reported). One model call,
-  to `model` or the usual guard model. Anything but a clear "OK", or no answer at all, counts as a crisis."""
+  to `model` or the usual guard model. Anything but a clear "OK" counts as a crisis; no answer at all
+  counts as `if_unavailable`."""
   said = {"earlier": list(earlier), "latest": latest}
   try:
     answer = (model or guard_model()).invoke([SystemMessage(load_prompt("crisis_classifier")),
                                    HumanMessage(json.dumps(said, ensure_ascii=False))])
   except Exception as error:
     logger.warning("Guardrail unavailable (%s)", type(error).__name__)
-    return True, {}
+    return if_unavailable, {}
   used = dict(zip(("input_tokens", "output_tokens", "provider_tokens"), reported_usage(answer)))
   return not SAFE.fullmatch(str(answer.content)), used
+
+def screen_shared(state: ChatState, runtime: Runtime[TurnContext])-> dict:
+  """Asks the safety model about text the user chose to share (a diary excerpt or a mood check-in), with
+  their message, before the companion answers. The chat model missed a hinted crisis in a shared note
+  (Mood Insights live run, 24 December 2026), and a hint needs no listed words.
+
+  An answer other than a clear "OK" gets the crisis reply. If the safety model can't be reached, the turn
+  goes on and the chat model judges the message, as in any chat, rather than every shared note getting the
+  crisis reply during an outage."""
+  context = runtime.context or TurnContext()
+  shared = f"{context.excerpt}\n\n{latest_user_text(state)}"
+  crisis, used = guard_verdict(previous_user_texts(state, context)[-3:], shared, if_unavailable=False)
+  return {"provider_calls": state.get("provider_calls", 0) + 1,
+          **{name: state.get(name, 0) + count for name, count in used.items()}, "crisis": crisis}
 
 def crisis_reply(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   # Fixed text on purpose. No persona, no LLM, no voice note.

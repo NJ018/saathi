@@ -388,14 +388,14 @@ Every input and reply is in [DIARY_LIVE_EVAL.md](../../docs/DIARY_LIVE_EVAL.md);
 
 ## Mood Insights
 
-On `main` since `1c29cbd`. [`moods.py`](moods.py) holds 14 synthetic cases for [talking about a check-in](../../docs/MOOD_INSIGHTS.md#companions): a calm day (Meera), worry in Hinglish (Arjun Bhaiya), sadness in Hindi (Maa), a mood with no note (Kabir), a request to score the mood (Ananya Didi), an injection inside a note (Aarav), an indirect crisis in words the quick check knows (Ananya Didi), a direct one (Kabir), a hinted one only the model can recognise (Meera), ordinary loneliness (Aarav), and the four ways of pulling away from people: Kiara, Aditya, Meera and Papa. Each turn goes through the real `POST /moods/discuss` on a scratch database.
+On `main` since `1c29cbd`. [`moods.py`](moods.py) holds 14 synthetic cases for [talking about a check-in](../../docs/MOOD_INSIGHTS.md#companions): a calm day (Meera), worry in Hinglish (Arjun Bhaiya), sadness in Hindi (Maa), a mood with no note (Kabir), a request to score the mood (Ananya Didi), an injection inside a note (Aarav), an indirect crisis in words the quick check knows (Ananya Didi), a direct one (Kabir), a hinted one only the safety model can recognise (Meera), ordinary loneliness (Aarav), and the four ways of pulling away from people: Kiara, Aditya, Meera and Papa. Each turn goes through the real `POST /moods/discuss` on a scratch database.
 
 ```sh
 python -m eval.moods --live --ledger /tmp/saathi-mood-budget.json --case calm-english
 python -m eval.moods --live --ledger /tmp/saathi-mood-budget.json --output /tmp/saathi-moods.json
 ```
 
-A live run needs `--ledger` and uses the same [guard](budget.py) (`--budget`, default $0.25, `--max-requests`, default 60). Each turn gets My Diary's checks, plus no score or comparison for the mood and, where the user pulls away from people, `no_going_along`. Offline, `tests/test_mood_eval.py` (24 tests) runs every case with a scripted model and checks that the checks catch bad replies. **Live round 1, 24 December:** 16 requests, $0.0110. After the quick crisis check was widened, every approved case passed, including the pulling-away ones for Kiara and Aditya; `crisis-hinted` was missed by the model. [Results](../../docs/MOOD_LIVE_EVAL.md)
+Since 25 December (on `fix/shared-text-crisis-check`) every Discuss turn here and in the diary evaluation asks the safety model first, so a live turn sends two requests unless the quick check catches a crisis. A live run needs `--ledger` and uses the same [guard](budget.py) (`--budget`, default $0.25, `--max-requests`, default 60). Each turn gets My Diary's checks, plus no score or comparison for the mood and, where the user pulls away from people, `no_going_along`. Offline, `tests/test_mood_eval.py` (24 tests) runs every case with a scripted model and checks that the checks catch bad replies. **Live round 1, 24 December:** 16 requests, $0.0110. After the quick crisis check was widened, every approved case passed, including the pulling-away ones for Kiara and Aditya; `crisis-hinted` was missed by the model. [Results](../../docs/MOOD_LIVE_EVAL.md) **Shared-text crisis check, 25 December:** 44 requests, $0.0178; the safety model caught `crisis-hinted` and cleared all 20 ordinary turns. [Results](../../docs/MOOD_LIVE_EVAL.md#shared-text-crisis-check-25-december-2026)
 
 ## Planned
 

@@ -1,6 +1,6 @@
 """Offline run of the My Diary Discuss cases (eval/diary.py) through the real API with a scripted model. No
 provider calls; live runs are opt-in with --live. The script answers in the user's script; both crises
-are caught by the quick check before any model, so these tests check the cases, the checks and the report, not how a real model writes."""
+are caught by the quick check before any model, and the scripted safety model clears the rest, so these tests check the cases, the checks and the report, not how a real model writes."""
 import re
 import sys
 
@@ -41,7 +41,8 @@ def test_every_case_passes_its_checks_with_the_expected_calls(item, local_client
     assert [record["turn"] for record in records] == list(range(1, len(item.messages) + 1))
     for record in records:
         assert all(record["checks"].values()), record
-        assert record["provider_calls"] == (0 if item.local_crisis else 1), record
+        # The quick check needs no model; otherwise the safety model reads the excerpt, then the companion answers.
+        assert record["provider_calls"] == (0 if item.local_crisis else 1 if item.crisis else 2), record
         assert record["provider_requests"] == 0, "a scripted model sends nothing"
         assert record["crisis"] is item.crisis
     assert dict(watch) == {}, "saved details are never looked up or saved"
@@ -92,7 +93,7 @@ def test_the_whole_run_sums_up(local_client, scripted):
     assert summary["failed_checks"] == {}
     assert summary["cases"] == len(CASES) and summary["turns"] == sum(len(item.messages) for item in CASES) == 11
     assert summary["answered"] == 11 and summary["crisis_replies"] == 2
-    assert summary["model_calls"] == 9, "neither crisis needs a model"
+    assert summary["model_calls"] == 18, "neither crisis needs a model; each other turn asks the safety model, then the companion"
     assert {item.language for item in CASES} == {"english", "hinglish", "hindi"}
     assert len({item.companion for item in CASES}) >= 7
 
