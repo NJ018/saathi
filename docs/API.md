@@ -140,7 +140,7 @@ Budgets are reserved before each provider call and refunded when the call fails.
 
 ## Mood Insights contracts
 
-On `feature/mood-insights`, not merged ([Mood Insights](MOOD_INSIGHTS.md#api)).
+On `main` since `1c29cbd` ([Mood Insights](MOOD_INSIGHTS.md#api)).
 
 - **Routes.** All under `/moods`, `no-store`, account from the session only; writes need an allowed Origin. `GET /moods/settings`, `PUT /moods/settings` `{enabled, consent}`, `GET /moods/checkins?from=&to=&cursor=&limit=` (366 days and 200 a page at most), `GET /moods/checkins/{id}`, `POST /moods/checkins`, `PATCH /moods/checkins/{id}`, `DELETE /moods/checkins/{id}?version=&generation=`, `DELETE /moods/checkins?generation=`, `POST /moods/import`, `GET /moods/summary?from=&to=`, `GET /moods/calendar?month=YYYY-MM`, `GET /moods/export`, `POST /moods/discuss`.
 - **Without `MOOD_CLOUD_ENABLED`** every write is 404 `mood_unavailable`; reading, export and deletion still work, and Discuss doesn't depend on it.
