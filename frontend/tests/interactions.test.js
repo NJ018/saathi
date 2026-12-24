@@ -10,6 +10,7 @@ import { createGameServer } from './fakeGames.js';
 import { createGroupServer } from './fakeGroups.js';
 import { createRelaxServer } from './fakeRelax.js';
 import { createDiaryServer } from './fakeDiary.js';
+import { createMoodServer } from './fakeMoods.js';
 import * as fakeQuiz from './fakeQuiz.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
@@ -41,6 +42,7 @@ let ludoSpeeds;
 let choicePaceSettings;
 let cluePaceSettings;
 let groupPaceSettings;
+let localDay;
 let autosavePause;
 let trackStops = 0;
 let requests = [];
@@ -76,6 +78,8 @@ const newRelaxServer = () => createRelaxServer({ adult: () => (profiles.get(curr
 let relax = newRelaxServer();
 const newDiaryServer = () => createDiaryServer({ adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
 let diary = newDiaryServer();
+const newMoodServer = () => createMoodServer({ adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
+let moodCloud = newMoodServer();
 let relaxAudio = [];
 Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
 
@@ -105,6 +109,7 @@ before(async () => {
   cluePaceSettings = (await server.ssrLoadModule('/src/lib/games/twentyQuestions.js')).CLUE_PACE;
   cluePace([0, 0]);
   groupPaceSettings = (await server.ssrLoadModule('/src/lib/groups.js')).GROUP_PACE;
+  localDay = (await server.ssrLoadModule('/src/lib/dates.js')).localDay;
   groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.startsWith('/audio/relax/')) { relaxAudio.push(url); return new Response(new ArrayBuffer(8)); }
@@ -165,6 +170,8 @@ before(async () => {
     if (calm) return calm;
     const journal = await diary.handle(url, options);
     if (journal) return journal;
+    const mood = await moodCloud.handle(url, options);
+    if (mood) return mood;
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
     if (chatFailures.length) {
@@ -176,7 +183,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -699,9 +706,9 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.' : label === 'Voice Lounge' ? 'Voice-message mode'
-      : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Sample data'
+      : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Saved on this device only.'
       : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured' : 'Opening your groups…', { exact: true }));
-    if (!['Group Chats', 'Mood Insights'].includes(label)) assert.equal(screen.queryByRole('textbox'), null);
+    if (label !== 'Group Chats') assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
   visit('Home');
@@ -2036,71 +2043,211 @@ test('a cloud save that can’t reach the server keeps the writing as a draft, a
   assert.ok(localStorage.getItem(diaryDraftsKey()), 'the first account’s writing stays with the first account');
 });
 
-test('Mood Insights previews an optional note and intensity without saving or sharing the check-in', async () => {
-  const homeKey = `saathi_daily_mood:${testAccount.id}`;
-  const homeMood = JSON.stringify({ day: '2026-06-28', mood: 'good' });
-  localStorage.setItem(homeKey, homeMood);
+const insightsKey = (account = testAccount) => `saathi_moods:${account.id}`;
+const insightsStored = () => JSON.parse(localStorage.getItem(insightsKey()) ?? 'null');
+const minutesAgo = minutes => new Date(Date.now() - minutes * 60_000).toISOString();
+
+test('Mood Insights saves a detailed check-in on this device only once it is stored, and edits and deletes it without moving it', async () => {
+  localStorage.setItem(`saathi_daily_mood:${testAccount.id}`, JSON.stringify({ day: '2026-06-28', mood: 'good' }));
   profiles.set(testAccount.id, { ...profile, age: 16 });
   window.history.replaceState(null, '', '/mood-insights');
   render(React.createElement(App));
-  const picker = within(await screen.findByRole('group', { name: 'Choose a mood' }));
-  assert.deepEqual(picker.getAllByRole('radio').map(option => option.value), ['happy', 'calm', 'neutral', 'sad', 'anxious', 'frustrated']);
-  assert.ok(picker.getAllByRole('radio').every(option => !option.checked));
-  fireEvent.click(picker.getByRole('radio', { name: 'Anxious' }));
-  assert.ok(screen.getByRole('heading', { name: 'Take a minute to pause' }));
-  assert.equal(screen.getByRole('link', { name: 'Open Relax Together' }).getAttribute('href'), '/relax-together');
-  fireEvent.click(screen.getByText('Add intensity or a note'));
-  fireEvent.click(screen.getByRole('radio', { name: '4 of 5, Strong' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'A little about why' }), { target: { value: 'A note I have chosen to keep here.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview check-in' }));
-  assert.ok(screen.getByText('Check-in previewed · Anxious · Strong.'));
+  assert.ok(await screen.findByText('Saved on this device only.'));
+  assert.equal(screen.queryByText(/Sample/), null, 'there is never sample data');
+  const picker = () => within(screen.getByRole('group', { name: 'Choose a mood' }));
+  assert.deepEqual(picker().getAllByRole('radio').map(option => option.value),
+    ['low', 'tense', 'okay', 'good', 'great', 'happy', 'calm', 'sad', 'anxious', 'frustrated']);
+  assert.ok(picker().getAllByRole('radio').every(option => !option.checked));
   const history = within(screen.getByRole('region', { name: 'Mood history' }));
-  assert.equal(history.queryByText('A note I have chosen to keep here.'), null);
-  assert.equal(localStorage.getItem(homeKey), homeMood);
-  assert.ok(Object.values(localStorage).every(value => !value.includes('A note I have chosen to keep here.')));
+  assert.ok(history.getByRole('button', { name: /^Good/ }), 'Home’s old check-in came into the history');
+
+  fireEvent.click(picker().getByRole('radio', { name: 'Anxious' }));
+  const ideas = within(screen.getByRole('region', { name: 'Something you might try' }));
+  assert.equal(ideas.getByRole('link', { name: 'Guided breathing' }).getAttribute('href'), '/relax-together?activity=breathing');
+  assert.ok(ideas.getByRole('link', { name: 'Guided relaxation' }));
+  fireEvent.click(screen.getByRole('button', { name: /Add more/ }));
+  fireEvent.click(screen.getByRole('radio', { name: '4 of 5, Strong' }));
+  const note = screen.getByRole('textbox', { name: /A note/ });
+  fireEvent.change(note, { target: { value: '😀'.repeat(601) } });
+  assert.ok(screen.getByText('601 of 600 characters. Shorten the note to save it.'));
+  assert.equal(screen.getByRole('button', { name: 'Save check-in' }).disabled, true, 'a long note is refused, never cut');
+  fireEvent.change(note, { target: { value: '  A note I chose to keep.\n' } });
+
+  const restore = refuseStorage(key => key.startsWith('saathi_moods:'));
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    assert.ok(await screen.findByText('Not saved. Your browser isn’t letting Saathi keep moods right now.'));
+    assert.equal(picker().getByRole('radio', { name: 'Anxious' }).checked, true, 'nothing typed is lost');
+  } finally { restore(); }
+  fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+  assert.match((await screen.findByText(/^Saved on this device at /)).textContent, /^Saved on this device at \d/);
+  const saved = insightsStored().checkins.find(item => item.source === 'mood-insights');
+  assert.deepEqual([saved.mood, saved.intensity, saved.note, saved.version, saved.day], ['anxious', 4, '  A note I chose to keep.\n', 1, localDay(new Date())]);
+  assert.ok(saved.recordedAt && saved.createdAt);
+  assert.ok(picker().getAllByRole('radio').every(option => !option.checked), 'the card is ready for the next check-in');
+  assert.equal(history.queryByText(/A note I chose/), null, 'notes aren’t shown in the history');
+
+  fireEvent.click(history.getByRole('button', { name: /^Anxious/ }));
+  let dialog = within(screen.getByRole('dialog', { name: /^Anxious, / }));
+  assert.equal(dialog.getByText(/A note I chose to keep\./).textContent, '  A note I chose to keep.\n');
+  assert.ok(dialog.getByText('4 of 5, Strong'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Clear intensity' }));
+  fireEvent.click(dialog.getByRole('radio', { name: 'Sad' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  dialog = within(await screen.findByRole('dialog', { name: /^Sad, / }));
+  assert.ok(dialog.getByText('Changes saved.'));
+  assert.ok(dialog.getByText('Not given'));
+  const edited = insightsStored().checkins.find(item => item.id === saved.id);
+  assert.deepEqual([edited.mood, edited.intensity, edited.note, edited.version, edited.recordedAt, edited.day],
+    ['sad', null, saved.note, 2, saved.recordedAt, saved.day], 'an edit never moves a check-in');
+  assert.ok(edited.updatedAt > saved.updatedAt || edited.updatedAt === saved.updatedAt + 1);
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+  assert.match(dialog.getByText(/permanently deletes the check-in from this device/).textContent, /can’t be undone/);
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete check-in' }));
+  await waitFor(() => assert.equal(screen.queryByRole('dialog'), null));
+  assert.equal(insightsStored().checkins.some(item => item.id === saved.id), false);
+  assert.ok(insightsStored().removed.some(marker => marker.id === saved.id));
+
   fireEvent.click(screen.getByRole('button', { name: 'Talk with a companion' }));
-  const dialog = within(screen.getByRole('dialog', { name: 'Talk with a companion' }));
-  assert.equal(dialog.queryByRole('button', { name: /Kiara|Aditya/ }), null);
-  fireEvent.click(await dialog.findByRole('button', { name: 'Open Aarav chat' }));
+  const companions = within(screen.getByRole('dialog', { name: 'Talk with a companion' }));
+  assert.equal(companions.queryByRole('button', { name: /Kiara|Aditya/ }), null, 'Partners are offered to adults only');
+  fireEvent.click(await companions.findByRole('button', { name: 'Open Aarav chat' }));
   assert.equal(window.location.pathname, '/chats');
   assert.equal((await screen.findByRole('textbox', { name: 'Your message' })).value, '');
-  assert.equal(requests.length, 0);
-  visit('Mood Insights');
-  assert.ok(within(screen.getByRole('group', { name: 'Choose a mood' })).getAllByRole('radio').every(option => !option.checked));
-  assert.equal(screen.queryByText('Check-in previewed · Anxious · Strong.'), null);
+  assert.equal(requests.length, 0, 'nothing reached a companion');
+  assert.deepEqual(moodCloud.requests, [], 'the cloud is never asked unless chosen');
 });
 
-test('Mood Insights weekly chart, calendar and history share the same labelled sample data', async () => {
+test('Mood Insights counts check-ins and days separately, shows each day’s latest check-in, and filters the history', async () => {
+  const today = localDay(new Date());
+  localStorage.setItem(insightsKey(), JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 's', removed: [], checkins: [
+    { id: 'a', mood: 'low', day: today, intensity: 2, note: '', recordedAt: minutesAgo(180), timeZone: null, source: 'mood-insights', createdAt: 1, updatedAt: 1, version: 1 },
+    { id: 'b', mood: 'calm', day: today, intensity: null, note: 'quiet', recordedAt: minutesAgo(120), timeZone: null, source: 'mood-insights', createdAt: 2, updatedAt: 2, version: 1 },
+    { id: 'c', mood: 'calm', day: today, intensity: 3, note: '', recordedAt: minutesAgo(60), timeZone: null, source: 'mood-insights', createdAt: 3, updatedAt: 3, version: 1 },
+    { id: 'd', mood: 'tense', day: today, intensity: 4, note: '', recordedAt: minutesAgo(30), timeZone: null, source: 'home', createdAt: 4, updatedAt: 4, version: 1 },
+  ] }));
   window.history.replaceState(null, '', '/mood-insights');
   render(React.createElement(App));
-  const chart = await screen.findByRole('region', { name: 'Weekly mood chart' });
-  assert.equal(within(chart).getByText('Sample week').textContent, 'Sample week');
-  const chartGroup = within(chart).getByRole('group', { name: 'Daily sample moods and intensity' });
-  assert.equal(within(chartGroup).getAllByRole('button').length, 7);
-  fireEvent.click(chartGroup.querySelector('[data-day="2026-06-27"]'));
-  assert.ok(within(chart).getByText(/No sample check-in/));
-  fireEvent.click(within(chart).getByRole('button', { name: 'Previous week' }));
-  assert.ok(chartGroup.querySelector('[data-day="2026-06-15"]'));
-  fireEvent.click(within(chart).getByRole('button', { name: 'Next week' }));
-  assert.ok(chartGroup.querySelector('[data-day="2026-06-23"]'));
-  const calendar = await screen.findByRole('region', { name: 'Mood calendar' });
+  const spread = within(await screen.findByRole('region', { name: 'How often each mood came up' }));
+  fireEvent.change(spread.getByRole('combobox', { name: 'Range' }), { target: { value: 'week' } });
+  assert.match(screen.getByRole('region', { name: 'How often each mood came up' }).querySelector('.mood-range-line').textContent, / to .+ · 4 check-ins on 1 day$/);
+  assert.deepEqual([...spread.getAllByRole('listitem')].slice(0, 3).map(item => item.querySelector('.mood-bar-text span').textContent),
+    ['1 of 4 · 25%', '1 of 4 · 25%', '2 of 4 · 50%']);
+  assert.deepEqual([...spread.getAllByRole('listitem')].slice(0, 3).map(item => item.querySelector('strong').textContent), ['Low', 'Tense', 'Calm']);
+  assert.ok(spread.getByText('You recorded 4 check-ins on 1 day this week.'));
+  assert.ok(spread.getByText('Calm came up most often this week: 2 of 4 check-ins.'));
+  assert.equal(spread.queryByText(/on average/), null, 'no average from fewer than 3 values');
+  assert.ok(spread.getByText('Intensity given 1 time, not given 1'));
+
+  const timeline = within(screen.getByRole('region', { name: 'Your check-ins' }));
+  const day = timeline.getByRole('button', { name: new RegExp(`4 check-ins, Low, then Calm, then Calm, then Tense$`) });
+  assert.ok(within(day).getByText('+1'), 'three faces, then the rest as a number');
+  assert.equal(day.getAttribute('data-mood'), 'tense');
+  const calendar = screen.getByRole('region', { name: 'Mood calendar' });
+  const cell = calendar.querySelector(`[data-day="${today}"]`);
+  assert.match(cell.getAttribute('aria-label'), /Tense, the latest of 4 check-ins$/);
+  assert.equal(cell.getAttribute('data-count'), '4');
+  fireEvent.click(cell);
   const history = within(screen.getByRole('region', { name: 'Mood history' }));
-  assert.ok(within(calendar).getByText('Sample month'));
-  assert.ok(history.getByText('Sample entries'));
-  const day = calendar.querySelector('[data-day="2026-06-23"]');
-  assert.match(day.getAttribute('aria-label'), /Anxious, sample check-in/);
-  fireEvent.click(day);
-  assert.equal(history.getByLabelText('From').value, '2026-06-23');
-  assert.equal(history.getByLabelText('To').value, '2026-06-23');
-  assert.equal(history.getAllByRole('listitem').length, 1);
-  assert.ok(history.getByText('I kept thinking about tomorrow’s meeting.'));
-  fireEvent.change(history.getByLabelText('To'), { target: { value: '2026-06-22' } });
+  assert.deepEqual([history.getByLabelText('From').value, history.getByLabelText('To').value], [today, today]);
+  assert.equal(history.getAllByRole('listitem').length, 4);
+  fireEvent.change(history.getByRole('combobox', { name: 'Mood' }), { target: { value: 'calm' } });
+  assert.deepEqual(history.getAllByRole('listitem').map(item => item.querySelector('small').textContent), ['Moderate', 'Not given · Note'], 'newest first');
+  fireEvent.change(history.getByLabelText('To'), { target: { value: '2000-01-01' } });
   assert.ok(history.getByText('Choose an end date on or after the start date.'));
-  fireEvent.click(history.getByRole('button', { name: 'Clear dates' }));
-  fireEvent.click(history.getByRole('button', { name: 'Show more sample entries' }));
-  assert.equal(history.getAllByRole('listitem').length, 8);
-  fireEvent.click(within(calendar).getByRole('button', { name: 'Previous month' }));
-  assert.ok(calendar.querySelector('[data-day="2026-05-26"][data-mood="calm"]'));
+  fireEvent.click(history.getByRole('button', { name: 'Clear filters' }));
+  assert.equal(history.getAllByRole('listitem').length, 4);
+  assert.equal(requests.length, 0);
+});
+
+test('with the cloud shown, Mood Insights counts a check-in and its device copy once, loads a cloud note only when opened, and saves new check-ins there', async () => {
+  moodCloud.enable(testAccount.id);
+  const today = localDay(new Date());
+  const phone = moodCloud.seed(testAccount.id, { client_id: 'phone-1', mood: 'happy', day: today, note: 'From the phone', recorded_at: minutesAgo(90), created_ms: 1_766_000_000_000 });
+  localStorage.setItem(insightsKey(), JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 's', removed: [], checkins: [
+    { id: 'phone-1', mood: 'happy', day: today, intensity: null, note: 'From the phone', recordedAt: phone.recorded_at, timeZone: null, source: 'mood-insights',
+      createdAt: 1_766_000_000_000, updatedAt: Date.parse(phone.updated_at), version: 1, uploadedAt: Date.parse(phone.updated_at) + 1 },
+    { id: 'here', mood: 'sad', day: today, intensity: 2, note: '', recordedAt: minutesAgo(60), timeZone: null, source: 'mood-insights', createdAt: 5, updatedAt: 5, version: 1 },
+  ] }));
+  moodPreferences({ moodCloud: true, moodNewCheckins: 'cloud' });
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  await screen.findByText('New check-ins are saved in your cloud mood history. Check-ins on this device are shown too.');
+  const spread = within(screen.getByRole('region', { name: 'How often each mood came up' }));
+  fireEvent.change(spread.getByRole('combobox', { name: 'Range' }), { target: { value: 'week' } });
+  assert.ok(spread.getByText('You recorded 2 check-ins on 1 day this week.'), 'the device copy isn’t counted again');
+  assert.ok(moodCloud.requests.filter(request => request.path === '/moods/checkins').every(request => request.method === 'GET'));
+
+  const history = within(screen.getByRole('region', { name: 'Mood history' }));
+  assert.ok(history.getByRole('button', { name: /Cloud and this device/ }));
+  fireEvent.click(history.getByRole('button', { name: /^Happy/ }));
+  const dialog = within(screen.getByRole('dialog', { name: /^Happy, / }));
+  assert.ok(await dialog.findByText('From the phone'));
+  assert.equal(moodCloud.asked().at(-1), `GET /moods/checkins/${phone.id}`, 'a note is fetched only when its check-in is opened');
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: /A note/ }), { target: { value: 'Changed on this laptop' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await within(screen.getByRole('dialog', { name: /^Happy, / })).findByText('Changes saved.');
+  assert.deepEqual(moodCloud.requests.at(-1).body, { version: 1, generation: 1, note: 'Changed on this laptop' });
+  const copy = insightsStored().checkins.find(item => item.id === 'phone-1');
+  assert.equal(copy.note, 'Changed on this laptop', 'the copy here changes with it');
+  assert.ok(copy.uploadedAt >= copy.updatedAt);
+  fireEvent.click(within(screen.getByRole('dialog', { name: /^Happy, / })).getByRole('button', { name: 'Close dialog' }));
+
+  const picker = within(screen.getByRole('group', { name: 'Choose a mood' }));
+  fireEvent.click(picker.getByRole('radio', { name: 'Calm' }));
+  moodCloud.failNext('network');
+  fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+  assert.ok(await screen.findByText(/^Not saved\. You’re offline/));
+  const first = moodCloud.requests.at(-1).body;
+  fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+  await screen.findByText(/^Saved in your cloud mood history at /);
+  const second = moodCloud.requests.at(-1).body;
+  assert.deepEqual([second.client_id, second.recorded_at, second.source, second.mood], [first.client_id, first.recorded_at, 'mood-insights', 'calm'], 'a retry sends the same check-in');
+  assert.equal(insightsStored().checkins.length, 2, 'a cloud check-in isn’t also kept on the device');
+  assert.equal(requests.length, 0);
+});
+
+test('a check-in changed on another device or in another tab while it is being edited shows the latest version, not the lost edit', async () => {
+  moodCloud.enable(testAccount.id);
+  const today = localDay(new Date());
+  const phone = moodCloud.seed(testAccount.id, { client_id: 'phone-1', mood: 'tense', intensity: 3, day: today, note: 'Before', recorded_at: minutesAgo(90) });
+  localStorage.setItem(insightsKey(), JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 'edited-elsewhere', removed: [], checkins: [
+    { id: 'here', mood: 'sad', day: today, intensity: 2, note: 'Mine', recordedAt: minutesAgo(60), timeZone: null, source: 'mood-insights', createdAt: 5, updatedAt: 5, version: 1 },
+  ] }));
+  moodPreferences({ moodCloud: true });
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  const history = within(await screen.findByRole('region', { name: 'Mood history' }));
+
+  fireEvent.click(await history.findByRole('button', { name: /^Tense/ }));
+  let dialog = within(screen.getByRole('dialog', { name: /^Tense, / }));
+  await dialog.findByText('Before');
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit' }));
+  fireEvent.click(dialog.getByRole('radio', { name: '5 of 5, Very strong' }));
+  Object.assign(phone, { intensity: 1, note: 'Changed on the phone', version: 2, updated_at: new Date().toISOString() });   // the phone saved first
+  fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  assert.ok(await dialog.findByText('This check-in changed on another device, so nothing was changed. The latest version is shown now.'));
+  assert.ok(await dialog.findByText('Changed on the phone'), 'the note is read again');
+  assert.ok(await dialog.findByText('1 of 5, Very mild'));
+  assert.equal(Boolean(dialog.queryByRole('button', { name: 'Save changes' })), false, 'the lost edit isn’t left on screen');
+  assert.deepEqual([phone.intensity, phone.version], [1, 2], 'nothing was overwritten');
+  fireEvent.click(dialog.getByRole('button', { name: 'Close dialog' }));
+
+  fireEvent.click(history.getByRole('button', { name: /^Sad/ }));
+  dialog = within(screen.getByRole('dialog', { name: /^Sad, / }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit' }));
+  fireEvent.click(dialog.getByRole('radio', { name: '5 of 5, Very strong' }));
+  const stored = insightsStored();   // another tab saved its own edit a moment earlier
+  Object.assign(stored.checkins.find(item => item.id === 'here'), { intensity: 1, note: 'From the other tab', version: 2, updatedAt: 6 });
+  localStorage.setItem(insightsKey(), JSON.stringify(stored));
+  fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  assert.ok(await dialog.findByText('This check-in changed in another tab, so nothing was changed. The latest version is shown now.'));
+  assert.ok(await dialog.findByText('From the other tab'));
+  assert.ok(dialog.getByText('1 of 5, Very mild'));
+  assert.equal(Boolean(dialog.queryByRole('button', { name: 'Save changes' })), false);
+  assert.deepEqual(insightsStored().checkins.map(item => [item.id, item.intensity, item.version]), [['here', 1, 2]]);
   assert.equal(requests.length, 0);
 });
 
@@ -2123,6 +2270,161 @@ async function resumeRelax(name) {
   fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
   return within(await screen.findByRole('region', { name }));
 }
+
+test('a link from Mood Insights opens a Relax Together activity’s setup and nothing more, and other activities are ignored', async () => {
+  relaxAudio.length = 0;
+  window.history.replaceState(null, '', '/relax-together?activity=ambient');
+  const view = render(React.createElement(App));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set up Ambient sounds' }));
+  assert.equal(window.location.search, '', 'the link is used once');
+  await pause(30);
+  assert.deepEqual(relaxAsked().sort(), ['GET /relax/catalog', 'GET /relax/sessions/current'], 'nothing starts');
+  assert.deepEqual(relaxAudio, [], 'nothing plays');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  view.unmount();
+  for (const activity of ['story', '%3Cscript%3E', 'BREATHING']) {
+    window.history.replaceState(null, '', `/relax-together?activity=${activity}`);
+    const again = render(React.createElement(App));
+    await relaxLibrary();
+    await waitFor(() => assert.equal(window.location.search, ''));
+    await pause(10);
+    assert.equal(screen.queryByRole('dialog'), null, activity);
+    again.unmount();
+  }
+  assert.equal(relax.requests.some(request => request.method !== 'GET'), false);
+});
+
+test('a check-in opens a new My Diary entry with only what was ticked, kept in memory, and nothing is saved until Save', async () => {
+  const today = localDay(new Date());
+  localStorage.setItem(insightsKey(), JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 'mood-to-diary', removed: [], checkins: [
+    { id: 'g', mood: 'good', day: today, intensity: 4, note: 'Chai on the balcony after the rain.', recordedAt: minutesAgo(30), timeZone: null,
+      source: 'mood-insights', createdAt: 1, updatedAt: 1, version: 1 },
+    { id: 'c', mood: 'calm', day: today, intensity: null, note: '', recordedAt: minutesAgo(90), timeZone: null, source: 'mood-insights', createdAt: 2, updatedAt: 2, version: 1 },
+  ] }));
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([{ id: 'old', title: 'Earlier', body: 'An older entry.', day: '2024-02-28', updatedAt: 1 }]));
+  localStorage.setItem(`saathi_preferences:${testAccount.id}`, JSON.stringify({ diaryAutosave: true }));
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  const history = within(await screen.findByRole('region', { name: 'Mood history' }));
+  const before = storageSnapshot();
+
+  fireEvent.click(history.getByRole('button', { name: /^Calm/ }));
+  let dialog = within(screen.getByRole('dialog', { name: /^Calm, / }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Write about it in My Diary' }));
+  assert.equal(dialog.getByRole('checkbox', { name: /^The mood/ }).disabled, true);
+  assert.ok(dialog.getByText(/My Diary offers five moods, and Calm isn’t one of them/));
+  assert.equal(dialog.getByRole('checkbox', { name: /^The note/ }).disabled, true, 'no note to bring');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Close dialog' }));
+
+  fireEvent.click(history.getByRole('button', { name: /^Good/ }));
+  dialog = within(screen.getByRole('dialog', { name: /^Good, / }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Write about it in My Diary' }));
+  const preview = within(screen.getByRole('dialog', { name: /^Good, / }).querySelector('.mood-handoff-preview'));
+  const note = dialog.getByRole('checkbox', { name: /^The note/ });
+  assert.equal(note.checked, false, 'the note stays out unless ticked');
+  assert.ok(dialog.getByRole('checkbox', { name: /^The mood/ }).checked);
+  assert.ok(preview.getByText('Starts empty'));
+  fireEvent.click(note);
+  assert.ok(preview.getByText('Chai on the balcony after the rain.'), 'the exact writing is shown first');
+  const prompt = preview.getAllByRole('definition')[0].firstChild.textContent.trim();
+  assert.ok(prompt.length > 10);
+  assert.deepEqual(storageSnapshot(), before, 'choosing saves nothing');
+  fireEvent.click(dialog.getByRole('button', { name: 'Open My Diary' }));
+
+  const editor = within(await screen.findByRole('dialog', { name: 'New diary entry' }));
+  assert.equal(window.location.pathname + window.location.search, '/my-diary', 'nothing from the check-in is in the address');
+  assert.equal(editor.getByRole('textbox', { name: 'Your writing' }).value, 'Chai on the balcony after the rain.');
+  assert.ok(editor.getByRole('radio', { name: 'Good' }).checked);
+  assert.equal(editor.getByRole('blockquote').textContent.trim(), prompt);
+  await pause(autosavePause.device * 3);
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_diary:${testAccount.id}`)).length, 1, 'opening the editor saves no entry, even with autosave on');
+  assert.deepEqual(diary.requests, []);
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  const entries = JSON.parse(localStorage.getItem(`saathi_diary:${testAccount.id}`));
+  assert.equal(entries.length, 2);
+  assert.deepEqual([entries.find(item => item.id !== 'old').body, entries.find(item => item.id !== 'old').mood], ['Chai on the balcony after the rain.', 'good']);
+  assert.equal(insightsStored().checkins.length, 2, 'saving the entry adds no check-in');
+
+  // Used once: coming back to My Diary later opens no editor.
+  fireEvent.click(mainNavigation().getByRole('link', { name: 'Mood Insights' }));
+  await screen.findByRole('heading', { name: 'Mood Insights' });
+  fireEvent.click(mainNavigation().getByRole('link', { name: 'My Diary' }));
+  await waitFor(() => assert.equal(window.location.pathname, '/my-diary'));
+  await pause(20);
+  assert.equal(screen.queryByRole('dialog', { name: 'New diary entry' }), null);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(moodCloud.requests, []);
+});
+
+test('talking about a check-in shares only what was ticked, after a preview, and keeps the note out by default', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  const today = localDay(new Date());
+  localStorage.setItem(insightsKey(), JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 'mood-discuss', removed: [], checkins: [
+    { id: 's', mood: 'sad', day: today, intensity: 2, note: 'Missed the bus and the call with Nani.', recordedAt: minutesAgo(30), timeZone: null,
+      source: 'mood-insights', createdAt: 1, updatedAt: 1, version: 1 },
+    { id: 'other', mood: 'happy', day: today, intensity: 5, note: 'A different private note.', recordedAt: minutesAgo(90), timeZone: null,
+      source: 'mood-insights', createdAt: 2, updatedAt: 2, version: 1 },
+  ] }));
+  window.history.replaceState(null, '', '/mood-insights');
+  render(React.createElement(App));
+  const history = within(await screen.findByRole('region', { name: 'Mood history' }));
+  const open = () => {
+    fireEvent.click(history.getByRole('button', { name: /^Sad/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Sad, / })).getByRole('button', { name: 'Talk about it with a companion' }));
+    return within(screen.getByRole('dialog', { name: 'Talk about this check-in' }));
+  };
+  let talk = open();
+  assert.equal(talk.getByRole('checkbox', { name: /^Your note/ }).checked, false, 'private notes stay out by default');
+  assert.equal(talk.getByRole('checkbox', { name: /^Intensity/ }).checked, false);
+  assert.ok(talk.getByRole('checkbox', { name: /^Day/ }).checked);
+  fireEvent.click(talk.getByRole('button', { name: 'Choose a companion' }));
+  assert.equal(talk.queryByRole('radio', { name: /Kiara|Aditya/ }), null, 'Partners are offered to adults only');
+  fireEvent.click(await talk.findByRole('radio', { name: /Meera/ }));
+  fireEvent.click(talk.getByRole('button', { name: 'Check what will be sent' }));
+  const shown = talk.getByRole('figure', { name: 'What you’re sharing' }).querySelector('blockquote').textContent;
+  assert.match(shown, /^Mood: Sad\nDay: .+$/);
+  assert.doesNotMatch(shown, /Nani|Intensity/);
+  assert.ok(talk.getByText(/The provider may keep copies for a limited time/));
+  fireEvent.click(talk.getByRole('button', { name: 'Cancel' }));
+  await pause(20);
+  assert.deepEqual(moodCloud.requests, [], 'looking and cancelling send nothing');
+
+  talk = open();
+  fireEvent.click(talk.getByRole('checkbox', { name: /^Your note/ }));
+  fireEvent.click(talk.getByRole('checkbox', { name: /^Intensity/ }));
+  const noteBox = talk.getByRole('textbox', { name: 'The note you’re sharing' });
+  fireEvent.change(noteBox, { target: { value: 'x'.repeat(1_000) } });
+  assert.match(talk.getByRole('alert').textContent, /longer than 1,000 characters\. Shorten the note to share it\. Nothing is cut for you\./);
+  assert.equal(talk.getByRole('button', { name: 'Choose a companion' }).disabled, true);
+  fireEvent.change(noteBox, { target: { value: 'Missed the bus.' } });
+  fireEvent.click(talk.getByRole('button', { name: 'Choose a companion' }));
+  fireEvent.click(await talk.findByRole('radio', { name: /Meera/ }));
+  fireEvent.click(talk.getByRole('button', { name: 'Check what will be sent' }));
+  const excerpt = talk.getByRole('figure', { name: 'What you’re sharing' }).querySelector('blockquote').textContent;
+  assert.match(excerpt, /^Mood: Sad\nDay: .+\nIntensity: 2 of 5\nNote: Missed the bus\.$/);
+  fireEvent.change(talk.getByRole('textbox', { name: 'Your message to Meera' }), { target: { value: 'Can we talk?' } });
+  moodCloud.replies.push('That sounds like a long day.');
+  fireEvent.click(talk.getByRole('button', { name: 'Send to Meera' }));
+  const conversation = within(await screen.findByRole('dialog', { name: 'Talking with Meera' }));
+  await conversation.findByText('That sounds like a long day.');
+  assert.deepEqual(moodCloud.asked(), ['POST /moods/discuss']);
+  const [sent] = moodCloud.requests;
+  assert.deepEqual(Object.keys(sent.body).sort(), ['companion', 'excerpt', 'history', 'message', 'turn_id']);
+  assert.deepEqual({ ...sent.body, turn_id: null }, { companion: 'meera', excerpt, message: 'Can we talk?', history: [], turn_id: null });
+  assert.match(sent.body.turn_id, /^mood-[0-9a-f-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(sent), /Nani|A different private note|happy/);
+  fireEvent.change(conversation.getByRole('textbox', { name: 'Message Meera' }), { target: { value: 'Thanks.' } });
+  fireEvent.click(conversation.getByRole('button', { name: 'Send' }));
+  await waitFor(() => assert.equal(moodCloud.requests.length, 2));
+  assert.equal(moodCloud.requests[1].body.excerpt, excerpt, 'each message carries the same confirmed text');
+  assert.deepEqual(moodCloud.requests[1].body.history.map(turn => turn.role), ['user', 'assistant']);
+  fireEvent.click(conversation.getByRole('button', { name: 'End conversation' }));
+  fireEvent.click(within(screen.getByRole('group', { name: 'End the conversation' })).getByRole('button', { name: 'End conversation' }));
+  assert.equal(screen.queryByRole('dialog'), null);
+  assert.equal(requests.length, 0, 'nothing went to the companion’s own chat');
+  assert.equal(insightsStored().checkins.find(item => item.id === 's').note, 'Missed the bus and the call with Nani.', 'the check-in is unchanged');
+});
 
 test('Relax Together starts a session only when Begin is pressed, with the chosen scene, companion and settings', async () => {
   profiles.set(testAccount.id, { ...profile, age: 16 });
@@ -3031,20 +3333,29 @@ test('Home greets the signed-in user and opens the latest eligible chats and com
 
 test('the daily check-in offers five moods, saves locally per account, and can be cleared', async () => {
   window.history.replaceState(null, '', '/home');
-  const key = `saathi_daily_mood:${testAccount.id}`;
-  localStorage.setItem(key, JSON.stringify({ day: '2000-01-01', mood: 'great' }));
+  const legacyKey = `saathi_daily_mood:${testAccount.id}`;
+  const key = `saathi_moods:${testAccount.id}`;
+  const legacy = JSON.stringify({ day: '2000-01-01', mood: 'great' });
+  localStorage.setItem(legacyKey, legacy);
   const first = render(React.createElement(App));
   let mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
   assert.equal(mood.getAllByRole('radio').length, 5);
-  assert.equal(mood.getByRole('radio', { name: 'Great' }).checked, false);
+  assert.equal(mood.getByRole('radio', { name: 'Great' }).checked, false, 'an old day’s mood isn’t today’s');
+  assert.ok(screen.getByText('Your choice stays on this device.'));
   fireEvent.click(mood.getByRole('radio', { name: 'Good' }));
   assert.equal(mood.getByRole('radio', { name: 'Good' }).checked, true);
-  assert.equal(JSON.parse(localStorage.getItem(key)).mood, 'good');
+  const today = localDay(new Date());
+  const saved = () => JSON.parse(localStorage.getItem(key)).checkins.map(item => [item.day, item.mood, item.source, item.recordedAt === null]);
+  assert.deepEqual(saved(), [['2000-01-01', 'great', 'legacy-home', true], [today, 'good', 'home', false]],
+    'the old value came into the history once, with no invented time, and today’s choice joined it');
+  assert.equal(localStorage.getItem(legacyKey), legacy, 'the old value is only ever read');
   assert.ok(screen.getByText('Saved for today on this device.'));
+  fireEvent.click(mood.getByRole('radio', { name: 'Tense' }));
+  assert.deepEqual(saved().map(item => item[1]), ['great', 'tense'], 'choosing again changes today’s check-in');
   first.unmount();
   const second = render(React.createElement(App));
   mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
-  assert.equal(mood.getByRole('radio', { name: 'Good' }).checked, true);
+  assert.equal(mood.getByRole('radio', { name: 'Tense' }).checked, true);
   second.unmount();
   const account = currentAccount;
   currentAccount = { id: 'other-mood-account', email: 'other@example.invalid' };
@@ -3052,12 +3363,299 @@ test('the daily check-in offers five moods, saves locally per account, and can b
   const other = render(React.createElement(App));
   mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
   assert.ok(mood.getAllByRole('radio').every(option => !option.checked));
+  assert.equal(localStorage.getItem(`saathi_moods:${currentAccount.id}`), null, 'another account starts with nothing');
   other.unmount();
   currentAccount = account;
   render(React.createElement(App));
   fireEvent.click(await screen.findByRole('button', { name: 'Clear mood' }));
-  assert.equal(JSON.parse(localStorage.getItem(key)), null);
+  assert.ok(screen.getByText('Today’s mood was cleared.'));
+  assert.deepEqual(saved(), [['2000-01-01', 'great', 'legacy-home', true]], 'clearing deletes today’s check-in only');
+  assert.equal(localStorage.getItem(legacyKey), legacy);
+  assert.equal(screen.queryByRole('button', { name: 'Clear mood' }), null);
   assert.equal(requests.length, 0);
+});
+
+test('Home keeps detailed check-ins when it clears, shows nothing as saved when storage refuses, and leaves unreadable moods alone', async () => {
+  window.history.replaceState(null, '', '/home');
+  const key = `saathi_moods:${testAccount.id}`;
+  const today = localDay(new Date());
+  const detailed = { id: 'detail', mood: 'calm', day: today, intensity: null, note: 'kept', recordedAt: new Date().toISOString(),
+    timeZone: null, source: 'mood-insights', createdAt: 1, updatedAt: 1, version: 1 };
+  localStorage.setItem(key, JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 's', checkins: [detailed], removed: [] }));
+  const view = render(React.createElement(App));
+  let mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  assert.ok(mood.getAllByRole('radio').every(option => !option.checked), 'a detailed check-in isn’t Home’s');
+  assert.equal(screen.getByRole('link', { name: '1 check-in today in Mood Insights' }).getAttribute('href'), '/mood-insights');
+  fireEvent.click(mood.getByRole('radio', { name: 'Low' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear mood' }));
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)).checkins, [detailed]);
+
+  const restore = refuseStorage(key => key.startsWith('saathi_moods:'));
+  try {
+    fireEvent.click(mood.getByRole('radio', { name: 'Okay' }));
+    assert.equal(mood.getByRole('radio', { name: 'Okay' }).checked, false, 'nothing is shown as chosen until it is saved');
+    assert.ok(screen.getByText('Not saved. Your browser isn’t letting Saathi keep moods right now.'));
+  } finally { restore(); }
+  view.unmount();
+
+  localStorage.setItem(key, '{not json');
+  render(React.createElement(App));
+  mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  assert.ok(screen.getByText('Your saved moods on this device can’t be read, so nothing new is saved here.'));
+  assert.equal(screen.getByRole('group', { name: 'Daily mood check-in' }).disabled, true);
+  assert.equal(localStorage.getItem(key), '{not json');
+  assert.equal(screen.getByRole('link', { name: 'Open Mood Insights' }).getAttribute('href'), '/mood-insights');
+  assert.equal(requests.length, 0);
+});
+
+test('Home follows check-ins made in another tab and applies its own choice again if another tab’s write lost it', async () => {
+  window.history.replaceState(null, '', '/home');
+  const key = `saathi_moods:${testAccount.id}`;
+  const today = localDay(new Date());
+  render(React.createElement(App));
+  const mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  fireEvent.click(mood.getByRole('radio', { name: 'Low' }));
+  const mine = localStorage.getItem(key);
+  const stored = JSON.parse(mine);
+
+  // Another tab, working from the value before this tab's choice, writes its own detailed check-in last.
+  const stale = { ...stored, checkins: [{ id: 'elsewhere', mood: 'sad', day: today, intensity: 2, note: '', recordedAt: new Date().toISOString(),
+    timeZone: null, source: 'mood-insights', createdAt: 2, updatedAt: 2, version: 1 }] };
+  localStorage.setItem(key, JSON.stringify(stale));
+  act(() => { window.dispatchEvent(new window.StorageEvent('storage', { key })); });
+  const after = JSON.parse(localStorage.getItem(key)).checkins;
+  assert.deepEqual(after.map(item => [item.id === 'elsewhere' ? 'elsewhere' : item.source, item.mood]), [['elsewhere', 'sad'], ['home', 'low']]);
+  assert.equal(mood.getByRole('radio', { name: 'Low' }).checked, true);
+
+  // Another tab changes today's quick check-in, and Home shows it.
+  const changed = JSON.parse(localStorage.getItem(key));
+  changed.checkins = changed.checkins.map(item => item.source === 'home' ? { ...item, mood: 'great', version: item.version + 1 } : item);
+  localStorage.setItem(key, JSON.stringify(changed));
+  act(() => { window.dispatchEvent(new window.StorageEvent('storage', { key })); });
+  assert.equal(mood.getByRole('radio', { name: 'Great' }).checked, true);
+  assert.equal(Boolean(screen.queryByRole('alert', { name: 'Check-ins changed in two tabs' })), false, 'a later change from elsewhere is not a clash');
+  assert.equal(requests.length, 0);
+});
+
+// --- Mood Insights: Settings and the cloud mood history ---------------------------------------------
+const moodsKeyOf = (account = testAccount) => `saathi_moods:${account.id}`;
+const moodRecord = (id, fields = {}) => ({ id, mood: 'calm', day: localDay(new Date()), intensity: null, note: '', recordedAt: new Date().toISOString(),
+  timeZone: null, source: 'mood-insights', createdAt: 1_766_000_000_000, updatedAt: 1_766_000_000_000, version: 1, ...fields });
+const storeMoods = (checkins, account = testAccount) => localStorage.setItem(moodsKeyOf(account),
+  JSON.stringify({ format: 'saathi-moods', version: 1, storeId: 'test-store', checkins, removed: [] }));
+const storedMoods = (account = testAccount) => JSON.parse(localStorage.getItem(moodsKeyOf(account)) ?? 'null');
+const moodPreferences = (values, account = testAccount) => localStorage.setItem(`saathi_preferences:${account.id}`, JSON.stringify(values));
+const otherMoodDevice = (method, path, body) => moodCloud.handle(`http://localhost:8000${path}`, { method,
+  headers: new Headers({ 'X-Saathi-Account': testAccount.id }), body: body && JSON.stringify(body) });
+
+test('Settings shows the check-ins on this device, downloads them, and clears them only after confirming; the cloud asks nothing more when this server doesn’t offer it', async () => {
+  const legacy = JSON.stringify({ day: '2000-01-01', mood: 'great' });
+  localStorage.setItem(`saathi_daily_mood:${testAccount.id}`, legacy);
+  localStorage.setItem(`saathi_moods_legacy:${testAccount.id}`, JSON.stringify({ imported: true, day: '2000-01-01', mood: 'great' }));
+  storeMoods([moodRecord('home-today', { mood: 'good', source: 'home' }), moodRecord('detail', { intensity: 4, note: '  Exact note \n' }), { strange: true }]);
+  await withDownloads(async files => {
+    window.history.replaceState(null, '', '/settings?section=mood-insights');
+    render(React.createElement(App));
+    const device = within(await screen.findByRole('region', { name: 'Check-ins on this device' }));
+    assert.ok(device.getByText('2 check-ins, and 1 record this version can’t show'));
+    assert.equal(device.getByRole('link', { name: /Mood Insights/ }).getAttribute('href'), '/mood-insights');
+    const cloud = within(screen.getByRole('region', { name: 'Cloud mood history' }));
+    await cloud.findByText(/isn’t available on this server/);
+    assert.equal(cloud.queryByRole('button', { name: 'Turn on the cloud mood history' }), null);
+
+    fireEvent.click(device.getByRole('button', { name: 'Download' }));
+    await device.findByText('Your download has started.');
+    assert.match(files[0].name, /^saathi-moods-\d{4}-\d{2}-\d{2}\.json$/);
+    const backup = JSON.parse(await files[0].blob.text());
+    assert.equal(backup.format, 'saathi-moods');
+    assert.deepEqual(backup.checkins.map(item => [item.id, item.mood, item.intensity, item.note, item.source, item.storage]),
+      [['home-today', 'good', null, '', 'home', 'device'], ['detail', 'calm', 4, '  Exact note \n', 'mood-insights', 'device']]);
+
+    fireEvent.click(device.getByRole('button', { name: 'Clear check-ins' }));
+    let dialog = within(screen.getByRole('dialog', { name: 'Clear the check-ins on this device?' }));
+    assert.match(dialog.getByText(/permanently removes 2 check-ins and 1 record this version can’t show/).textContent, /aren’t affected/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    assert.equal(storedMoods().checkins.length, 3, 'cancelling changes nothing');
+    fireEvent.click(device.getByRole('button', { name: 'Clear check-ins' }));
+    dialog = within(screen.getByRole('dialog', { name: 'Clear the check-ins on this device?' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear this device’s check-ins' }));
+    await device.findByText('The check-ins on this device were cleared.');
+    assert.deepEqual(storedMoods().checkins, []);
+    assert.deepEqual(storedMoods().removed.map(marker => marker.id), ['home-today', 'detail'], 'cleared check-ins can’t come back from another tab');
+    assert.equal(localStorage.getItem(`saathi_daily_mood:${testAccount.id}`), legacy, 'the old Home value is only ever read');
+    assert.ok(device.getByText('0 check-ins'));
+  });
+  assert.deepEqual(moodCloud.asked(), ['GET /moods/settings']);
+  assert.equal(requests.length, 0);
+});
+
+test('turning on the cloud mood history needs consent and uploads nothing, and only chosen check-ins are saved there, once', async () => {
+  moodCloud.available = true;
+  const calm = moodRecord('calm-one', { intensity: 3, note: '  Exact note ', weather: 'rain' });
+  storeMoods([
+    moodRecord('kept-here', { mood: 'sad' }),
+    calm,
+    moodRecord('long-note', { mood: 'anxious', note: 'x'.repeat(601) }),
+    moodRecord('future-mood', { mood: 'serene' }),
+  ]);
+  window.history.replaceState(null, '', '/settings?section=mood-insights');
+  render(React.createElement(App));
+  const cloud = within(await screen.findByRole('region', { name: 'Cloud mood history' }));
+  const turnOn = await cloud.findByRole('button', { name: 'Turn on the cloud mood history' });
+  assert.equal(turnOn.disabled, true);
+  assert.ok(cloud.getByText(/aren’t end-to-end encrypted/));
+  assert.ok(cloud.getByText(/separate from the cloud journal/));
+  fireEvent.click(cloud.getByRole('checkbox', { name: /I understand/ }));
+  fireEvent.click(turnOn);
+  await cloud.findByText(/Nothing was uploaded/);
+  assert.deepEqual(moodCloud.asked(), ['GET /moods/settings', 'PUT /moods/settings']);
+  assert.deepEqual(moodCloud.requests[1].body, { enabled: true, consent: true });
+  assert.equal(moodCloud.checkins.length, 0);
+  const preferences = JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`));
+  assert.deepEqual([preferences.moodCloud, preferences.diaryCloud], [true, false], 'the diary’s cloud choice is separate');
+  assert.equal(cloud.getByRole('radio', { name: 'This device' }).checked, true, 'new check-ins stay on this device until the user chooses');
+
+  function choose(...moods) {
+    fireEvent.click(cloud.getByRole('button', { name: 'Choose check-ins…' }));
+    const review = within(screen.getByRole('dialog', { name: 'Save check-ins to the cloud' }));
+    for (const mood of moods) fireEvent.click(review.getByRole('checkbox', { name: new RegExp(`^${mood}`) }));
+    return review;
+  }
+  let review = choose();
+  assert.equal(review.getByRole('button', { name: 'Save to the cloud' }).disabled, true, 'nothing is chosen until the user chooses');
+  assert.equal(review.getByRole('checkbox', { name: /^Anxious/ }).disabled, true);
+  assert.ok(review.getByText(/longer than 600 characters/));
+  assert.equal(review.getByRole('checkbox', { name: /^A mood this version doesn’t know/ }).disabled, true);
+  assert.equal(review.queryByText(/Exact note/), null, 'note text isn’t shown in the list');
+  fireEvent.click(review.getByRole('checkbox', { name: /^Calm/ }));
+  assert.match(review.getByRole('status').textContent, /^1 check-in selected · \w{3} \d{1,2}, \d{4} · 1 with a note \(\d+ bytes\)$/);
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText('Saved 1 check-in to your cloud mood history.');
+  const sent = moodCloud.requests.at(-1);
+  assert.equal(`${sent.method} ${sent.path}`, 'POST /moods/import');
+  assert.deepEqual(sent.body.checkins, [{ client_id: 'calm-one', mood: 'calm', intensity: 3, note: '  Exact note ', day: calm.day,
+    recorded_at: calm.recordedAt, time_zone: null, source: 'mood-insights', created_ms: calm.createdAt }], 'only known fields, exactly as kept');
+  assert.deepEqual(moodCloud.checkins.map(item => [item.client_id, item.note]), [['calm-one', '  Exact note ']]);
+  const kept = storedMoods().checkins;
+  assert.equal(kept.length, 4, 'nothing was removed from this device');
+  const saved = kept.find(item => item.id === 'calm-one');
+  assert.equal(saved.weather, 'rain', 'fields this version doesn’t know stay on the device');
+  assert.ok(Number.isFinite(saved.uploadedAt));
+
+  review = choose('Calm');
+  assert.ok(review.getByText(/saved to the cloud before/));
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText('Nothing new was saved to the cloud.');
+  assert.ok(cloud.getByText(/1 check-in was already there\./));
+  assert.equal(moodCloud.checkins.length, 1, 'saving again is safe');
+  assert.equal(requests.length, 0);
+});
+
+test('a day with a Home check-in here and another in the cloud keeps only the one the user chooses, and a deleted check-in is saved again only when asked', async () => {
+  moodCloud.enable(testAccount.id);
+  const today = localDay(new Date());
+  const phone = moodCloud.seed(testAccount.id, { client_id: 'phone-home', mood: 'low', day: today, source: 'home', recorded_at: new Date().toISOString() });
+  storeMoods([moodRecord('here-home', { mood: 'good', source: 'home' }), moodRecord('detail', { mood: 'happy' })]);
+  moodPreferences({ moodCloud: true });
+  window.history.replaceState(null, '', '/settings?section=mood-insights');
+  render(React.createElement(App));
+  const cloud = within(await screen.findByRole('region', { name: 'Cloud mood history' }));
+  fireEvent.click(await cloud.findByRole('button', { name: 'Choose check-ins…' }));
+  let review = within(screen.getByRole('dialog', { name: 'Save check-ins to the cloud' }));
+  fireEvent.click(review.getByRole('checkbox', { name: /^Good/ }));
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText(/1 day already has a Home check-in in the cloud/);
+  const choices = within(cloud.getByRole('list', { name: 'Days with two Home check-ins' }));
+  assert.match(choices.getByRole('listitem').textContent, /this device has Good, the cloud has Low/);
+  assert.equal(moodCloud.checkins.filter(item => !item.deleted).length, 1, 'the cloud never holds two for a day');
+  fireEvent.click(choices.getByRole('button', { name: 'Use this device’s' }));
+  await cloud.findByText('This device’s check-in is now the day’s Home check-in in the cloud.');
+  assert.ok(phone.deleted);
+  assert.deepEqual(moodCloud.checkins.filter(item => !item.deleted).map(item => [item.client_id, item.mood, item.source]), [['here-home', 'good', 'home']]);
+  assert.ok(Number.isFinite(storedMoods().checkins.find(item => item.id === 'here-home').uploadedAt), 'this device keeps its copy too');
+
+  const detail = moodCloud.checkins.length;
+  fireEvent.click(cloud.getByRole('button', { name: 'Choose check-ins…' }));
+  review = within(screen.getByRole('dialog', { name: 'Save check-ins to the cloud' }));
+  fireEvent.click(review.getByRole('checkbox', { name: /^Happy/ }));
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText('Saved 1 check-in to your cloud mood history.');
+  const happy = moodCloud.checkins[detail];
+  await otherMoodDevice('DELETE', `/moods/checkins/${happy.id}?version=1&generation=1`);
+  fireEvent.click(cloud.getByRole('button', { name: 'Choose check-ins…' }));
+  review = within(screen.getByRole('dialog', { name: 'Save check-ins to the cloud' }));
+  fireEvent.click(review.getByRole('checkbox', { name: /^Happy/ }));
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText(/1 check-in was deleted from the cloud before, so it wasn’t saved again\./);
+  assert.ok(happy.deleted, 'a stale upload can’t bring back a deleted check-in');
+  fireEvent.click(cloud.getByRole('button', { name: 'Save it again' }));
+  await cloud.findByText('Saved 1 check-in to your cloud mood history.');
+  assert.deepEqual(moodCloud.requests.at(-1).body.revive, ['detail']);
+  assert.equal(happy.deleted, false);
+  assert.equal(requests.length, 0);
+});
+
+test('with the cloud shown, Home changes and clears today’s check-in where it is kept and saves a new one only once the cloud has it', async () => {
+  moodCloud.enable(testAccount.id);
+  const today = localDay(new Date());
+  const phone = moodCloud.seed(testAccount.id, { client_id: 'phone-home', mood: 'okay', day: today, source: 'home', recorded_at: new Date(Date.now() - 60_000).toISOString() });
+  moodPreferences({ moodCloud: true, moodNewCheckins: 'cloud' });
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  const mood = within(await screen.findByRole('group', { name: 'Daily mood check-in' }));
+  await waitFor(() => assert.equal(mood.getByRole('radio', { name: 'Okay' }).checked, true));
+  assert.ok(screen.getByText('Saved for today in your cloud mood history.'));
+  assert.equal(moodCloud.requests.at(-1).body, null);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  assert.deepEqual(moodCloud.requests.at(-1).query, { from: today, to: localDay(tomorrow), limit: '200' });
+
+  const chosenBefore = phone.recorded_at;
+  fireEvent.click(mood.getByRole('radio', { name: 'Great' }));
+  await waitFor(() => assert.equal(mood.getByRole('radio', { name: 'Great' }).checked, true));
+  assert.deepEqual([phone.mood, phone.version], ['great', 2]);
+  const patch = moodCloud.requests.at(-1);
+  assert.equal(`${patch.method} ${patch.path}`, `PATCH /moods/checkins/${phone.id}`);
+  assert.ok(Date.parse(patch.body.recorded_at) > Date.parse(chosenBefore), 'choosing again takes the moment it was chosen');
+  assert.equal(storedMoods()?.checkins.some(item => item.source === 'home') ?? false, false, 'nothing was copied to this device');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear mood' }));
+  await screen.findByText('Today’s mood was cleared.');
+  assert.ok(phone.deleted);
+  assert.ok(mood.getAllByRole('radio').every(option => !option.checked));
+
+  moodCloud.failNext('network');
+  fireEvent.click(mood.getByRole('radio', { name: 'Low' }));
+  await screen.findByText(/^Not saved\. You’re offline/);
+  assert.ok(mood.getAllByRole('radio').every(option => !option.checked), 'nothing is shown as chosen until the cloud has it');
+  assert.equal(storedMoods()?.checkins.some(item => item.source === 'home') ?? false, false, 'a failed cloud save isn’t kept on the device instead');
+
+  fireEvent.click(mood.getByRole('radio', { name: 'Low' }));
+  await waitFor(() => assert.equal(mood.getByRole('radio', { name: 'Low' }).checked, true));
+  const created = moodCloud.checkins.filter(item => !item.deleted);
+  assert.deepEqual(created.map(item => [item.mood, item.source, item.day, item.intensity, item.note]), [['low', 'home', today, null, '']]);
+  assert.ok(screen.getByText('Saved for today in your cloud mood history.'));
+  assert.equal(requests.length, 0);
+});
+
+test('Home asks which check-in to keep when today has one on this device and another in the cloud', async () => {
+  moodCloud.enable(testAccount.id);
+  const today = localDay(new Date());
+  moodCloud.seed(testAccount.id, { client_id: 'phone-home', mood: 'low', day: today, source: 'home', recorded_at: new Date().toISOString() });
+  storeMoods([moodRecord('here-home', { mood: 'good', source: 'home' })]);
+  moodPreferences({ moodCloud: true });
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  const choice = within(await screen.findByRole('group', { name: 'Two check-ins for today' }));
+  assert.match(choice.getByText(/Today has a Home check-in on this device/).textContent, /\(Good\).*\(Low\)/);
+  const mood = within(screen.getByRole('group', { name: 'Daily mood check-in' }));
+  assert.equal(mood.getByRole('radio', { name: 'Good' }).checked, true);
+  fireEvent.click(choice.getByRole('button', { name: 'Keep the cloud’s' }));
+  await screen.findByText('Kept the cloud’s check-in. This device’s was removed.');
+  assert.deepEqual(storedMoods().checkins, []);
+  assert.equal(mood.getByRole('radio', { name: 'Low' }).checked, true);
+  assert.equal(screen.queryByRole('group', { name: 'Two check-ins for today' }), null);
+  assert.equal(moodCloud.checkins.filter(item => !item.deleted).length, 1);
 });
 
 test('Home routes its feature previews and active voice-note card through the existing app screens', async () => {

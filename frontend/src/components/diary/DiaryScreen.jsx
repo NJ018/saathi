@@ -135,7 +135,10 @@ function Drafts({ drafts, entries, onOpen, onDiscard }) {
   </section>;
 }
 
-export default function DiaryScreen({ accountId, rows, mobile, loading, error, onRetry, language, preferences, navigate, onOpenSettings }) {
+// `intent` is a new entry another screen asked for (Mood Insights): a prompt, and a mood or writing the user
+// chose to bring. It is held in memory only, used once and then dropped.
+export default function DiaryScreen({ accountId, rows, mobile, loading, error, onRetry, language, preferences, navigate, onOpenSettings,
+  intent = null, onIntentUsed = () => {} }) {
   const cloud = useCloudJournal(accountId, preferences?.diaryCloud === true);
   const today = localDay(new Date());
   const [journal, setJournal] = useState(() => readJournal(accountId));
@@ -182,6 +185,13 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
   }
 
   function writeGratitude() { openEditor({ gratitude: true, prompt: gratitudePrompt(language) }); }
+
+  useEffect(() => {
+    if (!intent) return;
+    onIntentUsed();
+    if (!ready) { setFeedback("Your diary on this device can’t be read, so a new entry couldn’t be opened."); return; }
+    openEditor({ prompt: intent.prompt || undefined, initial: { mood: intent.mood ?? "", body: intent.note ?? "" } });
+  }, [intent]);
 
   function openDraft(draft) {
     const entry = entries.find(item => item.id === draft.entryId && item.location === draft.location);
@@ -324,7 +334,7 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
       </div>
     </div>
     {editor && <DiaryEditor key={editor.restored?.id ?? editor.entry?.id ?? "new"} accountId={accountId} entry={editor.entry} restored={editor.restored}
-      day={editor.day} gratitude={editor.gratitude} prompt={editor.prompt} locations={locations} defaultLocation={preferences?.diaryNewEntries}
+      day={editor.day} gratitude={editor.gratitude} prompt={editor.prompt} initial={editor.initial} locations={locations} defaultLocation={preferences?.diaryNewEntries}
       keepDrafts={keepDrafts} autosave={preferences?.diaryAutosave === true} onSave={save} onRemove={remove} onClose={closeEditor}
       onDiscuss={source => { discussFrom.current = document.activeElement; setDiscuss(source); }} onNavigate={navigate}/>}
     {discuss && <DiaryDiscuss accountId={accountId} source={discuss} rows={rows} loading={loading} error={error} language={language}

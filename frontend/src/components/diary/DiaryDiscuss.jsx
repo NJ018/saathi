@@ -18,7 +18,7 @@ const OPENERS = {
 const STEPS = { excerpt: "Step 1 of 3: Choose what to share", companion: "Step 2 of 3: Choose a companion",
   preview: "Step 3 of 3: Check what will be sent" };
 
-function Conversation({ messages, name, sending, onRetry }) {
+export function Conversation({ messages, name, sending, onRetry }) {
   return <ol className="diary-discuss-log" aria-label={`Conversation with ${name}`} aria-live="polite">
     {messages.map(message => <li key={message.id} data-from={message.from} data-crisis={message.crisis || undefined}>
       <span className="sr-only">{message.from === "me" ? "You:" : `${name}:`}</span>

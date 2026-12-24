@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ProfileForm } from "../Profile";
 import DiarySettings from "./DiarySettings";
+import MoodSettings from "./MoodSettings";
 import ScreenLink from "../ScreenLink";
 import { Icon } from "../Ui";
 import { AboutSettings, AccountSettings, AppearanceSettings, CompanionSettings, HistorySettings,
@@ -13,6 +14,7 @@ const settingsSections = [
   { id: "appearance", label: "Appearance", icon: "monitor" },
   { id: "history", label: "History and memory", icon: "layers" },
   { id: "diary", label: "My Diary", icon: "book" },
+  { id: "mood-insights", label: "Mood Insights", icon: "chart" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "privacy", label: "Privacy and data", icon: "lock" },
   { id: "account", label: "Account", icon: "settings" },
@@ -55,6 +57,9 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
       break;
     case "diary":
       panel = <DiarySettings accountId={accountId} preferences={preferences} onPreferences={onPreferences} navigate={navigate}/>;
+      break;
+    case "mood-insights":
+      panel = <MoodSettings accountId={accountId} preferences={preferences} language={profile.preferred_language} onPreferences={onPreferences} navigate={navigate}/>;
       break;
     case "notifications":
       panel = <NotificationSettings/>;

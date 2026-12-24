@@ -27,7 +27,9 @@ function statusText(status, location) {
 // One entry being written. Saving and deleting go through the screen (`onSave`, `onRemove`), which knows
 // where the entry is kept; this component keeps the writing safe meanwhile. Nothing leaves the device
 // unless the entry is in the cloud journal, or the user shares an excerpt through Discuss.
-export default function DiaryEditor({ accountId, entry, restored, day, gratitude, prompt, locations = ["device"], defaultLocation = "device",
+// `initial` starts a new entry with writing or a mood the user chose to bring from elsewhere (Mood Insights).
+// It isn't saved until the user saves the entry.
+export default function DiaryEditor({ accountId, entry, restored, day, gratitude, prompt, initial = null, locations = ["device"], defaultLocation = "device",
   keepDrafts, autosave, onSave, onRemove, onDiscuss, onClose, onNavigate }) {
   const moodId = useId();
   const tagInputId = useId();
@@ -41,7 +43,8 @@ export default function DiaryEditor({ accountId, entry, restored, day, gratitude
   // A restored draft keeps the version it was written against, so a change made since then shows as a conflict.
   const [base, setBase] = useState(() => restored ? restored.base : entry ? (entry.location === "cloud" ? entry.version : entry.updatedAt) : null);
   const [saved, setSaved] = useState(() => editableFields(entry, { day, gratitude }));
-  const [fields, setFields] = useState(() => restored?.fields ?? saved);
+  const [fields, setFields] = useState(() => restored?.fields ?? (!entry && initial ? { ...saved,
+    body: typeof initial.body === "string" ? initial.body : "", mood: moods.some(mood => mood.id === initial.mood) ? initial.mood : "" } : saved));
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [decision, setDecision] = useState(null);
@@ -51,6 +54,9 @@ export default function DiaryEditor({ accountId, entry, restored, day, gratitude
   // What the last failed save allows instead: "new" (the entry was deleted) or "device" (the cloud journal is off).
   const [fallback, setFallback] = useState(null);
   const [notice, setNotice] = useState(restored ? `Your unsaved draft from ${new Date(restored.savedAt).toLocaleString()} is back.` : "");
+  // Writing brought from Mood Insights is only a suggestion until the user changes something or chooses Save:
+  // autosave leaves it alone until then.
+  const [touched, setTouched] = useState(!initial || Boolean(entry || restored));
   const body = useRef(null);
   const alive = useRef(true);
   const busy = useRef(false);
@@ -114,13 +120,13 @@ export default function DiaryEditor({ accountId, entry, restored, day, gratitude
   // the cloud before its first explicit save there. It waits while the user is deciding to delete, discard
   // or leave, so writing they are about to throw away isn't saved, or sent racing a deletion.
   useEffect(() => {
-    if (!autosave || !dirty || !canSave || conflict || decision || status === "saving" || status === "failed") return;
+    if (!autosave || !touched || !dirty || !canSave || conflict || decision || status === "saving" || status === "failed") return;
     if (location === "cloud" && (!exists || !locations.includes("cloud"))) return;
     const timer = setTimeout(() => save({ auto: true }), AUTOSAVE_PAUSE[location]);
     return () => clearTimeout(timer);
   });
 
-  function change(next) { setFields(previous => ({ ...previous, ...next })); if (status !== "saving") setStatus("dirty"); setError(""); }
+  function change(next) { setFields(previous => ({ ...previous, ...next })); setTouched(true); if (status !== "saving") setStatus("dirty"); setError(""); }
 
   // `as` saves under another ID or version (a new entry, or replacing the other version); `place` saves
   // somewhere else than where the entry is now.

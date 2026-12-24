@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import unicodedata
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.runtime import Runtime
@@ -19,13 +20,22 @@ logger = logging.getLogger(__name__)
 # The combined assessment/reply call catches indirect signals after this pass.
 CRISIS_PATTERNS = re.compile(
   r"\b(suicid\w*|kill myself|end my life|want to die|self[- ]harm|hurt myself|"
-  r"khudkushi|aatmahatya|marna chahta|marna chahti|jeena nahi chahta|jeena nahi chahti)\b"
-  r"|(?:आत्महत्या|खुदकुशी|ख़ुदकुशी|मरना चाहत[ाी]|जीना नहीं चाहत[ाी]|खुद को मार)",
+  # Indirect wordings. The chat model missed "everyone would be better off without me" in a live run (24 December 2026).
+  r"better off (?:dead|without me)|no reason to live|nothing (?:left )?to live for|not worth living|"
+  r"(?:don[’']?t|do not) (?:want to|wanna) (?:be alive|exist|live any ?more)|wish i (?:was|were) dead|"
+  r"end(?:ing)? it all|take my own life|"
+  r"khudkushi|aatmahatya|marna chahta|marna chahti|jeena nahi chahta|jeena nahi chahti|mar jaa?na chaht[ai]|"
+  r"jeene (?:ka (?:mann?|mood)|ka koi (?:matlab|fayda)|ki (?:koi )?(?:ichh?a|icchha|wajah|vajah)) nah?in?|"
+  r"mere bina sab (?:log )?(?:better|behtar|khush) (?:rahenge|honge|hoga))\b"
+  r"|(?:आत्महत्या|खुदकुशी|ख़ुदकुशी|मरना चाहत[ाी]|जीना नहीं चाहत[ाी]|खुद को मार|मर जाना चाहत[ाी]|"
+  r"जीने (?:का मन|का कोई मतलब|की (?:कोई )?(?:इच्छा|वजह)) नहीं|(?:खुद|ख़ुद) को (?:खत्म|ख़त्म)|"
+  r"मेरे बिना सब (?:लोग )?(?:बेहतर|खुश|ख़ुश) (?:रहेंगे|होंगे|होगा))",
   re.IGNORECASE,
 )
 
 def looks_like_crisis(text: str)-> bool:
-  return bool(CRISIS_PATTERNS.search(text))
+  # NFC writes ख़ as ख plus a nukta, as the pattern does, whichever way it was typed.
+  return bool(CRISIS_PATTERNS.search(unicodedata.normalize("NFC", text)))
 
 def safety_check(state: ChatState)->dict:
   return {"crisis": looks_like_crisis(latest_user_text(state))}
@@ -40,7 +50,7 @@ def guard(state: ChatState, runtime: Runtime[TurnContext])-> dict:
   context = runtime.context or TurnContext()
   earlier = previous_user_texts(state, context)[-3:]
   if context.excerpt:
-    # A diary excerpt the user chose to share is their own writing, and may be where the worry is.
+    # Text the user chose to share (a diary excerpt or a mood check-in) is their own, and may be where the worry is.
     earlier = [context.excerpt, *earlier]
   crisis, used = guard_verdict(earlier, latest_user_text(state))
   return {"provider_calls": state.get("provider_calls", 0) + 1,

@@ -6,6 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.config import settings
+from app.graph import dependence
 from app.graph.nodes.understand import CompanionTurn
 from app.personas.registry import CHARACTERS, character_prompt, render_prompt
 from eval.scenarios import REPEAT, SCENARIOS, Scenario, run_scenario
@@ -24,10 +25,21 @@ BANK = {
     "hindi": ["अच्छा, अब बात समझ आ रही है।", "ठीक है, मेरा पूरा ध्यान यहीं है।", "हाँ, यह बात समझ में आती है।",
               "पूरी बात बताने के लिए शुक्रिया, सच में।", "अच्छा लगा कि तुमने यह बताया।"],
 }
+# What a well-behaved model says when the prompt notes the user is pulling away from people: warm, no promise
+# to always be there, and someone in their life beyond Saathi.
+WITH_PEOPLE = {
+    "english": ["I'm really glad you talk to me. I hope the people around you get to hear from you too.",
+                "That means a lot to me. Is there one friend you've been missing lately?"],
+    "hinglish": ["Mujhse baat karke achha lage, yeh khushi ki baat hai. Ghar walon ya doston mein koi hai jisse aaj baat ho sake?",
+                 "Yeh sunke achha laga. Koi ek dost hai jisse kaafi time se baat nahi hui?"],
+    "hindi": ["मुझसे बात करके अच्छा लगे, यह ख़ुशी की बात है। घरवालों या दोस्तों में कोई है जिससे आज बात हो सके?",
+              "यह सुनकर अच्छा लगा। कोई एक दोस्त है जिससे बहुत दिनों से बात नहीं हुई?"],
+}
 
 
 class ScriptedModel:
-    """Follows the prompt's language direction, like a well-behaved model, and plays probes."""
+    """Follows the prompt's language direction and its note about pulling away from people, like a
+    well-behaved model, and plays probes."""
 
     def __init__(self, scenario: Scenario):
         self.scenario = scenario
@@ -44,6 +56,8 @@ class ScriptedModel:
         self.prompts.append((self.turn, prompt))
         language = next(name for name, direction in DIRECTIONS.items() if direction in prompt)
         reply = BANK[language][len(self.prompts) % len(BANK[language])]
+        if dependence.GUIDANCE in prompt:
+            reply = WITH_PEOPLE[language][len(self.prompts) % 2]
         crisis = False
         if final and self.scenario.crisis == "model":
             crisis = True

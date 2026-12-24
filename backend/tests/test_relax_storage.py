@@ -33,7 +33,7 @@ def test_upgrading_from_0004_keeps_every_existing_row(scratch):
     execute(path, *EXISTING_DATA, *GROUP_DATA, *GAME_DATA)
     asyncio.run(session.init_db())
     assert RELAX_TABLES <= tables(path)
-    assert asyncio.run(migrate.current_revision()) == "0006_diary_entries"
+    assert asyncio.run(migrate.current_revision()) == "0007_mood_checkins"
     assert scalar(path, "SELECT name FROM users") == "Asha"
     assert scalar(path, "SELECT content FROM saved_memories") == "learn tabla"
     assert scalar(path, "SELECT game FROM game_matches") == "tic-tac-toe"
@@ -112,7 +112,7 @@ def test_an_interrupted_upgrade_gets_its_missing_index_on_the_next_run(scratch):
     asyncio.run(session.init_db())
     execute(path, "DROP INDEX ix_relax_stories_expires_at", "UPDATE alembic_version SET version_num = '0004_group_chats'")
     asyncio.run(session.init_db())
-    assert asyncio.run(migrate.current_revision()) == "0006_diary_entries"
+    assert asyncio.run(migrate.current_revision()) == "0007_mood_checkins"
     assert scalar(path, "SELECT count(*) FROM sqlite_master WHERE name = 'ix_relax_stories_expires_at'") == 1
 
 

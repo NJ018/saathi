@@ -113,14 +113,15 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
                         voice_mode: VoiceMode = "auto", game_context: str = "", group: GroupContext | None = None,
                         transcript: tuple[dict, ...] = (), choice: tuple[str, ...] = (), choice_game: str = "",
                         action: GameAction | None = None, language: str | None = None,
-                        setting: str = "", excerpt: str = "") -> tuple[ChatResponse, dict]:
+                        setting: str = "", excerpt: str = "", excerpt_kind: str = "diary") -> tuple[ChatResponse, dict]:
   """One companion's reply and the graph's final state. A shared conversation passes `group` and its
   own `transcript` in place of the request's history. `choice` makes the reply a Would You Rather choice
   between those two options, made in the same request (the state's `selected_option`). `action` makes it
   a game move as well, such as a 20 Questions question (the state's `game_action`). `language` is a reply
   language the caller has already settled, as a game does for its own lines; ordinary turns leave it out
   and follow the user's messages. `setting` describes a Relax Together activity, in the server's words.
-  `excerpt` is diary text the user confirmed sharing for a My Diary conversation, quoted in the prompt."""
+  `excerpt` is text the user confirmed sharing for a My Diary or Mood Insights conversation, quoted in the
+  prompt; `excerpt_kind` ("diary" or "mood") says which."""
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
@@ -147,6 +148,7 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
     language=language,
     setting=setting,
     excerpt=excerpt,
+    excerpt_kind=excerpt_kind,
   )
   graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))

@@ -27,6 +27,9 @@ async function request(path, { accountId, as = "json", ...options } = {}) {
       entry: body.entry && typeof body.entry === "object" ? body.entry : null,
       diarySettings: body.settings && typeof body.settings === "object" ? body.settings : null,
       limit: Number.isFinite(body.limit) ? body.limit : null,
+      // Mood Insights conflicts carry the cloud's check-in; a changed mood history carries its settings.
+      checkin: body.checkin && typeof body.checkin === "object" ? body.checkin : null,
+      moodSettings: body.settings && typeof body.settings === "object" ? body.settings : null,
     });
   }
   return as === "blob" ? response.blob() : response.json();
@@ -363,4 +366,57 @@ export function exportDiaryCloud(accountId) {
 // One reply about an excerpt the user confirmed sharing. Temporary and text-only; the server keeps nothing.
 export function discussDiary(accountId, { companion, excerpt, message, turnId, history = [] }, signal) {
   return request("/diary/discuss", { ...jsonRequest("POST", { companion, excerpt, message, turn_id: turnId, history }, accountId), signal });
+}
+
+// --- Mood Insights' cloud mood history (docs/MOOD_INSIGHTS.md) ----------------------------------------
+// Only used once this device shows the cloud mood history, or in Settings › Mood Insights. Lists carry no
+// notes: a note is fetched only when the user opens that check-in. Filters run on the device.
+
+export function getMoodSettings(accountId, signal) {
+  return request("/moods/settings", { accountId, signal });
+}
+
+export function setMoodCloud(accountId, enabled, consent = false) {
+  return request("/moods/settings", jsonRequest("PUT", { enabled, consent }, accountId));
+}
+
+export function getMoodCheckins(accountId, { from, to, cursor, limit = 200, signal } = {}) {
+  const query = new URLSearchParams({ from, to, limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return request(`/moods/checkins?${query}`, { accountId, signal });
+}
+
+export function getMoodCheckin(accountId, checkinId, signal) {
+  return request(`/moods/checkins/${encodeURIComponent(checkinId)}`, { accountId, signal });
+}
+
+export function createMoodCheckin(accountId, body) {
+  return request("/moods/checkins", jsonRequest("POST", body, accountId));
+}
+
+export function updateMoodCheckin(accountId, checkinId, body) {
+  return request(`/moods/checkins/${encodeURIComponent(checkinId)}`, jsonRequest("PATCH", body, accountId));
+}
+
+export function deleteMoodCheckin(accountId, checkinId, version, generation) {
+  const query = new URLSearchParams({ version: String(version), generation: String(generation) });
+  return request(`/moods/checkins/${encodeURIComponent(checkinId)}?${query}`, { method: "DELETE", accountId });
+}
+
+export function deleteMoodCloud(accountId, generation) {
+  return request(`/moods/checkins?generation=${generation}`, { method: "DELETE", accountId });
+}
+
+export function importMoodCheckins(accountId, body) {
+  return request("/moods/import", jsonRequest("POST", body, accountId));
+}
+
+export function exportMoodCloud(accountId) {
+  return request("/moods/export", { accountId });
+}
+
+// One reply about a check-in the user chose to share: exactly the text they previewed. Temporary and
+// text-only; the server reads no check-in and keeps nothing. Works whether or not the cloud history is on.
+export function discussMood(accountId, { companion, excerpt, message, turnId, history = [] }, signal) {
+  return request("/moods/discuss", { ...jsonRequest("POST", { companion, excerpt, message, turn_id: turnId, history }, accountId), signal });
 }

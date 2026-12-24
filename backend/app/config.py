@@ -172,6 +172,20 @@ class Settings(BaseSettings):
   diary_discuss_chars: int = Field(default=2_000, ge=200, le=2_000)            # longest excerpt shared with a companion
   rate_limit_diary_search: str = "60/minute"
 
+  # Mood Insights' cloud mood history (docs/MOOD_INSIGHTS.md). Off unless the deployment turns it on; each
+  # account then chooses for itself, separately from the cloud journal. Check-ins never expire. Deletion
+  # markers hold no mood, note or date and are kept for mood_marker_days.
+  mood_cloud_enabled: bool = False
+  mood_note_chars: int = Field(default=600, ge=100, le=2_000)
+  mood_max_checkins: int = Field(default=2_000, ge=100, le=50_000)              # cloud check-ins per account
+  mood_max_note_bytes: int = Field(default=262_144, ge=16_384, le=16_777_216)   # UTF-8 bytes of notes per account
+  mood_import_batch: int = Field(default=25, ge=1, le=100)
+  mood_marker_days: int = Field(default=30, ge=1, le=365)
+  mood_total_checkins: int = Field(default=0, ge=0)     # deployment-wide stored check-ins; 0 is no limit
+  mood_total_bytes: int = Field(default=0, ge=0)        # deployment-wide stored note bytes; 0 is no limit
+  mood_max_accounts: int = Field(default=0, ge=0)       # accounts that may turn the cloud history on; 0 is no limit
+  mood_discuss_chars: int = Field(default=1_000, ge=200, le=2_000)              # longest note excerpt shared with a companion
+
   # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
   chess_engine_path: str = ""
   chess_engine_processes: int = Field(default=1, ge=1, le=8)         # searches running at once
