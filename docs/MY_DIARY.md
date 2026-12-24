@@ -1,6 +1,6 @@
 # My Diary
 
-**Status (24 December 2026): built on `feature/my-diary` from `c892ae9` as `2524a0b`, redesigned in `e673ff6`, and pushed for review as [pull request #2](https://github.com/NJ018/saathi/pull/2), where CI [run 51564630721](https://github.com/NJ018/saathi/actions/runs/51564630721) passed. Not merged: `main` is still `c892ae9`.** The design was approved on 24 December (migration `0006_diary_entries`, two tables, encryption option A). Everything below is in the source and covered by tests unless it says otherwise. The cloud journal is off unless a deployment sets `DIARY_CLOUD_ENABLED=true`, and then each account must turn it on. A live Discuss evaluation with Groq ran once on 24 December ([results](DIARY_LIVE_EVAL.md)). Not done: a person reading those replies, a screen reader, Safari and Firefox, a real phone, and a native-speaker review of the Hindi and Hinglish prompts.
+**Status (24 December 2026): built on `feature/my-diary` from `c892ae9` as `2524a0b`, redesigned in `e673ff6`, and merged into `main` through [pull request #2](https://github.com/NJ018/saathi/pull/2) as `5b6ce76`. CI passed on the pull request and on `main` ([run 51572521183](https://github.com/NJ018/saathi/actions/runs/51572521183)).** The design was approved on 24 December (migration `0006_diary_entries`, two tables, encryption option A). Everything below is in the source and covered by tests unless it says otherwise. The cloud journal is off unless a deployment sets `DIARY_CLOUD_ENABLED=true`, and then each account must turn it on. A live Discuss evaluation with Groq ran once on 24 December ([results](DIARY_LIVE_EVAL.md)). Not done: a person reading those replies, a screen reader, Safari and Firefox, a real phone, and a native-speaker review of the Hindi and Hinglish prompts.
 
 ## Parts
 
@@ -15,7 +15,7 @@
 
 ## Look and layout
 
-Redesigned on 24 December 2026 in `e673ff6`, a separate commit after the functional one (`2524a0b`), and pushed with it in pull request #2. The change is presentational: storage, the API, the backend and what the tests check are unchanged. It adds no dependency and no provider call. The request mentioned reference images, but none were received, so the design follows its written direction.
+Redesigned on 24 December 2026 in `e673ff6`, a separate commit after the functional one (`2524a0b`), and merged with it through pull request #2. The change is presentational: storage, the API, the backend and what the tests check are unchanged. It adds no dependency and no provider call. The request mentioned reference images, but none were received, so the design follows its written direction.
 
 - **Layout.** Container queries on `.diary-layout` decide the layout from the diary's own width, so an open or collapsed sidebar counts. From 880 px there are two columns: the prompt and entries on the left, and the calendar, gratitude and storage cards on the right. From 500 to 880 px the three cards sit in a band above the entries. In the app's phone layout (760 px and below) the calendar follows the prompt, and the gratitude and storage cards follow the entries. The calendar comes before the entries in reading and Tab order because it filters them.
 - **What the screen shows.** Every value comes from real state:
@@ -215,7 +215,7 @@ Run on 24 December 2026 on macOS (Python 3.13, Node 24.21), after the last code 
     - visible keyboard focus.
   - no Groq or ElevenLabs request: the scratch backend ran offline with a scripted model; no new dependency;
   - not done yet: the project owner's look at it, a real phone, Safari, Firefox and a screen reader.
-- **CI:** [run 51564630721](https://github.com/NJ018/saathi/actions/runs/51564630721) on pull request #2 at `e673ff6` passed all three jobs: Backend Tests 3,145, Frontend Tests and Build 423 and the build, Chess Engine 19.
+- **CI:** [run 51564630721](https://github.com/NJ018/saathi/actions/runs/51564630721) on pull request #2 at `e673ff6` passed all three jobs: Backend Tests 3,145, Frontend Tests and Build 423 and the build, Chess Engine 19. After the merge, [run 51572521183](https://github.com/NJ018/saathi/actions/runs/51572521183) on `main` at `5b6ce76` passed with the same counts.
 
 ### Live evaluation (24 December 2026)
 
