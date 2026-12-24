@@ -2,7 +2,7 @@
 // gratitude reflection to My Diary. Reflections, focus intentions and conversations stay here; none of
 // them is ever sent with a session.
 import { localDay } from "../dates.js";
-import { readDiaryEntries } from "../diary.js";
+import { readJournal, saveLocalEntry } from "../journal/local.js";
 import { readStored, writeStored } from "../state.js";
 
 // Tells this account's other tabs that a Relax session changed, so they ask the server again. A notice
@@ -87,19 +87,18 @@ export function markSeen(accountId, sessionId, seq) {
   writeRelaxLocal(accountId, { seen: { ...rest, [sessionId]: seq } });
 }
 
-// Saves a reflection as a gratitude entry in My Diary, in this browser only. `entryId` is chosen once per
-// reflection, so saving again after an edit updates the same entry instead of adding another.
+// Saves a reflection as a gratitude entry in My Diary, on this device only, through the same journal store
+// My Diary uses. `entryId` is chosen once per reflection, so saving again after an edit updates the same
+// entry instead of adding another. The text is kept exactly as written; an entry edited in My Diary keeps
+// its title, date, mood and other tags.
 export function saveReflection(accountId, { entryId, prompt, body, now = new Date() }) {
-  const key = `saathi_diary:${accountId}`;
-  const current = readDiaryEntries(key);
-  const existing = current.find(entry => entry.id === entryId);
-  const entry = {
-    id: entryId, title: existing ? existing.title : (prompt ?? "").slice(0, 120), body: body.trim(),
-    day: existing?.day ?? localDay(now), mood: existing?.mood ?? "",
-    tags: [...new Set([...(existing?.tags ?? []), "gratitude"])], updatedAt: now.getTime(),
-  };
-  const next = [...current.filter(item => item.id !== entryId), entry];
-  return writeStored(key, next) ? entry : null;
+  const journal = readJournal(accountId);
+  if (journal.status !== "ready") return null;
+  const existing = journal.entries.find(entry => entry.id === entryId);
+  const fields = existing ? { body, tags: [...new Set([...existing.tags, "gratitude"])] }
+    : { title: (prompt ?? "").slice(0, 120), body, day: localDay(now), mood: "", tags: ["gratitude"] };
+  const saved = saveLocalEntry(accountId, { id: entryId, fields, base: existing ? existing.updatedAt : null, now: now.getTime() });
+  return saved.entry ?? null;
 }
 
 export const newRequestId = () => crypto.randomUUID();

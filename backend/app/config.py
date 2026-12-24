@@ -158,6 +158,20 @@ class Settings(BaseSettings):
   relax_story_output_tokens: int = Field(default=3_000, ge=1_000, le=6_000)
   relax_narration_chars: int = Field(default=4_500, ge=500, le=9_000)   # longest text narrated in one request
 
+  # My Diary's cloud journal (docs/MY_DIARY.md). Off unless the deployment turns it on; each account then
+  # chooses for itself. Entries never expire. Deletion markers hold no writing and are kept for
+  # diary_marker_days so a device that was away can't bring a deleted entry back.
+  diary_cloud_enabled: bool = False
+  diary_body_chars: int = Field(default=50_000, ge=1_000, le=200_000)
+  diary_max_entries: int = Field(default=1_000, ge=10, le=100_000)             # cloud entries per account
+  diary_max_bytes: int = Field(default=1_048_576, ge=65_536, le=67_108_864)    # UTF-8 bytes of titles, bodies and tags per account
+  diary_import_batch: int = Field(default=25, ge=1, le=100)
+  diary_marker_days: int = Field(default=30, ge=1, le=365)
+  diary_total_bytes: int = Field(default=0, ge=0)        # deployment-wide stored diary content; 0 is no limit
+  diary_max_accounts: int = Field(default=0, ge=0)       # accounts that may turn the cloud journal on; 0 is no limit
+  diary_discuss_chars: int = Field(default=2_000, ge=200, le=2_000)            # longest excerpt shared with a companion
+  rate_limit_diary_search: str = "60/minute"
+
   # Stockfish, which chooses companions' chess moves (docs/CHESS.md). An empty path looks in backend/.engines, then on PATH.
   chess_engine_path: str = ""
   chess_engine_processes: int = Field(default=1, ge=1, le=8)         # searches running at once
@@ -179,7 +193,7 @@ class Settings(BaseSettings):
 
   @field_validator("rate_limit_otp_ip", "rate_limit_otp_email", "rate_limit_verify_ip",
                    "rate_limit_verify_email", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes",
-                   "rate_limit_group_chat")
+                   "rate_limit_group_chat", "rate_limit_diary_search")
   @classmethod
   def validate_rate_rule(cls, value: str) -> str:
     value = value.strip().lower()

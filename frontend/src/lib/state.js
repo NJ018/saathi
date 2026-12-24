@@ -22,8 +22,31 @@ export function loadPreferences(storage = globalThis.localStorage, key = "saathi
     theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "light",
     gameSpeed: Object.hasOwn(SPEEDS, value?.gameSpeed) ? value.gameSpeed : "normal",
     partner: typeof value?.partner === "string" ? value.partner : "",
+    // My Diary, per device: drafts kept here, autosave, card previews, whether this device shows the
+    // account's cloud journal, and where new entries go by default.
+    diaryDrafts: value?.diaryDrafts !== false,
+    diaryAutosave: value?.diaryAutosave === true,
+    diaryPreviews: value?.diaryPreviews !== false,
+    diaryCloud: value?.diaryCloud === true,
+    diaryNewEntries: value?.diaryNewEntries === "cloud" ? "cloud" : "device",
   };
 }
+
+export const preferencesKeyFor = accountId => `saathi_preferences:${accountId}`;
+
+// My Diary's privacy choices on this device. Every tab keeps all preferences in memory and writes them
+// back whole, so a tab opened earlier could switch these back on after another tab turned them off.
+// For these keys only, a tab writes its own value only when it changed the key itself, and otherwise
+// keeps what is stored (the rest of the preferences behave as before).
+export const DIARY_PRIVACY_KEYS = ["diaryDrafts", "diaryAutosave", "diaryCloud", "diaryNewEntries"];
+
+export function withStoredDiaryChoices(preferences, stored, changedHere = new Set()) {
+  const next = { ...preferences };
+  for (const key of DIARY_PRIVACY_KEYS) if (!changedHere.has(key)) next[key] = stored[key];
+  return next;
+}
+
+export const sameDiaryChoices = (a, b) => DIARY_PRIVACY_KEYS.every(key => a[key] === b[key]);
 
 export function loadChats(storage = globalThis.localStorage, key = "saathi_chats") {
   const value = readStored(key, [], storage);

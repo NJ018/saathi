@@ -23,6 +23,10 @@ async function request(path, { accountId, as = "json", ...options } = {}) {
       session: body.session && typeof body.session === "object" ? body.session : null,
       // A story that isn't written in the language asked for lists the languages it has.
       languages: Array.isArray(body.languages) ? body.languages : null,
+      // My Diary conflicts carry the cloud's version of the entry; a changed journal carries its settings.
+      entry: body.entry && typeof body.entry === "object" ? body.entry : null,
+      diarySettings: body.settings && typeof body.settings === "object" ? body.settings : null,
+      limit: Number.isFinite(body.limit) ? body.limit : null,
     });
   }
   return as === "blob" ? response.blob() : response.json();
@@ -311,4 +315,52 @@ export function relaxTalk(accountId, sessionId, { message, turnId, history = [] 
 
 export function relaxWords(accountId, sessionId, turnId) {
   return request(relaxPath(sessionId, "/words"), jsonRequest("POST", { turn_id: turnId }, accountId));
+}
+
+// --- My Diary's cloud journal (docs/MY_DIARY.md) ---------------------------------------------------
+// Only used once this device shows the cloud journal, or in Settings › My Diary. Search terms never leave
+// the device: the web client filters the entries it has loaded.
+
+export function getDiarySettings(accountId, signal) {
+  return request("/diary/settings", { accountId, signal });
+}
+
+export function setDiaryCloud(accountId, enabled, consent = false) {
+  return request("/diary/settings", jsonRequest("PUT", { enabled, consent }, accountId));
+}
+
+export function getDiaryEntries(accountId, { cursor, limit = 100, signal } = {}) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return request(`/diary/entries?${query}`, { accountId, signal });
+}
+
+export function createDiaryEntry(accountId, body) {
+  return request("/diary/entries", jsonRequest("POST", body, accountId));
+}
+
+export function updateDiaryEntry(accountId, entryId, body) {
+  return request(`/diary/entries/${encodeURIComponent(entryId)}`, jsonRequest("PUT", body, accountId));
+}
+
+export function deleteDiaryEntry(accountId, entryId, version, generation) {
+  const query = new URLSearchParams({ version: String(version), generation: String(generation) });
+  return request(`/diary/entries/${encodeURIComponent(entryId)}?${query}`, { method: "DELETE", accountId });
+}
+
+export function deleteDiaryCloud(accountId, generation) {
+  return request(`/diary/entries?generation=${generation}`, { method: "DELETE", accountId });
+}
+
+export function importDiaryEntries(accountId, body) {
+  return request("/diary/import", jsonRequest("POST", body, accountId));
+}
+
+export function exportDiaryCloud(accountId) {
+  return request("/diary/export", { accountId });
+}
+
+// One reply about an excerpt the user confirmed sharing. Temporary and text-only; the server keeps nothing.
+export function discussDiary(accountId, { companion, excerpt, message, turnId, history = [] }, signal) {
+  return request("/diary/discuss", { ...jsonRequest("POST", { companion, excerpt, message, turn_id: turnId, history }, accountId), signal });
 }

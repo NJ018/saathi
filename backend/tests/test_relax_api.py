@@ -245,6 +245,28 @@ def test_several_tabs_completing_the_same_round_finish_it_once(local_client, clo
         assert stale["session"]["status"] == "running"
 
 
+def test_a_tab_that_loses_the_race_to_close_an_expired_session_shows_the_closed_one(local_client, clock):
+    """Two tabs load an expired session before either saves it, so the second save matches no row. That
+    tab must show the first one's result. It used to read `row.id` after the rollback had expired it,
+    which fails outside SQLAlchemy's async context (MissingGreenlet) and became a 500."""
+    from app.services import relax as service
+
+    with local_client() as client:
+        session = create(client, "focus", config={"minutes": 5}, start=True)
+        clock.advance(3 * 3600)
+
+        async def race():
+            async with database.SessionLocal() as first, database.SessionLocal() as second:
+                late = await service.owned(second, "integration-user", session["id"])    # loaded, not yet saved
+                won = await service.read(first, "integration-user", session["id"])
+                lost = await service.refreshed(second, "integration-user", late, None, clock.now)
+                return won, lost.status, lost.version
+
+        won, status, version = client.portal.call(race)
+        assert (won.status, won.finished, won.version) == ("completed", "away", session["version"] + 1)
+        assert (status, version) == ("completed", won.version)
+
+
 def test_a_session_still_in_use_is_not_closed_as_idle(local_client, clock):
     with local_client() as client:
         session = create(client, "story", config={"story": "paper-boat"}, start=True)

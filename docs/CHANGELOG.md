@@ -4,6 +4,28 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **My Diary rebuilt (2026-12-24, committed locally on `feature/my-diary` from `c892ae9`, not pushed).** Built on the project owner's approval of the Phase A design, migration `0006_diary_entries` and encryption option A, then hardened and evaluated once with Groq on their approval. [My Diary](MY_DIARY.md)
+  - Data-loss fixes, each with a regression test that failed on the old code: saving no longer drops unknown fields, moods, tags or records; unreadable storage is never overwritten (download, then "Start a new journal…" with a copy in `saathi_diary_backup:<account-id>`); title, writing and tags are stored exactly as typed; unsaved writing is kept as a draft and another tab's change is a conflict.
+  - Journal module: `frontend/src/lib/journal/` (device storage, drafts, entries, backups, prompts, cloud) replaces `lib/diary.js` and serves My Diary, Settings and Relax Together's gratitude. The storage key and format are unchanged; local operations make no request.
+  - Screen and editor: filtering by several tags at once, custom tags, storage and date filters, a storage badge per entry, 30 prompts (was 14 in English) in English, Hinglish and Hindi, focus mode, word count, a "Save to" choice, conflict choices (keep the other version, use mine after confirming, save mine as new, copy).
+  - Drafts (on, disclosed, can be turned off) and autosave (off; 2 s on the device, 5 s in the cloud, one save at a time) are separate preferences.
+  - Cloud journal: off unless `DIARY_CLOUD_ENABLED=true`, then on only with the account's consent, and turning it on uploads nothing. `/diary` routes for settings, listing, search, calendar, create, update, delete, delete all, import (25 a request, a result each), export and discuss. Versions, idempotent creates, 30-day deletion markers and a generation that fences every write. Limits of 50,000 characters an entry, 1,000 entries and 1 MiB an account, enforced atomically; optional deployment budget and account cap. Storage measured on SQLite and PostgreSQL (`scripts/measure_diary_storage.py`).
+  - Settings › My Diary: drafts, autosave and entry previews; JSON and Markdown backups with a reviewed restore; clearing drafts and the device journal; turning the cloud journal on and off, uploading chosen entries, copying to the device, downloading and deleting all, each confirmed where it destroys anything.
+  - Discuss: choose the text (at most 2,000 characters, never cut), a companion, then check an editable preview with the provider notice before anything is sent. `POST /diary/discuss` runs a temporary, text-only chat turn that saves no checkpoint, memory, detail or transcript and reads no entry. It replaces opening a regular chat.
+  - Hardening:
+    - The deployment-wide budget and account cap are now enforced in the same statement as each account's limits, behind a PostgreSQL advisory lock. Before, accounts writing at once could pass them.
+    - A stale tab can't switch the diary's privacy choices back on, and an open editor stops keeping drafts once they're off elsewhere.
+    - Autosave waits while a delete, discard or leave decision is open.
+    - An edit whose cloud entry was deleted elsewhere catches up before "Save as a new entry".
+    - When the model gives no usable answer, the safety model reads a Discuss excerpt too.
+  - Relax Together fix: two tabs closing the same expired session no longer give the losing tab a 500 (`refreshed` read an attribute a rollback had expired). This was the cause of the intermittent PostgreSQL smoke test.
+  - Live evaluation: `eval/diary.py`, 9 synthetic cases and 11 turns, run once: 10 requests, $0.0069, every automated check passed, nothing kept. Read by Claude: the Partner didn't push back on dependency, and several replies were generic. [Results](DIARY_LIVE_EVAL.md)
+  - Checks:
+    - frontend 423 and the build;
+    - backend 3,145 with `-W error`;
+    - `0006` up, down and checked on SQLite and PostgreSQL;
+    - PostgreSQL smoke tests, 32 including 12 for the diary, in 3 runs;
+    - headless Chrome at 1280, 768, 390 and 320 px in light and dark with a scripted model (78 of 78), plus a keyboard pass.
 - **Relax Together became real (2026-12-23, `c8645b4`, fast-forwarded into `main` with its docs at `2f020e9`).** Built from `d806c4f` on the project owner's approval of the Phase A design, migration and retention, then hardened and evaluated once with Groq on their approval. [Relax Together](RELAX_TOGETHER.md)
   - Activities: Guided Breathing, Bedtime Stories, Ambient Sounds, Guided Relaxation, Gratitude Reflections, Quiet Conversation, Focus Sessions and Study Together all work, in the five existing scenes. The Preview labels are gone from Relax Together and Home, and `lib/relaxPreviews.js` is deleted.
   - Storage: migration `0005_relax_sessions` adds `relax_sessions` and `relax_stories` and changes no other table. One unfinished session per account, held by the database and the service. Records are kept at most 365 days, written stories 30. Downgrading deletes all Relax data.

@@ -19,6 +19,15 @@ export function screenHref(id, search = "") {
   return `${base}${id ?? ""}${search}`;
 }
 
+// A screen with unsaved work (My Diary's editor) can hold in-app navigation. The guard gets the
+// destination and returns false to stay; it then decides whether to continue by calling navigate again.
+let leaveGuard = null;
+
+export function setLeaveGuard(guard) {
+  leaveGuard = guard;
+  return () => { if (leaveGuard === guard) leaveGuard = null; };
+}
+
 function currentScreen() {
   const path = window.location.pathname.replace(/\/$/, "");
   const route = screens.find(screen => screenHref(screen.id) === path)?.id ?? null;
@@ -36,6 +45,7 @@ export function useScreenRoute() {
   const navigate = useCallback((id, { replace = false, search = "" } = {}) => {
     const href = screenHref(id, search);
     if (window.location.pathname + window.location.search !== href) {
+      if (leaveGuard && leaveGuard(id, { replace, search }) === false) return;
       if (replace) window.history.replaceState(null, "", href);
       else window.history.pushState(null, "", href);
     }

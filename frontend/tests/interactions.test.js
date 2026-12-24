@@ -9,6 +9,7 @@ import { personas, profile } from './fixtures.js';
 import { createGameServer } from './fakeGames.js';
 import { createGroupServer } from './fakeGroups.js';
 import { createRelaxServer } from './fakeRelax.js';
+import { createDiaryServer } from './fakeDiary.js';
 import * as fakeQuiz from './fakeQuiz.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
@@ -40,6 +41,7 @@ let ludoSpeeds;
 let choicePaceSettings;
 let cluePaceSettings;
 let groupPaceSettings;
+let autosavePause;
 let trackStops = 0;
 let requests = [];
 let permissionDenied = false;
@@ -72,6 +74,8 @@ const newGroupServer = () => createGroupServer(personas, { adult: () => (profile
 let groups = newGroupServer();
 const newRelaxServer = () => createRelaxServer({ adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
 let relax = newRelaxServer();
+const newDiaryServer = () => createDiaryServer({ adult: () => (profiles.get(currentAccount?.id)?.age ?? 0) >= 18 });
+let diary = newDiaryServer();
 let relaxAudio = [];
 Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
 
@@ -93,6 +97,9 @@ before(async () => {
   App = (await server.ssrLoadModule('/src/App.jsx')).default;
   VoiceRecorder = (await server.ssrLoadModule('/src/components/VoiceRecorder.jsx')).default;
   ludoSpeeds = (await server.ssrLoadModule('/src/lib/games/ludoPace.js')).SPEEDS;
+  // Autosave is off unless a test turns it on; when one does, it shouldn't wait seconds.
+  autosavePause = (await server.ssrLoadModule('/src/components/diary/DiaryEditor.jsx')).AUTOSAVE_PAUSE;
+  Object.assign(autosavePause, { device: 30, cloud: 30 });
   choicePaceSettings = (await server.ssrLoadModule('/src/lib/games/wouldYouRather.js')).CHOICE_PACE;
   choicePace([0, 0]);
   cluePaceSettings = (await server.ssrLoadModule('/src/lib/games/twentyQuestions.js')).CLUE_PACE;
@@ -156,6 +163,8 @@ before(async () => {
     if (room) return room;
     const calm = await relax.handle(url, options);
     if (calm) return calm;
+    const journal = await diary.handle(url, options);
+    if (journal) return journal;
     const voice = url.endsWith('/chat/voice');
     requests.push(voice ? Object.fromEntries(options.body) : JSON.parse(options.body));
     if (chatFailures.length) {
@@ -167,7 +176,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -1164,30 +1173,110 @@ test('diary entries save locally and support calendar browsing, search, filters 
   assert.equal(screen.queryByText(/jacaranda/), null);
 });
 
-test('discussing a diary entry opens an eligible chat without transferring entry text or metadata', async () => {
+function storageSnapshot() {
+  return Object.fromEntries(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).sort()
+    .map(key => [key, localStorage.getItem(key)]));
+}
+
+// Discuss (docs/MY_DIARY.md): nothing leaves the device until the user has chosen the text and the
+// companion and confirmed the preview, and then only that text and their message do.
+test('discussing part of a diary entry sends only the confirmed text, after a preview, and keeps nothing', async () => {
   profiles.set(testAccount.id, { ...profile, age: 16 });
   seedChats([savedChat('one-to-one', 'aarav', 'An existing chat message')]);
+  const writing = 'Morning was fine.\nThe exam result still stings.\nEvening walk helped.';
   localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([
-    { id: 'private', title: 'For my eyes', body: 'A private sentence', day: '2024-02-29', mood: 'tense', tags: ['work'] },
+    { id: 'private', title: 'For my eyes', body: writing, day: '2024-02-29', mood: 'tense', tags: ['work'], updatedAt: 1 },
+    { id: 'other', title: 'Another entry', body: 'Not part of this', day: '2024-02-28', updatedAt: 1 },
   ]));
   window.history.replaceState(null, '', '/my-diary');
   render(React.createElement(App));
   fireEvent.click(await screen.findByRole('button', { name: 'For my eyes' }));
   const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
-  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Unfinished changes' } });
-  fireEvent.click(editor.getByRole('button', { name: 'Discuss with a companion' }));
-  fireEvent.click(editor.getByRole('button', { name: 'Discard and continue' }));
-  const picker = within(await screen.findByRole('dialog', { name: 'Discuss with a companion' }));
-  assert.equal(picker.queryByRole('button', { name: /Kiara|Aditya/ }), null);
-  fireEvent.click(await picker.findByRole('button', { name: 'Open Aarav chat' }));
-  assert.equal(window.location.pathname, '/chats');
-  assert.equal((await screen.findByRole('textbox', { name: 'Your message' })).value, '');
-  assert.ok(messages().getByText('An existing chat message'));
-  assert.equal(screen.queryByText('A private sentence'), null);
-  assert.equal(requests.length, 0);
-  visit('My Diary');
-  fireEvent.click(await screen.findByRole('button', { name: 'For my eyes' }));
-  assert.equal(screen.getByRole('textbox', { name: 'Your writing' }).value, 'A private sentence');
+  const body = editor.getByRole('textbox', { name: 'Your writing' });
+  const select = () => body.setSelectionRange(writing.indexOf('The exam'), writing.indexOf('\nEvening'));
+  const openDiscuss = () => {
+    select();
+    fireEvent.click(editor.getByRole('button', { name: 'Discuss with a companion' }));
+    return within(screen.getByRole('dialog', { name: 'Discuss with a companion' }));
+  };
+  let discuss = openDiscuss();
+  const before = storageSnapshot();
+  assert.equal(discuss.getByRole('textbox', { name: 'Your selected text' }).value, 'The exam result still stings.');
+  fireEvent.click(discuss.getByRole('button', { name: 'Choose a companion' }));
+  assert.equal(discuss.queryByRole('radio', { name: /Kiara|Aditya/ }), null, 'partners are offered to adults only');
+  fireEvent.click(discuss.getByRole('radio', { name: /Aarav/ }));
+  await pause(20);
+  assert.deepEqual(diary.requests, [], 'opening and choosing a companion send nothing');
+  fireEvent.click(discuss.getByRole('button', { name: 'Check what will be sent' }));
+  assert.equal(discuss.getByRole('figure', { name: 'Text you’re sharing' }).querySelector('blockquote').textContent, 'The exam result still stings.');
+  assert.ok(discuss.getByText(/The provider may keep copies for a limited time/));
+  fireEvent.click(discuss.getByRole('button', { name: 'Cancel' }));
+  assert.equal(screen.queryByRole('dialog', { name: 'Discuss with a companion' }), null);
+  await pause(20);
+  assert.deepEqual(diary.requests, [], 'cancelling sends nothing');
+
+  discuss = openDiscuss();
+  fireEvent.click(discuss.getByRole('button', { name: 'Choose a companion' }));
+  fireEvent.click(discuss.getByRole('radio', { name: /Aarav/ }));
+  fireEvent.click(discuss.getByRole('button', { name: 'Check what will be sent' }));
+  fireEvent.change(discuss.getByRole('textbox', { name: 'Your message to Aarav' }), { target: { value: 'Can we talk about this?' } });
+  diary.replies.push('That sounds hard. What stings most?');
+  fireEvent.click(discuss.getByRole('button', { name: 'Send to Aarav' }));
+  const talk = within(await screen.findByRole('dialog', { name: 'Talking with Aarav' }));
+  await talk.findByText('That sounds hard. What stings most?');
+  assert.deepEqual(diary.asked(), ['POST /diary/discuss']);
+  const [first] = diary.requests;
+  assert.deepEqual(Object.keys(first.body).sort(), ['companion', 'excerpt', 'history', 'message', 'turn_id'], 'no other fields are sent');
+  assert.deepEqual({ ...first.body, turn_id: null }, { companion: 'aarav', excerpt: 'The exam result still stings.', message: 'Can we talk about this?',
+    history: [], turn_id: null });
+  assert.match(first.body.turn_id, /^diary-[0-9a-f-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(first), /For my eyes|tense|2024-02-29|Morning was fine|Evening walk|Another entry|Not part of this/);
+
+  diary.failNext('network');
+  fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'The result itself.' } });
+  fireEvent.click(talk.getByRole('button', { name: 'Send' }));
+  await talk.findByText('Couldn’t reach Saathi. Check your connection and try again.');
+  fireEvent.click(talk.getByRole('button', { name: 'Try again' }));
+  await talk.findByText('Thank you for sharing that with me.');
+  const [, failed, retried] = diary.requests;
+  assert.equal(retried.body.turn_id, failed.body.turn_id, 'a retry reuses its turn ID');
+  assert.equal(retried.body.excerpt, 'The exam result still stings.');
+  assert.deepEqual(retried.body.history, [{ role: 'user', text: 'Can we talk about this?' }, { role: 'assistant', text: 'That sounds hard. What stings most?' }]);
+
+  fireEvent.click(talk.getByRole('button', { name: 'End conversation' }));
+  fireEvent.click(within(talk.getByRole('group', { name: 'End the conversation' })).getByRole('button', { name: 'End conversation' }));
+  assert.equal(screen.queryByRole('dialog', { name: 'Talking with Aarav' }), null);
+  assert.deepEqual(storageSnapshot(), before, 'nothing about the conversation was stored');
+  assert.equal(requests.length, 0, 'no chat or voice request');
+  assert.equal(memoryRequests.length, 0, 'no saved details were read or written');
+  assert.equal(relaxAudio.length, 0);
+  assert.equal(body.value, writing);
+  openDiscuss();
+  assert.equal(screen.queryByText('That sounds hard. What stings most?'), null, 'closing ended the conversation');
+});
+
+test('a diary excerpt over the limit is never cut: the user is asked to shorten it, and nothing is sent', async () => {
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([
+    { id: 'long', title: 'Long one', body: `${'🙂'.repeat(1_000)}${'a'.repeat(1_001)}`, day: '2024-03-01', updatedAt: 1 },
+  ]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Long one' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discuss with a companion' }));
+  const discuss = within(screen.getByRole('dialog', { name: 'Discuss with a companion' }));
+  const text = discuss.getByRole('textbox', { name: 'Your entry' });
+  assert.equal(text.value.length, 3_001, 'the whole entry, as written');
+  assert.ok(discuss.getByText('2,001 of 2,000 characters'));
+  assert.match(discuss.getByRole('alert').textContent, /longer than 2,000 characters\. Shorten it to share it\. Nothing is cut for you\./);
+  assert.equal(discuss.getByRole('button', { name: 'Choose a companion' }).disabled, true);
+  fireEvent.change(text, { target: { value: `${'🙂'.repeat(1_000)}${'a'.repeat(1_000)}` } });
+  assert.equal(discuss.queryByRole('alert'), null);
+  fireEvent.click(discuss.getByRole('button', { name: 'Choose a companion' }));
+  assert.ok(discuss.getByRole('radio', { name: /Kiara|Aditya/ }), 'an adult can choose their partner companion');
+  fireEvent.click(discuss.getByRole('button', { name: 'Close dialog' }));
+  await pause(20);
+  assert.deepEqual(diary.requests, []);
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_diary:${testAccount.id}`))[0].body.length, 3_001);
 });
 
 test('a diary storage failure keeps the draft open and a later save can succeed', async () => {
@@ -1214,6 +1303,737 @@ test('a diary storage failure keeps the draft open and a later save can succeed'
   assert.ok(screen.getByText('Entry saved in this browser.'));
   assert.ok(screen.getByText('Keep this draft here.'));
   assert.equal(requests.length, 0);
+});
+
+// The next four tests are regressions for the data-loss defects found in the Phase A audit
+// (docs/MY_DIARY.md). Each one fails against the previous src/lib/diary.js.
+test('editing one diary entry keeps other entries’ unknown fields, moods and tags, and records this version can’t show', async () => {
+  const key = `saathi_diary:${testAccount.id}`;
+  const future = { id: 'future', title: 'From a newer version', body: 'Kept as it is.', day: '2024-02-28', mood: 'nostalgic',
+    tags: ['work', 'Late night'], updatedAt: 5, attachments: [{ kind: 'sketch', ref: 'local-1' }], weather: 'rain' };
+  const unsupported = { id: 'voice-1', kind: 'voice-note', seconds: 42 };
+  localStorage.setItem(key, JSON.stringify([
+    future,
+    { id: 'mine', title: 'Edit me', body: 'Before', day: '2024-02-29', mood: 'good', tags: ['family'], updatedAt: 6 },
+    unsupported,
+  ]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit me' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'After' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.ok(screen.getByText('Entry saved in this browser.'));
+  const stored = JSON.parse(localStorage.getItem(key));
+  assert.deepEqual(stored[0], future);
+  assert.deepEqual(stored[2], unsupported);
+  assert.equal(stored[1].body, 'After');
+  assert.deepEqual([stored[1].mood, stored[1].tags], ['good', ['family']]);
+  assert.ok(screen.getByText(/1 saved record can’t be shown in this version of Saathi/));
+  assert.ok(screen.getAllByRole('list', { name: 'Entry tags' }).some(list => list.textContent.includes('Late night')));
+  assert.equal(requests.length, 0);
+});
+
+test('diary data that can’t be read is never written over and can be downloaded before starting again', async () => {
+  const key = `saathi_diary:${testAccount.id}`;
+  for (const raw of ['[{"id":"cut-off","body":"Half a', '{"entries":[]}']) {
+    localStorage.setItem(key, raw);
+    window.history.replaceState(null, '', '/my-diary');
+    const view = render(React.createElement(App));
+    const recovery = within(await screen.findByRole('alert', { name: 'Your diary on this device can’t be read' }));
+    assert.equal(screen.getByRole('button', { name: 'New entry' }).disabled, true);
+    assert.equal(screen.getByRole('button', { name: 'Add gratitude' }).disabled, true);
+    assert.ok(recovery.getByRole('button', { name: 'Download the unreadable data' }));
+    assert.equal(localStorage.getItem(key), raw);
+    view.unmount();
+  }
+  window.history.replaceState(null, '', '/relax-together');
+  const relax = render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Relax Together', level: 1 });
+  assert.equal(localStorage.getItem(key), '{"entries":[]}');
+  relax.unmount();
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start a new journal…' }));
+  const confirm = within(screen.getByRole('dialog', { name: 'Start a new journal?' }));
+  fireEvent.click(confirm.getByRole('button', { name: 'Keep a copy and start fresh' }));
+  assert.equal(localStorage.getItem(`saathi_diary_backup:${testAccount.id}`), '{"entries":[]}');
+  assert.equal(localStorage.getItem(key), '[]');
+  assert.ok(await screen.findByRole('heading', { name: 'Your first page is waiting' }));
+  assert.equal(screen.getByRole('button', { name: 'New entry' }).disabled, false);
+});
+
+test('diary writing is saved exactly as typed, including spaces, line breaks and mixed scripts', async () => {
+  const title = '  आज की बात 🌧️ ';
+  const body = '\n  Aaj mann shaant tha — café, chai ☕\n\n\tदूसरी पंक्ति  👩🏽‍💻\u0301  \n\n';
+  window.history.replaceState(null, '', '/my-diary');
+  const view = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'New entry' }));
+  const editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Title' }), { target: { value: title } });
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: body } });
+  fireEvent.change(editor.getByRole('textbox', { name: 'New tag' }), { target: { value: '  सुबह की सैर ' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Add tag' }));
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  const [stored] = JSON.parse(localStorage.getItem(`saathi_diary:${testAccount.id}`));
+  assert.equal(stored.title, title);
+  assert.equal(stored.body, body);
+  assert.deepEqual(stored.tags, ['सुबह की सैर']);
+  view.unmount();
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: title.trim() }));
+  assert.equal(screen.getByRole('textbox', { name: 'Your writing' }).value, body);
+  assert.equal(screen.getByRole('textbox', { name: 'Title' }).value, title);
+});
+
+test('unsaved diary writing comes back after a reload and is removed once saved', async () => {
+  const draftsKey = `saathi_diary_drafts:${testAccount.id}`;
+  window.history.replaceState(null, '', '/my-diary');
+  let view = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'New entry' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Half a thought  ' } });
+  view.unmount();
+  assert.equal(JSON.parse(localStorage.getItem(draftsKey))[0].fields.body, 'Half a thought  ');
+  assert.equal(localStorage.getItem(`saathi_diary:${testAccount.id}`), null);
+  view = render(React.createElement(App));
+  const drafts = within(await screen.findByRole('region', { name: 'Unsaved drafts' }));
+  fireEvent.click(drafts.getByRole('button', { name: 'Continue writing' }));
+  const editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  assert.equal(editor.getByRole('textbox', { name: 'Your writing' }).value, 'Half a thought  ');
+  assert.ok(editor.getByText(/Your unsaved draft from .* is back/));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Half a thought, finished.' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.equal(localStorage.getItem(draftsKey), null);
+  assert.equal(screen.queryByRole('region', { name: 'Unsaved drafts' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Untitled entry' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'An edit I forgot to save' } });
+  view.unmount();
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Untitled entry' }));
+  assert.equal(screen.getByRole('textbox', { name: 'Your writing' }).value, 'An edit I forgot to save');
+  assert.ok(screen.getByText(/Your unsaved draft from .* is back/));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+  assert.equal(screen.getByRole('textbox', { name: 'Your writing' }).value, 'Half a thought, finished.');
+  assert.equal(localStorage.getItem(draftsKey), null);
+  assert.equal(requests.length, 0);
+});
+
+test('a diary entry changed in another tab is not overwritten, and both versions can be kept', async () => {
+  const key = `saathi_diary:${testAccount.id}`;
+  localStorage.setItem(key, JSON.stringify([{ id: 'shared', title: 'Two tabs', body: 'Original', day: '2024-02-29', updatedAt: 10 }]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Two tabs' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Written in this tab' } });
+  localStorage.setItem(key, JSON.stringify([{ id: 'shared', title: 'Two tabs', body: 'Written in the other tab', day: '2024-02-29', updatedAt: 11 }]));
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  const conflict = within(editor.getByRole('alert', { name: 'Two versions of this entry' }));
+  assert.ok(conflict.getByText('Written in the other tab'));
+  assert.equal(JSON.parse(localStorage.getItem(key))[0].body, 'Written in the other tab');
+  fireEvent.click(conflict.getByRole('button', { name: 'Save mine as a new entry' }));
+  const stored = JSON.parse(localStorage.getItem(key));
+  assert.deepEqual(stored.map(entry => entry.body), ['Written in the other tab', 'Written in this tab']);
+  assert.notEqual(stored[1].id, 'shared');
+  assert.equal(requests.length, 0);
+});
+
+// Every tab writes its preferences back whole, so a tab opened earlier used to switch My Diary's privacy
+// choices back on after another tab had turned them off. Only those four choices are protected here.
+test('a tab opened earlier can’t switch My Diary’s drafts, autosave or cloud journal back on', async () => {
+  const key = `saathi_preferences:${testAccount.id}`;
+  diaryPreferences({ diaryDrafts: true, diaryAutosave: true, diaryCloud: true, diaryNewEntries: 'cloud' });
+  window.history.replaceState(null, '', '/settings?section=appearance');
+  render(React.createElement(App));
+  await screen.findByRole('radio', { name: 'Dark mode' });
+  const turnedOff = { diaryDrafts: false, diaryAutosave: false, diaryCloud: false, diaryNewEntries: 'device' };
+  const choices = () => {
+    const stored = JSON.parse(localStorage.getItem(key));
+    return Object.fromEntries(Object.keys(turnedOff).map(name => [name, stored[name]]));
+  };
+  // Another tab turns them off, and this tab writes a change of its own before it hears about it.
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), ...turnedOff }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Dark mode' }));
+  assert.equal(JSON.parse(localStorage.getItem(key)).theme, 'dark');
+  assert.deepEqual(choices(), turnedOff);
+  // When it hears about another tab's change, it follows the diary's choices and writes nothing back.
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), theme: 'light', diaryAutosave: true }));
+  await act(async () => { window.dispatchEvent(new window.StorageEvent('storage', { key })); });
+  assert.equal(JSON.parse(localStorage.getItem(key)).theme, 'light', 'this tab’s older theme isn’t written back');
+  visitSetting('My Diary');
+  const writing = within(await screen.findByRole('region', { name: 'Writing' }));
+  assert.equal(writing.getByRole('switch', { name: 'Keep unsaved drafts on this device' }).checked, false);
+  assert.equal(writing.getByRole('switch', { name: 'Save entries automatically' }).checked, true);
+  // A choice made in this tab is still saved.
+  fireEvent.click(writing.getByRole('switch', { name: 'Save entries automatically' }));
+  assert.equal(choices().diaryAutosave, false);
+  assert.deepEqual(diary.asked(), ['GET /diary/settings'], 'the cloud journal is only read, never changed');
+});
+
+test('an open diary editor keeps no draft once another tab has turned drafts off', async () => {
+  const key = `saathi_preferences:${testAccount.id}`;
+  window.history.replaceState(null, '', '/my-diary');
+  const view = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'New entry' }));
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), diaryDrafts: false }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Not to be kept here' } });
+  view.unmount();      // closing the editor would normally keep a draft
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+  assert.equal(JSON.parse(localStorage.getItem(key)).diaryDrafts, false);
+  assert.equal(requests.length, 0);
+});
+
+// Edge cases from the hardening review (docs/MY_DIARY.md): a full browser, a copy that can't be made,
+// another account's drafts, deleting while autosave waits, and a draft whose entry was deleted.
+function refuseStorage(match) {
+  const { setItem } = window.Storage.prototype;
+  window.Storage.prototype.setItem = function (key, value) {
+    if (match(key)) throw new window.DOMException('Full', 'QuotaExceededError');
+    return setItem.call(this, key, value);
+  };
+  return () => { window.Storage.prototype.setItem = setItem; };
+}
+
+test('with no room for a copy, unreadable diary data is replaced only when the user chooses to go without one', async () => {
+  localStorage.setItem(diaryKey(), '{"broken"');
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  await screen.findByRole('alert', { name: 'Your diary on this device can’t be read' });
+  const restore = refuseStorage(key => key.startsWith('saathi_diary_backup:'));
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new journal…' }));
+    const confirm = within(screen.getByRole('dialog', { name: 'Start a new journal?' }));
+    fireEvent.click(confirm.getByRole('button', { name: 'Keep a copy and start fresh' }));
+    assert.match(confirm.getByRole('alert').textContent, /There isn’t room in this browser to keep a copy/);
+    assert.equal(localStorage.getItem(diaryKey()), '{"broken"', 'nothing is replaced when the copy fails');
+    assert.equal(localStorage.getItem(`saathi_diary_backup:${testAccount.id}`), null);
+    fireEvent.click(confirm.getByRole('button', { name: 'Replace without a copy' }));
+  } finally {
+    restore();
+  }
+  assert.ok(await screen.findByRole('heading', { name: 'Your first page is waiting' }));
+  assert.equal(localStorage.getItem(diaryKey()), '[]');
+});
+
+test('when the browser has no room for a draft, the editor says so and keeps the writing open', async () => {
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'New entry' }));
+  const editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  const restore = refuseStorage(key => key.startsWith('saathi_diary_drafts:'));
+  try {
+    fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Still here' } });
+    assert.ok(await editor.findByText('Draft not kept on this device. Your writing is still here.', {}, { timeout: 2000 }));
+    assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+    assert.equal(editor.getByRole('textbox', { name: 'Your writing' }).value, 'Still here');
+    assert.equal(editor.queryByText(/^Saved/), null);
+  } finally {
+    restore();
+  }
+});
+
+test('another account’s unsaved drafts never appear, and stay for that account', async () => {
+  const other = { id: 'other-diary-account', email: 'other@example.device' };
+  localStorage.setItem(diaryDraftsKey(other), JSON.stringify([{ id: 'theirs', entryId: null, location: 'device', base: null,
+    savedAt: 5, fields: { title: 'Their draft', body: 'Not yours', day: '2024-03-03', mood: '', tags: [] } }]));
+  window.history.replaceState(null, '', '/my-diary');
+  const view = render(React.createElement(App));
+  await screen.findByRole('button', { name: 'New entry' });
+  assert.equal(screen.queryByRole('region', { name: 'Unsaved drafts' }), null);
+  assert.equal(screen.queryByText(/Not yours/), null);
+  view.unmount();
+  currentAccount = other;
+  profiles.set(other.id, profile);
+  render(React.createElement(App));
+  const drafts = within(await screen.findByRole('region', { name: 'Unsaved drafts' }));
+  assert.ok(drafts.getByText('Their draft'));
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+});
+
+test('deleting an entry while autosave is waiting never saves or sends the writing being thrown away', async () => {
+  diary.enable(testAccount.id);
+  const page = diary.seed(testAccount.id, { client_id: 'c1', title: 'Cloud page', body: 'First words', day: '2024-03-04' });
+  diaryPreferences({ diaryCloud: true, diaryAutosave: true });
+  localStorage.setItem(diaryKey(), JSON.stringify([{ id: 'd1', title: 'Device page', body: 'Original', day: '2024-03-03', updatedAt: 1 }]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  for (const [name, read] of [['Device page', () => JSON.parse(localStorage.getItem(diaryKey()))], ['Cloud page', () => diary.entries]]) {
+    fireEvent.click(await screen.findByRole('button', { name }));
+    const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+    fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'About to be deleted' } });
+    fireEvent.click(editor.getByRole('button', { name: 'Delete' }));
+    await pause(120);                      // four autosave pauses
+    assert.equal(read().some(entry => entry.body === 'About to be deleted'), false, `${name}: nothing autosaved while deciding`);
+    fireEvent.click(editor.getByRole('button', { name: 'Delete entry' }));
+    await screen.findByText(/^Entry deleted from/);
+    await pause(120);
+    assert.equal(read().some(entry => entry.body === 'About to be deleted' || entry.title === name), false, `${name}: not re-created`);
+  }
+  assert.deepEqual(diary.requests.filter(request => request.method === 'PUT' || request.method === 'POST').map(request => request.path), []);
+  assert.equal(page.deleted, true, 'the cloud entry is a marker, with no writing');
+  assert.equal(page.body, null);
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+});
+
+test('a draft whose entry was deleted comes back as a new entry, and an entry deleted while open is saved again only on request', async () => {
+  localStorage.setItem(diaryKey(), JSON.stringify([{ id: 'open', title: 'Open here', body: 'Before', day: '2024-03-05', updatedAt: 3 }]));
+  localStorage.setItem(diaryDraftsKey(), JSON.stringify([{ id: 'old-draft', entryId: 'gone', location: 'device', base: 7, savedAt: 5,
+    fields: { title: 'Deleted since', body: 'Words from the old draft', day: '2024-03-01', mood: '', tags: [] } }]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  const drafts = within(await screen.findByRole('region', { name: 'Unsaved drafts' }));
+  fireEvent.click(drafts.getByRole('button', { name: 'Continue writing' }));
+  let editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  assert.equal(editor.getByRole('textbox', { name: 'Your writing' }).value, 'Words from the old draft');
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  let stored = JSON.parse(localStorage.getItem(diaryKey()));
+  assert.equal(stored.some(entry => entry.id === 'gone'), false, 'the deleted entry is never re-created under its ID');
+  assert.equal(stored.find(entry => entry.body === 'Words from the old draft').title, 'Deleted since');
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open here' }));
+  editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Written after it was deleted elsewhere' } });
+  localStorage.setItem(diaryKey(), JSON.stringify(JSON.parse(localStorage.getItem(diaryKey())).filter(entry => entry.id !== 'open')));
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.ok(editor.getByRole('button', { name: 'Save as a new entry' }));
+  stored = JSON.parse(localStorage.getItem(diaryKey()));
+  assert.equal(stored.some(entry => entry.id === 'open' || entry.body === 'Written after it was deleted elsewhere'), false,
+    'an update never re-creates a deleted entry');
+  assert.equal(editor.getByRole('textbox', { name: 'Your writing' }).value, 'Written after it was deleted elsewhere');
+  fireEvent.click(editor.getByRole('button', { name: 'Save as a new entry' }));
+  await screen.findByText('Entry saved in this browser.');
+  stored = JSON.parse(localStorage.getItem(diaryKey()));
+  const again = stored.find(entry => entry.body === 'Written after it was deleted elsewhere');
+  assert.ok(again && again.id !== 'open');
+  assert.equal(requests.length, 0);
+});
+
+test('My Diary settings export, restore a reviewed backup, turn drafts off and clear this device’s journal only after confirming', async () => {
+  const key = `saathi_diary:${testAccount.id}`;
+  const draftsKey = `saathi_diary_drafts:${testAccount.id}`;
+  localStorage.setItem(key, JSON.stringify([{ id: 'here', title: 'Already here', body: 'Same', day: '2024-03-01', updatedAt: 2, createdAt: 1 },
+    { id: 'changed', title: 'Changed here', body: 'This device', day: '2024-03-02', updatedAt: 3 }]));
+  localStorage.setItem(draftsKey, JSON.stringify([{ id: 'd1', entryId: 'x', location: 'device', base: null, savedAt: 5,
+    fields: { title: '', body: 'Draft words', day: '2024-03-03', mood: '', tags: [] } }]));
+  let saved;
+  const { createObjectURL, revokeObjectURL } = URL;
+  Object.assign(URL, { createObjectURL: blob => { saved = blob; return 'blob:diary'; }, revokeObjectURL() {} });
+  const click = window.HTMLAnchorElement.prototype.click;
+  let link;
+  window.HTMLAnchorElement.prototype.click = function () { link = this; };
+  try {
+    window.history.replaceState(null, '', '/settings?section=diary');
+    render(React.createElement(App));
+    const writing = within(await screen.findByRole('region', { name: 'Writing' }));
+    assert.equal(writing.getByRole('switch', { name: 'Keep unsaved drafts on this device' }).checked, true);
+    assert.equal(writing.getByRole('switch', { name: 'Save entries automatically' }).checked, false);
+    const device = within(screen.getByRole('region', { name: 'Journal on this device' }));
+    assert.ok(device.getByText('2 entries'));
+    fireEvent.click(device.getByRole('button', { name: 'JSON backup' }));
+    assert.match(link.download, /^saathi-diary-\d{4}-\d{2}-\d{2}\.json$/);
+    const backup = JSON.parse(await saved.text());
+    assert.deepEqual(backup.entries.map(entry => entry.id), ['changed', 'here']);
+    backup.entries = [
+      { ...backup.entries[1] },
+      { ...backup.entries[0], body: 'The backup’s version' },
+      { id: 'new', title: 'From the backup', body: '  Exactly this  ', day: '2023-12-31', mood: 'calm', tags: ['Old tag'], updatedAt: 9, extra: { kept: true } },
+    ];
+    const file = new window.File([JSON.stringify(backup)], 'backup.json', { type: 'application/json' });
+    fireEvent.change(device.getByLabelText('Choose a backup file'), { target: { files: [file] } });
+    const review = within(await screen.findByRole('dialog', { name: 'Restore from a backup' }));
+    assert.equal(review.getByRole('checkbox', { name: /Already here/ }).disabled, true);
+    assert.match(review.getByRole('status').textContent, /^2 entries selected · Dec 31, 2023 to Mar 2, 2024 · \d+ bytes$/);
+    fireEvent.click(review.getByRole('button', { name: 'Select none' }));
+    assert.equal(review.getByRole('button', { name: 'Add to this browser' }).disabled, true);
+    fireEvent.click(review.getByRole('checkbox', { name: /From the backup/ }));
+    fireEvent.click(review.getByRole('checkbox', { name: /Changed here/ }));
+    fireEvent.click(review.getByRole('button', { name: 'Add to this browser' }));
+    assert.ok(screen.getByText('Added 2 entries to this browser. 1 entry was already here.'));
+    const stored = JSON.parse(localStorage.getItem(key));
+    assert.deepEqual(stored.slice(0, 2).map(entry => entry.body), ['Same', 'This device']);
+    assert.equal(stored.length, 4);
+    assert.deepEqual(stored.find(entry => entry.id === 'new'), { id: 'new', title: 'From the backup', body: '  Exactly this  ', day: '2023-12-31',
+      mood: 'calm', tags: ['Old tag'], updatedAt: 9, createdAt: 9, extra: { kept: true } });
+    assert.ok(stored.some(entry => entry.body === 'The backup’s version' && entry.id !== 'changed'));
+    fireEvent.click(writing.getByRole('switch', { name: 'Keep unsaved drafts on this device' }));
+    const off = within(screen.getByRole('dialog', { name: 'Turn off drafts?' }));
+    assert.ok(off.getByText(/removes 1 unsaved draft/));
+    fireEvent.click(off.getByRole('button', { name: 'Cancel' }));
+    assert.ok(localStorage.getItem(draftsKey));
+    fireEvent.click(writing.getByRole('switch', { name: 'Keep unsaved drafts on this device' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off drafts?' })).getByRole('button', { name: 'Turn off and remove drafts' }));
+    assert.equal(localStorage.getItem(draftsKey), null);
+    assert.equal(writing.getByRole('switch', { name: 'Keep unsaved drafts on this device' }).checked, false);
+    fireEvent.click(device.getByRole('button', { name: 'Clear journal' }));
+    const clear = within(screen.getByRole('dialog', { name: 'Clear the journal on this device?' }));
+    assert.ok(clear.getByText(/permanently removes 4 entries from this browser/));
+    fireEvent.click(clear.getByRole('button', { name: 'Cancel' }));
+    assert.equal(JSON.parse(localStorage.getItem(key)).length, 4);
+    fireEvent.click(device.getByRole('button', { name: 'Clear journal' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Clear the journal on this device?' })).getByRole('button', { name: 'Clear this device’s journal' }));
+    assert.equal(localStorage.getItem(key), null);
+    assert.ok(screen.getByText('The journal on this device was cleared.'));
+    assert.equal(requests.length, 0);
+  } finally {
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    window.HTMLAnchorElement.prototype.click = click;
+  }
+});
+
+// The cloud journal (docs/MY_DIARY.md). The fake server in fakeDiary.js records every request, so these
+// tests check exactly what left the browser and when.
+const diaryKey = (account = testAccount) => `saathi_diary:${account.id}`;
+const diaryDraftsKey = (account = testAccount) => `saathi_diary_drafts:${account.id}`;
+const diaryPreferences = (values, account = testAccount) => localStorage.setItem(`saathi_preferences:${account.id}`, JSON.stringify(values));
+// A change made by another of the user's devices, straight to the fake server.
+const otherDevice = (method, path, body) => diary.handle(`http://localhost:8000${path}`, { method,
+  headers: new Headers({ 'X-Saathi-Account': testAccount.id }), body: body && JSON.stringify(body) });
+
+async function withDownloads(work) {
+  const files = [];
+  const { createObjectURL, revokeObjectURL } = URL;
+  const click = window.HTMLAnchorElement.prototype.click;
+  let blob;
+  Object.assign(URL, { createObjectURL: value => { blob = value; return 'blob:diary'; }, revokeObjectURL() {} });
+  window.HTMLAnchorElement.prototype.click = function () { files.push({ name: this.download, blob }); };
+  try { await work(files); } finally {
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    window.HTMLAnchorElement.prototype.click = click;
+  }
+}
+
+test('the cloud journal is off unless chosen: My Diary asks the server nothing, and Settings says when this server doesn’t offer it', async () => {
+  localStorage.setItem(diaryKey(), JSON.stringify([{ id: 'here', title: 'Only here', body: 'Stays on this device', day: '2024-03-01', updatedAt: 1 }]));
+  window.history.replaceState(null, '', '/my-diary');
+  const view = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Only here' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Edited here' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New entry' }));
+  assert.equal(screen.queryByRole('radio', { name: 'Cloud journal' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search entries' }), { target: { value: 'edited' } });
+  assert.equal(screen.queryByRole('combobox', { name: 'Filter by storage' }), null);
+  assert.match(screen.getByText(/^Saved in this browser\.$/).textContent, /browser/);
+  await pause(30);
+  assert.deepEqual(diary.requests, []);
+  view.unmount();
+  window.history.replaceState(null, '', '/settings?section=diary');
+  render(React.createElement(App));
+  const cloud = within(await screen.findByRole('region', { name: 'Cloud journal' }));
+  await cloud.findByText(/isn’t available on this server/);
+  assert.equal(cloud.queryByRole('button', { name: 'Turn on the cloud journal' }), null);
+  assert.deepEqual(diary.asked(), ['GET /diary/settings']);
+  assert.equal(requests.length, 0);
+});
+
+test('turning on the cloud journal needs consent and uploads nothing, and only chosen entries are saved there, once', async () => {
+  diary.available = true;
+  const rainy = { id: 'rainy', title: 'Rain', body: '  Puddles everywhere \n', day: '2024-03-02', mood: 'calm', tags: ['nature', 'Late night'],
+    updatedAt: 5, createdAt: 4, weather: 'rain' };
+  localStorage.setItem(diaryKey(), JSON.stringify([
+    { id: 'kept', title: 'Just for here', body: 'Not chosen', day: '2024-03-01', updatedAt: 3 },
+    rainy,
+    { id: 'long', title: 'Very long', body: 'x'.repeat(50_001), day: '2024-03-03', updatedAt: 6 },
+  ]));
+  window.history.replaceState(null, '', '/settings?section=diary');
+  render(React.createElement(App));
+  const cloud = within(await screen.findByRole('region', { name: 'Cloud journal' }));
+  const turnOn = await cloud.findByRole('button', { name: 'Turn on the cloud journal' });
+  assert.equal(turnOn.disabled, true);
+  assert.ok(cloud.getByText(/aren’t end-to-end encrypted/));
+  fireEvent.click(cloud.getByRole('checkbox', { name: /I understand/ }));
+  fireEvent.click(turnOn);
+  await cloud.findByText(/Nothing was uploaded/);
+  assert.deepEqual(diary.asked(), ['GET /diary/settings', 'PUT /diary/settings']);
+  assert.deepEqual(diary.requests[1].body, { enabled: true, consent: true });
+  assert.equal(diary.entries.length, 0);
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).diaryCloud, true);
+
+  async function choose(...titles) {
+    fireEvent.click(cloud.getByRole('button', { name: 'Choose entries…' }));
+    const review = within(screen.getByRole('dialog', { name: 'Save entries to the cloud' }));
+    for (const title of titles) fireEvent.click(review.getByRole('checkbox', { name: new RegExp(title) }));
+    return review;
+  }
+  let review = await choose();
+  assert.equal(review.getByRole('button', { name: 'Save to the cloud' }).disabled, true, 'nothing is chosen until the user chooses');
+  assert.equal(review.getByRole('checkbox', { name: /Very long/ }).disabled, true);
+  assert.ok(review.getByText(/longer than 50,000 characters/));
+  assert.ok(review.getByText(/some details stay on this device/));
+  fireEvent.click(review.getByRole('checkbox', { name: /Rain/ }));
+  assert.match(review.getByRole('status').textContent, /^1 entry selected · Mar 2, 2024 · \d+ bytes$/);
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText('Saved 1 entry to the cloud journal.');
+  const upload = diary.requests.find(request => request.path === '/diary/import');
+  assert.deepEqual(upload.body, { generation: 1, revive: [], entries: [{ client_id: 'rainy', title: 'Rain', body: '  Puddles everywhere \n',
+    day: '2024-03-02', mood: 'calm', tags: ['nature', 'Late night'], created_ms: 4 }] });
+  let stored = JSON.parse(localStorage.getItem(diaryKey()));
+  assert.equal(stored.length, 3);
+  assert.deepEqual({ ...stored[1], uploadedAt: undefined }, { ...rainy, uploadedAt: undefined });
+  assert.ok(stored[1].uploadedAt >= rainy.updatedAt);
+  assert.equal(stored[0].uploadedAt, undefined);
+
+  review = await choose('Rain');
+  assert.ok(review.getByText(/saved to the cloud before/));
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText('Nothing new was saved to the cloud journal.');
+  assert.ok(cloud.getByText(/1 entry was already there/));
+  assert.equal(diary.entries.length, 1);
+
+  await otherDevice('DELETE', `/diary/entries/${diary.entries[0].id}?version=1&generation=1`);
+  review = await choose('Rain');
+  fireEvent.click(review.getByRole('button', { name: 'Save to the cloud' }));
+  await cloud.findByText(/1 entry was deleted from the cloud journal before, so it wasn’t saved again/);
+  assert.equal(diary.settingsFor(testAccount.id).entry_count, 0);
+  fireEvent.click(cloud.getByRole('button', { name: 'Save it again' }));
+  await cloud.findByText('Saved 1 entry to the cloud journal.');
+  assert.deepEqual(diary.requests.at(-1).body.revive, ['rainy']);
+  assert.equal(diary.settingsFor(testAccount.id).entry_count, 1);
+  stored = JSON.parse(localStorage.getItem(diaryKey()));
+  assert.equal(stored.length, 3, 'nothing was removed from this device');
+  assert.equal(requests.length, 0);
+});
+
+test('My Diary shows cloud and device entries together, searches on the device, and keeps both versions when a cloud entry changed elsewhere', async () => {
+  diary.enable(testAccount.id);
+  const page = diary.seed(testAccount.id, { client_id: 'c1', title: 'Cloud page', body: 'Written on the phone', day: '2024-03-04', tags: ['work'] });
+  diaryPreferences({ diaryCloud: true });
+  localStorage.setItem(diaryKey(), JSON.stringify([{ id: 'd1', title: 'Device page', body: 'Written on the laptop', day: '2024-03-03', updatedAt: 1 }]));
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  const cloudCard = (await screen.findByRole('button', { name: 'Cloud page' })).closest('article');
+  assert.ok(within(cloudCard).getByText('Cloud'));
+  assert.ok(within(screen.getByRole('button', { name: 'Device page' }).closest('article')).getByText('On this device'));
+  const before = diary.requests.length;
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search entries' }), { target: { value: 'phone' } });
+  assert.equal(screen.queryByRole('button', { name: 'Device page' }), null);
+  assert.ok(screen.getByRole('button', { name: 'Cloud page' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by storage' }), { target: { value: 'device' } });
+  assert.ok(screen.getByRole('heading', { name: 'No matching entries' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  assert.equal(diary.requests.length, before, 'search and filters never ask the server');
+
+  fireEvent.click(screen.getByRole('button', { name: 'New entry' }));
+  let editor = within(screen.getByRole('dialog', { name: 'New diary entry' }));
+  assert.equal(editor.getByRole('radio', { name: 'This device' }).checked, true);
+  fireEvent.click(editor.getByRole('radio', { name: 'Cloud journal' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Straight to the cloud' } });
+  assert.ok(editor.getByText('21 of 50,000 characters'));
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  await screen.findByText('Entry saved in the cloud journal.');
+  const created = diary.requests.find(request => request.method === 'POST' && request.path === '/diary/entries');
+  assert.deepEqual(Object.keys(created.body).sort(), ['body', 'client_id', 'created_ms', 'day', 'generation', 'mood', 'tags', 'title']);
+  assert.equal(created.body.body, 'Straight to the cloud');
+  assert.equal(JSON.parse(localStorage.getItem(diaryKey())).length, 1, 'a cloud entry isn’t also written to this device');
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cloud page' }));
+  editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Edited on the laptop' } });
+  await otherDevice('PUT', `/diary/entries/${page.id}`, { version: 1, generation: 1, body: 'Edited on the phone' });
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  const conflict = within(await editor.findByRole('alert', { name: 'Two versions of this entry' }));
+  assert.ok(conflict.getByText('Edited on the phone'));
+  assert.ok(conflict.getByText(/changed on another device/));
+  assert.equal(page.body, 'Edited on the phone');
+  assert.equal(JSON.parse(localStorage.getItem(diaryDraftsKey()))[0].state, 'conflict');
+  fireEvent.click(conflict.getByRole('button', { name: 'Use my version' }));
+  fireEvent.click(conflict.getByRole('button', { name: 'Replace it with mine' }));
+  await screen.findByText('Entry saved in the cloud journal.');
+  assert.deepEqual([page.body, page.version, page.tags], ['Edited on the laptop', 3, ['work']]);
+  assert.equal(diary.requests.filter(request => request.method === 'PUT').at(-1).body.version, 2);
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+  assert.equal(requests.length, 0);
+});
+
+test('another tab’s notice or coming back to the tab refreshes the cloud journal, and notices only say that something changed', async () => {
+  diary.enable(testAccount.id);
+  diaryPreferences({ diaryCloud: true });
+  const sameAccount = new BroadcastChannel(`saathi-diary:${testAccount.id}`);
+  const otherAccount = new BroadcastChannel('saathi-diary:supabase:someone-else');
+  const heard = [];
+  sameAccount.onmessage = event => heard.push(event.data);
+  try {
+    window.history.replaceState(null, '', '/my-diary');
+    render(React.createElement(App));
+    await waitFor(() => assert.ok(diary.asked().includes('GET /diary/entries')));
+    diary.seed(testAccount.id, { client_id: 'late', title: 'From the other tab', body: 'Saved elsewhere', day: '2024-03-05' });
+    const before = diary.requests.length;
+    otherAccount.postMessage({ type: 'changed' });
+    await pause(60);
+    assert.equal(diary.requests.length, before, 'another account’s notice asks for nothing');
+    assert.equal(screen.queryByRole('button', { name: 'From the other tab' }), null);
+    sameAccount.postMessage({ type: 'changed' });
+    fireEvent.click(await screen.findByRole('button', { name: 'From the other tab' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Answered here' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save entry' }));
+    await screen.findByText('Entry saved in the cloud journal.');
+    await waitFor(() => assert.deepEqual(heard, [{ type: 'changed' }]));
+    diary.seed(testAccount.id, { client_id: 'focus', title: 'Back in view', body: 'Seen on return', day: '2024-03-06' });
+    window.dispatchEvent(new window.Event('focus'));
+    await screen.findByRole('button', { name: 'Back in view' });
+  } finally {
+    sameAccount.close();
+    otherAccount.close();
+  }
+});
+
+test('turning the cloud journal off elsewhere stops cloud saves and autosave at once, and deleting it all leaves this device’s entries', async () => {
+  diary.enable(testAccount.id);
+  const page = diary.seed(testAccount.id, { client_id: 'c1', title: 'Cloud page', body: 'First words', day: '2024-03-04' });
+  diaryPreferences({ diaryCloud: true, diaryAutosave: true });
+  localStorage.setItem(diaryKey(), JSON.stringify([{ id: 'd1', title: 'Device page', body: 'Stays here', day: '2024-03-03', updatedAt: 1 }]));
+  window.history.replaceState(null, '', '/my-diary');
+  const view = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cloud page' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  const body = editor.getByRole('textbox', { name: 'Your writing' });
+  fireEvent.change(body, { target: { value: 'Saved by itself' } });
+  await editor.findByText('Saved to the cloud');
+  assert.equal(page.body, 'Saved by itself');
+  assert.deepEqual(diary.requests.filter(request => request.method === 'PUT').map(request => Object.keys(request.body).sort()),
+    [['body', 'generation', 'version']], 'autosave sends only what changed');
+
+  await otherDevice('PUT', '/diary/settings', { enabled: false });
+  window.dispatchEvent(new window.Event('focus'));
+  await screen.findByText(/The cloud journal is off\./);
+  const sent = diary.requests.length;
+  fireEvent.change(body, { target: { value: 'Not sent anywhere' } });
+  await pause(120);
+  assert.equal(diary.requests.length, sent, 'no autosave once the cloud journal is off');
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.match((await editor.findByRole('alert')).textContent, /cloud journal is off/);
+  assert.equal(diary.requests.length, sent);
+  assert.equal(page.body, 'Saved by itself');
+  assert.equal(JSON.parse(localStorage.getItem(diaryDraftsKey()))[0].fields.body, 'Not sent anywhere');
+  fireEvent.click(editor.getByRole('button', { name: 'Save on this device instead' }));
+  await screen.findByText('Entry saved in this browser.');
+  assert.deepEqual(JSON.parse(localStorage.getItem(diaryKey())).map(entry => entry.body), ['Stays here', 'Not sent anywhere']);
+  assert.equal(localStorage.getItem(diaryDraftsKey()), null);
+  assert.equal(diary.requests.length, sent);
+
+  view.unmount();
+  window.history.replaceState(null, '', '/settings?section=diary');
+  render(React.createElement(App));
+  const cloud = within(await screen.findByRole('region', { name: 'Cloud journal' }));
+  await cloud.findByText(/The entries already there can still be downloaded or deleted/);
+  fireEvent.click(cloud.getByRole('button', { name: 'Delete all' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete all cloud entries?' })).getByRole('button', { name: 'Cancel' }));
+  assert.equal(diary.settingsFor(testAccount.id).entry_count, 1);
+  fireEvent.click(cloud.getByRole('button', { name: 'Delete all' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete all cloud entries?' })).getByRole('button', { name: 'Delete cloud entries' }));
+  await cloud.findByText('Deleted 1 cloud entry. Entries on this device weren’t changed.');
+  assert.equal(diary.entries.length, 0);
+  assert.deepEqual(diary.requests.at(-2), { method: 'DELETE', path: '/diary/entries', query: { generation: '2' }, body: null, account: testAccount.id });
+  assert.deepEqual(JSON.parse(localStorage.getItem(diaryKey())).map(entry => entry.body), ['Stays here', 'Not sent anywhere']);
+});
+
+test('an edit waiting here when another device deletes every cloud entry is kept, and goes back only as a new entry on request', async () => {
+  diary.enable(testAccount.id);
+  diary.seed(testAccount.id, { client_id: 'c1', title: 'Cloud page', body: 'First words', day: '2024-03-04' });
+  diaryPreferences({ diaryCloud: true });
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cloud page' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Changed on the laptop' } });
+
+  await otherDevice('DELETE', '/diary/entries?generation=1');
+  const before = diary.requests.length;
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  assert.match((await editor.findByRole('alert')).textContent, /no longer in the cloud journal/);
+  const sent = diary.requests.slice(before).filter(request => request.method !== 'GET');
+  assert.deepEqual(sent.map(request => [request.method, request.body.generation]), [['PUT', 1]], 'an update never becomes a create');
+  assert.equal(diary.entries.filter(entry => !entry.deleted).length, 0);
+  assert.equal(editor.getByRole('textbox', { name: 'Your writing' }).value, 'Changed on the laptop');
+  assert.equal(JSON.parse(localStorage.getItem(diaryDraftsKey()))[0].fields.body, 'Changed on the laptop');
+
+  assert.equal(diary.settingsFor(testAccount.id).generation, 2);
+
+  fireEvent.click(editor.getByRole('button', { name: 'Save as a new entry' }));
+  await waitFor(() => assert.equal(diary.entries.filter(entry => !entry.deleted).length, 1));
+  const [post, ...more] = diary.requests.slice(before).filter(request => request.method === 'POST');
+  assert.equal(more.length, 0);
+  assert.equal(post.body.generation, 2, 'the device caught up with the delete before the user chose to save again');
+  assert.notEqual(post.body.client_id, 'c1', 'saved again under a new ID, never as the deleted entry');
+  assert.equal(post.body.body, 'Changed on the laptop');
+});
+
+test('cloud entries can be copied to this device, and turning the cloud journal off asks first and leaves them to download', async () => {
+  diary.enable(testAccount.id);
+  diary.seed(testAccount.id, { client_id: 'c1', title: 'From the phone', body: '  Exact  ', day: '2024-03-04', mood: 'calm', tags: ['nature'], created_ms: 7 });
+  diaryPreferences({ diaryCloud: true });
+  await withDownloads(async files => {
+    window.history.replaceState(null, '', '/settings?section=diary');
+    render(React.createElement(App));
+    let cloud = within(await screen.findByRole('region', { name: 'Cloud journal' }));
+    fireEvent.click(await cloud.findByRole('button', { name: 'Copy to this device' }));
+    await cloud.findByText('Copied 1 entry to this device.');
+    const [copy] = JSON.parse(localStorage.getItem(diaryKey()));
+    assert.deepEqual([copy.id, copy.title, copy.body, copy.mood, copy.tags, copy.createdAt], ['c1', 'From the phone', '  Exact  ', 'calm', ['nature'], 7]);
+    assert.ok(copy.uploadedAt >= copy.updatedAt);
+    fireEvent.click(cloud.getByRole('button', { name: 'Copy to this device' }));
+    await cloud.findByText('Every cloud entry is already on this device.');
+
+    visit('My Diary');
+    const note = await screen.findByText('A copy is also kept on this device');
+    assert.ok(within(note.closest('article')).getByText('Cloud'));
+    assert.equal(screen.getAllByRole('button', { name: 'From the phone' }).length, 1, 'an unchanged copy is shown once');
+    fireEvent.click(screen.getByRole('button', { name: 'Storage, export and privacy' }));
+    cloud = within(await screen.findByRole('region', { name: 'Cloud journal' }));
+    fireEvent.click(await cloud.findByRole('button', { name: 'Turn off' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off the cloud journal?' })).getByRole('button', { name: 'Cancel' }));
+    assert.equal(diary.settingsFor(testAccount.id).enabled, true);
+    fireEvent.click(cloud.getByRole('button', { name: 'Turn off' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off the cloud journal?' })).getByRole('button', { name: 'Turn off' }));
+    await cloud.findByText(/The cloud journal is off\. Nothing more is saved there/);
+    assert.deepEqual([diary.settingsFor(testAccount.id).enabled, diary.settingsFor(testAccount.id).generation], [false, 2]);
+    fireEvent.click(cloud.getByRole('button', { name: 'Download' }));
+    await cloud.findByText('Your download has started.');
+    assert.match(files[0].name, /^saathi-cloud-diary-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.equal(JSON.parse(await files[0].blob.text()).entries[0].body, '  Exact  ');
+  });
+});
+
+test('a cloud save that can’t reach the server keeps the writing as a draft, and a late answer never reaches the next account', async () => {
+  diary.enable(testAccount.id);
+  const page = diary.seed(testAccount.id, { client_id: 'c1', title: 'Cloud page', body: 'First words', day: '2024-03-04' });
+  diaryPreferences({ diaryCloud: true });
+  window.history.replaceState(null, '', '/my-diary');
+  let view = render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cloud page' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  fireEvent.change(editor.getByRole('textbox', { name: 'Your writing' }), { target: { value: 'Written on a train' } });
+  diary.failNext('network');
+  fireEvent.click(editor.getByRole('button', { name: 'Save entry' }));
+  await editor.findByText('Offline: kept on this device as a draft');
+  const [draft] = JSON.parse(localStorage.getItem(diaryDraftsKey()));
+  assert.deepEqual([draft.location, draft.entryId, draft.state, draft.base, draft.fields.body], ['cloud', page.id, 'failed', 1, 'Written on a train']);
+
+  let release;
+  diary.hold = { when: request => request.method === 'PUT', until: new Promise(resolve => { release = resolve; }) };
+  fireEvent.click(editor.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => assert.equal(diary.requests.at(-1).method, 'PUT'));
+  view.unmount();
+  const other = { id: 'supabase:diary-other', email: 'other@example.invalid' };
+  currentAccount = other;
+  profiles.set(other.id, profile);
+  diary.enable(other.id);
+  diaryPreferences({ diaryCloud: true }, other);
+  view = render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Your first page is waiting' });
+  await waitFor(() => assert.ok(diary.requests.some(request => request.account === other.id && request.path === '/diary/entries')));
+  release();
+  await pause(40);
+  assert.equal(page.body, 'Written on a train', 'the first account’s save went to the first account');
+  assert.equal(screen.queryByText(/Written on a train|Cloud page/), null);
+  assert.equal(screen.queryByRole('region', { name: 'Unsaved drafts' }), null);
+  assert.equal(localStorage.getItem(diaryDraftsKey(other)), null);
+  assert.equal(localStorage.getItem(diaryKey(other)), null);
+  assert.ok(diary.requests.filter(request => request.account === other.id).every(request => request.method === 'GET'));
+  assert.ok(localStorage.getItem(diaryDraftsKey()), 'the first account’s writing stays with the first account');
 });
 
 test('Mood Insights previews an optional note and intensity without saving or sharing the check-in', async () => {

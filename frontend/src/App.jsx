@@ -19,7 +19,8 @@ import SignIn from "./components/SignIn";
 import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
 import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
-import { buildCompanionList, loadChats, loadPreferences, readStored, writeStored } from "./lib/state";
+import { buildCompanionList, DIARY_PRIVACY_KEYS, loadChats, loadPreferences, readStored, sameDiaryChoices, withStoredDiaryChoices,
+  writeStored } from "./lib/state";
 import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationHistory, failureFor, isOffline, placeReply,
   sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
@@ -102,6 +103,12 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [dialog, setDialog] = useState(null);
   const [storageWarning, setStorageWarning] = useState(false);
   const [preferences, setPreferences] = useState(() => loadPreferences(undefined, preferencesKey));
+  const latestPreferences = useRef(preferences);
+  latestPreferences.current = preferences;
+  // My Diary's privacy choices changed in this tab since the last write, and whether the next change of
+  // `preferences` only took on another tab's choices (and so mustn't be written back).
+  const diaryChangedHere = useRef(new Set());
+  const followedOtherTab = useRef(false);
   const [savedChats, setSavedChats] = useState(() => loadChats(undefined, chatsKey));
   const [temporaryChats, setTemporaryChats] = useState([]);
   const [chats, setChats] = preferences.remember ? [savedChats, setSavedChats] : [temporaryChats, setTemporaryChats];
@@ -179,8 +186,31 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   }, []);
 
   useEffect(() => {
-    writeStored(preferencesKey, preferences);
+    if (followedOtherTab.current) {
+      followedOtherTab.current = false;
+      return;
+    }
+    const next = withStoredDiaryChoices(preferences, loadPreferences(undefined, preferencesKey), diaryChangedHere.current);
+    diaryChangedHere.current = new Set();
+    writeStored(preferencesKey, next);
+    if (!sameDiaryChoices(next, preferences)) {
+      followedOtherTab.current = true;
+      setPreferences(next);
+    }
   }, [preferences, preferencesKey]);
+
+  // Another tab changed My Diary's privacy choices: follow them here without writing anything back.
+  useEffect(() => {
+    function follow(event) {
+      if (event.key !== preferencesKey) return;
+      const stored = loadPreferences(undefined, preferencesKey);
+      if (sameDiaryChoices(stored, latestPreferences.current)) return;
+      followedOtherTab.current = true;
+      setPreferences(previous => withStoredDiaryChoices(previous, stored));
+    }
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, [preferencesKey]);
 
   useEffect(() => {
     setStorageWarning(!writeStored(chatsKey, savedChats));
@@ -216,6 +246,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       setSelection(null);
       setMobileChatOpen(false);
     }
+    for (const key of DIARY_PRIVACY_KEYS) if (key in change) diaryChangedHere.current.add(key);
     setPreferences(previous => ({ ...previous, ...change, ...(change.remember === false ? { saveDetails: false } : {}) }));
   }
 
@@ -437,7 +468,8 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       mobile={mobile} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "my-diary") {
     screen = <DiaryScreen accountId={accountId} rows={rows} mobile={mobile} loading={loading} error={apiError}
-      onRetry={() => setReload(value => value + 1)} onChat={row => { openCompanion(row); navigate("chats"); }}/>;
+      onRetry={() => setReload(value => value + 1)} language={profile?.preferred_language} preferences={preferences} navigate={navigate}
+      onOpenSettings={() => navigate("settings", { search: "?section=diary" })}/>;
   } else if (currentScreen.id === "mood-insights") {
     screen = <MoodInsights rows={rows} loading={loading} error={apiError} navigate={navigate}
       onRetry={() => setReload(value => value + 1)} onChat={row => { openCompanion(row); navigate("chats"); }}/>;
@@ -445,7 +477,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     screen = <MemoryLane accountId={accountId} companions={memoryCompanions} preferences={preferences} onPreferences={changePreferences}
       loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} navigate={navigate}/>;
   } else if (currentScreen.id === "settings") {
-    screen = <SettingsScreen profile={profile} email={account.email} preferences={preferences} rows={rows} partnerOptions={partnerOptions}
+    screen = <SettingsScreen accountId={accountId} profile={profile} email={account.email} preferences={preferences} rows={rows} partnerOptions={partnerOptions}
       partnerKey={partnerKey} savedChatCount={savedChats.length} chatBusy={pendingTurns.size > 0} signOutBusy={logoutBusy} signOutError={logoutError}
       search={search} mobile={mobile} navigate={navigate} onSaveProfile={updateProfile} onPreferences={changePreferences} onManage={() => setDialog("memory")}
       onClearChats={clearChats} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}

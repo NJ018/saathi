@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { ProfileForm } from "../Profile";
+import DiarySettings from "./DiarySettings";
 import ScreenLink from "../ScreenLink";
 import { Icon } from "../Ui";
 import { AboutSettings, AccountSettings, AppearanceSettings, CompanionSettings, HistorySettings,
@@ -11,6 +12,7 @@ const settingsSections = [
   { id: "voice", label: "Voice", icon: "mic" },
   { id: "appearance", label: "Appearance", icon: "monitor" },
   { id: "history", label: "History and memory", icon: "layers" },
+  { id: "diary", label: "My Diary", icon: "book" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "privacy", label: "Privacy and data", icon: "lock" },
   { id: "account", label: "Account", icon: "settings" },
@@ -19,7 +21,7 @@ const settingsSections = [
 
 function sectionSearch(id) { return id === "profile" ? "" : `?section=${id}`; }
 
-export default function SettingsScreen({ profile, email, preferences, rows, partnerOptions, partnerKey, savedChatCount, chatBusy,
+export default function SettingsScreen({ accountId, profile, email, preferences, rows, partnerOptions, partnerKey, savedChatCount, chatBusy,
   companionsLoading, companionsError, signOutBusy, signOutError, search, mobile, navigate, onSaveProfile, onPreferences,
   onManage, onClearChats, onLogout, onChat, onRetryCompanions }) {
   const requested = new URLSearchParams(search).get("section");
@@ -50,6 +52,9 @@ export default function SettingsScreen({ profile, email, preferences, rows, part
     case "history":
       panel = <HistorySettings preferences={preferences} count={savedChatCount} chatBusy={chatBusy} navigate={navigate}
         onPreferences={onPreferences} onManage={onManage} onClearChats={onClearChats}/>;
+      break;
+    case "diary":
+      panel = <DiarySettings accountId={accountId} preferences={preferences} onPreferences={onPreferences} navigate={navigate}/>;
       break;
     case "notifications":
       panel = <NotificationSettings/>;

@@ -143,6 +143,24 @@
 :root[data-theme="dark"] :where(.diary-prompt, .diary-privacy, .diary-editor-prompt, .diary-tag, .diary-mood-options label:has(input:checked)) {
   border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
 }
+:root[data-theme="dark"] :where(.diary-badge, .diary-notice, .diary-custom-tag, .diary-more-filters summary, .diary-more-filters input, .diary-tag-add input, .diary-conflict-theirs) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
+}
+:root[data-theme="dark"] :where(.diary-badge-cloud) { background: #2f3747; color: #c9d6ea; }
+:root[data-theme="dark"] .diary-import-report { border-color: var(--night-line); background: var(--night-wash); color: var(--night-text); }
+:root[data-theme="dark"] .diary-cloud-facts { color: var(--night-muted); }
+:root[data-theme="dark"] .diary-discuss-dialog { --diary-ink: var(--night-text); --diary-muted: var(--night-muted); --diary-border: var(--night-line); }
+:root[data-theme="dark"] :is(.diary-discuss-dialog textarea, .diary-discuss-preview, .diary-discuss-shared blockquote, .diary-discuss-log li[data-from="me"]) {
+  border-color: var(--night-line); background: var(--night-field); color: var(--night-text);
+}
+:root[data-theme="dark"] :is(.diary-discuss-notice, .diary-discuss-log li[data-from="bot"], .diary-discuss-companions label:has(input:checked), .diary-discuss-companions label:hover) {
+  border-color: var(--night-line); background: var(--night-wash); color: var(--night-text);
+}
+:root[data-theme="dark"] :is(.diary-discuss-field, .diary-discuss-shared summary, .diary-discuss-dialog > p.diary-discuss-step) { color: var(--night-accent); }
+:root[data-theme="dark"] .diary-discuss-dialog .diary-discuss-log li[data-from][data-crisis] { border-color: #775367; background: var(--night-danger-fill); }
+:root[data-theme="dark"] :is(.diary-discuss-log small[role="alert"], .diary-discuss-dialog .diary-decision p, .diary-discuss-dialog > .diary-error) { color: var(--night-danger); }
+:root[data-theme="dark"] :where(.diary-badge-warn, .diary-conflict, .diary-recovery) { border-color: #775367; background: var(--night-danger-fill); color: var(--night-text); }
+:root[data-theme="dark"] :where(.diary-over, .diary-editor .diary-error, .diary-recovery .diary-error, .diary-screen > .diary-layout > .diary-error) { color: var(--night-danger); }
 :root[data-theme="dark"] .diary-editor textarea { border-color: var(--night-line); background: repeating-linear-gradient(transparent 0 27px, #4d3c54 27px 28px) content-box, var(--night-field); }
 :root[data-theme="dark"] :where(.diary-privacy strong, .diary-prompt header, .diary-editor legend, .diary-editor-field, .diary-mood-options label) { color: var(--night-accent); }
 :root[data-theme="dark"] .calendar-days button:not([data-mood]) { color: var(--night-text); }
