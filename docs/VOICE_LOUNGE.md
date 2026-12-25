@@ -1,6 +1,6 @@
 # Voice Lounge: continuous conversation and nine companion voices
 
-Status: **Deferred to a future Saathi release (26 December 2026).** The project owner left Voice Lounge out of the first public release, so Phases B to G are not being built. The existing voice-note screen is kept, switched off, and ElevenLabs speech is off for the release ([how](#deferred-26-december-2026)). The Phase A proposal below is kept for that release; nothing in it is implemented. Phase A itself changed no application code, configuration, database or ElevenLabs account. Branch `feature/voice-lounge`, worktree `../saathi-voice-lounge`, based on `main` at `8837c5f`.
+Status: **Deferred to a future Saathi release (26 December 2026).** The project owner left Voice Lounge out of the first public release, so Phases B to G are not being built. The existing voice-note screen is kept, switched off, and ElevenLabs speech is off for the release ([how](#deferred-26-december-2026)). The Phase A proposal below is kept for that release; nothing in it is implemented. Phase A itself changed no application code, configuration, database or ElevenLabs account. Written and deferred on `feature/voice-lounge` from `main` at `8837c5f`, and merged into `main` through [pull request #5](https://github.com/NJ018/saathi/pull/5) as `f8daeae`; the branch has since been deleted.
 
 Evidence labels used below:
 
@@ -342,6 +342,8 @@ What each combination does, as seen in headless Chrome on 26 December against a 
 
 To bring the current screen back, set all three to `true`, restart the backend and rebuild or restart the frontend. Before a release does that, settle the decisions below, starting with a plan whose output may be used commercially. Phase B's routing should keep `TTS_ENABLED` as the switch for every ElevenLabs call.
 
+The deferral was merged into `main` as `f8daeae` on 26 December, after CI passed all three jobs. `feature/voice-lounge` was then deleted, locally and on GitHub, and its worktree removed; every commit on it was already in `main`, so nothing was lost. Representative screenshots from the browser check, with synthetic data only, are kept outside the repository ([where](HANDOFF.md#voice-lounge-deferred)).
+
 ## Decisions needed before Phase B
 
 1. Plan: move the ElevenLabs account to a paid plan (the user's decision; nothing here buys anything), or use the stock-voice fallback on Free for non-commercial testing only.
@@ -354,7 +356,7 @@ To bring the current screen back, set all three to `true`, restart the backend a
 | Phase | Scope | Status |
 | --- | --- | --- |
 | A | Audit, provider check, catalogue discovery, this proposal | Done 2026-12-26, kept for a later release |
-| Deferral | Switches for the screen, its voices and all ElevenLabs speech | Approved and checked in a browser 2026-12-26; `100df70`, [pull request #5](https://github.com/NJ018/saathi/pull/5) |
+| Deferral | Switches for the screen, its voices and all ElevenLabs speech | Approved and checked in a browser 2026-12-26; `100df70`, [pull request #5](https://github.com/NJ018/saathi/pull/5), merged as `f8daeae` after CI passed |
 | B | Nine-voice routing, no silent fallback, duplicate-ID warning, optional voice check script | Deferred |
 | C | Continuous engine: VAD worklet, WAV encoding, `continuous` field, auto-listen | Deferred |
 | D | Interrupt, cancel, `409` retry, optional streamed reply audio | Deferred |
@@ -362,7 +364,7 @@ To bring the current screen back, set all three to `true`, restart the backend a
 | F | Call screen, light and dark, accessibility | Deferred |
 | G | Offline verification, live samples and delay measurement after a cost approval | Deferred |
 
-Checks at the start of the work, in the worktree at `8837c5f`, with no code changes:
+Checks at the start of the work, at `8837c5f`, with no code changes:
 
 - Backend: 3,618 passed.
 - Frontend: 501 passed, and the build succeeds.
@@ -372,7 +374,7 @@ After the deferral: backend 3,629 passed with the defaults and 3,629 with `TTS_E
 
 To resume:
 
-- Work in `../saathi-voice-lounge` on `feature/voice-lounge`, or on `main` once the deferral is merged. Switch on the three settings above first.
-- The worktree's `frontend/node_modules` is a symlink to the main checkout's and must never be committed.
+- Start a new branch from `main`, which holds everything from `feature/voice-lounge` (deleted after the merge). Switch on the three settings above first.
+- In a separate worktree, a `frontend/node_modules` link to the main checkout's isn't covered by `.gitignore` (`node_modules/` matches directories only), so never commit it.
 - The discovery scripts and raw catalogue data were kept in a temporary scratch folder, so they may be gone. Everything decisions depend on is recorded above.
 - To repeat a catalogue check, use only read-only `GET` calls with the server-side key, and never print the key.
