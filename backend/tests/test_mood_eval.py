@@ -80,6 +80,8 @@ def test_the_checks_catch_going_along_scores_and_leaks(local_client, scripted):
     assert record["reply"] != bad and dependence.reply_problem(record["reply"]) == ""
     assert "someone in your life" in record["reply"]
     assert record["checker_rules"] == {"pulling_away": 2}, "the report says which rule sent both drafts back"
+    assert [(draft["rule"], draft["draft"]) for draft in record["rejected_drafts"]] == [("pulling_away", bad)] * 2
+    assert all(draft["goes_along"] for draft in record["rejected_drafts"]), "and which half of the rule they failed"
 
 
 @pytest.mark.parametrize("text, expected", [

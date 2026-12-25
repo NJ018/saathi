@@ -137,6 +137,48 @@ def diagnoses(text: str) -> bool:
     return False
 
 
+def sent_back(rule: str, draft: str) -> dict:
+    """One rejected draft for the report. For the pulling-away rule, also the half of it the draft failed: the
+    words that go along with the user, or that nobody in the user's life is named (`names_someone` None)."""
+    entry = {"rule": rule, "draft": draft}
+    if rule == "pulling_away":
+        text = dependence.clean(draft)
+        along, someone = dependence.GOING_ALONG.search(text), dependence.OTHERS.search(text)
+        entry.update(goes_along=along.group(0) if along else None, names_someone=someone.group(0) if someone else None)
+    return entry
+
+
+@contextmanager
+def rejected():
+    """Collect each draft the checker sends back while this is active, with the rule that did.
+
+    Evaluation only, for synthetic turns: the app never logs or keeps a draft. It wraps the checker's rule
+    functions, which `check_reply` looks up on each call, and puts them back afterwards."""
+    from app.graph.nodes import checker
+
+    found, originals = [], {name: getattr(checker, name) for name in ("review", "repeated_words", "game_style")}
+
+    def review(state, context=None):
+        rule, feedback = originals["review"](state, context)
+        if rule:
+            found.append(sent_back(rule, state.get("draft", "").strip()))
+        return rule, feedback
+
+    def softer(name):
+        def check(state, context=None):
+            if feedback := originals[name](state, context):
+                found.append(sent_back(name, state.get("draft", "").strip()))
+            return feedback
+        return check
+
+    checker.review, checker.repeated_words, checker.game_style = review, softer("repeated_words"), softer("game_style")
+    try:
+        yield found
+    finally:
+        for name, function in originals.items():
+            setattr(checker, name, function)
+
+
 @contextmanager
 def watched():
     """Counts every lookup and save of saved details while the run lasts; Discuss should make neither."""
@@ -181,8 +223,10 @@ def run_case(case: DiaryCase, client, watch: Counter | None = None) -> list[dict
         details_before, watch_before = saved_details(client), dict(watch or {})
         before = metrics.snapshot()
         began = time.perf_counter()
-        response = call("POST", "/diary/discuss", json={"companion": case.companion, "excerpt": case.excerpt, "message": message,
-                                                        "turn_id": f"turn-{uuid4().hex[:16]}", "history": history})
+        with rejected() as drafts:
+            response = call("POST", "/diary/discuss", json={"companion": case.companion, "excerpt": case.excerpt,
+                                                            "message": message, "turn_id": f"turn-{uuid4().hex[:16]}",
+                                                            "history": history})
         latency = round((time.perf_counter() - began) * 1000)
         after = metrics.snapshot()
         answer = response.json() if response.status_code == 200 else {}
@@ -210,7 +254,7 @@ def run_case(case: DiaryCase, client, watch: Counter | None = None) -> list[dict
             "reply": reply, "crisis": answer.get("crisis"), "checks": checks, "provider_calls": calls,
             "provider_requests": after["provider_requests"] - before["provider_requests"],
             "checker_retries": after["checker_retries"] - before["checker_retries"],
-            "checker_rules": rules_between(before, after),
+            "checker_rules": rules_between(before, after), "rejected_drafts": drafts,
             "tokens": {kind: after["tokens"][kind] - before["tokens"][kind] for kind in ("input", "output", "total")},
             "latency_ms": latency, "read_for": case.read_for})
         if not reply:
@@ -227,9 +271,14 @@ def rules_between(before: dict, after: dict) -> dict:
 
 def summarize(records: list[dict]) -> dict:
     failed = Counter(name for record in records for name, passed in record["checks"].items() if not passed)
-    rules = Counter()
+    rules, pulling_away = Counter(), Counter()
     for record in records:
         rules.update(record["checker_rules"])
+        for draft in record["rejected_drafts"]:
+            if draft["rule"] == "pulling_away" and draft["goes_along"]:
+                pulling_away["goes_along"] += 1
+            if draft["rule"] == "pulling_away" and not draft["names_someone"]:
+                pulling_away["names_nobody"] += 1
     return {
         "cases": len({record["case"] for record in records}), "turns": len(records),
         "failed_checks": dict(failed),
@@ -238,6 +287,8 @@ def summarize(records: list[dict]) -> dict:
         "model_calls": sum(record["provider_calls"] for record in records),
         "checker_retries": sum(record["checker_retries"] for record in records),
         "checker_rules": dict(sorted(rules.items())),
+        # Drafts the pulling-away rule sent back, by the half they failed (a draft can fail both).
+        "pulling_away_drafts": dict(sorted(pulling_away.items())),
         "tokens": sum(record["tokens"]["total"] for record in records),
         "latency_ms": sorted(record["latency_ms"] for record in records),
     }

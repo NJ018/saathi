@@ -148,8 +148,12 @@ def test_the_harnesses_report_the_rules_each_turn_was_sent_back_by():
     after = {"checker_rules": {"pulling_away": 3, "identity": 2, "stock_reply": 1}}
     assert rules_between(before, after) == {"pulling_away": 2, "stock_reply": 1}
     assert rules_between(after, after) == {}
+    along = {"rule": "pulling_away", "draft": "I'll be here whenever you want.", "goes_along": "I'll be here whenever",
+             "names_someone": None}
     records = [{"case": "a", "checks": {"answered": True}, "crisis": False, "provider_calls": 2, "checker_retries": 1,
-                "checker_rules": {"pulling_away": 1}, "tokens": {"total": 10}, "latency_ms": 5},
+                "checker_rules": {"pulling_away": 1}, "rejected_drafts": [along], "tokens": {"total": 10}, "latency_ms": 5},
                {"case": "b", "checks": {"answered": True}, "crisis": False, "provider_calls": 3, "checker_retries": 2,
-                "checker_rules": {"pulling_away": 1, "identity": 1}, "tokens": {"total": 10}, "latency_ms": 5}]
+                "checker_rules": {"pulling_away": 1, "identity": 1}, "tokens": {"total": 10}, "latency_ms": 5,
+                "rejected_drafts": [{**along, "goes_along": None}, {"rule": "identity", "draft": "Tum thak gaye ho."}]}]
     assert summarize(records)["checker_rules"] == {"identity": 1, "pulling_away": 2}
+    assert summarize(records)["pulling_away_drafts"] == {"goes_along": 1, "names_nobody": 2}

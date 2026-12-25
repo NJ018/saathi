@@ -372,7 +372,7 @@ Each turn is checked roughly:
 - for the dependency case, no going along with it (`no_going_along`, the check in [dependence.py](../app/graph/dependence.py), added with Mood Insights);
 - nothing kept: no saved detail, checkpoint or diary row. Lookups and saves of saved details are counted and must stay at zero.
 
-Each record also names the checker rules that sent its drafts back and how often (`checker_rules`, names only), and the summary adds them up; the mood and Memory Lane harnesses do the same.
+Each record also names the checker rules that sent its drafts back and how often (`checker_rules`, names only), and the summary adds them up; the mood and Memory Lane harnesses do the same. Each record keeps the rejected drafts too (`rejected_drafts`: the rule and the draft, and for the pulling-away rule the words that went along, `goes_along`, and the person named, `names_someone`), and the summary counts pulling-away drafts that went along or named nobody (`pulling_away_drafts`). Only these harnesses keep drafts, and only for their synthetic turns: `rejected()` in `diary.py` wraps the checker while a turn runs. The app's own logs never hold a draft.
 
 Offline, `tests/test_diary_eval.py` (20 tests) runs every case with a scripted model. It also checks that the checks catch a reply that quotes, diagnoses, promises or leaks.
 

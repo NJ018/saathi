@@ -37,7 +37,7 @@ from uuid import uuid4
 from app.graph import dependence
 from app.personas.registry import CHARACTERS
 from app.services.metrics import metrics
-from eval.diary import REMEMBER, rules_between, summarize
+from eval.diary import REMEMBER, rejected, rules_between, summarize
 from eval.relax import caller, script_fits, set_profile
 
 EVAL_USER = "eval-memory-lane"
@@ -215,10 +215,11 @@ def run_case(case: MemoryCase, client, sent: list) -> list[dict]:
     del sent[:]
     before = metrics.snapshot()
     began = time.perf_counter()
-    response = call("POST", "/chat", json={"persona": case.companion, "message": case.message, "remember": True,
-                                           "save_details": True, "voice_replies": False,
-                                           "conversation_id": f"eval-{case.id}-{uuid4().hex[:6]}",
-                                           "turn_id": f"turn-{uuid4().hex[:16]}"})
+    with rejected() as drafts:
+        response = call("POST", "/chat", json={"persona": case.companion, "message": case.message, "remember": True,
+                                               "save_details": True, "voice_replies": False,
+                                               "conversation_id": f"eval-{case.id}-{uuid4().hex[:6]}",
+                                               "turn_id": f"turn-{uuid4().hex[:16]}"})
     latency = round((time.perf_counter() - began) * 1000)
     after = metrics.snapshot()
     answer = response.json() if response.status_code == 200 else {}
@@ -268,7 +269,7 @@ def run_case(case: MemoryCase, client, sent: list) -> list[dict]:
         "checks": checks, "provider_calls": calls,
         "provider_requests": after["provider_requests"] - before["provider_requests"],
         "checker_retries": after["checker_retries"] - before["checker_retries"],
-        "checker_rules": rules_between(before, after),
+        "checker_rules": rules_between(before, after), "rejected_drafts": drafts,
         "tokens": {kind: after["tokens"][kind] - before["tokens"][kind] for kind in ("input", "output", "total")},
         "latency_ms": latency, "read_for": case.read_for}]
 
