@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import Dialog from "../Dialog";
 import ScreenLink from "../ScreenLink";
 import { Icon, Portrait } from "../Ui";
+import { download } from "../../lib/journal/backup";
+import { readBackupCopy, removeBackupCopy } from "../../lib/scrapbook/store";
 
 export function SettingsPanel({ title, icon, description, children }) {
   const id = useId();
@@ -89,15 +91,31 @@ export function AppearanceSettings({ theme, onPreferences }) {
   </SettingsPanel>;
 }
 
-export function HistorySettings({ preferences, count, chatBusy, navigate, onPreferences, onManage, onClearChats }) {
+// `chatMoments()` lists the scrapbook moments kept from the saved chats, so clearing chats can offer to remove them.
+export function HistorySettings({ accountId, preferences, count, chatBusy, navigate, onPreferences, onManage, onClearChats, chatMoments }) {
   const [confirm, setConfirm] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [moments, setMoments] = useState(0);
+  const [alsoMoments, setAlsoMoments] = useState(false);
+  const [backupCopy, setBackupCopy] = useState(() => readBackupCopy(accountId));
 
   function clear() {
-    const problem = onClearChats();
+    const removing = alsoMoments ? moments : 0;
+    const problem = onClearChats({ moments: alsoMoments });
     setError(problem);
-    if (!problem) { setConfirm(false); setStatus("Saved chats cleared from this browser."); }
+    if (problem) return;
+    setConfirm(false);
+    setStatus(removing ? `Saved chats and ${removing} kept ${removing === 1 ? "moment" : "moments"} cleared from this browser.`
+      : "Saved chats cleared from this browser.");
+  }
+
+  function open() {
+    setError("");
+    setStatus("");
+    setMoments(chatMoments?.().length ?? 0);
+    setAlsoMoments(false);
+    setConfirm(true);
   }
 
   return <>
@@ -106,7 +124,7 @@ export function HistorySettings({ preferences, count, chatBusy, navigate, onPref
         checked={preferences.remember} disabled={chatBusy} onChange={value => onPreferences({ remember: value })}/>
       <div className="settings-option"><div><strong>Saved conversations on this browser</strong><p>{count} {count === 1 ? "conversation" : "conversations"}</p></div>
         <button className="button soft settings-action settings-danger" disabled={!count || chatBusy}
-          onClick={() => { setError(""); setStatus(""); setConfirm(true); }}>Clear saved chats</button>
+          onClick={open}>Clear saved chats</button>
       </div>
       {chatBusy && <p className="settings-caption">History controls are available after the current reply finishes.</p>}
       {status && <p className="settings-saved" role="status">{status}</p>}
@@ -119,9 +137,21 @@ export function HistorySettings({ preferences, count, chatBusy, navigate, onPref
         <button className="button soft settings-action" onClick={onManage}>Manage Memory</button>
         <ScreenLink to="memory-lane" navigate={navigate} className="button soft settings-action">Open Memory Lane<Icon name="arrow" size={16}/></ScreenLink>
       </div>
+      {backupCopy !== null && <div className="settings-option"><div><strong>Scrapbook data that couldn’t be read</strong>
+        <p>A copy of earlier scrapbook data from this browser is kept here until you remove it. It holds readable private text.</p></div>
+        <div className="settings-actions">
+          <button className="button soft settings-action" onClick={() => { if (!download("saathi-scrapbook-unreadable.txt", backupCopy, "text/plain")) setError("This browser can’t download files here."); }}>Download the copy</button>
+          <button className="button soft settings-action settings-danger" onClick={() => { if (removeBackupCopy(accountId)) setBackupCopy(null); }}>Remove the copy</button>
+        </div></div>}
+      {error && !confirm && <p className="settings-error" role="alert">{error}</p>}
     </SettingsPanel>
     {confirm && <Dialog title="Clear saved chats?" className="settings-confirm" onClose={() => setConfirm(false)}>
       <p>This clears {count} {count === 1 ? "saved conversation" : "saved conversations"} from this browser. Server records follow their existing retention settings. You can manage saved details separately in Memory Lane.</p>
+      {moments > 0 && <>
+        <p>{moments === 1 ? "One moment you kept from these chats stays" : `${moments} moments you kept from these chats stay`} in your scrapbook unless you remove {moments === 1 ? "it" : "them"} too.</p>
+        <label className="settings-check"><input type="checkbox" checked={alsoMoments} onChange={event => setAlsoMoments(event.target.checked)}/>
+          Also remove {moments} {moments === 1 ? "moment" : "moments"} kept from these chats</label>
+      </>}
       {error && <p className="settings-error" role="alert">{error}</p>}
       <div className="settings-actions"><button className="button soft" onClick={() => setConfirm(false)}>Cancel</button>
         <button className="button soft settings-danger" disabled={chatBusy} onClick={clear}>Clear chats from this browser</button></div>

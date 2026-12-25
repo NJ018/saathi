@@ -13,11 +13,12 @@ from app.api.deps import limit_account
 from app.config import settings
 from app.core.errors import AppError
 from app.db.models import UsageEvent, User
-from app.db.memory import retrieve, save_candidates
+from app.db.memory import read_fence, retrieve, save_candidates
 from app.db.session import SessionLocal
 from app.graph.context import GameAction, GroupContext, TurnContext
 from app.graph.nodes.safety import looks_like_crisis
 from app.graph.nodes.voice_decision import wants_voice_note
+from app.memory_text import opted_out
 from app.personas.registry import Character
 from app.schemas.chat import (TURN_ID_PATTERN, ChatRequest, ChatResponse, VoiceMode, bounded_history,
                               parse_history_field)
@@ -99,8 +100,14 @@ async def earlier_turn(request: Request, remember: bool, thread_id: str, turn_id
 
 def replay_response(answer: turns.AnsweredTurn, *, voice: bool) -> ChatResponse:
   # No provider call, usage event or audio: the reply was produced and counted earlier.
-  return ChatResponse(reply=answer.reply, crisis=answer.crisis,
-                      transcript=answer.user_text if voice else None, replayed=True)
+  return marked(ChatResponse(reply=answer.reply, crisis=answer.crisis,
+                             transcript=answer.user_text if voice else None, replayed=True), answer.user_text)
+
+
+def marked(response: ChatResponse, message: str) -> ChatResponse:
+  # Companion chats only: the same patterns that add the prompt's forget line. A crisis reply gets no link.
+  response.forget_request = not response.crisis and opted_out(message)
+  return response
 
 
 async def run_turn(*args, **options) -> ChatResponse:
@@ -125,10 +132,15 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
+  generation = 0
   if consent:
     async with SessionLocal() as db:
-      memories = await retrieve(db, user_id, history_key, req.message,
-                                exclude_personas=eligibility.excluded_history_keys(profile))
+      # Pausing saved details on any device stops them here, whatever this device sent.
+      paused, generation = await read_fence(db, user_id)
+      consent = not paused
+      if consent:
+        memories = await retrieve(db, user_id, history_key, req.message,
+                                  exclude_personas=eligibility.excluded_history_keys(profile))
       await db.commit()
   age = profile.age if profile else None
   context = TurnContext(
@@ -187,7 +199,7 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
 
   async with SessionLocal() as db:
     if consent and not crisis:
-      await save_candidates(db, user_id, history_key, req.message, state.get("memory_candidates", []))
+      await save_candidates(db, user_id, history_key, req.message, state.get("memory_candidates", []), generation)
     db.add(UsageEvent(user_id=user_id, persona=history_key,
                           message_chars=len(req.message), crisis=crisis))
     await db.commit()
@@ -274,8 +286,9 @@ async def chat(body: ChatRequest, request: Request, account: SignedInAccount):
       if answer:
         recorder.finish("replayed")
         return replay_response(answer, voice=False)
-      return await run_turn(request, body, account.id, character, profile,
-                            thread_id=thread_id, recorder=recorder, stored=stored)
+      response = await run_turn(request, body, account.id, character, profile,
+                                thread_id=thread_id, recorder=recorder, stored=stored)
+      return marked(response, body.message)
   except Exception as error:
     recorder.fail(error)
     raise
@@ -331,4 +344,4 @@ async def chat_voice(
     recorder.fail(error)
     raise
   response.transcript = text
-  return response
+  return marked(response, text)

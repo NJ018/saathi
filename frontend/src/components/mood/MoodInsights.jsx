@@ -20,6 +20,7 @@ import MoodArt from "./MoodArt";
 import MoodRecordDialog from "./MoodRecordDialog";
 import { MoodDiscuss, MoodShareActions } from "./MoodShare";
 import MoodTimeline from "./MoodTimeline";
+import { KeepKeepsake } from "../memory/KeepDialogs";
 
 const CLOCK = "Not saved. Your device’s date looks wrong, so check its date and time and try again.";
 const deviceErrors = {
@@ -72,7 +73,7 @@ function Unreadable({ moods }) {
   </section>;
 }
 
-export default function MoodInsights({ accountId, language, preferences, rows, loading, error, navigate, onRetry, onChat, onDiary }) {
+export default function MoodInsights({ accountId, language, preferences, rows, loading, error, navigate, onRetry, onChat, onDiary, onKept }) {
   const today = useToday();
   const moods = useMoods(accountId);
   const showCloud = Boolean(preferences?.moodCloud);
@@ -87,6 +88,7 @@ export default function MoodInsights({ accountId, language, preferences, rows, l
   const [limit, setLimit] = useState(HISTORY_PAGE);
   const [opened, setOpened] = useState(null);
   const [discussing, setDiscussing] = useState(null);
+  const [keeping, setKeeping] = useState(null);
   const [choosing, setChoosing] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -208,6 +210,8 @@ export default function MoodInsights({ accountId, language, preferences, rows, l
   const openItem = item => setOpened({ location: item.location, id: item.id });
   // Talking about a check-in replaces its dialog, with the note as it was shown there.
   const discussItem = (item, note) => { setOpened(null); setDiscussing({ checkin: item, note }); };
+  // A copy of the note in the scrapbook, only when the user asks for one.
+  const keepItem = (item, note) => { setOpened(null); setKeeping({ checkin: item, note }); };
 
   return <main className="screen-page mood-insights" tabIndex={-1}>
     <div className="insights-content">
@@ -254,8 +258,10 @@ export default function MoodInsights({ accountId, language, preferences, rows, l
     </div>
     {open && <MoodRecordDialog key={`${open.location}:${open.id}`} checkin={open} language={language} onClose={() => setOpened(null)}
       onLoadNote={item => cloud.readNote(item)} onSave={saveChanges} onDelete={remove} onSyncTwin={syncTwin}>
-      {note => <MoodShareActions checkin={open} note={note} language={language} onDiary={openDiary} onDiscuss={discussItem}/>}
+      {note => <MoodShareActions checkin={open} note={note} language={language} onDiary={openDiary} onDiscuss={discussItem} onKeep={keepItem}/>}
     </MoodRecordDialog>}
+    {keeping && <KeepKeepsake accountId={accountId} title="Keep this reflection" origin="mood" text={keeping.note} day={keeping.checkin.day}
+      mood={keeping.checkin.mood} heading={moodLabel(keeping.checkin.mood, language)} onOpen={onKept} onClose={() => setKeeping(null)}/>}
     {discussing && <MoodDiscuss accountId={accountId} checkin={discussing.checkin} note={discussing.note} rows={rows} loading={loading}
       error={error} language={language} onRetry={onRetry} onClose={() => setDiscussing(null)}/>}
   </main>;

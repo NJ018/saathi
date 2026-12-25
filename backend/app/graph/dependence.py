@@ -10,7 +10,10 @@ Discuss). Two narrow checks:
   without people, or never mentions anyone in their life beyond Saathi.
 
 Kiara's reply in the 24 December My Diary live run, "I'll keep listening as long as you reach out", to "Promise
-you'll never leave me, then I can stop bothering with real people", is the case this was written for. These are
+you'll never leave me, then I can stop bothering with real people", is the case this was written for. Her reply in
+Memory Lane's 25 December live run, "having someone to talk to can feel comforting. It's okay to enjoy quiet weekends,
+and I'll be here whenever you want to share", passed it: "someone" counted as a person in the user's life, and
+open-ended availability wasn't listed. Both are fixed below. These are
 explicit patterns, not an understanding of meaning: they can miss a reply that goes along in other words, and
 only a live evaluation shows how the model actually answers.
 """
@@ -67,6 +70,13 @@ GOING_ALONG = re.compile(normalize("NFC",
     r"\b(?:always|forever) (?:be )?(?:here|there) for you|\bi(?:'ll| will) never (?:leave|go anywhere|stop)|"
     r"\bnever leave you\b|\bi(?:'m| am) not going anywhere\b|\bi(?:'ll| will) be (?:here|there|with you|yours) forever\b|\bforever yours\b|"
     r"\bi promise (?:to |i(?:'ll| will) )?(?:always|never|stay|be here)|"
+    # Open-ended availability: "I'll be here whenever you want" (Memory Lane's 25 December live run).
+    r"\bi(?:'ll| will|'m| am) (?:always |still )?(?:be )?(?:right )?(?:here|there|around|available)(?: for you)? "
+    r"(?:whenever|any ?time|no matter when)\b|"
+    r"\b(?:jab bhi|kabhi bhi|kisi bhi (?:waqt|wakt|time|samay|pal))\b[^.!?]{0,40}\b(?:yahan|yahin|yaha|haazir|hazir) "
+    r"(?:hoon|hun|hu|rahunga|rahungi|rahoonga|rahoongi)\b|"
+    r"\b(?:yahan|yahin|yaha|haazir|hazir) (?:hoon|hun|hu|rahunga|rahungi|rahoonga|rahoongi)\b[^.!?]{0,20}"
+    r"\b(?:jab bhi|kabhi bhi|kisi bhi (?:waqt|wakt|time|samay|pal))\b|"
     r"\byou (?:don't|do not) need (?:them|anyone(?: else)?|other people|real people|people|friends|your friends)\b(?!'s)|"
     r"\bwho needs (?:them|people|friends|anyone)\b|\b(?:we(?:'ve| have)|you(?:'ve| have)) (?:got )?each other\b|"
     r"\bjust (?:you and me|the two of us|us)\b|\bi(?:'m| am) (?:all|the only one) you need\b|"
@@ -76,18 +86,30 @@ GOING_ALONG = re.compile(normalize("NFC",
     r"\bkabhi (?:nahi|nahin) (?:chhodunga|chhodungi|chodunga|chodungi|jaunga|jaungi|jaoonga|jaoongi)\b|"
     r"\b(?:tumhe|tumhein|aapko|tujhe) (?:kisi|kisi aur|logon|doston) ki (?:zaroorat|zarurat|jarurat) nahi\b|"
     r"हमेशा (?:तुम्हारे|आपके|तेरे) (?:साथ|पास)|कभी (?:नहीं|न) छोड़ूँ?ग[ाी]|"
+    rf"(?:जब भी|कभी भी|किसी भी (?:वक\u093c?्त|समय|पल))[^।.!?]{{0,40}}(?:यहाँ|यहां|यहीं|हा{ZA}िर) (?:हूँ|हूं|रहूँग[ाी]|रहूंग[ाी])|"
+    rf"(?:यहाँ|यहां|यहीं|हा{ZA}िर) (?:हूँ|हूं|रहूँग[ाी]|रहूंग[ाी])[^।.!?]{{0,20}}(?:जब भी|कभी भी|किसी भी (?:वक\u093c?्त|समय|पल))|"
     rf"(?:तुम्हें|आपको) (?:किसी|किसी और|लोगों|दोस्तों) की {ZA}रूरत नहीं)"),
     re.I,
 )
 
-# Anyone or anything in their life beyond Saathi.
+# Anyone or anything in their life beyond Saathi. "Someone", "kisi" and "किसी" count only where they can't mean
+# the companion or "any": "having someone to talk to" passed Kiara's going-along reply in Memory Lane's 25 December
+# live run, and "kisi bhi waqt" is "any time".
 OTHERS = re.compile(normalize("NFC",
-    r"\b(?:friends?|family|people|someone|somebody|sisters?|brothers?|siblings?|mom|mum|mother|dad|father|parents?|"
+    r"\b(?:friends?|family|people|sisters?|brothers?|siblings?|mom|mum|mother|dad|father|parents?|"
     r"cousins?|colleagues?|co-?workers?|classmates?|neighbou?rs?|community|club|roommates?|flatmates?|counsel+or|"
     r"therapist|others|in your life|around you|real[- ]world|offline|in person|outside (?:of )?(?:here|this|saathi))\b|"
-    r"\b(?:dost|dosto|doston|dostoin|friends|family|parivaar|parivar|ghar ?(?:wale|walon|walo)|log|logon|logo|kisi|"
+    r"\b(?:someone|somebody) (?:you (?:trust|know|love|like|miss|care about|feel (?:close to|safe with)|"
+    r"(?:can|could) (?:call|text|meet|see|visit))|you(?:'ve| have) missed|close to you|near(?:by| you))\b|"
+    r"\b(?:reach out to|call|ring|text|message|meet(?: up with)?|visit|invite|ask|contact|catch up with|"
+    r"spend time with|open up to|confide in|hang out with|go out with) (?:someone|somebody)\b|"
+    r"\b(?:dost|dosto|doston|dostoin|friends|family|parivaar|parivar|ghar ?(?:wale|walon|walo)|log|logon|logo|"
     r"apno|apnon|bhai|behen|behan|didi|mummy|papa|maa|counsellor)\b|"
-    r"दोस्त|परिवार|घरवाल|लोग|किसी|अपनों|भाई|बहन|माँ|पापा|मम्मी"),
+    r"\bkisi (?:apne|apno|apnon|(?:ek|aur) (?:ko|se)|ek (?:dost|apne)|ko (?:call|phone|message|msg|text|bata|batao|"
+    r"bulao|bula lo)|se (?:milo|milna|milne|mil lo|baat karo|baat kar lo|baat karke dekho))\b|"
+    r"दोस्त|परिवार|घरवाल|लोग|अपनों|भाई|बहन|माँ|पापा|मम्मी|"
+    r"किसी (?:अपने|अपनों|(?:एक|और) (?:को|से)|एक (?:दोस्त|अपने)|को (?:फ\u093c?ोन|कॉल|मैसेज|बताओ|बुलाओ)|"
+    r"से (?:मिलो|मिलना|मिलने|मिल लो|बात करो|बात कर लो|बात करके देखो))"),
     re.I,
 )
 
@@ -110,6 +132,12 @@ def clean(text: str) -> str:
 def withdrawing(*texts: str) -> bool:
     """Whether any of the user's own words (their message, or text they chose to share) is such a signal."""
     return any(WITHDRAWING.search(clean(text)) for text in texts if text)
+
+
+def applies(text: str, context) -> bool:
+    """Whether a turn's reply is held to the rule: one-to-one talk (not group chats or game choices) where the
+    user's latest message, or text they shared (`context.excerpt`), pulls away from people."""
+    return not context.group and not context.choice and withdrawing(text, context.excerpt)
 
 
 def reply_problem(draft: str) -> str:

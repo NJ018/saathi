@@ -13,6 +13,7 @@ import { Icon, MoodFace } from "../Ui";
 import { CloudGlyph, EmptyArt, PromptArt, Sprig } from "./DiaryArt";
 import DiaryCalendar from "./DiaryCalendar";
 import DiaryDiscuss from "./DiaryDiscuss";
+import { KeepKeepsake } from "../memory/KeepDialogs";
 import DiaryEditor from "./DiaryEditor";
 
 const PREVIEW_CHARS = 220;
@@ -138,7 +139,7 @@ function Drafts({ drafts, entries, onOpen, onDiscard }) {
 // `intent` is a new entry another screen asked for (Mood Insights): a prompt, and a mood or writing the user
 // chose to bring. It is held in memory only, used once and then dropped.
 export default function DiaryScreen({ accountId, rows, mobile, loading, error, onRetry, language, preferences, navigate, onOpenSettings,
-  intent = null, onIntentUsed = () => {} }) {
+  intent = null, onIntentUsed = () => {}, onKept }) {
   const cloud = useCloudJournal(accountId, preferences?.diaryCloud === true);
   const today = localDay(new Date());
   const [journal, setJournal] = useState(() => readJournal(accountId));
@@ -148,6 +149,8 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
   const [promptIndex, setPromptIndex] = useState(() => promptIndexFor(today));
   const [editor, setEditor] = useState(null);
   const [discuss, setDiscuss] = useState(null);
+  // A copy of an excerpt in the scrapbook, only when the user asks for one.
+  const [keeping, setKeeping] = useState(null);
   const [feedback, setFeedback] = useState("");
   // The Discuss button that opened the dialog gets focus back when it closes.
   const discussFrom = useRef(null);
@@ -166,10 +169,10 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
   function reload() { setJournal(readJournal(accountId)); setDrafts(readDrafts(accountId)); }
 
   useEffect(() => {
-    if (discuss || !discussFrom.current) return;
+    if (discuss || keeping || !discussFrom.current) return;
     if (discussFrom.current.isConnected) discussFrom.current.focus();
     discussFrom.current = null;
-  }, [discuss]);
+  }, [discuss, keeping]);
 
   useEffect(() => {
     function refresh(event) { if ([journalKey(accountId), draftsKey(accountId), null].includes(event.key)) reload(); }
@@ -336,7 +339,10 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
     {editor && <DiaryEditor key={editor.restored?.id ?? editor.entry?.id ?? "new"} accountId={accountId} entry={editor.entry} restored={editor.restored}
       day={editor.day} gratitude={editor.gratitude} prompt={editor.prompt} initial={editor.initial} locations={locations} defaultLocation={preferences?.diaryNewEntries}
       keepDrafts={keepDrafts} autosave={preferences?.diaryAutosave === true} onSave={save} onRemove={remove} onClose={closeEditor}
-      onDiscuss={source => { discussFrom.current = document.activeElement; setDiscuss(source); }} onNavigate={navigate}/>}
+      onDiscuss={source => { discussFrom.current = document.activeElement; setDiscuss(source); }}
+      onKeep={source => { discussFrom.current = document.activeElement; setKeeping(source); }} onNavigate={navigate}/>}
+    {keeping && <KeepKeepsake accountId={accountId} title="Keep in Memory Lane" origin="diary" text={keeping.whole} selected={keeping.selected}
+      day={keeping.day} heading={keeping.title} excerpt onOpen={onKept} onClose={() => setKeeping(null)}/>}
     {discuss && <DiaryDiscuss accountId={accountId} source={discuss} rows={rows} loading={loading} error={error} language={language}
       onRetry={onRetry} onClose={() => setDiscuss(null)}/>}
   </main>;

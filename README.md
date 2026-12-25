@@ -196,8 +196,11 @@ delivery varies with the character and context.
 
 Cross-chat saved details are optional and off by default. Enable **Save a few
 details across chats** under **Settings → History and memory**. Each detail starts
-private to its character. Use **Memory Lane** or **Manage Memory** to share, make
-private, or forget individual details. Conversation history stays scoped to its
+private to its character. Use **Memory Lane** or **Manage Memory** to write a
+detail yourself, edit, keep, share, make private, export or forget details, or
+pause them on every device. Memory Lane also keeps a personal scrapbook (events,
+goals, achievements, keepsakes and favourite chat moments) on this device only;
+companions never see it ([Memory Lane](docs/MEMORY_LANE.md)). Conversation history stays scoped to its
 character. Memory-off turns use a graph without checkpoints. See the
 [architecture review](backend/docs/conversation-design.md) and
 [backend configuration](backend/README.md) for retention, consent and limits.

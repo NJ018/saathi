@@ -83,3 +83,6 @@ class ChatResponse(BaseModel):
   ai_notice: str | None = None
   # True when this answers a retried turn_id with the reply already produced.
   replayed: bool = False
+  # True when the user's message asked the companion to forget something or not to remember it, so the
+  # browser can point to where saved details are removed. Nothing is deleted through chat.
+  forget_request: bool = False

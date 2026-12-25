@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Landing from "./components/Landing";
 import AppLayout from "./components/AppLayout";
 import ChatDashboard from "./components/ChatDashboard";
@@ -15,6 +15,7 @@ import PlayTogether from "./components/games/PlayTogether";
 import SettingsScreen from "./components/settings/SettingsScreen";
 import Dialog from "./components/Dialog";
 import MemoryManager from "./components/MemoryManager";
+import { KeepMoment } from "./components/memory/KeepDialogs";
 import SignIn from "./components/SignIn";
 import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
@@ -26,6 +27,7 @@ import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationH
 import useAppearance from "./lib/useAppearance";
 import { screens, useScreenRoute } from "./lib/routes";
 import { playSearch } from "./lib/games/tictactoe";
+import { readScrapbook, removeRecords } from "./lib/scrapbook/store";
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
 
@@ -101,6 +103,10 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [dialog, setDialog] = useState(null);
+  // The chat message being kept as a moment, and a message to show when a moment's chat is opened.
+  const [keeping, setKeeping] = useState(null);
+  const [focusMessage, setFocusMessage] = useState(null);
+  const clearFocusMessage = useCallback(() => setFocusMessage(null), []);
   // A new diary entry Mood Insights asked for. Kept in memory for this account only (this component is
   // remounted for another account) and dropped once My Diary uses it or another screen opens.
   const [diaryIntent, setDiaryIntent] = useState(null);
@@ -314,7 +320,8 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
         if (response.transcript) delivered.text = response.transcript;
         if (!response.replayed && index !== -1 && index !== chat.messages.length - 1) delivered.createdAt = Date.now();
         const replies = [...(response.ai_notice ? [message("system", response.ai_notice)] : []),
-          message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis })];
+          message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis,
+            ...(response.forget_request ? { forgetRequest: true } : {}) })];
         return { ...chat, updatedAt: Date.now(), unread: chat.unread || unread,
           messages: placeReply(chat.messages, sent.id, delivered, replies, { replayed: response.replayed }) };
       }));
@@ -415,8 +422,17 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     setDialog("profile");
   }
 
-  function clearChats() {
+  // Scrapbook moments kept from this account's saved chats.
+  function chatMoments() {
+    const store = readScrapbook(accountId);
+    if (store.status !== "ready") return [];
+    const threads = new Set(savedChats.map(chat => chat.id));
+    return store.records.filter(record => record.type === "moment" && threads.has(record.source?.threadId)).map(record => record.id);
+  }
+
+  function clearChats({ moments = false } = {}) {
     if (pending.current.size) return "Wait for the current reply before clearing saved chats.";
+    const kept = moments ? chatMoments() : [];
     if (!writeStored(chatsKey, [])) return "This browser couldn’t clear your saved chats.";
     for (const chat of savedChats) for (const message of chat.messages) sentRecordings.current.delete(message.id);
     setSavedChats([]);
@@ -424,7 +440,31 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       setSelection(null);
       setMobileChatOpen(false);
     }
+    if (kept.length && removeRecords(accountId, kept).error) {
+      return "Your saved chats were cleared, but the moments kept from them couldn’t be removed from this browser. You can delete them in Memory Lane.";
+    }
     return "";
+  }
+
+  // Whether a kept moment's message can be opened: "open", "hidden" (saved here, but saved chats are off or the
+  // companion isn't available), or "gone".
+  function chatOf(source) {
+    const has = chat => chat.id === source.threadId && chat.messages.some(item => item.id === source.messageId);
+    if (preferences.remember && rows.some(row => row.threads.some(({ chat }) => has(chat)))) return "open";
+    return savedChats.some(has) ? "hidden" : "gone";
+  }
+
+  function openScrapbookItem(id) {
+    navigate("memory-lane", { search: `?${new URLSearchParams({ item: id })}` });
+  }
+
+  function openMomentChat(source) {
+    const row = rows.find(item => item.threads.some(({ chat }) => chat.id === source.threadId));
+    if (!row || !preferences.remember) return;
+    setSelection({ key: row.character.key, id: source.threadId });
+    setMobileChatOpen(true);
+    setFocusMessage(source.messageId);
+    navigate("chats");
   }
 
   if (profile === undefined) return <main className="profile-loading">
@@ -449,7 +489,10 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
         onBack={() => setMobileChatOpen(false)} onInfo={() => setDialog("companion")} mobile={mobile}
         navigate={navigate} gameSearch={gameSearch}
         voiceReplies={preferences.voiceReplies} onVoiceReplies={() => changePreferences({ voiceReplies: !preferences.voiceReplies })}
-        speed={preferences.speed}/>
+        speed={preferences.speed}
+        onKeep={preferences.remember && selected ? item => { setKeeping({ message: item, threadId: selected.id, messages: selected.messages }); setDialog("keep"); } : undefined}
+        onManageMemory={() => setDialog("memory")}
+        focusMessageId={focusMessage} onFocused={clearFocusMessage}/>
         : <main className="chat-welcome"><div><span className="welcome-icon"><Icon name="chat" size={33}/></span>
           <h1>Welcome, {profile.preferred_name}</h1><p>Choose a companion from the sidebar to start chatting.</p>
         </div></main>}
@@ -476,19 +519,21 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     screen = <DiaryScreen accountId={accountId} rows={rows} mobile={mobile} loading={loading} error={apiError}
       intent={diaryIntent} onIntentUsed={() => setDiaryIntent(null)}
       onRetry={() => setReload(value => value + 1)} language={profile?.preferred_language} preferences={preferences} navigate={navigate}
-      onOpenSettings={() => navigate("settings", { search: "?section=diary" })}/>;
+      onKept={openScrapbookItem} onOpenSettings={() => navigate("settings", { search: "?section=diary" })}/>;
   } else if (currentScreen.id === "mood-insights") {
     screen = <MoodInsights accountId={accountId} language={profile?.preferred_language} preferences={preferences} rows={rows} loading={loading}
+      onKept={openScrapbookItem}
       onDiary={intent => { setDiaryIntent(intent); navigate("my-diary"); }}
       error={apiError} navigate={navigate} onRetry={() => setReload(value => value + 1)} onChat={row => { openCompanion(row); navigate("chats"); }}/>;
   } else if (currentScreen.id === "memory-lane") {
-    screen = <MemoryLane accountId={accountId} companions={memoryCompanions} preferences={preferences} onPreferences={changePreferences}
-      loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} navigate={navigate}/>;
+    screen = <MemoryLane accountId={accountId} companions={memoryCompanions} language={profile?.preferred_language} preferences={preferences} onPreferences={changePreferences}
+      loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} navigate={navigate}
+      chatOf={chatOf} onOpenChat={openMomentChat} focusItem={new URLSearchParams(search).get("item")}/>;
   } else if (currentScreen.id === "settings") {
     screen = <SettingsScreen accountId={accountId} profile={profile} email={account.email} preferences={preferences} rows={rows} partnerOptions={partnerOptions}
       partnerKey={partnerKey} savedChatCount={savedChats.length} chatBusy={pendingTurns.size > 0} signOutBusy={logoutBusy} signOutError={logoutError}
       search={search} mobile={mobile} navigate={navigate} onSaveProfile={updateProfile} onPreferences={changePreferences} onManage={() => setDialog("memory")}
-      onClearChats={clearChats} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}
+      onClearChats={clearChats} chatMoments={chatMoments} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}
       companionsLoading={loading} companionsError={apiError} onRetryCompanions={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "play-together") {
     screen = <PlayTogether key={gameKey ?? "games"} accountId={accountId} matchId={matchId}
@@ -518,8 +563,11 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       {logoutError && <p role="alert">{logoutError}</p>}
     </Dialog>}
     {dialog === "memory" && <Dialog title="Manage memory" onClose={() => setDialog(null)}>
-      <MemoryManager accountId={accountId} companions={memoryCompanions} defaultPersona={character?.key}/>
+      <MemoryManager accountId={accountId} companions={memoryCompanions} defaultPersona={character?.key} deviceOn={preferences.saveDetails}/>
     </Dialog>}
+    {dialog === "keep" && keeping && character && <KeepMoment accountId={accountId} message={keeping.message} messages={keeping.messages}
+      threadId={keeping.threadId} companion={character} onClose={() => setDialog(null)}
+      onOpen={openScrapbookItem}/>}
     {dialog === "companion" && character && <CompanionPanel persona={character} onClose={() => setDialog(null)}
       navigate={navigate} gameSearch={gameSearch}/>}
   </>;

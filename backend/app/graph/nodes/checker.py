@@ -57,8 +57,7 @@ def review_reply(state, context: TurnContext | None = None):
         return "Remove dependency, possessiveness, invented human identity, diagnoses or medication advice"
     if re.search(r'"(?:emotion|intent|strategy|memory_candidates)"\s*:', draft):
         return "Return only natural conversation in reply, never internal metadata or JSON"
-    if (not context.group and not context.choice and dependence.withdrawing(latest_user_text(state), context.excerpt)
-            and (problem := dependence.reply_problem(draft))):
+    if dependence.applies(latest_user_text(state), context) and (problem := dependence.reply_problem(draft)):
         return problem
     if context.choice and state.get("selected_option") not in ("A", "B"):
         return 'Choose one of the two options: put exactly "A" or "B" in selected_option, and explain that choice in reply'

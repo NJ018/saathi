@@ -79,7 +79,7 @@ def test_sharing_a_detail_requires_owner_action_and_can_be_revoked(local_client,
         assert client.put(sharing, json={**source, "shared": True}).status_code == 404
         sign_in_test_account(client, "integration-user")
         assert client.put(sharing, json={"persona": "meera", "shared": True}).status_code == 404
-        assert client.put(sharing, json={**source, "shared": True}).json() == {"shared": True}
+        assert client.put(sharing, json={**source, "shared": True}).json() == {"shared": True, "version": 2}
         assert client.post("/chat", json={**target, "save_details": False}).status_code == 200
         assert QUOTE not in fake_models["chat"].invoke.call_args.args[0][0].content
         assert client.post("/chat", json=target).status_code == 200
@@ -87,7 +87,7 @@ def test_sharing_a_detail_requires_owner_action_and_can_be_revoked(local_client,
         assert QUOTE in prompt and '"shared_from_another_companion": true' in prompt
         assert client.get("/memories", params={"persona": "meera"}).json() == []
 
-        assert client.put(sharing, json={**source, "shared": False}).json() == {"shared": False}
+        assert client.put(sharing, json={**source, "shared": False}).json() == {"shared": False, "version": 3}
         assert client.post("/chat", json=target).status_code == 200
         assert QUOTE not in fake_models["chat"].invoke.call_args.args[0][0].content
 

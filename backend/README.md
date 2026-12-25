@@ -241,19 +241,29 @@ turn. Quotes are filtered, deduplicated, capped and expire after 90 days by
 default. Candidate filters screen for sensitive details. Saved memories contain
 quoted facts. The main chat history and checkpoints are separate records.
 
-Manage Memory lists one character's saved details and lets the account owner
-delete or share them individually. Sharing makes the quote available as
-context to the account's other characters while both memory settings are on.
+Memory Lane and Manage Memory list one character's saved details and let the
+account owner write, edit, keep (30, 90 or 365 days), share or delete them,
+export them, or pause saved details on every device. Sharing makes the detail
+available as context to the account's other characters while both memory
+settings are on. Every change raises a per-account generation, so a chat turn
+already running saves nothing it captured ([Memory Lane](../docs/MEMORY_LANE.md)).
+Only details that match the message are sent, plus up to two "how you like to
+talk" details.
 Making a detail private stops retrieval for other characters on later turns.
 Earlier messages may still contain details discussed at the time. Disabling
 consent stops use and saving while existing details stay available for review.
 The API scopes all saved-detail operations to the signed-in account.
 
 - `GET /memories?persona=...` lists unexpired details.
+- `POST /memories` writes one, and `PATCH /memories/{id}` edits or keeps one
+  against the `version` the user saw.
 - `PUT /memories/{id}/sharing` takes `{ "persona": "aarav", "shared": true }`
   to share a saved detail, or `false` to make it private again.
 - `DELETE /memories/{id}` removes one detail, with JSON `{ "persona": "friend" }`.
-- `DELETE /memories` removes all for that persona, with the same JSON body.
+- `DELETE /memories` removes all for that persona, with the same JSON body, and
+  `POST /memories/forget-all` removes every saved detail of the account.
+- `GET /memories/summary`, `GET /memories/export` and `GET`/`PUT /memories/settings`
+  give counts, a JSON export and the account-wide pause. [API](../docs/API.md#routes)
 
 Additional optional environment controls:
 
@@ -265,6 +275,7 @@ Additional optional environment controls:
 | `CONVERSATION_TIMEZONE` | Asia/Kolkata |
 | `MEMORY_MAX_ITEMS` / `MEMORY_CONTEXT_ITEMS` | 20 / 4 |
 | `MEMORY_TTL_DAYS` | 90 |
+| `MEMORY_KEPT_ITEMS` / `MEMORY_ACCOUNT_KEPT_ITEMS` | 50 / 300 |
 
 Voice delivery adjusts bounded speed and stability by persona and tentative text
 context. Low-confidence estimates keep a neutral delivery. Multilingual v2 uses

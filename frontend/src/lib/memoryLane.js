@@ -2,18 +2,16 @@ export const memoryCategories = {
   event: { label: "Life events", cardLabel: "Life event", icon: "calendar", tone: "peach" },
   goal: { label: "Personal goals", cardLabel: "Personal goal", icon: "star", tone: "sage" },
   preference: { label: "Preferences", cardLabel: "Preference", icon: "heart", tone: "lilac" },
+  style: { label: "How you like to talk", cardLabel: "How you like to talk", icon: "chat", tone: "rose" },
 };
+
+// The server's choices for how long a kept detail lasts (GET /memories/summary also lists them).
+export const keepChoices = [{ days: 30, label: "30 days" }, { days: 90, label: "90 days" }, { days: 365, label: "1 year" }];
+export const DETAIL_LENGTH = { min: 4, max: 200 };
+const longDate = { day: "numeric", month: "long", year: "numeric" };
+const shortDate = { day: "numeric", month: "short", year: "numeric" };
 
 export const otherMemoryCategory = { label: "Other details", cardLabel: "Saved detail", icon: "bookmark", tone: "lilac" };
-
-export const scrapbookPreviews = {
-  upcoming: { title: "Upcoming events", icon: "calendar", tone: "peach", summary: "Give the things you’re looking forward to a place of their own.",
-    example: "A Saturday pottery class", detail: "Example date · 16 January 2027", note: "The current memory service stores when a detail was saved. Event dates and reminders are a preview." },
-  achievement: { title: "Achievements", icon: "trophy", tone: "sage", summary: "Keep a little record of something you’re proud of.",
-    example: "Finished the first sketchbook", detail: "Example date · 3 June 2026", note: "You can review saved goals in the timeline. Marking a goal as an achievement is a preview." },
-  favourite: { title: "Favourite conversation moments", icon: "heart", tone: "lilac", summary: "A place for the messages you choose to keep.",
-    example: "That tea had three minutes to steep and somehow you planned a whole new hobby.", detail: "Fictional message from Aarav", note: "The favourite button here works with this fictional message for the preview. Chat messages are unaffected." },
-};
 
 export function memoryDate(timestamp) {
   if (typeof timestamp !== "string" || !timestamp.trim()) return null;
@@ -43,4 +41,41 @@ export function groupMemoriesByMonth(memories) {
     groups.get(key).memories.push(memory);
   }
   return [...groups.values()];
+}
+
+// A detail from the API with its dates read once.
+export function readDetail(item) {
+  return { ...item, savedAt: memoryDate(item.created_at), expiresAt: memoryDate(item.expires_at), editedAt: memoryDate(item.edited_at) };
+}
+
+export function validDetails(items) {
+  if (!Array.isArray(items)) throw new Error("Invalid saved details response");
+  return items.filter(item => typeof item?.id === "string" && typeof item.quote === "string").map(readDetail);
+}
+
+// Where a detail came from, in words. No source message is stored, so none is quoted. An edited detail is
+// never presented as the user's exact words.
+export function detailOrigin(detail, companionName) {
+  if (detail.editedAt) return `Edited by you on ${detail.editedAt.toLocaleDateString(undefined, shortDate)}`;
+  if (detail.origin === "manual") return "Written by you";
+  return `Saved from a chat with ${companionName}`;
+}
+
+export function detailExpiry(detail) {
+  const until = detail.expiresAt?.toLocaleDateString(undefined, longDate);
+  if (!until) return "";
+  return detail.kept ? `Kept until ${until}` : `Removed on ${until} unless you keep it`;
+}
+
+export function keptUntil(days, now = new Date()) {
+  return new Date(now.getTime() + days * 86_400_000).toLocaleDateString(undefined, longDate);
+}
+
+// The rules the browser can check before sending. The server checks them again, with the sensitive-content
+// filter that only it runs.
+export function detailProblem(text) {
+  const length = [...text.trim()].length;
+  if (length < DETAIL_LENGTH.min || length > DETAIL_LENGTH.max) return `A saved detail needs ${DETAIL_LENGTH.min} to ${DETAIL_LENGTH.max} characters.`;
+  if (/[\u0000-\u001f\u007f]/.test(text.trim())) return "A saved detail must be one line.";
+  return "";
 }

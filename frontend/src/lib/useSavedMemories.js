@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getMemories } from "../api/client";
-import { memoryDate } from "./memoryLane";
+import { validDetails } from "./memoryLane";
 
 export default function useSavedMemories(accountId, companions) {
   const [scopes, setScopes] = useState({});
   const active = useRef(null);
 
-  const load = useCallback((keys, signal) => {
-    setScopes(previous => ({ ...previous, ...Object.fromEntries(keys.map(key => [key, { loading: true, entries: [] }])) }));
+  const load = useCallback((keys, signal, { keep = false } = {}) => {
+    // A reload keeps the cards on screen until the new list arrives.
+    setScopes(previous => ({ ...previous, ...Object.fromEntries(keys.map(key => [key,
+      { loading: true, entries: keep ? previous[key]?.entries ?? [] : [] }])) }));
     for (const key of keys) {
       getMemories(accountId, key, AbortSignal.any([signal, AbortSignal.timeout(12_000)])).then(items => {
-        if (!Array.isArray(items)) throw new Error("Invalid saved details response");
-        const entries = items.filter(item => typeof item?.id === "string" && typeof item.quote === "string")
-          .map(item => ({ ...item, savedAt: memoryDate(item.created_at) }));
+        const entries = validDetails(items);
         if (!signal.aborted) setScopes(previous => ({ ...previous, [key]: { entries } }));
       }).catch(() => {
         if (!signal.aborted) setScopes(previous => ({ ...previous, [key]: { failed: true, entries: [] } }));
@@ -35,6 +35,11 @@ export default function useSavedMemories(accountId, companions) {
     failed,
     retry() {
       if (active.current && !active.current.signal.aborted) load(failed.map(companion => companion.key), active.current.signal);
+    },
+    // Another tab or Settings changed this companion's details (or every companion's, without a key).
+    reload(key) {
+      const keys = companions.map(companion => companion.key).filter(item => !key || item === key);
+      if (active.current && !active.current.signal.aborted && keys.length) load(keys, active.current.signal, { keep: true });
     },
     update(key, change) {
       setScopes(previous => ({ ...previous, [key]: { ...previous[key], entries: change(previous[key]?.entries ?? []) } }));

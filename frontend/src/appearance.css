@@ -274,12 +274,9 @@
 :root[data-theme="dark"] .mood-conflicts li + li { border-color: #4a3c2b; }
 :root[data-theme="dark"] .mood-conflict-version { border-color: #8a6c45; }
 :root[data-theme="dark"] .mood-conflicts .mood-conflict-failure { color: var(--night-danger); }
-:root[data-theme="dark"] .memory-lane { --memory-ink: var(--night-text); --memory-muted: var(--night-muted); --memory-line: var(--night-line); }
-:root[data-theme="dark"] .memory-hero { border-color: var(--night-line); background: linear-gradient(120deg, #33263d, #4c344c); }
-:root[data-theme="dark"] :where(.memory-owner strong, .memory-month h3, .memory-card blockquote, .memory-preview-button strong, .memory-edit-input) { color: var(--night-text); }
-:root[data-theme="dark"] :where(.memory-card-category, .memory-side-icon, .memory-dialog blockquote, .memory-preview-example, .memory-hero .button) {
-  border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent);
-}
+/* Memory Lane's evening colours are in memory-lane.css; these are its controls in chats. */
+:root[data-theme="dark"] :where(.message-keep, .message-memory-link) { color: var(--night-accent); }
+:root[data-theme="dark"] .message-found .bubble { box-shadow: 0 0 0 3px var(--night-line); }
 :root[data-theme="dark"] :where(.relax-page) { --relax-ink: var(--night-text); --relax-muted: var(--night-muted); --relax-edge: var(--night-line); --relax-paper: var(--night-panel); }
 :root[data-theme="dark"] :where(.relax-activity-icon, .relax-solo-icon) { background: var(--night-wash); color: var(--night-accent); }
 :root[data-theme="dark"] :where(.relax-text-button, .relax-player-settings label, .relax-pomodoro dd, .relax-motion strong, .relax-setup-field, .relax-setup legend, .relax-story-writer h3, .relax-written-story .icon-button, .relax-record .icon-button) { color: var(--night-accent); }

@@ -96,7 +96,7 @@ def test_the_mood_tables_migrate_match_the_models_enforce_their_rules_and_downgr
         assert set(indexes) - uniques == {"ix_mood_checkins_user_listing", "ix_mood_checkins_deleted_at", "uq_mood_checkins_home_day"}
         home_day = indexes["uq_mood_checkins_home_day"]
         assert home_day["unique"] and "deleted_at IS NULL" in home_day["dialect_options"]["postgresql_where"]
-        assert await migrate.current_revision() == migrate.head_revision() == "0007_mood_checkins"
+        assert await migrate.current_revision() == migrate.head_revision() == "0008_memory_lane"
 
         insert = ("INSERT INTO mood_checkins (id, user_id, client_id, mood, intensity, note, note_bytes, local_date, source, "
                   "version, created_at, updated_at) VALUES (:id, 'u1', :id, 'good', :intensity, '', 0, '2026-12-20', :source, "
@@ -119,7 +119,7 @@ def test_the_mood_tables_migrate_match_the_models_enforce_their_rules_and_downgr
             after = await connection.run_sync(lambda conn: set(inspect(conn).get_table_names()))
         assert not MOOD_TABLES & after and {"diary_entries", "relax_sessions", "chat_groups"} <= after
         await migrate.migrate_database()
-        assert await migrate.current_revision() == "0007_mood_checkins"
+        assert await migrate.current_revision() == "0008_memory_lane"
         tables, differences, *_ = await inspected()
         assert differences == [] and MOOD_TABLES <= tables
 

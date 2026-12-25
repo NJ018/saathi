@@ -191,7 +191,7 @@ export function MoodDiscuss({ accountId, checkin, note, rows, loading, error, la
 
 // Inside a check-in: write about it in My Diary, or talk about it with a companion. Opening My Diary brings
 // only what is ticked here, shown exactly; nothing is saved until the user saves the entry there.
-export function MoodShareActions({ checkin, note, language, onDiary, onDiscuss }) {
+export function MoodShareActions({ checkin, note, language, onDiary, onDiscuss, onKeep }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const diaryMood = isQuickMood(checkin.mood);
@@ -205,6 +205,7 @@ export function MoodShareActions({ checkin, note, language, onDiary, onDiscuss }
   if (!open) return <div className="mood-share-actions">
     <button type="button" className="button soft" onClick={() => setOpen(true)}><Icon name="book" size={16}/>Write about it in My Diary</button>
     <button type="button" className="button soft" onClick={() => onDiscuss(checkin, note)}><Icon name="chat" size={16}/>Talk about it with a companion</button>
+    {hasNote && onKeep && <button type="button" className="button soft" onClick={() => onKeep(checkin, note)}><Icon name="bookmark" size={16}/>Keep this reflection</button>}
   </div>;
 
   return <section className="mood-diary-handoff" aria-labelledby={`${id}-title`}>

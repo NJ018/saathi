@@ -169,6 +169,20 @@
 .message-failure p { display: flex; align-items: flex-start; gap: 5px; text-align: end; }
 .message-failure p svg { flex: 0 0 auto; margin-top: 2px; }
 .message-failure-actions { display: flex; gap: 2px; }
+/* Keeping a message as a moment (saved chats only), and the link under a reply to a forget request */
+.message-keep { position: relative; flex: 0 0 auto; align-self: center; width: 32px; height: 32px; color: #8a6a8e; opacity: 0; transition: opacity .15s ease; }
+/* The bookmark stays small beside the bubble; the area that takes a tap is 44 px. */
+.message-keep::before { position: absolute; inset: -6px; content: ""; }
+.message-row.me .message-keep { order: -1; }
+.message-row:hover .message-keep, .message-row:focus-within .message-keep, .message-keep:focus-visible { opacity: 1; }
+@media (hover: none) { .message-keep { opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .message-keep { transition: none; } }
+.message-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: min(83%, 630px); min-width: 0; }
+.message-stack .bubble { max-width: 100%; }
+.message-memory-link { min-height: 44px; padding: 4px 6px; color: #7a4f86; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.message-found .bubble { box-shadow: 0 0 0 3px #d9bfe4; }
+.message-row:focus { outline: none; }
+.message-row:focus-visible .bubble { outline: 2px solid #b48cc8; outline-offset: 2px; }
 .message-failure-actions .text-button:disabled { opacity: .5; }
 .notice { display: flex; align-items: flex-start; justify-content: center; gap: 7px; max-width: 88%; margin: 12px auto; padding: 4px 8px; color: #715b71; font-size: 11px; line-height: 1.5; text-align: center; }
 .notice[role="alert"] { padding: 8px; border: 1px solid #f0d7d8; border-radius: 10px; background: #fff0ee; color: #8d4756; }

@@ -30,7 +30,7 @@ function statusText(status, location) {
 // `initial` starts a new entry with writing or a mood the user chose to bring from elsewhere (Mood Insights).
 // It isn't saved until the user saves the entry.
 export default function DiaryEditor({ accountId, entry, restored, day, gratitude, prompt, initial = null, locations = ["device"], defaultLocation = "device",
-  keepDrafts, autosave, onSave, onRemove, onDiscuss, onClose, onNavigate }) {
+  keepDrafts, autosave, onSave, onRemove, onDiscuss, onKeep, onClose, onNavigate }) {
   const moodId = useId();
   const tagInputId = useId();
   const [session] = useState(() => ({
@@ -212,11 +212,13 @@ export default function DiaryEditor({ accountId, entry, restored, day, gratitude
     setTagText("");
   }
 
-  function discuss() {
+  function chosenText() {
     const node = body.current;
     const selected = node && node.selectionEnd > node.selectionStart ? fields.body.slice(node.selectionStart, node.selectionEnd) : "";
-    onDiscuss({ selected, whole: fields.body, title: entryTitle({ ...fields, title: fields.title }) });
+    return { selected, whole: fields.body, title: entryTitle({ ...fields, title: fields.title }) };
   }
+
+  function discuss() { onDiscuss(chosenText()); }
 
   async function copyMine() {
     setNotice(await copyText(fields.body) ? "Your writing is copied." : "Copying isn’t available here. Select the text and copy it yourself.");
@@ -310,6 +312,8 @@ export default function DiaryEditor({ accountId, entry, restored, day, gratitude
         <div className="diary-editor-tools">
           {exists && <button type="button" className="text-button diary-delete" onClick={() => setDecision({ kind: "delete" })}>Delete</button>}
           {!isBlank(fields.body) && <button type="button" className="text-button diary-discuss" onClick={discuss}><Icon name="chat" size={17}/>Discuss with a companion</button>}
+          {exists && onKeep && !isBlank(fields.body) && <button type="button" className="text-button diary-keep"
+            onClick={() => onKeep({ ...chosenText(), day: fields.day, title: fields.title.trim() })}><Icon name="bookmark" size={17}/>Keep in Memory Lane</button>}
         </div>
         <div className="diary-editor-actions">
           <button type="button" className="button soft" onClick={requestClose}>Cancel</button>

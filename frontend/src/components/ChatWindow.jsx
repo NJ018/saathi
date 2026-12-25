@@ -10,7 +10,8 @@ const groupWindow = 5 * 60 * 1000;
 const latestThreshold = 72;
 
 export default function ChatWindow({ persona, messages, threads = [], selectedId, busy, responsePending, responseWaiting, sentRecordings,
-  mobile, onBack, onSend, onRecorded, onInfo, onThread, onCancel, onRetry, onDiscard, voiceReplies, onVoiceReplies, speed, navigate, gameSearch }) {
+  mobile, onBack, onSend, onRecorded, onInfo, onThread, onCancel, onRetry, onDiscard, voiceReplies, onVoiceReplies, speed, navigate, gameSearch,
+  onKeep, onManageMemory, focusMessageId, onFocused }) {
   const [input, setInput] = useState("");
   const [recording, setRecording] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
@@ -27,9 +28,13 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
     : responsePending === "voice" ? "Working on your voice note…" : `${persona.name} is typing…`;
   const [slow, setSlow] = useState(false);
   const actions = useRef({});
-  useLayoutEffect(() => { actions.current = { onRetry, onDiscard }; });
+  useLayoutEffect(() => { actions.current = { onRetry, onDiscard, onKeep, onManageMemory }; });
   const retry = useCallback(message => actions.current.onRetry?.(message), []);
   const discard = useCallback(message => actions.current.onDiscard?.(message), []);
+  const keep = useCallback(message => actions.current.onKeep?.(message), []);
+  const manageMemory = useCallback(() => actions.current.onManageMemory?.(), []);
+  const canKeep = Boolean(onKeep);
+  const canManage = Boolean(onManageMemory);
 
   useEffect(() => {
     setSlow(false);
@@ -44,6 +49,20 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
   }
 
   useLayoutEffect(stickToLatest, [messages, responsePending, recording]);
+  // A message opened from a kept moment: show it instead of the latest one, once.
+  useLayoutEffect(() => {
+    if (!focusMessageId) return;
+    const row = [...(messageList.current?.querySelectorAll("[data-message-id]") ?? [])].find(item => item.dataset.messageId === focusMessageId);
+    onFocused?.();
+    if (!row) return;
+    followsLatest.current = false;
+    setAtLatest(false);
+    row.setAttribute("tabindex", "-1");
+    row.classList.add("message-found");
+    row.scrollIntoView?.({ block: "center" });
+    // After the page has taken focus for the new screen (AppLayout).
+    setTimeout(() => { if (row.isConnected) row.focus({ preventScroll: true }); }, 0);
+  }, [focusMessageId, onFocused]);
   useLayoutEffect(() => {
     const field = textarea.current;
     if (!field) return;
@@ -115,10 +134,10 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
         {dayChanged && <div className="conversation-date"><span>{day}</span></div>}
         <MessageBubble message={entry} persona={persona} speed={speed} grouped={grouped}
           animate={!initialMessages.has(entry.id)} recording={sentRecordings?.get(entry.id)} onPlayback={playAudio}
-          busy={busy} onRetry={retry} onDiscard={discard}/>
+          busy={busy} onRetry={retry} onDiscard={discard} onKeep={canKeep ? keep : undefined} onManageMemory={canManage ? manageMemory : undefined}/>
       </Fragment>;
     });
-  }, [messages, persona, speed, initialMessages, sentRecordings, playAudio, busy, retry, discard]);
+  }, [messages, persona, speed, initialMessages, sentRecordings, playAudio, busy, retry, discard, canKeep, keep, canManage, manageMemory]);
 
   return <main className="chat-screen">
     <header className="chat-header">

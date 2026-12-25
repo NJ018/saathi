@@ -30,6 +30,10 @@ async function request(path, { accountId, as = "json", ...options } = {}) {
       // Mood Insights conflicts carry the cloud's check-in; a changed mood history carries its settings.
       checkin: body.checkin && typeof body.checkin === "object" ? body.checkin : null,
       moodSettings: body.settings && typeof body.settings === "object" ? body.settings : null,
+      // Saved details: a stale edit carries the current detail, a refused one its reason, a full limit its size.
+      current: body.current && typeof body.current === "object" ? body.current : null,
+      reason: typeof body.reason === "string" ? body.reason : null,
+      max: Number.isFinite(body.max) ? body.max : null,
     });
   }
   return as === "blob" ? response.blob() : response.json();
@@ -99,6 +103,32 @@ export function forgetMemory(accountId, persona, memoryId) {
 
 export function setMemorySharing(accountId, persona, memoryId, shared) {
   return request(`/memories/${encodeURIComponent(memoryId)}/sharing`, jsonRequest("PUT", { persona, shared }, accountId));
+}
+
+// body: { persona, kind, quote, shared, keep_days }. Answers 201 with a new detail, or 200 with the same one.
+export function createMemory(accountId, body) {
+  return request("/memories", jsonRequest("POST", body, accountId));
+}
+
+// change: { version, quote?, kind?, shared?, keep_days? }, made against the version the user saw.
+export function updateMemory(accountId, persona, memoryId, change) {
+  return request(`/memories/${encodeURIComponent(memoryId)}`, jsonRequest("PATCH", { persona, ...change }, accountId));
+}
+
+export function getMemorySummary(accountId, signal) {
+  return request("/memories/summary", { accountId, signal });
+}
+
+export function setMemoryPause(accountId, paused) {
+  return request("/memories/settings", jsonRequest("PUT", { paused }, accountId));
+}
+
+export function forgetAllMemories(accountId) {
+  return request("/memories/forget-all", jsonRequest("POST", { confirm: "forget-all" }, accountId));
+}
+
+export function exportMemories(accountId) {
+  return request("/memories/export", { accountId });
 }
 
 export function getUsage(accountId, signal) {

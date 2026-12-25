@@ -40,6 +40,9 @@ class Settings(BaseSettings):
   memory_max_items: int = Field(default=20, ge=1, le=100)
   memory_context_items: int = Field(default=4, ge=1, le=8)
   memory_ttl_days: int = Field(default=90, ge=1, le=365)
+  # Details the user wrote or kept (docs/MEMORY_LANE.md#retention-and-eviction): never evicted, refused when full.
+  memory_kept_items: int = Field(default=50, ge=1, le=500)
+  memory_account_kept_items: int = Field(default=300, ge=1, le=5000)
   ai_notice_every_hours: int= 3
   helpline: str= "Tele-MANAS at 14416 (free, 24/7, Hindi and other languages)"
 

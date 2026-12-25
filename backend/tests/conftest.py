@@ -120,7 +120,7 @@ def local_client(tmp_path, monkeypatch, sign_in_test_account):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     from app import main
-    from app.api import chat, memories
+    from app.api import chat
     from app.db import session
 
     database_url = f"sqlite+aiosqlite:///{tmp_path / 'app.db'}"
@@ -135,7 +135,6 @@ def local_client(tmp_path, monkeypatch, sign_in_test_account):
     monkeypatch.setattr(session, "engine", engine)
     monkeypatch.setattr(session, "SessionLocal", sessions)
     monkeypatch.setattr(chat, "SessionLocal", sessions)
-    monkeypatch.setattr(memories, "SessionLocal", sessions)
     monkeypatch.setattr(chat, "_last_notice", {})
 
     # Each context runs the real lifespan with fresh graph/checkpointer resources.

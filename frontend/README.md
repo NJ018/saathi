@@ -22,12 +22,14 @@ hides everything but the activity until Esc. The lounge follows the device’s
 reduced-motion setting and saves its own Reduce motion preference per account
 in this browser. See [Relax Together](../docs/RELAX_TOGETHER.md).
 
-**Memory Lane** uses the existing saved-details API for its timeline, sharing
-and deletion. Cards show the saving companion and the date Saathi saved the
-detail. The privacy switch uses the same consent as Settings. Turning it off
-stops saving and reuse from this browser, while saved details can still be
-reviewed or removed. Editing, upcoming dates, achievements and favourite
-conversation moments are labelled previews.
+**Memory Lane** shows two kinds of memory apart. Saved details, on the server,
+are what companions may use: write one, edit it, keep it for 30, 90 or 365 days,
+share it, delete one or all, export them, or pause them on every device. Cards
+say where each came from and when it ends. The privacy switch uses the same
+consent as Settings. The personal scrapbook stays in this browser per account
+and companions never see it: events with dates, goals, achievements, keepsakes
+and moments kept from saved chats (the bookmark beside a message), with backup
+and restore. See [Memory Lane](../docs/MEMORY_LANE.md).
 
 **Mood Insights** saves self-reported check-ins per account in this browser by
 default, in the same history as Home's check-in: one of ten moods, an optional
@@ -108,8 +110,9 @@ controls local persistence and server checkpoint usage. Turning it off starts a
 temporary chat space and keeps the saved browser history available for when
 you turn it back on. Temporary chats are discarded at that point. Use **Clear
 saved chats** to remove the saved copies from the current browser. Saved
-details have a separate opt-in. **Manage Memory** lets you share, revoke sharing,
-or delete individual saved details. Notifications, email changes, account data
+details have a separate opt-in. **Manage Memory** has the same saved-detail
+actions as Memory Lane, a count per companion, the pause, export and forgetting
+every saved detail. Notifications, email changes, account data
 export, and account deletion are labelled as planned in Settings.
 
 The in-chat recorder asks for microphone access when you choose **Start recording**.

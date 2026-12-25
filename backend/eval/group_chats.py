@@ -250,7 +250,7 @@ def scratch_client(user_id: str = "eval-group-chats", prefix: str = "saathi-grou
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     from app import main
-    from app.api import auth, chat, memories
+    from app.api import auth, chat
     from app.db import session
     from app.db.models import AuthSession, utcnow
 
@@ -259,11 +259,11 @@ def scratch_client(user_id: str = "eval-group-chats", prefix: str = "saathi-grou
         engine = create_async_engine(url)
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         saved = {"settings": {field: getattr(main.settings, field) for field in ("database_url", "checkpoint_path", "db_auto_migrate")},
-                 "engines": (main.engine, session.engine, session.SessionLocal, chat.SessionLocal, memories.SessionLocal)}
+                 "engines": (main.engine, session.engine, session.SessionLocal, chat.SessionLocal)}
         main.settings.database_url, main.settings.checkpoint_path = url, str(Path(folder) / "checkpoints.db")
         main.settings.db_auto_migrate = True
         main.engine = session.engine = engine
-        session.SessionLocal = chat.SessionLocal = memories.SessionLocal = sessions
+        session.SessionLocal = chat.SessionLocal = sessions
         try:
             if not (str(session.engine.url).startswith(f"sqlite+aiosqlite:///{folder}")
                     and main.settings.database_url == url and session.SessionLocal is sessions):
@@ -284,7 +284,7 @@ def scratch_client(user_id: str = "eval-group-chats", prefix: str = "saathi-grou
         finally:
             for field, value in saved["settings"].items():
                 setattr(main.settings, field, value)
-            main.engine, session.engine, session.SessionLocal, chat.SessionLocal, memories.SessionLocal = saved["engines"]
+            main.engine, session.engine, session.SessionLocal, chat.SessionLocal = saved["engines"]
 
 
 def main() -> None:

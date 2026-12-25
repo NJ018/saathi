@@ -47,7 +47,16 @@ class UsageEvent(Base):
 
 
 class SavedMemory(Base):
+  """A saved detail a companion may use in later chats (docs/MEMORY_LANE.md).
+
+  `kept` marks a detail the user wrote or chose to keep: it has its own limits and is never deleted to make
+  room for a captured one. `origin` is "chat" or "manual", or NULL for details saved from chats before
+  0008, which had no other way in. `version` goes up with every change; `edited_at` is set only when the
+  user changed the text or category, so an edited detail is never shown as their exact words.
+  """
+
   __tablename__ = "saved_memories"
+  __table_args__ = (Index("ix_saved_memories_user_persona_created", "user_id", "persona", "created_at"),)
 
   id: Mapped[str] = mapped_column(String, primary_key=True)
   user_id: Mapped[str] = mapped_column(String, index=True)
@@ -57,6 +66,27 @@ class SavedMemory(Base):
   is_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+  version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+  kept: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+  origin: Mapped[str | None] = mapped_column(String(16))
+  updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MemorySetting(Base):
+  """One account's saved-detail fence. Made the first time it's needed.
+
+  `paused` switches saved details off on every device; resuming turns nothing on. `generation` goes up with
+  every change the user makes (delete, edit, share, keep, pause, resume), and a chat turn saves what it
+  captured only if the generation it started with is still current and the account isn't paused.
+  """
+
+  __tablename__ = "memory_settings"
+
+  user_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+  paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+  generation: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ProviderUsage(Base):

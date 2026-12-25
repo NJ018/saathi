@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getGroupImage, getGroupMessages, getPersonas, getUsage, saveProfile, sendGroupMessage, sendText, sendVoice, setGroupImage,
-  updateGroup } from '../src/api/client.js';
+import { createMemory, forgetAllMemories, getGroupImage, getGroupMessages, getMemorySummary, getPersonas, getUsage, saveProfile, sendGroupMessage,
+  sendText, sendVoice, setGroupImage, setMemoryPause, updateGroup, updateMemory } from '../src/api/client.js';
 
 test('text requests retain the character, memory, conversation, and voice preferences', async t => {
   const payload = { persona: 'aditya', message: 'Hello', remember: false, voice_replies: false, conversation_id: 'new-chat' };
@@ -126,4 +126,33 @@ test('a refused group change or message carries the latest group with its code',
     assert.equal(error.group, null);
     return true;
   });
+});
+
+test('saved-detail requests are account-scoped, and a refused one carries its reason, limit or current version', async t => {
+  const seen = [];
+  const answers = [
+    [{ detail: 'This companion already keeps 50 details.', code: 'limit_reached', limit: 'companion', max: 50 }, 409],
+    [{ detail: 'Not allowed', code: 'invalid_detail', reason: 'not_allowed' }, 422],
+    [{ detail: 'Changed', code: 'version_conflict', current: { id: 'd1', quote: 'Newer', version: 3 } }, 409],
+    [{ paused: true, companions: [], limits: {} }, 200], [{ paused: true }, 200], [{ ok: true }, 200],
+  ];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    seen.push([options.method ?? 'GET', url.replace('http://localhost:8000', ''), options.body && JSON.parse(options.body)]);
+    assert.equal(options.headers.get('X-Saathi-Account'), 'account');
+    const [body, status] = answers.shift();
+    return new Response(JSON.stringify(body), { status });
+  });
+  const full = await createMemory('account', { persona: 'meera', kind: 'goal', quote: 'Learn to swim', shared: false, keep_days: 365 }).catch(error => error);
+  assert.deepEqual([full.code, full.max, full.limit], ['limit_reached', 50, null], 'a Memory Lane limit is a name, not the diary’s number');
+  assert.equal((await createMemory('account', { persona: 'meera' }).catch(error => error)).reason, 'not_allowed');
+  const stale = await updateMemory('account', 'meera', 'd1', { version: 2, quote: 'Mine' }).catch(error => error);
+  assert.deepEqual(stale.current, { id: 'd1', quote: 'Newer', version: 3 });
+  assert.equal((await getMemorySummary('account')).paused, true);
+  await setMemoryPause('account', true);
+  await forgetAllMemories('account');
+  assert.deepEqual(seen.map(([method, path]) => `${method} ${path}`), ['POST /memories', 'POST /memories', 'PATCH /memories/d1',
+    'GET /memories/summary', 'PUT /memories/settings', 'POST /memories/forget-all']);
+  assert.deepEqual(seen[2][2], { persona: 'meera', version: 2, quote: 'Mine' });
+  assert.deepEqual(seen[4][2], { paused: true });
+  assert.deepEqual(seen[5][2], { confirm: 'forget-all' });
 });

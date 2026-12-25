@@ -25,7 +25,7 @@ function sectionSearch(id) { return id === "profile" ? "" : `?section=${id}`; }
 
 export default function SettingsScreen({ accountId, profile, email, preferences, rows, partnerOptions, partnerKey, savedChatCount, chatBusy,
   companionsLoading, companionsError, signOutBusy, signOutError, search, mobile, navigate, onSaveProfile, onPreferences,
-  onManage, onClearChats, onLogout, onChat, onRetryCompanions }) {
+  onManage, onClearChats, chatMoments, onLogout, onChat, onRetryCompanions }) {
   const requested = new URLSearchParams(search).get("section");
   const section = settingsSections.find(item => item.id === requested) ?? settingsSections[0];
   const page = useRef(null);
@@ -52,8 +52,8 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
       panel = <AppearanceSettings theme={preferences.theme} onPreferences={onPreferences}/>;
       break;
     case "history":
-      panel = <HistorySettings preferences={preferences} count={savedChatCount} chatBusy={chatBusy} navigate={navigate}
-        onPreferences={onPreferences} onManage={onManage} onClearChats={onClearChats}/>;
+      panel = <HistorySettings accountId={accountId} preferences={preferences} count={savedChatCount} chatBusy={chatBusy} navigate={navigate}
+        onPreferences={onPreferences} onManage={onManage} onClearChats={onClearChats} chatMoments={chatMoments}/>;
       break;
     case "diary":
       panel = <DiarySettings accountId={accountId} preferences={preferences} onPreferences={onPreferences} navigate={navigate}/>;

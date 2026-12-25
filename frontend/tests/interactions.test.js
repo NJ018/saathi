@@ -61,6 +61,8 @@ window.matchMedia = query => ({ matches: query.includes('prefers-reduced-motion'
   addEventListener() {}, removeEventListener() {} });
 let savedDetails = [];
 let memoryRequests = [];
+let memoryBodies = [];
+let memoryPaused = false;
 let failedMemoryScopes = new Set();
 let failedMemoryActions = new Set();
 const testAccount = { id: "supabase:test-account", email: "saathi-test@gmail.com" };
@@ -144,11 +146,48 @@ before(async () => {
       const method = options.method ?? 'GET';
       assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
       memoryRequests.push({ method, persona, id });
+      memoryBodies.push(body);
       const inScope = item => (item.persona ?? 'aarav') === persona;
+      const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
+      const later = days => new Date(Date.now() + days * 86_400_000).toISOString();
       if (failedMemoryActions.has(method)) return new Response('{"detail":"The change could not be saved"}', { status: 503 });
+      if (id === 'summary') {
+        const counts = new Map();
+        for (const item of savedDetails) counts.set(item.persona ?? 'aarav', (counts.get(item.persona ?? 'aarav') ?? 0) + 1);
+        const adult = (profiles.get(currentAccount.id)?.age ?? 0) >= 18;
+        return json({ paused: memoryPaused, companions: [...counts].map(([key, count]) => ({ persona: key, count, kept: 0,
+          accessible: adult || !['kiara', 'aditya'].includes(key), known: true })), limits: { keep_days: [30, 90, 365] } });
+      }
+      if (id === 'settings') {
+        if (method === 'PUT') memoryPaused = body.paused;
+        return json({ paused: memoryPaused });
+      }
+      if (id === 'export') return json({ format: 'saathi-saved-details', version: 1, details: savedDetails, not_included: [] });
+      if (id === 'forget-all') { savedDetails = []; return json({ ok: true }); }
+      if (method === 'POST') {
+        if (/medicine/i.test(body.quote)) return json({ detail: 'This looks like something companions shouldn’t keep.', code: 'invalid_detail', reason: 'not_allowed' }, 422);
+        const same = savedDetails.find(item => inScope(item) && item.quote.toLowerCase() === body.quote.toLowerCase());
+        if (same) return json(same);
+        const created = { id: `written-${savedDetails.length + 1}`, persona, kind: body.kind, quote: body.quote, shared: body.shared, kept: true,
+          origin: 'manual', version: 1, created_at: new Date().toISOString(), expires_at: later(body.keep_days), edited_at: null };
+        savedDetails = [...savedDetails, created];
+        return json(created, 201);
+      }
+      if (method === 'PATCH') {
+        const item = savedDetails.find(entry => entry.id === id && inScope(entry));
+        if (!item) return json({ detail: 'saved detail not found' }, 404);
+        if (body.version !== (item.version ?? 1)) return json({ detail: 'This detail changed.', code: 'version_conflict', current: item }, 409);
+        const edited = body.quote !== undefined || body.kind !== undefined;
+        const next = { ...item, ...(body.quote !== undefined ? { quote: body.quote } : {}), ...(body.kind !== undefined ? { kind: body.kind } : {}),
+          version: (item.version ?? 1) + 1, kept: item.kept || edited || body.keep_days !== undefined,
+          ...(edited ? { edited_at: new Date().toISOString() } : {}), ...(body.keep_days ? { expires_at: later(body.keep_days) } : {}) };
+        savedDetails = savedDetails.map(entry => entry === item ? next : entry);
+        return json(next);
+      }
       if (method === 'PUT') {
-        savedDetails = savedDetails.map(item => item.id === id && inScope(item) ? { ...item, shared: body.shared } : item);
-        return new Response(JSON.stringify({ shared: body.shared }));
+        savedDetails = savedDetails.map(item => item.id === id && inScope(item) ? { ...item, shared: body.shared, version: (item.version ?? 1) + 1 } : item);
+        const changed = savedDetails.find(item => item.id === id && inScope(item));
+        return new Response(JSON.stringify({ shared: body.shared, ...(changed ? { version: changed.version } : {}) }));
       }
       if (method === 'DELETE') {
         savedDetails = savedDetails.filter(item => !inScope(item) || (id && item.id !== id));
@@ -183,7 +222,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -630,14 +669,12 @@ test('Memory Lane loads real scopes, sorts and filters cards, and applies confir
   fireEvent.change(lane.getByRole('combobox', { name: 'Filter by category' }), { target: { value: 'goal' } });
   const card = within(lane.getByRole('article'));
   assert.ok(card.getByText('I want to learn pottery.'));
-  fireEvent.click(card.getByRole('button', { name: 'Edit Preview' }));
-  let dialog = within(screen.getByRole('dialog', { name: 'Edit a memory · Preview' }));
-  fireEvent.change(dialog.getByRole('textbox', { name: 'Detail' }), { target: { value: 'Example edit for pottery.' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Preview edit' }));
-  assert.ok(dialog.getByText('Preview of your edit'));
-  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  fireEvent.click(card.getByRole('button', { name: 'Edit' }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Edit saved detail' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'New wording' }), { target: { value: 'I want to learn wheel pottery.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
   assert.ok(card.getByText('I want to learn pottery.'));
-  assert.ok(memoryRequests.every(request => request.method === 'GET'));
+  assert.ok(memoryRequests.every(request => request.method === 'GET'), 'nothing is written until an edit is saved');
   fireEvent.click(card.getByRole('button', { name: 'Share' }));
   dialog = within(screen.getByRole('dialog', { name: 'Share this detail?' }));
   assert.equal(memoryRequests.filter(request => request.method === 'PUT').length, 0);
@@ -659,7 +696,7 @@ test('Memory Lane loads real scopes, sorts and filters cards, and applies confir
   assert.equal(savedDetails.some(memory => memory.id === 'goal'), false);
 });
 
-test('Memory Lane retries failed scopes, reuses consent, and keeps fictional previews out of the timeline', async () => {
+test('Memory Lane retries failed scopes, reuses consent, and shows an empty scrapbook with no fictional examples', async () => {
   failedMemoryScopes.add('meera');
   savedDetails = [{ id: 'pref', persona: 'aarav', kind: 'preference', quote: 'I prefer quiet rooms.', created_at: '2026-12-02T12:00:00+00:00' }];
   window.history.replaceState(null, '', '/memory-lane');
@@ -680,14 +717,167 @@ test('Memory Lane retries failed scopes, reuses consent, and keeps fictional pre
   fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
   assert.ok(screen.getByText('Saving and reuse on'));
   assert.equal(JSON.parse(localStorage.getItem(`saathi_preferences:${testAccount.id}`)).saveDetails, true);
-  fireEvent.click(screen.getByRole('button', { name: /Favourite conversation moments/ }));
-  dialog = within(screen.getByRole('dialog', { name: 'Favourite conversation moments · Preview' }));
-  assert.ok(dialog.getByText('Fictional example'));
-  fireEvent.click(dialog.getByRole('button', { name: 'Mark example as favourite' }));
-  assert.equal(dialog.getByRole('button', { name: 'Remove example favourite' }).getAttribute('aria-pressed'), 'true');
-  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  const scrapbook = within(screen.getByRole('region', { name: 'Your scrapbook' }));
+  assert.ok(scrapbook.getByText('Messages you choose to keep from your saved chats will appear here, as copies on this device.'));
+  assert.equal(scrapbook.queryAllByRole('article').length, 0);
+  assert.equal(screen.queryByText(/Fictional/), null);
   assert.equal(within(screen.getByRole('region', { name: 'Saved details' })).getAllByRole('article').length, 1);
   assert.ok(memoryRequests.every(request => request.method === 'GET'));
+});
+
+const scrapbookKey = (account = testAccount) => `saathi_scrapbook:${account.id}`;
+const scrapbookRecords = () => JSON.parse(localStorage.getItem(scrapbookKey())).records;
+
+function inDays(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return localDay(date);
+}
+
+async function openScrapbook() {
+  window.history.replaceState(null, '', '/memory-lane');
+  render(React.createElement(App));
+  await screen.findByText('No saved details yet');
+  return within(screen.getByRole('region', { name: 'Your scrapbook' }));
+}
+
+async function countRequests(work) {
+  const sent = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (url, options) => { sent.push(url); return original(url, options); };
+  try { await work(); } finally { globalThis.fetch = original; }
+  return sent;
+}
+
+function addRecord(book, type, fields) {
+  fireEvent.click(book.getByRole('button', { name: `New ${type}` }));
+  const dialog = within(screen.getByRole('dialog', { name: `New ${type}` }));
+  for (const [name, value] of Object.entries(fields)) fireEvent.change(dialog.getByLabelText(name), { target: { value } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save on this device' }));
+  return dialog;
+}
+
+test('Memory Lane’s scrapbook keeps events, goals and achievements on this device only, and records one achievement per goal', async () => {
+  const book = await openScrapbook();
+  const sent = await countRequests(async () => {
+    let dialog = addRecord(book, 'event', {});
+    assert.equal(dialog.getByRole('alert').textContent, 'Give it a title.');
+    assert.equal(localStorage.getItem(scrapbookKey()), null, 'a refused save writes nothing');
+    fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Pottery class' } });
+    fireEvent.change(dialog.getByLabelText('Date'), { target: { value: inDays(3) } });
+    fireEvent.change(dialog.getByLabelText('Kind of event'), { target: { value: 'exam' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save on this device' }));
+    await book.findByText('Event saved on this device.');
+    const event = within(book.getByRole('article', { name: 'Pottery class' }));
+    assert.ok(event.getByText('In 3 days'));
+    assert.ok(event.getByText('Exam'));
+    assert.deepEqual(['title', 'date', 'category', 'status', 'time', 'timeZone'].map(key => scrapbookRecords()[0][key]),
+      ['Pottery class', inDays(3), 'exam', 'upcoming', null, null]);
+
+    addRecord(book, 'event', { Title: 'Old exam', Date: inDays(-2) });
+    const passed = within(await book.findByRole('region', { name: 'Date passed' }));
+    assert.ok(within(passed.getByRole('article', { name: 'Old exam' })).getByText('Date passed'), 'shown as passed, never marked done for the user');
+    fireEvent.click(passed.getByRole('button', { name: 'Mark as done?' }));
+    const settled = within(await book.findByRole('region', { name: 'Done or cancelled' }));
+    assert.ok(settled.getByRole('article', { name: 'Old exam' }));
+    assert.equal(scrapbookRecords().find(record => record.title === 'Old exam').status, 'done');
+
+    addRecord(book, 'goal', { Title: 'Run 5 km' });
+    const goals = within(await book.findByRole('region', { name: /^Goals/ }));
+    fireEvent.click(within(goals.getByRole('article', { name: 'Run 5 km' })).getByRole('button', { name: 'Mark completed' }));
+    dialog = within(await screen.findByRole('dialog', { name: 'Record an achievement?' }));
+    fireEvent.change(dialog.getByLabelText('Reflection (optional)'), { target: { value: 'Slow, but all the way.' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Record achievement' }));
+    await book.findByText('Achievement saved on this device.');
+    const goal = scrapbookRecords().find(record => record.type === 'goal');
+    const achievement = scrapbookRecords().find(record => record.type === 'achievement');
+    assert.deepEqual([goal.status, achievement.id, achievement.goalId, achievement.date, achievement.reflection],
+      ['completed', `goal:${goal.id}`, goal.id, inDays(0), 'Slow, but all the way.']);
+    const achievements = within(book.getByRole('region', { name: /^Achievements/ }));
+    assert.ok(within(achievements.getByRole('article', { name: 'Run 5 km' })).getByText('Goal: Run 5 km'));
+
+    // Reopened and completed again: the same achievement, not a second one.
+    fireEvent.click(within(goals.getByRole('article', { name: 'Run 5 km' })).getByRole('button', { name: 'Edit' }));
+    dialog = within(screen.getByRole('dialog', { name: 'Edit goal' }));
+    fireEvent.change(dialog.getByLabelText('Status'), { target: { value: 'in_progress' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save on this device' }));
+    await book.findByText('Saved on this device.');
+    fireEvent.click(within(goals.getByRole('article', { name: 'Run 5 km' })).getByRole('button', { name: 'Mark completed' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Record an achievement?' })).getByRole('button', { name: 'Record achievement' }));
+    await book.findByText('This goal’s achievement is already in your scrapbook.');
+    assert.equal(scrapbookRecords().filter(record => record.type === 'achievement').length, 1);
+
+    fireEvent.click(within(book.getByRole('article', { name: 'Pottery class' })).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete this event?' })).getByRole('button', { name: 'Delete' }));
+    await book.findByText('Deleted from this device.');
+    assert.equal(book.queryByRole('article', { name: 'Pottery class' }), null);
+    assert.ok(JSON.parse(localStorage.getItem(scrapbookKey())).removed.length === 1);
+  });
+  assert.deepEqual(sent, [], 'no scrapbook action makes a request');
+  assert.ok(memoryRequests.every(request => request.method === 'GET'), 'and none creates a saved detail');
+});
+
+test('Memory Lane’s scrapbook never writes over data it can’t read, and backs up and restores in the browser', async () => {
+  localStorage.setItem(scrapbookKey(), '{"broken"');
+  window.history.replaceState(null, '', '/memory-lane');
+  render(React.createElement(App));
+  const alert = within((await screen.findByText('The scrapbook on this device can’t be read')).closest('section'));
+  assert.equal(localStorage.getItem(scrapbookKey()), '{"broken"');
+  fireEvent.click(alert.getByRole('button', { name: 'Start a new scrapbook' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Start a new scrapbook?' })).getByRole('button', { name: 'Keep a copy and start again' }));
+  const book = within(await screen.findByRole('region', { name: 'Your scrapbook' }));
+  assert.equal(localStorage.getItem(`saathi_scrapbook_backup:${testAccount.id}`), '{"broken"');
+  assert.ok(book.getByText(/A copy of earlier scrapbook data that couldn’t be read is kept in this browser/));
+  fireEvent.click(book.getByRole('button', { name: 'Remove it' }));
+  assert.equal(localStorage.getItem(`saathi_scrapbook_backup:${testAccount.id}`), null);
+
+  addRecord(book, 'keepsake', { 'What you want to keep': 'The first mango of summer\nfrom Nani’s tree', 'Title (optional)': 'Mango' });
+  await book.findByText('Keepsake saved on this device.');
+  await withDownloads(async files => {
+    fireEvent.click(book.getByRole('button', { name: 'Download a backup (JSON)' }));
+    fireEvent.click(book.getByRole('button', { name: 'Download a readable copy' }));
+    assert.match(files[0].name, /^saathi-scrapbook-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(files[1].name, /^saathi-scrapbook-\d{4}-\d{2}-\d{2}\.md$/);
+    assert.ok((await files[1].blob.text()).includes('The first mango of summer\nfrom Nani’s tree'));
+    const backup = await files[0].blob.text();
+    assert.deepEqual(JSON.parse(backup).records, scrapbookRecords());
+
+    fireEvent.click(book.getByRole('button', { name: 'Delete everything in the scrapbook' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete everything in your scrapbook?' })).getByRole('button', { name: 'Delete everything' }));
+    await book.findByText('The scrapbook on this device is empty.');
+    assert.deepEqual(scrapbookRecords(), []);
+
+    const file = () => new window.File([backup], 'backup.json', { type: 'application/json' });
+    fireEvent.change(book.getByLabelText('Choose a backup file'), { target: { files: [file()] } });
+    let review = within(await screen.findByRole('dialog', { name: 'Restore from a backup' }));
+    assert.ok(review.getByText('1 new item to add'));
+    fireEvent.click(review.getByRole('button', { name: 'Restore' }));
+    await book.findByText('Restored 1 item. 0 were already here.');
+    const [restored] = scrapbookRecords();
+    assert.equal(restored.text, 'The first mango of summer\nfrom Nani’s tree');
+    assert.notEqual(restored.id, JSON.parse(backup).records[0].id, 'an ID deleted here comes back as a new one');
+
+    fireEvent.change(book.getByLabelText('Choose a backup file'), { target: { files: [file()] } });
+    review = within(await screen.findByRole('dialog', { name: 'Restore from a backup' }));
+    assert.ok(review.getByText('1 item matches something already here and will be skipped'));
+    assert.equal(review.getByRole('button', { name: 'Restore' }).disabled, true);
+    fireEvent.click(review.getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(book.getByLabelText('Choose a backup file'), { target: { files: [new window.File(['{"format":"saathi-diary"}'], 'x.json')] } });
+    assert.ok(await book.findByText('This file isn’t a Saathi scrapbook backup.'));
+  });
+  assert.equal(scrapbookRecords().length, 1);
+});
+
+test('a scrapbook save the browser refuses is shown as failed and never as saved', async () => {
+  const restore = refuseStorage(key => key.startsWith('saathi_scrapbook:'));
+  try {
+    const book = await openScrapbook();
+    const dialog = addRecord(book, 'keepsake', { 'What you want to keep': 'A quiet Sunday' });
+    assert.equal(dialog.getByRole('alert').textContent, 'This browser’s storage is full, so this wasn’t saved. Nothing was removed to make room.');
+    assert.ok(screen.getByRole('dialog', { name: 'New keepsake' }), 'the words stay in the open form');
+    assert.equal(localStorage.getItem(scrapbookKey()), null);
+    assert.equal(book.queryByText('Keepsake saved on this device.'), null);
+  } finally { restore(); }
 });
 
 test('desktop navigation reaches every preview, highlights routes, and remembers collapse', async () => {
@@ -707,7 +897,7 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
     assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.' : label === 'Voice Lounge' ? 'Voice-message mode'
       : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Saved on this device only.'
-      : label === 'Memory Lane' ? 'Scrapbook previews' : label === 'Relax Together' ? 'Featured' : 'Opening your groups…', { exact: true }));
+      : label === 'Memory Lane' ? 'Two kinds of memory' : label === 'Relax Together' ? 'Featured' : 'Opening your groups…', { exact: true }));
     if (label !== 'Group Chats') assert.equal(screen.queryByRole('textbox'), null);
   }
   assert.equal(requests.length, 0);
@@ -7194,4 +7384,392 @@ test('a match saved under the old rules can only be ended, and nothing in it is 
   assert.deepEqual(gameCalls('/moves').map(call => call.body.action), [{ type: 'end' }]);
   assert.equal(screen.queryByRole('button', { name: 'End this game' }), null);
   assert.ok(screen.getByRole('button', { name: 'Start a new game' }));
+});
+
+// Memory Lane links (docs/MEMORY_LANE.md#favourite-moments, #links-with-other-features): copies the user asks for,
+// kept on this device, and saved details managed with the server's rules. No model request in any of them.
+
+const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOString();
+const detail = (id, persona, quote, fields = {}) => ({ id, persona, kind: 'preference', quote, created_at: day(-2), expires_at: day(80),
+  shared: false, version: 1, kept: false, origin: 'chat', edited_at: null, updated_at: null, ...fields });
+const articleOf = (scope, text) => within(scope.getByText(text).closest('article'));
+
+test('“Keep this moment” keeps an exact copy of a delivered message in a saved chat, and finds it again', async () => {
+  const at = Date.parse('2026-12-20T10:00:00Z');
+  const long = 'Every exam is one day, and you prepared for it. '.repeat(45).trim();
+  seedChats([{ id: 'thread-1', personaKey: 'aarav', updatedAt: at + 6000, messages: [
+    { id: 'welcome', from: 'bot', text: 'Hello from Aarav', createdAt: at },
+    { id: 'm1', from: 'me', text: 'My exam went well today!', createdAt: at + 1000 },
+    { id: 'b1', from: 'bot', text: 'That’s wonderful. I’m proud of the work you put in.', createdAt: at + 2000 },
+    { id: 'notice', from: 'system', text: 'Replies are written by AI.', createdAt: at + 2500 },
+    { id: 'v1', from: 'me', text: 'A transcript of a voice note', voice: true, createdAt: at + 3000 },
+    { id: 'c1', from: 'bot', text: 'Support is available right now.', crisis: true, createdAt: at + 3500 },
+    { id: 'f1', from: 'me', text: 'This one failed', status: 'failed', turnId: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
+      failure: { text: 'This message wasn’t sent.', retryable: false }, createdAt: at + 4000 },
+    { id: 'b2', from: 'bot', text: long, createdAt: at + 5000 },
+  ] }]);
+  render(React.createElement(App));
+  await enterChat();
+  const log = messages();
+  assert.equal(log.getAllByRole('button', { name: 'Keep this moment' }).length, 3, 'only delivered text messages can be kept');
+  for (const text of ['Hello from Aarav', 'A transcript of a voice note', 'Support is available right now.', 'This one failed']) {
+    assert.equal(articleOf(log, text).queryByRole('button', { name: 'Keep this moment' }), null, text);
+  }
+
+  fireEvent.click(articleOf(log, long).getByRole('button', { name: 'Keep this moment' }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Keep this moment' }));
+  assert.equal(dialog.getByRole('radio', { name: 'The whole message' }).disabled, true, 'a long message is never cut');
+  assert.equal(dialog.queryByRole('checkbox', { name: 'Also keep the message it answered' }), null, 'a failed message isn’t offered');
+  fireEvent.click(dialog.getByRole('button', { name: 'Keep this moment' }));
+  assert.equal(dialog.getByRole('alert').textContent, 'Select the words you want to keep first.');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  assert.equal(localStorage.getItem(scrapbookKey()), null);
+
+  const reply = 'That’s wonderful. I’m proud of the work you put in.';
+  const keepPart = () => {
+    fireEvent.click(articleOf(messages(), reply).getByRole('button', { name: 'Keep this moment' }));
+    dialog = within(screen.getByRole('dialog', { name: 'Keep this moment' }));
+    fireEvent.click(dialog.getByRole('radio', { name: 'Only part of it' }));
+    const copy = dialog.getByRole('textbox', { name: 'Select the words to keep' });
+    assert.equal(copy.readOnly, true);
+    copy.setSelectionRange(reply.indexOf('I’m proud') - 1, reply.length);
+    fireEvent.click(dialog.getByRole('button', { name: 'Use the selected words' }));
+  };
+  keepPart();
+  assert.ok(dialog.getByText('I’m proud of the work you put in.'), 'the selection is shown exactly, trimmed');
+  fireEvent.click(dialog.getByRole('checkbox', { name: 'Also keep the message it answered' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Caption (optional)' }), { target: { value: 'Exam day' } });
+  fireEvent.change(dialog.getByRole('textbox', { name: /^Tags/ }), { target: { value: 'exams, proud, exams' } });
+  assert.ok(dialog.getByText(/^Kept on this device, as a separate copy\./));
+  const sent = await countRequests(async () => fireEvent.click(dialog.getByRole('button', { name: 'Keep this moment' })));
+  assert.deepEqual(sent, [], 'keeping a moment sends nothing');
+  await dialog.findByText('Kept in your scrapbook on this device.');
+  const [kept] = scrapbookRecords();
+  assert.deepEqual({ type: kept.type, companion: kept.companion, author: kept.author, text: kept.text, messageDate: kept.messageDate,
+    source: kept.source, exchange: kept.exchange, caption: kept.caption, tags: kept.tags }, {
+    type: 'moment', companion: 'aarav', author: 'companion', text: 'I’m proud of the work you put in.', messageDate: new Date(at + 2000).toISOString(),
+    source: { threadId: 'thread-1', messageId: 'b1' }, exchange: [{ author: 'me', text: 'My exam went well today!' }], caption: 'Exam day',
+    tags: ['exams', 'proud'] });
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+
+  keepPart();
+  fireEvent.click(dialog.getByRole('button', { name: 'Keep this moment' }));
+  await dialog.findByText('You’ve already kept this. It’s in Memory Lane.');
+  assert.equal(scrapbookRecords().length, 1, 'the same piece of the same message is kept once');
+  fireEvent.click(dialog.getByRole('button', { name: 'Open in Memory Lane' }));
+  await waitFor(() => assert.equal(window.location.pathname, '/memory-lane'));
+  assert.equal(new URLSearchParams(window.location.search).get('item'), kept.id);
+  const book = within(await screen.findByRole('region', { name: 'Your scrapbook' }));
+  const card = book.getByText('I’m proud of the work you put in.').closest('article');
+  await waitFor(() => assert.ok(document.activeElement === card, 'the linked moment is focused'));
+  assert.ok(within(card).getByText('My exam went well today!'));
+  fireEvent.click(within(card).getByRole('button', { name: 'Open conversation' }));
+  await screen.findByRole('log', { name: 'Conversation messages' });
+  await waitFor(() => assert.equal(document.activeElement?.dataset.messageId, 'b1', 'the kept message is shown'));
+  assert.equal(requests.length, 0, 'no chat request');
+});
+
+test('temporary chats offer no “Keep this moment”, and a moment whose chat is gone says so', async () => {
+  localStorage.setItem(`saathi_preferences:${testAccount.id}`, JSON.stringify({ remember: false }));
+  localStorage.setItem(scrapbookKey(), JSON.stringify({ format: 'saathi-scrapbook', version: 1, storeId: 's', removed: [], records: [
+    { id: 'old', type: 'moment', createdAt: 1, updatedAt: 1, version: 1, companion: 'aarav', author: 'me', text: 'From a cleared chat',
+      messageDate: null, source: { threadId: 'gone', messageId: 'gone-1' }, exchange: null, caption: '', tags: [] }] }));
+  render(React.createElement(App));
+  await enterChat();
+  send('Just between us for now');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.equal(messages().queryAllByRole('button', { name: 'Keep this moment' }).length, 0);
+  visit('Memory Lane');
+  const card = articleOf(within(await screen.findByRole('region', { name: 'Your scrapbook' })), 'From a cleared chat');
+  assert.ok(card.getByText('The original chat isn’t on this device any more.'));
+  assert.equal(card.queryByRole('button', { name: 'Open conversation' }), null);
+});
+
+test('clearing saved chats offers to remove the moments kept from them, unticked by default', async () => {
+  const moment = (id, threadId) => ({ id, type: 'moment', createdAt: 1, updatedAt: 1, version: 1, companion: 'aarav', author: 'me',
+    text: `Kept from ${threadId}`, messageDate: null, source: { threadId, messageId: `${threadId}-message` }, exchange: null, caption: '', tags: [] });
+  const seed = () => {
+    seedChats([savedChat('thread-1', 'aarav', 'Kept from thread-1')]);
+    localStorage.setItem(scrapbookKey(), JSON.stringify({ format: 'saathi-scrapbook', version: 1, storeId: 's', removed: [], records: [
+      moment('from-chat', 'thread-1'), moment('elsewhere', 'gone-thread'),
+      { id: 'note', type: 'keepsake', createdAt: 1, updatedAt: 1, version: 1, title: '', text: 'A keepsake', day: null, origin: 'manual', mood: null }] }));
+  };
+  const clear = async tick => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear saved chats' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Clear saved chats?' }));
+    const box = dialog.getByRole('checkbox', { name: 'Also remove 1 moment kept from these chats' });
+    assert.equal(box.checked, false);
+    if (tick) fireEvent.click(box);
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear chats from this browser' }));
+  };
+  seed();
+  localStorage.setItem(`saathi_scrapbook_backup:${testAccount.id}`, 'not json');
+  window.history.replaceState(null, '', '/settings?section=history');
+  let view = render(React.createElement(App));
+  await clear(false);
+  await screen.findByText('Saved chats cleared from this browser.');
+  assert.deepEqual(scrapbookRecords().map(record => record.id), ['from-chat', 'elsewhere', 'note'], 'moments stay unless ticked');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove the copy' }));
+  assert.equal(localStorage.getItem(`saathi_scrapbook_backup:${testAccount.id}`), null, 'Settings removes the unreadable copy');
+  view.unmount();
+
+  seed();
+  view = render(React.createElement(App));
+  await clear(true);
+  await screen.findByText('Saved chats and 1 kept moment cleared from this browser.');
+  assert.deepEqual(scrapbookRecords().map(record => record.id), ['elsewhere', 'note'], 'only moments from the cleared chats');
+  assert.deepEqual(JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`)), []);
+  assert.equal(requests.length, 0);
+});
+
+test('a reply to a request to forget something links to that companion’s saved details', async () => {
+  savedDetails = [detail('d1', 'aarav', 'My interview is on Friday', { kind: 'event' })];
+  render(React.createElement(App));
+  await enterChat();
+  replyExtras = { forget_request: true };
+  send('Please forget my interview');
+  const link = await messages().findByRole('button', { name: 'Manage what Aarav keeps' });
+  replyExtras = {};
+  send('Thanks');
+  await waitFor(() => assert.equal(messages().getAllByText('I hear you. Tell me more.').length, 2));
+  assert.equal(messages().getAllByRole('button', { name: 'Manage what Aarav keeps' }).length, 1, 'only under the reply to that request');
+  const stored = JSON.parse(localStorage.getItem(`saathi_chats:${testAccount.id}`))[0].messages;
+  assert.deepEqual(stored.filter(item => item.forgetRequest).map(item => item.from), ['bot']);
+  fireEvent.click(link);
+  const manage = within(screen.getByRole('dialog', { name: 'Manage memory' }));
+  await manage.findByText('My interview is on Friday');
+  assert.equal(manage.getByRole('combobox', { name: 'Companion' }).value, 'aarav');
+});
+
+test('Memory Lane writes, edits, keeps and pauses saved details with the server’s rules, and deletes ones it can’t show', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 16 });
+  savedDetails = [detail('auto', 'meera', 'I have a recital in March.', { kind: 'event' }), detail('hidden', 'kiara', 'A Partner detail')];
+  window.history.replaceState(null, '', '/memory-lane');
+  render(React.createElement(App));
+  const lane = within(await screen.findByRole('region', { name: 'Saved details' }));
+  let card = articleOf(lane, await lane.findByText('I have a recital in March.').then(node => node.textContent));
+  assert.ok(card.getByText('Saved from a chat with Meera'));
+  assert.ok(card.getByText(/^Removed on .+ unless you keep it$/));
+  assert.ok(await lane.findByText(/^1 saved detail is kept for companions you can’t open/));
+  assert.equal(screen.queryByText('A Partner detail'), null, 'its text is never shown');
+
+  fireEvent.click(card.getByRole('button', { name: 'Edit' }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Edit saved detail' }));
+  savedDetails = savedDetails.map(item => item.id === 'auto' ? { ...item, quote: 'I have a recital in April.', version: 2 } : item);
+  fireEvent.change(dialog.getByRole('textbox', { name: 'New wording' }), { target: { value: 'My recital is in March.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await dialog.findByText(/It now reads “I have a recital in April\.”/);
+  assert.ok(dialog.getByText('I have a recital in April.'), 'the current wording is shown beside the new one');
+  fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await lane.findByText('Saved detail updated.');
+  assert.deepEqual(memoryBodies.at(-1), { persona: 'meera', version: 2, quote: 'My recital is in March.' });
+  card = articleOf(lane, 'My recital is in March.');
+  assert.ok(card.getByText(/^Edited by you on /), 'an edited detail is never shown as exact words');
+  assert.ok(card.getByText(/^Kept until /));
+
+  fireEvent.click(card.getByRole('button', { name: 'Keep for longer' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Keep for longer' }));
+  fireEvent.click(dialog.getByRole('radio', { name: '90 days from today' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Keep for longer' }));
+  await waitFor(() => assert.deepEqual(memoryBodies.at(-1), { persona: 'meera', version: 3, keep_days: 90 }));
+
+  fireEvent.click(lane.getByRole('button', { name: 'Remember a detail' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Remember a detail' }));
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Companion' }), { target: { value: 'meera' } });
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Category' }), { target: { value: 'style' } });
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Detail' }), { target: { value: 'abc' } });
+  const writes = memoryRequests.length;
+  fireEvent.click(dialog.getByRole('button', { name: 'Save detail' }));
+  assert.equal(dialog.getByRole('alert').textContent, 'A saved detail needs 4 to 200 characters.');
+  assert.equal(memoryRequests.length, writes, 'nothing is sent until the text fits');
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Detail' }), { target: { value: 'I prefer short answers' } });
+  assert.ok(dialog.getByText(/^How you like to talk · Only Meera · Kept until /));
+  assert.ok(dialog.getByText(/^Saved details are off on this device/), 'the dialog says companions won’t use it yet');
+  fireEvent.click(dialog.getByRole('button', { name: 'Save detail' }));
+  await lane.findByText('Saved for Meera.');
+  assert.deepEqual(memoryBodies.at(-1), { persona: 'meera', kind: 'style', quote: 'I prefer short answers', shared: false, keep_days: 365 });
+  assert.ok(articleOf(lane, 'I prefer short answers').getByText('Written by you'));
+
+  fireEvent.click(lane.getByRole('button', { name: 'Remember a detail' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Remember a detail' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Detail' }), { target: { value: 'I take medicine at night' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save detail' }));
+  fireEvent.click(await dialog.findByRole('button', { name: 'Keep it in your scrapbook instead' }));
+  const keepsake = within(await screen.findByRole('dialog', { name: 'New keepsake' }));
+  assert.equal(keepsake.getByRole('textbox', { name: 'What you want to keep' }).value, 'I take medicine at night');
+  fireEvent.click(keepsake.getByRole('button', { name: 'Close dialog' }));
+  assert.equal(savedDetails.some(item => item.quote === 'I take medicine at night'), false);
+
+  fireEvent.click(screen.getByRole('switch', { name: /Pause saved details on all devices/ }));
+  await screen.findByText('Paused on all devices');
+  assert.equal(memoryPaused, true);
+  fireEvent.click(lane.getByRole('button', { name: 'Delete it' }));
+  fireEvent.click(within(lane.getByText(/This can’t be undone/).parentElement).getByRole('button', { name: 'Delete it' }));
+  await waitFor(() => assert.equal(savedDetails.some(item => item.persona === 'kiara'), false));
+  assert.equal(lane.queryByText(/kept for companions you can’t open/), null);
+  assert.equal(requests.length, 0, 'no chat or model request');
+});
+
+test('Settings’ Manage memory edits and keeps details, follows other tabs, and its notices carry no text', async () => {
+  savedDetails = [detail('d1', 'aarav', 'I want to run a 5k.', { kind: 'goal' })];
+  const heard = [];
+  const channel = new BroadcastChannel(`saathi-memory:${testAccount.id}`);
+  channel.onmessage = ({ data }) => heard.push(data);
+  try {
+    window.history.replaceState(null, '', '/settings?section=history');
+    render(React.createElement(App));
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage Memory' }));
+    const manage = within(screen.getByRole('dialog', { name: 'Manage memory' }));
+    await manage.findByText('I want to run a 5k.');
+    assert.ok(manage.getByText(/^Personal goal · Saved from a chat with Aarav · Removed on /));
+    assert.ok(manage.getByRole('option', { name: 'Aarav · 1 saved' }), 'the companion list shows counts');
+    fireEvent.click(manage.getByRole('button', { name: 'Keep I want to run a 5k.' }));
+    fireEvent.click(manage.getByRole('radio', { name: '30 days from today' }));
+    fireEvent.click(manage.getByRole('button', { name: 'Keep this detail' }));
+    await waitFor(() => assert.deepEqual(memoryBodies.at(-1), { persona: 'aarav', version: 1, keep_days: 30 }));
+    fireEvent.click(await manage.findByRole('button', { name: 'Edit I want to run a 5k.' }));
+    fireEvent.change(manage.getByRole('textbox', { name: 'New wording' }), { target: { value: 'I want to run a 10k.' } });
+    fireEvent.click(manage.getByRole('button', { name: 'Save changes' }));
+    await manage.findByText('Saved detail updated.');
+    assert.ok(manage.getByText('I want to run a 10k.'));
+    await waitFor(() => assert.equal(heard.length, 2));
+    assert.deepEqual(heard, [{ type: 'changed', persona: 'aarav' }, { type: 'changed', persona: 'aarav' }]);
+
+    savedDetails = [...savedDetails, detail('d2', 'aarav', 'I like early mornings.')];
+    channel.postMessage({ type: 'changed', persona: 'aarav' });
+    await manage.findByText('I like early mornings.');
+
+    fireEvent.click(manage.getByRole('button', { name: 'Forget every saved detail…' }));
+    fireEvent.click(within(manage.getByRole('group', { name: 'Forget every saved detail' })).getByRole('button', { name: 'Forget every saved detail' }));
+    await manage.findByText('Every saved detail was deleted.');
+    assert.equal(savedDetails.length, 0);
+    assert.deepEqual(memoryBodies.findLast(body => body.confirm), { confirm: 'forget-all' });
+    assert.equal(requests.length, 0);
+  } finally {
+    channel.close();
+  }
+});
+
+test('My Diary and Mood Insights copy an excerpt or a note into the scrapbook only when asked, and send nothing', async () => {
+  const writing = 'Morning was slow.\nThe garden finally bloomed.\nTea after.';
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([
+    { id: 'entry', title: 'Spring', body: writing, day: '2026-03-21', mood: 'calm', tags: [], updatedAt: 1 }]));
+  storeMoods([moodRecord('noted', { mood: 'calm', note: 'Sat in the sun for a while.' }), moodRecord('plain', { id: 'plain', mood: 'sad', note: '' })]);
+  window.history.replaceState(null, '', '/my-diary');
+  render(React.createElement(App));
+  fireEvent.click(await screen.findByRole('button', { name: 'Spring' }));
+  const editor = within(screen.getByRole('dialog', { name: 'Edit entry' }));
+  editor.getByRole('textbox', { name: 'Your writing' }).setSelectionRange(writing.indexOf('The garden'), writing.indexOf('\nTea'));
+  fireEvent.click(editor.getByRole('button', { name: 'Keep in Memory Lane' }));
+  let keep = within(screen.getByRole('dialog', { name: 'Keep in Memory Lane' }));
+  assert.ok(keep.getByText('The garden finally bloomed.'), 'the selected words are offered');
+  assert.equal(keep.getByRole('textbox', { name: 'Title (optional)' }).value, 'Spring');
+  let sent = await countRequests(async () => fireEvent.click(keep.getByRole('button', { name: 'Keep in Memory Lane' })));
+  await keep.findByText('Kept in your scrapbook on this device.');
+  assert.deepEqual(sent, []);
+  let [record] = scrapbookRecords();
+  assert.deepEqual({ type: record.type, origin: record.origin, text: record.text, day: record.day, title: record.title, mood: record.mood },
+    { type: 'keepsake', origin: 'diary', text: 'The garden finally bloomed.', day: '2026-03-21', title: 'Spring', mood: null });
+  fireEvent.click(keep.getByRole('button', { name: 'Done' }));
+  assert.equal(JSON.parse(localStorage.getItem(`saathi_diary:${testAccount.id}`))[0].body, writing, 'the entry is unchanged');
+  fireEvent.click(editor.getByRole('button', { name: 'Cancel' }));
+
+  visit('Mood Insights');
+  const history = within(await screen.findByRole('region', { name: 'Mood history' }));
+  fireEvent.click(history.getByRole('button', { name: /^Sad/ }));
+  assert.equal(within(screen.getByRole('dialog', { name: /^Sad, / })).queryByRole('button', { name: 'Keep this reflection' }), null, 'only a note can be kept');
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  fireEvent.click(history.getByRole('button', { name: /^Calm/ }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: /^Calm, / })).getByRole('button', { name: 'Keep this reflection' }));
+  keep = within(screen.getByRole('dialog', { name: 'Keep this reflection' }));
+  sent = await countRequests(async () => fireEvent.click(keep.getByRole('button', { name: 'Keep in Memory Lane' })));
+  await keep.findByText('Kept in your scrapbook on this device.');
+  assert.deepEqual(sent, []);
+  record = scrapbookRecords().find(item => item.origin === 'mood');
+  assert.deepEqual({ text: record.text, day: record.day, mood: record.mood }, { text: 'Sat in the sun for a while.', day: localDay(new Date()), mood: 'calm' });
+  fireEvent.click(keep.getByRole('button', { name: 'Open in Memory Lane' }));
+  const book = within(await screen.findByRole('region', { name: 'Your scrapbook' }));
+  await waitFor(() => assert.ok(document.activeElement === book.getByText('Sat in the sun for a while.').closest('article'), 'the linked keepsake is focused'));
+  assert.equal(requests.length, 0);
+  assert.equal(memoryRequests.filter(request => request.method !== 'GET').length, 0, 'no saved detail is created');
+});
+
+// Memory Lane's layout (docs/MEMORY_LANE.md#look-and-layout). jsdom has no ResizeObserver, so the page is narrow unless a test gives it one.
+const seedScrapbook = records => localStorage.setItem(scrapbookKey(), JSON.stringify({ format: 'saathi-scrapbook', version: 1, storeId: 's', removed: [],
+  records: records.map((record, index) => ({ createdAt: index + 1, updatedAt: index + 1, version: 1, ...record })) }));
+const seedEvent = (id, title, date) => ({ id, type: 'event', title, date, category: 'other', status: 'upcoming', description: '', time: null, timeZone: null, companion: null });
+const seedGoal = (id, title, status) => ({ id, type: 'goal', title, status, description: '', targetDate: null, completedAt: null });
+const shortDate = value => value.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+test('Memory Lane’s overview counts each kind with a labelled date, repeats no saved text, and jumps to its section', async () => {
+  savedDetails = [detail('pref', 'aarav', 'I prefer quiet rooms.', { created_at: '2026-12-02T12:00:00+00:00' })];
+  seedScrapbook([seedEvent('e1', 'Pottery class', inDays(3)), seedGoal('g1', 'Run 5 km', 'in_progress'),
+    { id: 'a1', type: 'achievement', title: 'Finished a book', date: '2026-12-20', reflection: '', goalId: null }]);
+  window.history.replaceState(null, '', '/memory-lane');
+  render(React.createElement(App));
+  assert.ok(await screen.findByText('I prefer quiet rooms.'), 'shown once, in its card');
+  const overview = within(screen.getByRole('navigation', { name: 'Memory Lane sections' }));
+  await waitFor(() => assert.match(overview.getByRole('link', { name: /^Saved details/ }).textContent, /1 saved/));
+  assert.match(overview.getByRole('link', { name: /^Saved details/ }).textContent, new RegExp(`Saved ${shortDate(new Date('2026-12-02T12:00:00Z'))}`));
+  const events = overview.getByRole('link', { name: /^Events/ });
+  assert.match(events.textContent, /1 coming up/);
+  assert.match(events.textContent, new RegExp(`On ${shortDate(new Date(`${inDays(3)}T12:00`))} · In 3 days`));
+  assert.match(overview.getByRole('link', { name: /^Goals and achievements/ }).textContent,
+    new RegExp(`1 goal · 1 achievementCompleted ${shortDate(new Date(2026, 11, 20))}`));
+  assert.match(overview.getByRole('link', { name: /^Moments/ }).textContent, /None yet/);
+  assert.ok(overview.queryByText(/Pottery class|Run 5 km|Finished a book/) === null, 'the overview repeats no titles');
+  fireEvent.click(events);
+  assert.ok(document.activeElement === screen.getByRole('heading', { name: /^Events ·/ }), 'the section heading takes focus');
+  assert.ok(screen.getByText('To keep one, open a saved chat and choose the bookmark beside a message.'));
+
+  // Narrow: the permissions card sits in Saved details, the storage card at the end, and there is no side column.
+  const lane = within(screen.getByRole('region', { name: 'Saved details' }));
+  assert.ok(lane.getByRole('heading', { name: 'Memory permissions' }));
+  assert.ok(screen.queryByRole('complementary', { name: 'Coming up, goals and privacy' }) === null);
+  assert.ok(screen.getByText('Saving and reuse off'));
+
+  const add = screen.getByRole('button', { name: 'Add to your scrapbook' });
+  assert.equal(add.getAttribute('aria-expanded'), 'false');
+  fireEvent.click(add);
+  assert.equal(add.getAttribute('aria-expanded'), 'true');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  assert.equal(add.getAttribute('aria-expanded'), 'false');
+  assert.ok(document.activeElement === add, 'Escape closes the list and returns to its button');
+  fireEvent.click(add);
+  fireEvent.click(within(document.getElementById(add.getAttribute('aria-controls'))).getByRole('button', { name: /^New goal/ }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'New goal' }));
+  assert.equal(add.getAttribute('aria-expanded'), 'false');
+  fireEvent.click(dialog.getByRole('button', { name: 'Close dialog' }));
+  assert.ok(memoryRequests.every(request => request.method === 'GET'));
+});
+
+test('on a wide page the side column holds next events, goals in progress, permissions and storage, and jumps to their cards', async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
+  globalThis.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe() { this.callback([{ contentRect: { width: 1100 } }]); }
+    disconnect() {}
+  };
+  try {
+    seedScrapbook([seedEvent('e1', 'Pottery class', inDays(3)), seedEvent('e2', 'Old exam', inDays(-2)),
+      seedGoal('g1', 'Run 5 km', 'in_progress'), seedGoal('g2', 'Learn chess', 'completed')]);
+    window.history.replaceState(null, '', '/memory-lane');
+    render(React.createElement(App));
+    const aside = within(await screen.findByRole('complementary', { name: 'Coming up, goals and privacy' }));
+    const next = within(aside.getByRole('region', { name: 'Next events' }));
+    assert.equal(next.getAllByRole('button').length, 1, 'only events still to come');
+    fireEvent.click(next.getByRole('button', { name: /Pottery class/ }));
+    const book = within(screen.getByRole('region', { name: 'Your scrapbook' }));
+    assert.ok(document.activeElement === book.getByRole('article', { name: 'Pottery class' }), 'the card in its section takes focus');
+    const goals = within(aside.getByRole('region', { name: 'Goals' }));
+    assert.ok(goals.getByRole('button', { name: /Run 5 km/ }));
+    assert.ok(goals.queryByText('Learn chess') === null, 'a completed goal stays in its section only');
+    assert.ok(await aside.findByRole('switch', { name: /Pause saved details on all devices/ }));
+    assert.ok(aside.getByRole('heading', { name: 'Two kinds of memory' }));
+    assert.ok(within(screen.getByRole('region', { name: 'Saved details' })).queryByRole('heading', { name: 'Memory permissions' }) === null);
+    assert.equal(screen.getAllByRole('heading', { name: 'Two kinds of memory' }).length, 1, 'moved, not repeated');
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'ResizeObserver', original);
+    else delete globalThis.ResizeObserver;
+  }
 });
