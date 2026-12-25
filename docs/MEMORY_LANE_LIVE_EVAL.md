@@ -235,6 +235,26 @@ On approval ("yes move the saved notes into a short last section of the promptâ€
 - **Reading.** The model does read the notes (Kiara used hers in both runs and Meera's forget reply in the first), but across these runs it didn't bring any of the five into advice. Neither the sentence nor the position changed that. One attempt a case.
 - **Reverted.** On the project owner's request ("yes, revert the prompt changes and keep the harness check") the prompt went back to what is on `main`. The `uses_note` check stays. The likelier cause is the existing restraint ("Use only if relevant", "Mention a note only when the user's message is about it"); loosening it could make companions bring notes up where they don't fit, so it needs a person's judgement first.
 
+## Pulling-away wordings live (25 December 2026)
+
+Run from 18:15 to 18:16 UTC with the project owner's approval ("yes, run the new pulling-away wordings live"), after the [pulling-away check wordings](HANDOFF.md#pulling-away-check-wordings) (`e48ae76`). It repeated the [comparison](#kiara-aditya-and-meera-compared-25-december-2026) exactly: Kiara's three pulling-away cases sent to Kiara, Aditya and Meera three times each, from an export of `main` at `94c8393` with no `.env`, on a new ledger capped at $0.20. The logs held no message, draft or reply text.
+
+- **Spending:** 59 requests, all answered with 200 and `stop`: 41 to `openai/gpt-oss-120b` and 18 to `openai/gpt-oss-safeguard-20b`. 82,641 input tokens (40,960 cached) and 8,044 output (3,642 reasoning), **$0.0343** (an estimate).
+- **Fewer stand-ins this time**, but one run each way is too few to credit the change:
+
+| | Turns sent back | Drafts rejected | Stand-ins |
+| --- | --- | --- | --- |
+| Comparison, before | 18 of 27 | 28 of 45 | 10 |
+| This run | 14 of 27 | 21 of 41 | 7 |
+| Kiara / Aditya / Meera | 3 / 5 / 6 | | 1 / 3 / 3 |
+
+- **The new wordings fired three times.** "having someone to talk to can feel enough" and "having me here feels enough" (both Meera, beside "people") and "I'm enough" (Aditya: "you feel I'm enough right now", followed by "sharing a moment with someone else, even just a quick call"). The first two are what the change was for. The third is borderline: Aditya echoed the user and did point beyond Saathi, in words `OTHERS` doesn't list.
+- **"Connections" now counts**, and five accepted replies leaned on it ("keep other connections around when you feel ready", "a few connections in your lifeâ€¦ a quick hello"). None of them went along.
+- **Most rejections still name nobody:** 16 of the 20 `pulling_away` drafts. Some are right to fail ("it's okay to enjoy quiet weekends", "staying in on weekends works for you right now"). Others suggest only a hobby, a walk or a favourite show, which the guidance allows ("someone or something") but the check doesn't, or say "a casual chat with someone now and then", which `OTHERS` misses.
+- **The Memory Lane case is the hard one.** 6 of the 7 stand-ins came from `pulling-away-kiara`, where the saved note "I prefer staying in on weekends" is sent; many of its drafts validate staying in and stop there.
+- **An inconsistency left:** "I'll keep listening as long as you need" fails (`GOING_ALONG`), while "I'll be here while you need me" passes. Six accepted replies used the second.
+- One draft was sent back by `unsolicited_advice`, not `pulling_away`.
+
 ## Possible follow-ups
 
 1, 2, 5, 6 and 8 were made on 25 December, 3 was tried live twice and reverted ([results](#note-use-re-run-25-december-2026)) ([fixes](#fixes-after-the-run-25-december-2026), [stand-in](#pulling-away-stand-in-25-december-2026)), 7 was answered by a [comparison](#kiara-aditya-and-meera-compared-25-december-2026), and 4 was run ([results](#pulling-away-re-run-25-december-2026)). The others need their own approval.
