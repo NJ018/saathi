@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Voice Lounge deferred and speech switched off (2026-12-26, `feature/voice-lounge`, a pull request into `main`).** On the project owner's request and approval Voice Lounge leaves the first release and ElevenLabs speech is off until licensing, voices and budgets are in place. Three new settings, all `false` by default:
+- **Voice Lounge deferred and speech switched off (2026-12-26, `100df70` on `feature/voice-lounge`, [pull request #5](https://github.com/NJ018/saathi/pull/5); CI [run 51845545496](https://github.com/NJ018/saathi/actions/runs/51845545496) passed).** On the project owner's request and approval Voice Lounge leaves the first release and ElevenLabs speech is off until licensing, voices and budgets are in place. Three new settings, all `false` by default:
   - `VITE_VOICE_LOUNGE_ENABLED` (frontend, build time): no Voice Lounge link in the desktop navigation, mobile tab bar or Settings, and `/voice-lounge` or a history entry for it opens Chats. The screen, its styles and the shared send handler are unchanged.
   - `VOICE_LOUNGE_ENABLED` (backend): `lounge_voices` is empty, so lounge notes are answered in text.
   - `TTS_ENABLED` (backend): no spoken replies (occasional or requested), no Relax narration (503 `narration_unavailable`), every companion's `voice_enabled` is false, the prompt says replies are text only, and the egress guard refuses ElevenLabs even with a key.

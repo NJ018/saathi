@@ -354,7 +354,7 @@ To bring the current screen back, set all three to `true`, restart the backend a
 | Phase | Scope | Status |
 | --- | --- | --- |
 | A | Audit, provider check, catalogue discovery, this proposal | Done 2026-12-26, kept for a later release |
-| Deferral | Switches for the screen, its voices and all ElevenLabs speech | Approved and checked in a browser 2026-12-26 |
+| Deferral | Switches for the screen, its voices and all ElevenLabs speech | Approved and checked in a browser 2026-12-26; `100df70`, [pull request #5](https://github.com/NJ018/saathi/pull/5) |
 | B | Nine-voice routing, no silent fallback, duplicate-ID warning, optional voice check script | Deferred |
 | C | Continuous engine: VAD worklet, WAV encoding, `continuous` field, auto-listen | Deferred |
 | D | Interrupt, cancel, `409` retry, optional streamed reply audio | Deferred |
