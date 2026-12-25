@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { screens } from "../lib/routes";
+import { visibleScreens } from "../lib/routes";
 import { readStored, writeStored } from "../lib/state";
 import Dialog from "./Dialog";
 import ScreenLink from "./ScreenLink";
 import { Brand, Icon } from "./Ui";
 
 const collapseKey = "saathi_navigation_collapsed";
-const primaryScreens = screens.filter(screen => screen.mobile);
-const moreScreens = screens.filter(screen => !screen.mobile);
 
 function NavigationLinks({ items, route, navigate, compact = false }) {
   return items.map(item => <ScreenLink key={item.id} to={item.id} navigate={navigate} className="app-nav-link"
@@ -22,6 +20,9 @@ export default function AppLayout({ route, navigate, mobile, chatOpen, children 
   const [moreOpen, setMoreOpen] = useState(false);
   const screenRef = useRef(null);
   const previousRoute = useRef(route);
+  const screens = visibleScreens();
+  const primaryScreens = screens.filter(screen => screen.mobile);
+  const moreScreens = screens.filter(screen => !screen.mobile);
   const active = screens.find(screen => screen.id === route);
 
   useEffect(() => {

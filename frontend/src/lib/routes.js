@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { features } from "./features";
 
 export const screens = [
   { id: "home", label: "Home", icon: "home", mobile: "Home" },
@@ -14,6 +15,21 @@ export const screens = [
 ];
 
 const base = import.meta.env?.BASE_URL ?? "/";
+
+// Whether a screen is switched on in this build. A switched-off screen keeps its code but has no link.
+export function screenAvailable(id) {
+  return id !== "voice-lounge" || features.voiceLounge;
+}
+
+export function visibleScreens() {
+  return screens.filter(screen => screenAvailable(screen.id));
+}
+
+// The screen to show for a route: an unknown or switched-off one shows Chats.
+export function screenFor(route) {
+  const shown = visibleScreens();
+  return shown.find(screen => screen.id === route) ?? shown.find(screen => screen.id === "chats");
+}
 
 export function screenHref(id, search = "") {
   return `${base}${id ?? ""}${search}`;
@@ -31,6 +47,11 @@ export function setLeaveGuard(guard) {
 function currentScreen() {
   const path = window.location.pathname.replace(/\/$/, "");
   const route = screens.find(screen => screenHref(screen.id) === path)?.id ?? null;
+  if (route && !screenAvailable(route)) {
+    // An old link or history entry for a switched-off screen opens Chats, and the address says so.
+    window.history.replaceState(null, "", screenHref("chats"));
+    return { route: "chats", search: "" };
+  }
   return { route, search: window.location.search };
 }
 
@@ -43,6 +64,7 @@ export function useScreenRoute() {
   }, []);
 
   const navigate = useCallback((id, { replace = false, search = "" } = {}) => {
+    if (!screenAvailable(id)) [id, search] = ["chats", ""];
     const href = screenHref(id, search);
     if (window.location.pathname + window.location.search !== href) {
       if (leaveGuard && leaveGuard(id, { replace, search }) === false) return;

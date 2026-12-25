@@ -77,7 +77,7 @@ Middleware runs from the outside in: request context, `no-store` headers, CORS, 
 - Default prompt input limits are 12 recent messages and 12,000 history characters. Normal finalization also bounds the message list in current graph state. Previously stored checkpoints are a separate retention concern. See [database](DATABASE.md).
 - `remember=false` uses an uncheckpointed graph. The browser supplies recent turns as `history`, which reach the prompt as untrusted device context. Saved-detail retrieval and capture also require `save_details=true`. The frontend defaults that second consent to off.
 - The response node adds Groq's reported tokens to per-turn state (`provider_tokens`, `input_tokens`, `output_tokens`, `provider_calls`), including review retries, for the token budget and metrics.
-- Groq transcribes submitted voice notes. Optional ElevenLabs speech uses character voice settings and delivery profiles. Voice Lounge states describe recording, processing, or playing a note. The current transport sends discrete requests.
+- Groq transcribes submitted voice notes. Optional ElevenLabs speech uses character voice settings and delivery profiles, and only runs while `TTS_ENABLED` is on (off by default). Voice Lounge states describe recording, processing, or playing a note; the screen is deferred to a later release and hidden unless the frontend's `VITE_VOICE_LOUNGE_ENABLED` is on (`features.js`, `visibleScreens()` in `routes.js`), with its reply voices behind the backend's `VOICE_LOUNGE_ENABLED`. The current transport sends discrete requests.
 
 ### Who is who
 

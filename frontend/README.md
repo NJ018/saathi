@@ -1,9 +1,9 @@
 # Saathi frontend
 
 Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
-sidebar can collapse to icons. On mobile, **Home**, **Chats**, **Voice Lounge**,
-and **My Diary** are in the bottom bar, with the remaining screens under **More**.
-**Home**, **Chats**, **Voice Lounge**, and **Settings** use existing app data.
+sidebar can collapse to icons. On mobile, **Home**, **Chats** and **My Diary**
+are in the bottom bar, with the remaining screens under **More**.
+**Home**, **Chats**, and **Settings** use existing app data.
 **Play Together** has eight real games and **Relax Together** eight working
 activities. **Mood Insights** keeps a real mood history.
 
@@ -60,7 +60,10 @@ for the signed-in account. Each message gets up to three companion replies,
 shown one at a time. Type `@` to choose who answers. Group conversations never
 change individual chats. See [Group Chats](../docs/GROUP_CHATS.md).
 
-**Voice Lounge** records one voice note at a time. You can play or discard the
+**Voice Lounge** is deferred to a later release ([details](../docs/VOICE_LOUNGE.md)).
+It is hidden, and `/voice-lounge` opens Chats, unless the app is built with
+`VITE_VOICE_LOUNGE_ENABLED=true`; it then joins the bottom bar after Chats. It
+records one voice note at a time. You can play or discard the
 recording before sending it. Its transcript and the companion’s reply appear
 after processing, and the same conversation is available in Chats. The voice
 picker shows the configured companion voice, a distinct Saathi default voice

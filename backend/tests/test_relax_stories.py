@@ -76,6 +76,7 @@ def speech(monkeypatch):
         return b"mp3-bytes"
 
     monkeypatch.setattr(relax_stories, "synthesize", synthesize)
+    monkeypatch.setattr(settings, "tts_enabled", True)
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(settings, "default_voice_id", "narrator-voice")
     relax_stories._audio.clear()

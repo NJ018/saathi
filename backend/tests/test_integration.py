@@ -82,7 +82,7 @@ def test_new_turn_resets_retries_and_does_not_leak_history(local_client, fake_mo
         assert all(message.content != PAYLOAD["message"] for message in messages)
 
 
-def test_voice_transcript_and_playable_audio_payload(local_client, fake_models, monkeypatch):
+def test_voice_transcript_and_playable_audio_payload(local_client, fake_models, monkeypatch, speech_on):
     transcribe = AsyncMock(return_value="मुझे परीक्षाओं की चिंता है")
     synthesize = AsyncMock(return_value=b"fake-mp3-bytes")
     monkeypatch.setattr(chat, "transcribe", transcribe)
@@ -111,7 +111,7 @@ def test_empty_voice_transcript_is_rejected(local_client, fake_models, monkeypat
     fake_models["chat"].invoke.assert_not_called()
 
 
-def test_disabling_occasional_voice_keeps_explicit_requests(local_client, fake_models, monkeypatch):
+def test_disabling_occasional_voice_keeps_explicit_requests(local_client, fake_models, monkeypatch, speech_on):
     synthesize = AsyncMock(return_value=b"voice-audio")
     monkeypatch.setattr(chat, "synthesize", synthesize)
     monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 0.0)
@@ -139,7 +139,7 @@ def test_memory_opt_out_and_new_conversations_do_not_reuse_context(local_client,
 
 
 def test_requested_voice_is_returned_without_random_selection_and_resets_next_turn(
-    local_client, fake_models, monkeypatch
+    local_client, fake_models, monkeypatch, speech_on
 ):
     synthesize = AsyncMock(return_value=b"requested-voice-audio")
     monkeypatch.setattr(chat, "synthesize", synthesize)
@@ -176,7 +176,7 @@ def test_legacy_usage_table_is_renamed_without_losing_rows(local_client):
     asyncio.run(upgrade())
 
 
-def test_voice_lounge_reuses_configured_voices_and_supports_text_replies(local_client, fake_models, monkeypatch):
+def test_voice_lounge_reuses_configured_voices_and_supports_text_replies(local_client, fake_models, monkeypatch, lounge_on):
     monkeypatch.setattr(chat.settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(chat.settings, "default_voice_id", "stock-default")
     monkeypatch.setattr(chat.settings, "character_voice_ids", {"aarav": "stock-aarav"})

@@ -25,7 +25,7 @@ import { buildCompanionList, PRIVACY_KEYS, loadChats, loadPreferences, readStore
 import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationHistory, failureFor, isOffline, placeReply,
   sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
-import { screens, useScreenRoute } from "./lib/routes";
+import { screenFor, useScreenRoute } from "./lib/routes";
 import { playSearch } from "./lib/games/tictactoe";
 import { readScrapbook, removeRecords } from "./lib/scrapbook/store";
 
@@ -140,7 +140,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   // Every companion, for showing group members the account can no longer talk to as unavailable.
   const roster = useMemo(() => personas.flatMap(category => category.characters
     .map(character => ({ ...character, adultsOnly: Boolean(category.adults_only) }))), [personas]);
-  const currentScreen = screens.find(screen => screen.id === (route ?? "chats"));
+  const currentScreen = screenFor(route ?? "chats");
   // Also when leaving Mood Insights was refused, so an intent never waits for a later visit to My Diary.
   useEffect(() => { if (diaryIntent && currentScreen.id !== "my-diary") setDiaryIntent(null); }, [currentScreen.id, diaryIntent]);
   const inLounge = currentScreen.id === "voice-lounge";

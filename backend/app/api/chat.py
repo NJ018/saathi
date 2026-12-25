@@ -241,7 +241,9 @@ async def invoke_graph(graph, messages: list, character: Character, voice_reques
 
 async def synthesize_reply(user_id: str, character: Character, reply: str, state: dict,
                            voice_mode: VoiceMode) -> str | None:
-  # Audio is optional: a spent speech budget or a provider failure returns text.
+  # Audio is optional: speech switched off, a spent speech budget or a provider failure returns text.
+  if not settings.tts_enabled:
+    return None
   async with SessionLocal() as db:
     reservation = await usage.reserve(db, user_id, usage.TTS_CHARACTERS, len(spoken_text(reply)),
                                       raise_on_limit=False)

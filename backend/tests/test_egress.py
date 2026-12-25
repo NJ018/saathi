@@ -136,6 +136,23 @@ def test_a_configured_server_outside_offline_mode_sends_as_before(wire, monkeypa
     assert not isinstance(caught.value, egress.Refused) and wire == ["api.groq.com"]
 
 
+def test_with_speech_switched_off_nothing_goes_to_elevenlabs_even_with_a_key(no_network, wire, monkeypatch):
+    # The first release ships without spoken replies: TTS_ENABLED stays off on a server that has a key.
+    monkeypatch.delenv(egress.OFFLINE_ENV)
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "not-a-real-key")
+    monkeypatch.setattr(settings, "tts_enabled", False)
+    with pytest.raises(egress.Refused, match="TTS_ENABLED is off"):
+        httpx.post("https://api.elevenlabs.io/v1/text-to-speech/x", json={})
+    with pytest.raises(Exception):
+        asyncio.run(tts.synthesize("Good night.", "a-voice"))
+    assert set(no_network) == {"api.elevenlabs.io"} and wire == []
+    no_network.clear()
+    monkeypatch.setattr(settings, "tts_enabled", True)
+    with pytest.raises(httpx.ConnectError) as caught:
+        httpx.post("https://api.elevenlabs.io/v1/text-to-speech/x", json={})
+    assert not isinstance(caught.value, egress.Refused) and wire == ["api.elevenlabs.io"]
+
+
 def child(code: str, **env) -> str:
     environment = {**os.environ, **env}
     for name, value in env.items():

@@ -188,7 +188,7 @@ def test_context_budget_avoids_unbounded_history(monkeypatch):
     ("friend", "reflection", 7, 0, False), ("friend", "reflection", 81, 0, False),
     ("friend", "reflection", 20, .35, False),
 ])
-def test_voice_eligibility(persona, strategy, words, roll, expected):
+def test_voice_eligibility(persona, strategy, words, roll, expected, speech_on):
     assert should_send_voice(persona, strategy, " ".join(["word"] * words), roll) is expected
 
 
@@ -202,7 +202,7 @@ def test_other_messages_do_not_request_voice(message):
     assert not wants_voice_note(message)
 
 
-def test_explicit_request_bypasses_random_strategy_and_length_rules():
+def test_explicit_request_bypasses_random_strategy_and_length_rules(speech_on):
     assert should_send_voice("partner", "other", "Hello!", 1, requested=True)
     assert not should_send_voice("counsellor", "reflection", "Hello!", 0, requested=True)
     assert decide_voice({"crisis": True, "voice_requested": True}) == {"send_as_voice": False}

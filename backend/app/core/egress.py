@@ -3,6 +3,7 @@
 1. Always: no request goes to Groq or ElevenLabs while that provider's API key is empty. An empty key
    doesn't stop their SDKs from sending: on 23 December a scratch server with no key most likely sent
    test messages to Groq (docs/HANDOFF.md). A server with its keys set is unaffected.
+   Nothing goes to ElevenLabs either while speech is switched off (`TTS_ENABLED`), key or not.
 2. Offline mode (`SAATHI_OFFLINE=1`): nothing leaves this machine. Only loopback hosts and Unix sockets
    are allowed. The tests, `scripts/offline_server.py` and every process they start inherit it through
    the environment, and live evaluations refuse to start while it is set.
@@ -21,6 +22,7 @@ import httpx
 OFFLINE_ENV = "SAATHI_OFFLINE"
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 PROVIDER_KEYS = {"api.groq.com": "groq_api_key", "api.elevenlabs.io": "elevenlabs_api_key"}
+SPEECH_HOST = "api.elevenlabs.io"
 
 logger = logging.getLogger(__name__)
 observer: Callable[[str], None] | None = None   # tests are told about every refused host
@@ -53,6 +55,8 @@ def refusal(host: str) -> str | None:
         from app.config import settings
         if not getattr(settings, setting):
             return f"{setting.upper()} is empty"
+        if host == SPEECH_HOST and not settings.tts_enabled:
+            return "TTS_ENABLED is off"
     return None
 
 

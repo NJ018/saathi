@@ -364,7 +364,8 @@ def test_a_client_cannot_choose_a_matchs_content_language(local_client, extra):
         assert client.get("/games/matches").json()["items"] == []
 
 
-def test_a_voice_note_is_answered_in_the_language_it_was_spoken_in(local_client, fake_models, monkeypatch, settled):
+def test_a_voice_note_is_answered_in_the_language_it_was_spoken_in(local_client, fake_models, monkeypatch, settled,
+                                                                     speech_on):
     """Transcription gets no language hint, so the transcript is the user's message like any other: the reply
     and its audio follow what was said, a brief note continues the last language, and the preference stays."""
     notes = [("I had such a long day at work.", "english", "That sounds like a lot. What made it so long?"),

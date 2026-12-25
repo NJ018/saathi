@@ -95,7 +95,8 @@ def test_character_history_keeps_legacy_thread_and_separates_siblings(local_clie
             assert any(message.content == first for message in prompt) is sees_earlier
 
 
-def test_each_character_can_route_an_explicit_voice_to_its_configured_id(local_client, fake_models, monkeypatch):
+def test_each_character_can_route_an_explicit_voice_to_its_configured_id(local_client, fake_models, monkeypatch,
+                                                                          speech_on):
     monkeypatch.setattr(settings, "character_voice_ids", {"meera": "voice-meera", "kabir": "voice-kabir"})
     synthesize = AsyncMock(return_value=b"audio")
     monkeypatch.setattr(chat, "synthesize", synthesize)

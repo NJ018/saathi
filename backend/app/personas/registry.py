@@ -70,12 +70,14 @@ class Character:
 
     @property
     def voice_enabled(self) -> bool:
-        return self.voice_by_default or bool(self.voice_id)
+        # With speech switched off no companion offers spoken replies, and its prompt says it writes.
+        return settings.tts_enabled and (self.voice_by_default or bool(self.voice_id))
 
     @property
     def lounge_voices(self) -> list[str]:
         default = settings.default_voice_id
-        if not self.voice_enabled or not settings.elevenlabs_api_key or not (self.voice_id or default):
+        if not settings.voice_lounge_enabled or not self.voice_enabled or not settings.elevenlabs_api_key \
+                or not (self.voice_id or default):
             return []
         if self.voice_id and default and self.voice_id != default:
             return ["companion", "default"]

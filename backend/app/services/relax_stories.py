@@ -340,7 +340,7 @@ async def narration_text(db: AsyncSession, user_id: str, story_id: str, language
 
 
 def narration_ready() -> bool:
-    return bool(settings.elevenlabs_api_key and settings.default_voice_id)
+    return bool(settings.tts_enabled and settings.elevenlabs_api_key and settings.default_voice_id)
 
 
 def voice_for(companion: str | None, profile: User | None) -> tuple[str, str]:
@@ -361,7 +361,7 @@ async def narrate(db: AsyncSession, user_id: str, body: NarrationIn) -> Narratio
     characters = len(spoken_text(text))
     if characters > settings.relax_narration_chars:
         raise AppError("This story is too long to be read aloud in one go.", code="too_long", status_code=422)
-    if not settings.elevenlabs_api_key or not (voice_id or settings.default_voice_id):
+    if not settings.tts_enabled or not settings.elevenlabs_api_key or not (voice_id or settings.default_voice_id):
         raise AppError("Reading aloud isn't set up on this server. The story is still here to read.",
                        code="narration_unavailable", status_code=503)
     key = (user_id, body.story, language, voice_id or "default")
