@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import Dialog from "../Dialog";
 import ScreenLink from "../ScreenLink";
 import { Icon, Portrait } from "../Ui";
+import { features } from "../../lib/features";
 import { download } from "../../lib/journal/backup";
 import { readBackupCopy, removeBackupCopy } from "../../lib/scrapbook/store";
 
@@ -59,15 +60,20 @@ export function CompanionSettings({ profile, rows, partnerOptions, partnerKey, l
   </>;
 }
 
-export function VoiceSettings({ preferences, onPreferences, navigate }) {
-  return <SettingsPanel title="Voice preferences" icon="mic" description="Choose when companions send voice replies and how quickly voice notes play.">
-    <Toggle label="Voice Replies (Occasional)" description="Allow voice-enabled companions to send occasional spoken replies in Chats."
+// `spoken` is whether any companion can reply aloud; the server turns spoken replies off as a whole.
+export function VoiceSettings({ preferences, onPreferences, navigate, spoken = true }) {
+  return <SettingsPanel title="Voice preferences" icon="mic" description={spoken
+    ? "Choose when companions send voice replies and how quickly voice notes play." : "Choose how quickly voice notes play."}>
+    {spoken ? <Toggle label="Voice Replies (Occasional)" description="Allow voice-enabled companions to send occasional spoken replies in Chats."
       checked={preferences.voiceReplies} onChange={value => onPreferences({ voiceReplies: value })}/>
+      : <p className="settings-caption">Spoken replies aren’t available right now. You can still send voice notes in Chats, and companions reply in text.</p>}
     <label className="setting-field settings-short-field">Playback speed<select value={preferences.speed} onChange={event => onPreferences({ speed: event.target.value })}>
       <option value="0.85">Gentle · 0.85×</option><option value="1">Natural · 1×</option><option value="1.15">Brisk · 1.15×</option>
     </select></label>
-    <p className="settings-caption">Voice Lounge shows the reply voices available for the selected companion.</p>
-    <ScreenLink to="voice-lounge" navigate={navigate} className="button soft settings-action">Open Voice Lounge<Icon name="arrow" size={16}/></ScreenLink>
+    {features.voiceLounge && <>
+      <p className="settings-caption">Voice Lounge shows the reply voices available for the selected companion.</p>
+      <ScreenLink to="voice-lounge" navigate={navigate} className="button soft settings-action">Open Voice Lounge<Icon name="arrow" size={16}/></ScreenLink>
+    </>}
   </SettingsPanel>;
 }
 

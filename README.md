@@ -33,9 +33,13 @@ python -m pip install -r requirements-dev.txt
 cp -n .env.example .env
 ```
 
-In `backend/.env`, set `GROQ_API_KEY` for chat and transcription. Set
-`ELEVENLABS_API_KEY` and `DEFAULT_VOICE_ID` for spoken replies. Set
-`CHARACTER_VOICE_IDS` to assign individual stock voices. To sign in locally,
+In `backend/.env`, set `GROQ_API_KEY` for chat and transcription. Spoken
+replies and Relax narration are off for the first release; to turn them on, set
+`TTS_ENABLED=true` with `ELEVENLABS_API_KEY` and `DEFAULT_VOICE_ID`, and
+`CHARACTER_VOICE_IDS` to assign individual stock voices. Voice Lounge is
+deferred to a later release and stays hidden unless `VOICE_LOUNGE_ENABLED=true`
+is set here and `VITE_VOICE_LOUNGE_ENABLED=true` in `frontend/.env`
+([details](docs/VOICE_LOUNGE.md)). To sign in locally,
 configure [email sign-in](#email-sign-in) and set `AUTH_COOKIE_SECURE=false`.
 Then start the API from `backend/`.
 

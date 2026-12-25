@@ -87,7 +87,7 @@ def test_scenario_catalogue_covers_characters_languages_and_situations():
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda scenario: scenario.id)
-def test_scenario(scenario: Scenario, monkeypatch):
+def test_scenario(scenario: Scenario, monkeypatch, speech_on):
     model = ScriptedModel(scenario)
     monkeypatch.setattr("app.graph.nodes.respond.chat_model", lambda: model)
     monkeypatch.setattr("app.graph.nodes.voice_decision.random.random", lambda: 1.0)

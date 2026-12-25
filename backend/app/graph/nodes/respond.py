@@ -167,6 +167,8 @@ def build_system_prompt(state, context: TurnContext | None = None):
             parts.append("The user requested a voice note for this turn. Write the actual spoken reply. "
                          "Do not tell them to record their own note. A format request alone is not distress; "
                          "a brief greeting is enough if there is no other topic.")
+    elif not settings.tts_enabled:
+        parts.append("Spoken replies are turned off in this app, so you reply in text only.")
     else:
         parts.append("This counsellor companion responds in text only.")
     if state.get("check_feedback"):

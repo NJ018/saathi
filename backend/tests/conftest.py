@@ -21,6 +21,10 @@ NO_DATABASE = str(Path(__file__).with_name("use-the-local_client-fixture") / "no
 os.environ.update(GROQ_API_KEY="", ELEVENLABS_API_KEY="", SUPABASE_URL="", SUPABASE_PUBLISHABLE_KEY="",
                   METRICS_TOKEN="", DATABASE_URL=f"sqlite+aiosqlite:///{NO_DATABASE}", CHECKPOINT_PATH=NO_DATABASE,
                   CHESS_ENGINE_PATH="not-installed", SAATHI_OFFLINE="1")
+# Speech and the Voice Lounge are off as shipped, whatever backend/.env says. Their tests turn them on with
+# `speech_on` and `lounge_on`; setting the variables runs the whole suite with them on.
+os.environ.setdefault("TTS_ENABLED", "false")
+os.environ.setdefault("VOICE_LOUNGE_ENABLED", "false")
 
 
 @pytest.fixture(autouse=True)
@@ -75,6 +79,20 @@ def fresh_turn_state():
     turns._active_threads.clear()
     yield
     turns._active_threads.clear()
+
+
+@pytest.fixture
+def speech_on(monkeypatch):
+    """Spoken replies and Relax narration, which TTS_ENABLED keeps off by default."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "tts_enabled", True)
+
+
+@pytest.fixture
+def lounge_on(monkeypatch, speech_on):
+    """The deferred Voice Lounge's voice choices, with speech."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "voice_lounge_enabled", True)
 
 
 @pytest.fixture

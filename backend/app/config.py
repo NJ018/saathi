@@ -21,7 +21,14 @@ class Settings(BaseSettings):
   tts_model: str= "eleven_multilingual_v2"
   default_voice_id: str =""
   character_voice_ids: dict[str, str] = Field(default_factory=dict)
-  
+  # Spoken replies and Relax narration through ElevenLabs. Off for the first release, until licensing,
+  # voices and budgets are in place; voice notes are still transcribed. A zero usage limit means
+  # unlimited, so this switch, not a limit, is what turns speech off.
+  tts_enabled: bool = False
+  # The Voice Lounge's voice choices. The screen is deferred to a later release (docs/VOICE_LOUNGE.md);
+  # the frontend has its own VITE_VOICE_LOUNGE_ENABLED.
+  voice_lounge_enabled: bool = False
+
   database_url: str="sqlite+aiosqlite:///./saathi.db"
   checkpoint_path: str="./checkpoints.db"
   cors_origins: list[str]=  ["http://localhost:5173"]

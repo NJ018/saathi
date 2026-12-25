@@ -46,7 +46,8 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
         loading={companionsLoading} error={companionsError} onRetry={onRetryCompanions} onChat={onChat} onPreferences={onPreferences}/>;
       break;
     case "voice":
-      panel = <VoiceSettings preferences={preferences} onPreferences={onPreferences} navigate={navigate}/>;
+      panel = <VoiceSettings preferences={preferences} onPreferences={onPreferences} navigate={navigate}
+        spoken={rows?.some(row => row.character.voice_enabled) ?? true}/>;
       break;
     case "appearance":
       panel = <AppearanceSettings theme={preferences.theme} onPreferences={onPreferences}/>;

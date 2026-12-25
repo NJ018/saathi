@@ -38,6 +38,7 @@ configure({
 let server;
 let App;
 let VoiceRecorder;
+let features;
 let ludoSpeeds;
 let choicePaceSettings;
 let cluePaceSettings;
@@ -49,6 +50,8 @@ let requests = [];
 let permissionDenied = false;
 let holdReply;
 let loungeAudio;
+// The server's answer when spoken replies are switched off (TTS_ENABLED=false).
+let speechOff = false;
 let microphoneTrack;
 let mobile = false;
 let systemReduceMotion = false;
@@ -102,6 +105,9 @@ before(async () => {
   server = await createServer({ configFile: false, cacheDir: `${tmpdir()}/saathi-interaction-cache-${process.pid}`, plugins: [react()], server: { middlewareMode: true, hmr: false, ws: false } });
   App = (await server.ssrLoadModule('/src/App.jsx')).default;
   VoiceRecorder = (await server.ssrLoadModule('/src/components/VoiceRecorder.jsx')).default;
+  // The same module App reads, so a test can switch the deferred Voice Lounge back on.
+  features = (await server.ssrLoadModule('/src/lib/features.js')).features;
+  features.voiceLounge = false;
   ludoSpeeds = (await server.ssrLoadModule('/src/lib/games/ludoPace.js')).SPEEDS;
   // Autosave is off unless a test turns it on; when one does, it shouldn't wait seconds.
   autosavePause = (await server.ssrLoadModule('/src/components/diary/DiaryEditor.jsx')).AUTOSAVE_PAUSE;
@@ -115,7 +121,8 @@ before(async () => {
   groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.startsWith('/audio/relax/')) { relaxAudio.push(url); return new Response(new ArrayBuffer(8)); }
-    if (url.endsWith('/personas')) return new Response(JSON.stringify(personas));
+    if (url.endsWith('/personas')) return new Response(JSON.stringify(speechOff ? personas.map(group => ({ ...group,
+      characters: group.characters.map(character => ({ ...character, voice_enabled: false, lounge_voices: [] })) })) : personas));
     if (url.endsWith('/auth/me')) return currentAccount
       ? new Response(JSON.stringify(currentAccount))
       : new Response('{"detail":"Sign in to continue."}', { status: 401 });
@@ -222,7 +229,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; speechOff = false; features.voiceLounge = false; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -883,19 +890,20 @@ test('a scrapbook save the browser refuses is shown as failed and never as saved
 test('desktop navigation reaches every preview, highlights routes, and remembers collapse', async () => {
   const { container, unmount } = render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Chats', exact: true });
-  assert.equal(mainNavigation().getAllByRole('link').length, 10);
+  assert.equal(mainNavigation().getAllByRole('link').length, 9);
+  assert.equal(mainNavigation().queryByRole('link', { name: 'Voice Lounge' }), null);
   assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
   fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
   assert.ok(container.querySelector('.app-frame-collapsed'));
   assert.equal(screen.getByRole('button', { name: 'Expand navigation' }).getAttribute('aria-expanded'), 'false');
-  for (const label of ['Play Together', 'Voice Lounge', 'Group Chats', 'My Diary', 'Mood Insights', 'Memory Lane', 'Relax Together']) {
+  for (const label of ['Play Together', 'Group Chats', 'My Diary', 'Mood Insights', 'Memory Lane', 'Relax Together']) {
     const link = mainNavigation().getByRole('link', { name: label });
     const href = link.getAttribute('href');
     fireEvent.click(link);
     assert.equal(window.location.pathname, href);
     assert.equal(link.getAttribute('aria-current'), 'page');
     assert.ok(screen.getByRole('heading', { name: label, exact: true }));
-    assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.' : label === 'Voice Lounge' ? 'Voice-message mode'
+    assert.ok(screen.getByText(label === 'Play Together' ? 'Unwind with a game and a companion of your choice.'
       : label === 'My Diary' ? 'Saved in this browser.' : label === 'Mood Insights' ? 'Saved on this device only.'
       : label === 'Memory Lane' ? 'Two kinds of memory' : label === 'Relax Together' ? 'Featured' : 'Opening your groups…', { exact: true }));
     if (label !== 'Group Chats') assert.equal(screen.queryByRole('textbox'), null);
@@ -907,6 +915,71 @@ test('desktop navigation reaches every preview, highlights routes, and remembers
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Your little corner of the world.' });
   assert.ok(screen.getByRole('button', { name: 'Expand navigation' }));
+});
+
+test('switching the Voice Lounge back on restores its link, screen and Settings shortcut', async () => {
+  features.voiceLounge = true;
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Chats', exact: true });
+  assert.equal(mainNavigation().getAllByRole('link').length, 10);
+  const lounge = mainNavigation().getByRole('link', { name: 'Voice Lounge' });
+  fireEvent.click(lounge);
+  assert.equal(window.location.pathname, '/voice-lounge');
+  assert.equal(lounge.getAttribute('aria-current'), 'page');
+  assert.ok(screen.getByRole('heading', { name: 'Voice Lounge', exact: true }));
+  assert.ok(screen.getByText('Voice-message mode', { exact: true }));
+  visit('Settings');
+  visitSetting('Voice');
+  fireEvent.click(screen.getByRole('link', { name: 'Open Voice Lounge' }));
+  assert.equal(window.location.pathname, '/voice-lounge');
+  assert.ok(screen.getByRole('heading', { name: 'Voice Lounge', exact: true }));
+  assert.equal(requests.length, 0);
+});
+
+test('with the Voice Lounge switched off, its address and history entries open Chats', async () => {
+  window.history.replaceState(null, '', '/voice-lounge');
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Chats', exact: true });
+  assert.equal(window.location.pathname, '/chats');
+  assert.equal(document.title, 'Chats | Saathi');
+  assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
+  assert.equal(screen.queryByRole('heading', { name: 'Voice Lounge' }), null);
+  visit('My Diary');
+  window.history.pushState(null, '', '/voice-lounge/');
+  act(() => { window.dispatchEvent(new window.PopStateEvent('popstate')); });
+  await screen.findByRole('heading', { name: 'Chats', exact: true });
+  assert.equal(window.location.pathname, '/chats');
+  visit('Settings');
+  visitSetting('Voice');
+  assert.ok(screen.getByRole('switch', { name: /Voice Replies/ }));
+  assert.equal(screen.queryByRole('link', { name: 'Open Voice Lounge' }), null);
+  assert.equal(screen.queryByText(/Voice Lounge/), null);
+  assert.equal(requests.length, 0);
+});
+
+test('with spoken replies switched off, voice notes still work in Chats and Settings offers no voice replies', async () => {
+  speechOff = true;
+  render(React.createElement(App));
+  await enterChat();
+  assert.equal(screen.queryByRole('button', { name: 'Occasional voice replies' }), null);
+  fireEvent.click(screen.getByRole('button', { name: 'About this companion' }));
+  assert.ok(screen.getByText('You can send a voice note to Aarav and get a text reply.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Record a voice message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start recording' }));
+  await screen.findByText('Recording…');
+  fireEvent.click(screen.getByRole('button', { name: 'Stop & preview' }));
+  await screen.findByText('Ready to send');
+  fireEvent.click(screen.getByRole('button', { name: 'Send recording' }));
+  await messages().findByText('I hear you. Tell me more.');
+  assert.ok(messages().getByText('My recorded thought'));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].audio.size, 'recorded-voice'.length);
+  visit('Settings');
+  visitSetting('Voice');
+  assert.equal(screen.queryByRole('switch', { name: /Voice Replies/ }), null);
+  assert.ok(screen.getByText('Spoken replies aren’t available right now. You can still send voice notes in Chats, and companions reply in text.'));
+  assert.ok(screen.getByRole('combobox', { name: 'Playback speed' }));
 });
 
 test('signed-in deep links and browser history select the matching screen', async () => {
@@ -928,7 +1001,7 @@ test('mobile navigation opens remaining screens through More and returns to Chat
   mobile = true;
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Chats', exact: true });
-  assert.deepEqual(mainNavigation().getAllByRole('link').map(link => link.getAttribute('aria-label')), ['Home', 'Chats', 'Voice Lounge', 'My Diary']);
+  assert.deepEqual(mainNavigation().getAllByRole('link').map(link => link.getAttribute('aria-label')), ['Home', 'Chats', 'My Diary']);
   assert.equal(screen.queryByRole('button', { name: 'Collapse navigation' }), null);
   const more = mainNavigation().getByRole('button', { name: 'More' });
   fireEvent.click(more);
@@ -946,6 +1019,18 @@ test('mobile navigation opens remaining screens through More and returns to Chat
   assert.equal(screen.queryByRole('navigation', { name: 'Main navigation' }), null);
   fireEvent.click(screen.getByRole('button', { name: 'Back to companions' }));
   assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
+});
+
+test('the mobile tab bar shows the Voice Lounge again when it is switched on', async () => {
+  mobile = true;
+  features.voiceLounge = true;
+  render(React.createElement(App));
+  await screen.findByRole('heading', { name: 'Chats', exact: true });
+  assert.deepEqual(mainNavigation().getAllByRole('link').map(link => link.getAttribute('aria-label')), ['Home', 'Chats', 'Voice Lounge', 'My Diary']);
+  fireEvent.click(mainNavigation().getByRole('link', { name: 'Voice Lounge' }));
+  assert.ok(screen.getByRole('heading', { name: 'Voice Lounge', exact: true }));
+  fireEvent.click(mainNavigation().getByRole('button', { name: 'More' }));
+  assert.equal(within(screen.getByRole('dialog', { name: 'More' })).getAllByRole('link').length, 6);
 });
 
 function groupPace(gap, recheck = 5) { Object.assign(groupPaceSettings, { gap, recheck }); }
@@ -5735,6 +5820,7 @@ async function recordLoungeNote() {
 }
 
 test('Voice Lounge records, transcribes and plays one note in the existing conversation', async () => {
+  features.voiceLounge = true;
   window.history.replaceState(null, '', '/voice-lounge');
   seedChats([savedChat('voice-existing', 'friend', 'Our previous conversation')]);
   let release;
@@ -5776,6 +5862,7 @@ test('Voice Lounge records, transcribes and plays one note in the existing conve
 });
 
 test('Voice Lounge mutes the microphone and releases it when the companion changes', async () => {
+  features.voiceLounge = true;
   window.history.replaceState(null, '', '/voice-lounge');
   render(React.createElement(App));
   fireEvent.click(await screen.findByRole('button', { name: 'Record voice note' }));
@@ -5796,6 +5883,7 @@ test('Voice Lounge mutes the microphone and releases it when the companion chang
 });
 
 test('ending Voice Lounge during processing keeps the sent turn in history without reopening the session', async () => {
+  features.voiceLounge = true;
   window.history.replaceState(null, '', '/voice-lounge');
   let release;
   holdReply = { persona: 'aarav', promise: new Promise(resolve => { release = resolve; }) };
@@ -5962,6 +6050,7 @@ test('simultaneous turns with different companions keep separate ids and threads
 });
 
 test('a Voice Lounge note that failed is re-sent with the same turn and replaces its failed entry', async () => {
+  features.voiceLounge = true;
   window.history.replaceState(null, '', '/voice-lounge');
   seedChats([savedChat('voice-existing', 'friend', 'Our previous conversation')]);
   chatFailures = [{ status: 504, body: { detail: 'Groq took too long to respond. Please try again.', code: 'provider_timeout' } }];

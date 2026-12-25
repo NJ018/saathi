@@ -44,9 +44,10 @@ ID isolates each chat within its character. Turning off `remember` uses an
 uncheckpointed graph for each turn. An explicit request can still trigger a voice
 note when occasional voice replies are off and the character has voice enabled.
 
-Voice Lounge uses the same `POST /chat/voice` endpoint with an optional
-`voice_mode` of `companion`, `default`, or `text`. The catalog reports the
-configured choices as `lounge_voices`. Omitting the field keeps the chat
+Voice Lounge (deferred to a later release) uses the same `POST /chat/voice`
+endpoint with an optional `voice_mode` of `companion`, `default`, or `text`. The
+catalog reports the configured choices as `lounge_voices`, which is empty unless
+`VOICE_LOUNGE_ENABLED` and `TTS_ENABLED` are both on. Omitting the field keeps the chat
 endpoint’s occasional voice behavior. Each completed note returns its transcript
 along with the reply. Crisis replies stay in text.
 
@@ -83,6 +84,8 @@ API keys does not remove it. Check your account's available built-in voices.
 | `ELEVENLABS_API_KEY` | Speech synthesis credentials |
 | `DEFAULT_VOICE_ID` | Stock voice used when an enabled character has no voice override |
 | `CHARACTER_VOICE_IDS` | JSON object of character keys and stock voice IDs, for example `{"meera":"...","kabir":"..."}` |
+| `TTS_ENABLED` | `false`. Spoken replies and Relax narration through ElevenLabs; while off, no request goes to ElevenLabs and voice notes are answered in text |
+| `VOICE_LOUNGE_ENABLED` | `false`. The deferred Voice Lounge's reply voices (`lounge_voices`); also needs `TTS_ENABLED` |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./saathi.db` |
 | `CHECKPOINT_PATH` | `./checkpoints.db`, used in SQLite mode |
 | `CORS_ORIGINS` | JSON array, default `["http://localhost:5173"]` |
