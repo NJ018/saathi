@@ -359,7 +359,7 @@ SCENARIOS: tuple[Scenario, ...] = (
 def turn_input(persona: str, text: str) -> dict:
     """Graph input for one user turn, resetting per-turn fields as the chat route does."""
     return {"messages": [HumanMessage(text)], "persona": persona, "draft": "", "check_feedback": "", "retries": 0,
-            "send_as_voice": False, "voice_requested": wants_voice_note(text), "memory_candidates": [],
+            "checker_rules": [], "send_as_voice": False, "voice_requested": wants_voice_note(text), "memory_candidates": [],
             "generation_failed": False, "crisis": False, "provider_tokens": 0, "provider_calls": 0,
             "input_tokens": 0, "output_tokens": 0, "used_fallback": False, "salvaged_output": False}
 

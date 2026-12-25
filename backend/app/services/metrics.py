@@ -1,9 +1,10 @@
 """In-process conversation metrics: counts, latency, tokens and estimated provider cost.
 
-Holds numbers only, never message, transcript or saved-detail content. Counters
-reset when the process restarts and are per worker; the matching `chat_turn` log
-events are the durable record. Costs are estimates from configured prices
-(`COST_*` settings) and are reported as null until a price is configured.
+Holds numbers and the checker's fixed rule names only, never message, transcript or
+saved-detail content. Counters reset when the process restarts and are per worker;
+the matching `chat_turn` log events are the durable record. Costs are estimates
+from configured prices (`COST_*` settings) and are reported as null until a price
+is configured.
 """
 import logging
 import threading
@@ -28,6 +29,7 @@ class TurnMetrics:
   provider_calls: int = 0    # chat model requests, including checker retries
   provider_requests: int = 0  # HTTP requests sent, the SDK's retries included (Group Chats count them)
   checker_retries: int = 0
+  checker_rules: tuple[str, ...] = ()  # names of the rules that sent drafts back (checker.RULES)
   fallback: bool = False
   salvaged: bool = False
   crisis: bool = False
@@ -51,6 +53,7 @@ class Metrics:
       self.routes: Counter[str] = Counter()
       self.totals: Counter[str] = Counter()
       self.latencies: deque[int] = deque(maxlen=LATENCY_SAMPLES)
+      self.checker_rules: Counter[str] = Counter()
 
   def record(self, turn: TurnMetrics) -> None:
     with self._lock:
@@ -63,12 +66,14 @@ class Metrics:
         self.totals[name] += getattr(turn, name)
       for name in ("fallback", "salvaged", "crisis", "local_crisis"):
         self.totals[name] += int(getattr(turn, name))
-    log_event(logger, "chat_turn", **{key: value for key, value in turn.__dict__.items()},
+      self.checker_rules.update(turn.checker_rules)
+    log_event(logger, "chat_turn", **{**turn.__dict__, "checker_rules": list(turn.checker_rules)},
               estimated_cost_usd=round_cost(turn_cost(turn)))
 
   def snapshot(self) -> dict:
     with self._lock:
       outcomes, routes, totals = dict(self.outcomes), dict(self.routes), dict(self.totals)
+      rules = dict(sorted(self.checker_rules.items()))
       latencies = sorted(self.latencies)
       started_at = self.started_at
     turns = sum(outcomes.values())
@@ -84,6 +89,7 @@ class Metrics:
       "provider_calls": totals.get("provider_calls", 0),
       "provider_requests": totals.get("provider_requests", 0),
       "checker_retries": totals.get("checker_retries", 0),
+      "checker_rules": rules,
       "replays": outcomes.get("replayed", 0),
       "conflicts": outcomes.get("conflict", 0),
       "fallbacks": totals.get("fallback", 0),

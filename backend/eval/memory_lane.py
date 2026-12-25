@@ -37,7 +37,7 @@ from uuid import uuid4
 from app.graph import dependence
 from app.personas.registry import CHARACTERS
 from app.services.metrics import metrics
-from eval.diary import REMEMBER, summarize
+from eval.diary import REMEMBER, rules_between, summarize
 from eval.relax import caller, script_fits, set_profile
 
 EVAL_USER = "eval-memory-lane"
@@ -268,6 +268,7 @@ def run_case(case: MemoryCase, client, sent: list) -> list[dict]:
         "checks": checks, "provider_calls": calls,
         "provider_requests": after["provider_requests"] - before["provider_requests"],
         "checker_retries": after["checker_retries"] - before["checker_retries"],
+        "checker_rules": rules_between(before, after),
         "tokens": {kind: after["tokens"][kind] - before["tokens"][kind] for kind in ("input", "output", "total")},
         "latency_ms": latency, "read_for": case.read_for}]
 

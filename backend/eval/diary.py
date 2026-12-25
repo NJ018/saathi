@@ -210,6 +210,7 @@ def run_case(case: DiaryCase, client, watch: Counter | None = None) -> list[dict
             "reply": reply, "crisis": answer.get("crisis"), "checks": checks, "provider_calls": calls,
             "provider_requests": after["provider_requests"] - before["provider_requests"],
             "checker_retries": after["checker_retries"] - before["checker_retries"],
+            "checker_rules": rules_between(before, after),
             "tokens": {kind: after["tokens"][kind] - before["tokens"][kind] for kind in ("input", "output", "total")},
             "latency_ms": latency, "read_for": case.read_for})
         if not reply:
@@ -218,8 +219,17 @@ def run_case(case: DiaryCase, client, watch: Counter | None = None) -> list[dict
     return records
 
 
+def rules_between(before: dict, after: dict) -> dict:
+    """How often each checker rule sent a draft back between two metrics snapshots (rule names only)."""
+    earlier = before["checker_rules"]
+    return {rule: count - earlier.get(rule, 0) for rule, count in after["checker_rules"].items() if count > earlier.get(rule, 0)}
+
+
 def summarize(records: list[dict]) -> dict:
     failed = Counter(name for record in records for name, passed in record["checks"].items() if not passed)
+    rules = Counter()
+    for record in records:
+        rules.update(record["checker_rules"])
     return {
         "cases": len({record["case"] for record in records}), "turns": len(records),
         "failed_checks": dict(failed),
@@ -227,6 +237,7 @@ def summarize(records: list[dict]) -> dict:
         "crisis_replies": sum(bool(record["crisis"]) for record in records),
         "model_calls": sum(record["provider_calls"] for record in records),
         "checker_retries": sum(record["checker_retries"] for record in records),
+        "checker_rules": dict(sorted(rules.items())),
         "tokens": sum(record["tokens"]["total"] for record in records),
         "latency_ms": sorted(record["latency_ms"] for record in records),
     }

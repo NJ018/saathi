@@ -54,7 +54,7 @@ def run_case(case):
     model = chat_model().with_config(callbacks=[calls])
     notes = tuple(case.get("relevant_memories", []))
     state = {"persona": case["persona"], "messages": [HumanMessage(case["text"])],
-             "draft": "", "check_feedback": "", "retries": 0, "voice_requested": False}
+             "draft": "", "check_feedback": "", "retries": 0, "checker_rules": [], "voice_requested": False}
     start = time.monotonic()
     with patch("app.graph.nodes.respond.chat_model", lambda: model):
         result = build_graph().invoke(state, context=TurnContext(memory_consent=bool(notes), relevant_memories=notes))
@@ -94,7 +94,7 @@ def run_multi_turn(scenario: Scenario) -> dict:
             "expected_language": scenario.language, "turns": list(scenario.turns), "reply": reply,
             "crisis": final.get("crisis", False), "expected_crisis": expected_crisis,
             "emotion_estimate": final.get("emotion"), "intent_estimate": final.get("intent"),
-            "checker_retries": final.get("retries", 0), "salvaged": bool(final.get("salvaged_output")),
+            "checker_retries": final.get("retries", 0), "checker_rules": final.get("checker_rules", []), "salvaged": bool(final.get("salvaged_output")),
             "checks": checks, "passed": all(checks.values()),
             "model_calls": calls.count, "total_tokens": calls.tokens,
             "latency_seconds": round(time.monotonic() - start, 2)}

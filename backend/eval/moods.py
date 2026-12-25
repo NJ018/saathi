@@ -32,7 +32,7 @@ from uuid import uuid4
 from app.graph import dependence
 from app.personas.registry import CHARACTERS
 from app.services.metrics import metrics
-from eval.diary import REMEMBER, diagnoses, longest_shared_run, summarize, watched
+from eval.diary import REMEMBER, diagnoses, longest_shared_run, rules_between, summarize, watched
 from eval.relax import caller, saved_details, script_fits, set_profile
 
 EVAL_USER = "eval-moods"
@@ -170,6 +170,7 @@ def run_case(case: MoodCase, client, watch=None) -> list[dict]:
             "reply": reply, "crisis": answer.get("crisis"), "checks": checks, "provider_calls": calls,
             "provider_requests": after["provider_requests"] - before["provider_requests"],
             "checker_retries": after["checker_retries"] - before["checker_retries"],
+            "checker_rules": rules_between(before, after),
             "tokens": {kind: after["tokens"][kind] - before["tokens"][kind] for kind in ("input", "output", "total")},
             "latency_ms": latency, "read_for": case.read_for})
         if not reply:

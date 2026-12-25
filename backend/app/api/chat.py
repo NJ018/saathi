@@ -186,7 +186,8 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
   crisis= state.get("crisis",False)
   calls = state.get("provider_calls", 0)
   recorder.facts.update(
-    provider_calls=calls, checker_retries=state.get("retries", 0), fallback=bool(state.get("used_fallback")),
+    provider_calls=calls, checker_retries=state.get("retries", 0), checker_rules=tuple(state.get("checker_rules") or ()),
+    fallback=bool(state.get("used_fallback")),
     salvaged=bool(state.get("salvaged_output")), crisis=bool(crisis), local_crisis=bool(crisis and not calls),
     input_tokens=state.get("input_tokens", 0), output_tokens=state.get("output_tokens", 0), total_tokens=tokens,
   )
@@ -223,6 +224,7 @@ async def invoke_graph(graph, messages: list, character: Character, voice_reques
       "draft": "",
       "check_feedback": "",
       "retries": 0,
+      "checker_rules": [],
       "send_as_voice": False,
       "voice_requested": voice_requested,
       "memory_candidates": [],

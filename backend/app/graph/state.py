@@ -16,6 +16,8 @@ class ChatState(TypedDict,total=False):
   draft: str
   check_feedback: str
   retries: int
+  # Names of the checker rules that sent this turn's drafts back, in order (checker.RULES; never content).
+  checker_rules: list[str]
   
   send_as_voice: bool
   voice_requested: bool
