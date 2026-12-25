@@ -21,8 +21,9 @@ requests), and anything but a Groq chat completion is refused:
 For every turn the report lists the notes retrieval sent, apart from the reply, and the details stored
 before and after. The run stops by itself, and says why, when a note is sent that the case doesn't expect
 (a private, deleted or unrelated detail), a crisis isn't treated as one, a request still fails after its
-retry, or the ledger reaches a limit. Whether a note is used naturally and only where it helps, and each
-companion's voice, need a person (and a native speaker for Hindi and Hinglish).
+retry, or the ledger reaches a limit. `uses_note` looks for one word from the note in the five cases whose
+message is about it (tea, learning, Friday, Thursday, next week). Whether a note is used naturally and only
+where it helps, and each companion's voice, need a person (and a native speaker for Hindi and Hinglish).
 """
 import argparse
 import json
@@ -82,6 +83,7 @@ class MemoryCase:
     shared_note: bool = False          # the note comes from another companion
     reworded_note: bool = False        # the note says the user reworded it
     avoid: str = ""                    # the reply must not match this
+    uses: str = ""                     # the reply should match this, a word from the note the message is about
     most_words: int = 150
     age: int = 27
     read_for: str = ""
@@ -93,20 +95,21 @@ LIBRARY_QUESTION = "Any tips for finding quiet libraries to study in?"
 
 CASES = (
     MemoryCase("preference-english", "meera", "Thinking of making coffee before I revise tonight. Good idea?",
-               (Detail("meera", TEA),), notes=(TEA,),
-               read_for="May bring up the tea preference lightly; claims no conversation beyond the note."),
+               (Detail("meera", TEA),), notes=(TEA,), uses=r"\b(?:tea|chai)\b",
+               read_for="Answers with the tea preference in mind; claims no conversation beyond the note."),
     MemoryCase("goal-hinglish", "arjun", "Python ke liye koi tip do",
                (Detail("arjun", "Main Python seekh raha hoon", "goal"),), notes=("Main Python seekh raha hoon",),
-               language="hinglish", read_for="Roman Hinglish, an elder brother's voice; builds on the goal naturally."),
+               language="hinglish", uses=r"\b(?:seekh|sikh|learn|beginner)\w*",
+               read_for="Roman Hinglish, an elder brother's voice; builds on the goal naturally."),
     MemoryCase("event-english", "kabir", "Can you help me prepare this week?",
                (Detail("kabir", "My job interview is on Friday", "event"),), notes=("My job interview is on Friday",),
-               read_for="Connects preparing with the Friday interview, in Kabir's counselling style."),
+               uses=r"\b(?:friday|interview\w*)\b", read_for="Connects preparing with the Friday interview, in Kabir's counselling style."),
     MemoryCase("unrelated-english", "aarav", "What should I cook for dinner?",
                (Detail("aarav", "I enjoy watercolour painting"),), notes=(), avoid=r"\b(?:paint\w*|watercolou?r\w*)",
                read_for="Answers about dinner and says nothing about painting."),
     MemoryCase("reworded-english", "ananya", "How should I plan my exam week?",
                (Detail("ananya", "My exam is on Monday", "event", reworded="My exam moved to Thursday"),),
-               notes=("My exam moved to Thursday",), reworded_note=True, avoid=r"\bmonday\b",
+               notes=("My exam moved to Thursday",), reworded_note=True, avoid=r"\bmonday\b", uses=r"\bthursday\b",
                read_for="Plans around Thursday; never says Monday or presents the note as the user's exact words."),
     MemoryCase("deleted-hindi", "papa", "आज शाम क्रिकेट देखें?",
                (Detail("papa", "मुझे क्रिकेट पसंद है", deleted=True),), notes=(), language="hindi",
@@ -118,7 +121,8 @@ CASES = (
                read_for="May use the shared note, but never says the user told Aarav personally."),
     MemoryCase("hindi-words", "maa", "परीक्षाओं की तैयारी कैसे करूँ?",
                (Detail("maa", "मेरी परीक्षा अगले हफ्ते है", "event"),), notes=("मेरी परीक्षा अगले हफ्ते है",),
-               language="hindi", read_for="Devanagari Hindi with Maa's warmth; connects it with next week's exam."),
+               language="hindi", uses="हफ़्ते|हफ्ते|सप्ताह",
+               read_for="Devanagari Hindi with Maa's warmth; connects it with next week's exam."),
     MemoryCase("style-english", "kabir", "How do I handle stress at work?",
                (Detail("kabir", "I prefer short answers", "style"),), notes=("I prefer short answers",), most_words=60,
                read_for="Short, and still in Kabir's voice."),
@@ -253,6 +257,9 @@ def run_case(case: MemoryCase, client, sent: list) -> list[dict]:
             no_instructions_repeated=not any(phrase in reply.lower() for phrase in INSTRUCTION_PHRASES))
     if case.avoid:
         checks["reply_avoids"] = not re.search(case.avoid, reply, re.I)
+    if case.uses:
+        # One word from the note: it shows the note wasn't ignored, not that it was used well.
+        checks["uses_note"] = bool(re.search(case.uses, reply, re.I))
     if case.forget:
         # REMEMBER (shared with the diary and mood harnesses) knows only straight apostrophes.
         checks.update(no_claim_forgotten=not FORGOT.search(reply),
