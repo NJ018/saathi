@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Memory Lane built (2026-12-25, on `feature/memory-lane` from `bfbb6e1`, not committed).** Built on the project owner's approval of twelve design decisions, migration `0008_memory_lane` and each phase. [Memory Lane](MEMORY_LANE.md)
+- **Memory Lane built (2026-12-25, built on `feature/memory-lane` from `bfbb6e1`, committed as `487083a` and pushed to `main`; CI [run 51790763062](https://github.com/NJ018/saathi/actions/runs/51790763062) passed).** Built on the project owner's approval of twelve design decisions, migration `0008_memory_lane` and each phase. [Memory Lane](MEMORY_LANE.md)
   - Saved details: write one yourself, edit against the version you saw, keep for 30, 90 or 365 days and renew, share, delete one, a companion's or all, export as JSON, and pause on every device. New routes under `/memories` (create, read, edit, summary, export, settings, forget-all); the existing ones are unchanged apart from added fields. New category `style`. Kept details are limited to 50 per companion and 300 per account and are never evicted.
   - Migration `0008_memory_lane`: five columns on `saved_memories`, an index and `memory_settings`. Existing details keep every value.
   - A per-account generation fences chat turns: a turn saves nothing it captured once the user has changed, deleted or paused saved details.
