@@ -65,7 +65,7 @@ On `main` since `3e019de`, merged through [pull request #9](https://github.com/N
   - Screenshots with synthetic data only are kept beside the main checkout in `../saathi-verification-screenshots/settings-privacy-2026-12-26/`, with a README. They aren't committed.
 - **Startup cleanup (irreversible).** The first start with this code deletes `usage_events` older than `USAGE_RETENTION_DAYS` (90) and sets every `crisis` flag on them to false, and does so again at each start. Back up first if those rows are wanted.
 - **Next steps.**
-  1. Done on 26 December: both local databases backed up, the owner's checkout updated to `34866cb`, the preview copy migrated to `0011`, and the backend and Vite restarted ([local development servers](#local-development-servers)).
+  1. Done on 26 December: both local databases backed up, the owner's checkout updated to `34866cb`, the preview copy migrated to `0011`, and the backend and Vite restarted. On 27 December the checkout was pulled to `ad09790`, docs-only changes with no restart ([local development servers](#local-development-servers)).
   2. Choose the ledger's storage and confirm the Supabase backup horizon.
   3. With separate approval, try the admin API on a non-production Supabase project, then run a staging deletion and a restore with `reconcile`.
   4. With approval, apply `0009`–`0011` to the real database.
@@ -1083,9 +1083,10 @@ A snapshot from the project owner's machine, 26 December 2026, about 23:30 IST. 
 
 | Server | PID | Address | How it runs |
 | --- | --- | --- | --- |
-| Backend | 45022 | `http://127.0.0.1:8000` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` from `backend/` at `34866cb`, without `--reload`, detached (its parent is PID 1). Its environment sets only `DATABASE_URL` and `CHECKPOINT_PATH`, pointing at the preview copy in `backend/backups/my-diary-local-preview-vlw9suaa/`, and `DB_AUTO_MIGRATE=false`, apart from a minimal shell environment. Everything else comes from `backend/.env` |
+| Backend | 45022 | `http://127.0.0.1:8000` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`, started from `backend/` at `34866cb`, without `--reload`, detached (its parent is PID 1). Its environment sets only `DATABASE_URL` and `CHECKPOINT_PATH`, pointing at the preview copy in `backend/backups/my-diary-local-preview-vlw9suaa/`, and `DB_AUTO_MIGRATE=false`, apart from a minimal shell environment. Everything else comes from `backend/.env` |
 | Vite | 45632 (`npm run dev -- --strictPort`) and 45652 (`vite`) | `http://localhost:5173` | From `frontend/`, detached. Port 5173 is the backend's default CORS origin, so `--strictPort` keeps Vite from moving to another |
 
+- **Checkout.** On `main` at `ad09790` since 27 December. Both servers were started at `34866cb`, and every commit since then changes only docs, so the code they run matches the checkout.
 - **Databases.**
   - The preview copy was migrated from `0008` to `0011` on 26 December. Its rows were unchanged, and its first start registered 16 remembered conversations at generation 1.
   - `backend/saathi.db` is untouched, at `0005`. A plain start (default settings, `DB_AUTO_MIGRATE` on) would migrate it to `0011`.
@@ -1209,7 +1210,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. The owner's checkout runs `34866cb` with both local databases backed up and the preview copy at `0011` ([local development servers](#local-development-servers)). Arrange the native-speaker, browser, phone and screen-reader checks of the [Home dashboard](#home-dashboard) and of Settings.
+1. The owner's checkout is on `ad09790`, with both local databases backed up and the preview copy at `0011`. Its servers were started at `34866cb`, and everything since is docs ([local development servers](#local-development-servers)). Arrange the native-speaker, browser, phone and screen-reader checks of the [Home dashboard](#home-dashboard) and of Settings.
 2. Review [Memory Lane](#memory-lane), now on `main` (`487083a`), read its [live replies](MEMORY_LANE_LIVE_EVAL.md) and decide on their [follow-ups](MEMORY_LANE_LIVE_EVAL.md#possible-follow-ups).
 3. Finish reviewing [Mood Insights](#mood-insights), now on `main`: read its [live replies](MOOD_LIVE_EVAL.md), including the missed hinted crisis, use it by hand, and decide on the hinted-crisis gap ([item 8](#known-bugs-and-unresolved-issues)).
 4. Check the local database ([steps](#checking-the-local-database)), then finish reviewing [My Diary](#my-diary), now on `main`: use it by hand, have a person read its [live results](DIARY_LIVE_EVAL.md), and decide on the pending [emotional-safety regression requirement](#pending-tasks).
