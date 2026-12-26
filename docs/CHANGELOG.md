@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Settings, privacy and account management (2026-12-26, on `feature/settings-privacy-claude` from `f976fd9`, draft [pull request #9](https://github.com/NJ018/saathi/pull/9), not merged).** Built on the project owner's approval of the Phase A proposal with amendments ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
+- **Settings, privacy and account management (2026-12-26, on `feature/settings-privacy-claude` from `f976fd9`, draft [pull request #9](https://github.com/NJ018/saathi/pull/9) as `86ed02b` and `38d44a6`, not merged; CI passed on both, [run 51930061812](https://github.com/NJ018/saathi/actions/runs/51930061812) and [run 51974005727](https://github.com/NJ018/saathi/actions/runs/51974005727)).** Built on the project owner's approval of the Phase A proposal with amendments ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
   - Other tabs follow preference and saved-chat changes. A tab writes only the preferences changed in it, chat requests use the stricter consent of the tab and storage, and deletions are recorded (`saathi_chats_deleted:<id>`) before anything is removed, so a stale tab or a late reply can't bring a cleared chat or deleted message back.
   - `PUT /profile` takes an optional `expected` profile and answers 409 `profile_changed` with the current one instead of overwriting a newer save.
   - Reduce motion for all of Saathi; browser-zoom guidance; Privacy, History, Notifications and Help copy corrected ("Companion updates" removed).

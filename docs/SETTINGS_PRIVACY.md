@@ -846,6 +846,7 @@ On 26 December 2026, in the worktree, with the shipped defaults unless stated. E
 | Frontend `npm run build` | Passed: JavaScript 1,030.45 kB in all (292.69 kB gzipped), with the usual chunk-size warning. The status page loads its own 3.99 kB script and 1.90 kB of CSS, and the 231.90 kB chunk it shares with the app (React and the API client), with no third-party URL |
 | Browser, dev server (StrictMode) and `vite preview` | 34 of 34 checks passed under each. Headless Chrome with its own profile, separate contexts for two accounts, a second device of one of them and a device with only the status link, against this worktree's backend offline on a scratch SQLite database, with a scripted model and stand-ins for Supabase's code and admin endpoints |
 | Layout, `vite preview` | The two new panels and their dialogs at 1440, 1024, 768, 390 and 320 px, light and dark: no sideways scrolling, dialogs fit, no script errors |
+| CI on GitHub | [run 51974005727](https://github.com/NJ018/saathi/actions/runs/51974005727) at `38d44a6` (this work's commit) passed all three jobs: Backend Tests 3,793, Frontend Tests and Build 576 and the build, Chess Engine 19. The checkpoint `86ed02b` passed in [run 51930061812](https://github.com/NJ018/saathi/actions/runs/51930061812) |
 
 The browser checks covered:
 - deleting one companion's context after a wrong and then a right email code;
