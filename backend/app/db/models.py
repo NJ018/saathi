@@ -28,13 +28,22 @@ class AuthSession(Base):
   __tablename__ = "auth_sessions"
 
   token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-  user_id: Mapped[str] = mapped_column(String(80))
+  user_id: Mapped[str] = mapped_column(String(80), index=True)
   email: Mapped[str] = mapped_column(String(254))
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+  # Shown in Settings › Account (0009). Unknown (NULL) for sessions from before it; `last_seen_at` is updated
+  # at most hourly, and `client_label` is a coarse "Browser on System", never the raw User-Agent.
+  created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  client_label: Mapped[str | None] = mapped_column(String(48))
+  # A recent email-code confirmation on this session, for one purpose (app.services.sessions).
+  recent_auth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  recent_auth_purpose: Mapped[str | None] = mapped_column(String(24))
   
 
 class UsageEvent(Base):
-  """One row per message. Used to spot heavy or late-night use per persona."""
+  """One row per message: companion, length and time, kept `USAGE_RETENTION_DAYS`. Meant for spotting heavy or
+  late-night use per persona; nothing reads it yet. `crisis` is no longer recorded and is cleared at startup."""
   
   __tablename__="usage_events"
   

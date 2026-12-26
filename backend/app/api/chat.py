@@ -201,8 +201,8 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
   async with SessionLocal() as db:
     if consent and not crisis:
       await save_candidates(db, user_id, history_key, req.message, state.get("memory_candidates", []), generation)
-    db.add(UsageEvent(user_id=user_id, persona=history_key,
-                          message_chars=len(req.message), crisis=crisis))
+    # Companion, length and time only: whether the message looked like a crisis isn't kept.
+    db.add(UsageEvent(user_id=user_id, persona=history_key, message_chars=len(req.message)))
     await db.commit()
 
   recorder.finish("crisis" if crisis else "fallback" if state.get("used_fallback") else "answered")

@@ -34,6 +34,8 @@ async function request(path, { accountId, as = "json", ...options } = {}) {
       current: body.current && typeof body.current === "object" ? body.current : null,
       reason: typeof body.reason === "string" ? body.reason : null,
       max: Number.isFinite(body.max) ? body.max : null,
+      // A sensitive action that needs a fresh email code says what the code is for.
+      purpose: typeof body.purpose === "string" ? body.purpose : null,
     });
   }
   return as === "blob" ? response.blob() : response.json();
@@ -66,6 +68,41 @@ export function verifyCode(email, code) {
 
 export function signOut(accountId) {
   return request("/auth/logout", { method: "POST", accountId });
+}
+
+// Confirming a sensitive action with a fresh email code, and the account's sign-in sessions (S11, S12).
+export function requestRecentCode(accountId, purpose) {
+  return request("/auth/recent/request", jsonRequest("POST", { purpose }, accountId));
+}
+
+export function verifyRecentCode(accountId, purpose, code) {
+  return request("/auth/recent/verify", jsonRequest("POST", { purpose, code }, accountId));
+}
+
+export function listSessions(accountId) {
+  return request("/auth/sessions", { accountId, signal: AbortSignal.timeout(8000) });
+}
+
+export function revokeSession(accountId, id) {
+  return request(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE", accountId });
+}
+
+export function revokeOtherSessions(accountId) {
+  return request("/auth/sessions/revoke-others", { method: "POST", accountId });
+}
+
+export function signOutEverywhere(accountId) {
+  return request("/auth/logout-all", { method: "POST", accountId });
+}
+
+// The account's server export (S16), one description and then one page of a category at a time.
+export function exportDescription(accountId, signal) {
+  return request("/account/export", { accountId, signal });
+}
+
+export function exportCategory(accountId, category, cursor, signal) {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  return request(`/account/export/${encodeURIComponent(category)}${query}`, { accountId, signal });
 }
 
 export function getProfile(accountId) {

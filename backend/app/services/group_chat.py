@@ -262,7 +262,7 @@ async def save(user_id: str, started: Started, state: dict) -> TurnOut | None:
         group.last_message_at = now
         if settings_of(group).remember_details and not crisis:
             await remember(db, group.id, message, state.get("memory_candidates") or [], now)
-        db.add(UsageEvent(user_id=user_id, persona="group", message_chars=len(message.text), crisis=crisis))
+        db.add(UsageEvent(user_id=user_id, persona="group", message_chars=len(message.text)))
         await db.flush()
         if cutoff := await repository.prune(db, group.id, settings.group_chat_stored_messages):
             group.pruned_seq = max(group.pruned_seq, cutoff)

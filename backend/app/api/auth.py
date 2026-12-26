@@ -7,13 +7,14 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, HttpUrl, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.config import settings
 from app.core.limits import enforce, limit_by_ip
 from app.core.logging import account_ref, bind_request
 from app.db import session as database
 from app.db.models import AuthSession, utcnow
+from app.services import sessions
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -57,21 +58,31 @@ def request_token_hash(request: Request) -> str | None:
     return None
 
 
+# A session's last use is recorded at most this often, not on every request.
+LAST_SEEN_EVERY = timedelta(hours=1)
+
+
 async def current_account(request: Request) -> Account:
     if request.method not in {"GET", "HEAD"}:
         require_site_origin(request)
     token_hash = request_token_hash(request)
     if token_hash:
+        now = utcnow()
         async with database.SessionLocal() as db:
             session = await db.scalar(select(AuthSession).where(
-                AuthSession.token_hash == token_hash, AuthSession.expires_at > utcnow(),
+                AuthSession.token_hash == token_hash, AuthSession.expires_at > now,
             ))
-        # The optional client hint guards against a different account signing in
-        # in a second tab. Identity always comes from the session record.
-        expected = request.headers.get("x-saathi-account")
-        if session and (expected is None or expected == session.user_id):
-            bind_request(account=account_ref(session.user_id))
-            return Account(id=session.user_id, email=session.email)
+            # The optional client hint guards against a different account signing in
+            # in a second tab. Identity always comes from the session record.
+            expected = request.headers.get("x-saathi-account")
+            if session and (expected is None or expected == session.user_id):
+                seen = session.last_seen_at
+                if seen is None or seen.replace(tzinfo=seen.tzinfo or now.tzinfo) <= now - LAST_SEEN_EVERY:
+                    await db.execute(update(AuthSession).where(AuthSession.token_hash == token_hash).values(last_seen_at=now))
+                    await db.commit()
+                request.state.session_hash = token_hash
+                bind_request(account=account_ref(session.user_id))
+                return Account(id=session.user_id, email=session.email)
     raise HTTPException(401, "Sign in to continue.")
 
 
@@ -134,7 +145,8 @@ async def verify_code(body: VerifyRequest, request: Request, response: Response)
             await db.execute(delete(AuthSession).where(AuthSession.token_hash == previous))
         db.add(AuthSession(
             token_hash=sha256(token.encode()).hexdigest(), user_id=account.id,
-            email=account.email, expires_at=now + duration,
+            email=account.email, expires_at=now + duration, created_at=now, last_seen_at=now,
+            client_label=sessions.client_label(request.headers.get("user-agent")),
         ))
         await db.commit()
     response.set_cookie(

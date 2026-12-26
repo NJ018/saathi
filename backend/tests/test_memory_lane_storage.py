@@ -33,7 +33,7 @@ def test_upgrading_from_0007_keeps_every_row_exactly_and_invents_no_source(scrat
             "INSERT INTO saved_memories (id, user_id, persona, kind, content, created_at, expires_at, is_shared) "
             "VALUES ('m2', 'u1', 'partner', 'preference', 'slow evenings', '2026-12-02 11:00:00', '2027-03-02 11:00:00', 1)")
     asyncio.run(session.init_db())
-    assert asyncio.run(migrate.current_revision()) == "0008_memory_lane"
+    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
     assert columns(path) == OLD_COLUMNS | NEW_COLUMNS and "memory_settings" in tables(path)
     assert scalar(path, "SELECT group_concat(id || '|' || user_id || '|' || persona || '|' || kind || '|' || content || '|' || "
                         "is_shared || '|' || created_at || '|' || expires_at, ';') FROM (SELECT * FROM saved_memories ORDER BY id)") == (
@@ -85,7 +85,7 @@ def test_an_interrupted_upgrade_adds_only_what_is_missing_on_the_next_run(scratc
     execute(path, EXISTING_DATA[1], "ALTER TABLE saved_memories ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
             "ALTER TABLE saved_memories ADD COLUMN kept BOOLEAN NOT NULL DEFAULT 0")
     asyncio.run(session.init_db())
-    assert asyncio.run(migrate.current_revision()) == "0008_memory_lane"
+    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
     assert columns(path) == OLD_COLUMNS | NEW_COLUMNS
     assert scalar(path, f"SELECT COUNT(*) FROM sqlite_master WHERE name = '{INDEX}'") == 1
     assert scalar(path, "SELECT content FROM saved_memories") == "learn tabla"

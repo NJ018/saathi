@@ -11,6 +11,7 @@ import { Icon, Portrait } from "../Ui";
 import { MemoryConfirmation, MemoryPrivacy } from "./MemoryDialogs";
 import { DetailForm, ExportDetails, HiddenDetails, KeepForm, PauseSwitch } from "./SavedDetailForms";
 import Scrapbook, { icons, Leaf, QuoteMark, Ribbon, TearOff } from "./Scrapbook";
+import { prefersReducedMotion } from "../../lib/motion";
 
 const emptyFilters = { companion: "", category: "", query: "" };
 const dateOptions = { day: "numeric", month: "short", year: "numeric" };
@@ -30,10 +31,10 @@ function useWide(min) {
   return [ref, wide];
 }
 
-// Scrolls to a heading or card and moves focus there, without smooth scrolling if the device asks for less motion.
+// Scrolls to a heading or card and moves focus there, without smooth scrolling if the device or Settings asks for less motion.
 function reveal(node, block = "start") {
   if (!node) return;
-  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const still = prefersReducedMotion();
   node.scrollIntoView?.({ block, behavior: still ? "auto" : "smooth" });
   if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
   node.focus({ preventScroll: true });

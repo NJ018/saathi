@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, diary, games, groups, internal, memories, moods, personas, profile, relax, usage
+from app.api import account, auth, chat, diary, games, groups, internal, memories, moods, personas, profile, relax, usage, sessions as account_sessions
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
 from app.core.logging import configure_logging
@@ -104,7 +104,7 @@ app.add_middleware(
   expose_headers=["X-Request-ID", "Retry-After"],
 )
 
-PRIVATE_PREFIXES = {"auth", "chat", "diary", "games", "groups", "internal", "memories", "moods", "profile", "relax", "usage"}
+PRIVATE_PREFIXES = {"account", "auth", "chat", "diary", "games", "groups", "internal", "memories", "moods", "profile", "relax", "usage"}
 
 
 @app.middleware("http")
@@ -120,6 +120,8 @@ async def prevent_private_response_caching(request, call_next):
 app.add_middleware(RequestContextMiddleware)
 
 app.include_router(auth.router)
+app.include_router(account_sessions.router)
+app.include_router(account.router)
 app.include_router(chat.router)
 app.include_router(personas.router)
 app.include_router(memories.router)

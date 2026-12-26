@@ -6,6 +6,8 @@ import ScreenLink from "../ScreenLink";
 import { Icon } from "../Ui";
 import { AboutSettings, AccountSettings, AppearanceSettings, CompanionSettings, HistorySettings,
   NotificationSettings, PrivacySettings, VoiceSettings } from "./SettingsPanels";
+import AccountData, { RemoveFromBrowser } from "./AccountData";
+import AccountSessions from "./AccountSessions";
 
 const settingsSections = [
   { id: "profile", label: "Profile and language", icon: "user" },
@@ -25,7 +27,7 @@ function sectionSearch(id) { return id === "profile" ? "" : `?section=${id}`; }
 
 export default function SettingsScreen({ accountId, profile, email, preferences, rows, partnerOptions, partnerKey, savedChatCount, chatBusy,
   companionsLoading, companionsError, signOutBusy, signOutError, search, mobile, navigate, onSaveProfile, onPreferences,
-  onManage, onClearChats, chatMoments, onLogout, onChat, onRetryCompanions, favourites = [], characters }) {
+  onManage, onClearChats, chatMoments, onLogout, onSignedOut, onRemovedFromBrowser, onChat, onRetryCompanions, favourites = [], characters }) {
   const requested = new URLSearchParams(search).get("section");
   const section = settingsSections.find(item => item.id === requested) ?? settingsSections[0];
   const page = useRef(null);
@@ -51,7 +53,7 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
         spoken={rows?.some(row => row.character.voice_enabled) ?? true}/>;
       break;
     case "appearance":
-      panel = <AppearanceSettings theme={preferences.theme} onPreferences={onPreferences}/>;
+      panel = <AppearanceSettings theme={preferences.theme} reduceMotion={preferences.reduceMotion} onPreferences={onPreferences}/>;
       break;
     case "history":
       panel = <HistorySettings accountId={accountId} preferences={preferences} count={savedChatCount} chatBusy={chatBusy} navigate={navigate}
@@ -67,10 +69,17 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
       panel = <NotificationSettings/>;
       break;
     case "privacy":
-      panel = <PrivacySettings navigate={navigate} preferences={preferences} onPreferences={onPreferences}/>;
+      panel = <>
+        <PrivacySettings navigate={navigate} preferences={preferences} onPreferences={onPreferences}/>
+        <AccountData accountId={accountId} email={email}/>
+        <RemoveFromBrowser accountId={accountId} email={email} onRemoved={onRemovedFromBrowser}/>
+      </>;
       break;
     case "account":
-      panel = <AccountSettings email={email} signOutBusy={signOutBusy} signOutError={signOutError} onLogout={onLogout}/>;
+      panel = <>
+        <AccountSettings email={email} signOutBusy={signOutBusy} signOutError={signOutError} onLogout={onLogout}/>
+        <AccountSessions accountId={accountId} email={email} onSignedOut={onSignedOut}/>
+      </>;
       break;
     case "about":
       panel = <AboutSettings navigate={navigate}/>;

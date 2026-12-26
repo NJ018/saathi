@@ -12,6 +12,7 @@ import GameTable from "../GameTable";
 import GameSoundSettings from "../GameSoundSettings";
 import useGameAudio from "../useGameAudio";
 import WouldYouRatherResult from "./WouldYouRatherResult";
+import { prefersReducedMotion } from "../../../lib/motion";
 
 const QUESTION_CHARS = 300;
 const OPTION_CHARS = 200;
@@ -124,7 +125,7 @@ export default function WouldYouRatherMatch({ accountId, initial, companions, pr
     if (!round?.revealed || round.number <= shown.current) return undefined;
     shown.current = round.number;
     audio.chime(700);
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    if (prefersReducedMotion()) return undefined;
     setAnimating(true);
     const timer = setTimeout(() => setAnimating(false), REVEAL_MS);
     return () => clearTimeout(timer);

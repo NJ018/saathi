@@ -151,7 +151,7 @@ def test_the_migrations_go_up_down_and_up_again_matching_the_models(on_postgres)
         await migrate.migrate_database()
         await migrate.migrate_database()          # again at head: nothing to do
         tables, differences, revision = await schema()
-        assert revision == migrate.head_revision() == "0008_memory_lane"
+        assert revision == migrate.head_revision() == "0009_auth_session_details"
         assert differences == [] and GROUP_TABLES <= tables
 
         async with engine.begin() as connection:
@@ -162,7 +162,7 @@ def test_the_migrations_go_up_down_and_up_again_matching_the_models(on_postgres)
 
         await migrate.migrate_database()
         tables, differences, revision = await schema()
-        assert revision == "0008_memory_lane" and differences == [] and GROUP_TABLES <= tables
+        assert revision == "0009_auth_session_details" and differences == [] and GROUP_TABLES <= tables
 
     on_postgres(scenario, migrated=False)
 

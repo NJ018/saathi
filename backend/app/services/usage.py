@@ -161,6 +161,9 @@ async def summary(db: AsyncSession, user_id: str) -> UsageSummary:
 
 
 async def prune_expired(db: AsyncSession) -> int:
+    """Daily counters and per-message usage records are kept for `USAGE_RETENTION_DAYS` (90 by default)."""
     removed = await repository.delete_before(db, usage_day() - timedelta(days=settings.usage_retention_days))
+    removed += await repository.delete_events_before(db, utcnow() - timedelta(days=settings.usage_retention_days))
+    await repository.clear_crisis_flags(db)
     await db.commit()
     return removed

@@ -334,6 +334,14 @@ On `main` since 26 December (`60923e8`, [pull request #7](https://github.com/NJ0
 - **Preferences.** `favourites`, `homeChatPreviews` and `homeScrapbookDetails` live in `saathi_preferences:<account-id>` and are privacy keys: a tab writes them only when it changed them and takes newer values from other tabs.
 - **Links.** Play Together reads `?game=` (opens setup only) and Group Chats `?group=` (the account's own rooms only). Both clean the address. Saved games use the existing `?match=`, Memory Lane `?item=` and Settings `?section=`; **Write about this** uses My Diary's in-memory intent.
 
+## Settings and privacy
+
+On `feature/settings-privacy-claude`, in a draft pull request, not merged ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
+
+- **Browser.** [chatStore.js](../frontend/src/lib/chatStore.js) merges saved chats by ID and applies recorded deletions; [state.js](../frontend/src/lib/state.js) decides which preference keys a tab owns and the consent a request may use; [deviceData.js](../frontend/src/lib/deviceData.js) removes an account's keys and refuses writes from tabs opened before the removal; [accountExport.js](../frontend/src/lib/accountExport.js) builds the device, server and combined downloads; [motion.js](../frontend/src/lib/motion.js) is the one reduce-motion check.
+- **Server.** [api/sessions.py](../backend/app/api/sessions.py) → [services/sessions.py](../backend/app/services/sessions.py) → [repositories/sessions.py](../backend/app/repositories/sessions.py) for email-code confirmation and sessions; [api/account.py](../backend/app/api/account.py) → [services/account_export.py](../backend/app/services/account_export.py) for the export, reading the checkpoint saver by exact account prefix. `current_account` records the session hash for these and updates `last_seen_at` at most hourly.
+- **Not built.** Account deletion and the write fence it needs ([design](SETTINGS_PRIVACY.md#revised-deletion-and-fencing-design)).
+
 ## Persona and history identity
 
 [The registry](../backend/app/personas/registry.py) is the only record of each companion's name, gender and role, and separates visible character IDs from persisted history keys. Preserve both when changing labels, prompts, or portraits. Prompts live under [personas/prompts](../backend/app/personas/prompts/) and cover English, Hindi, and Hinglish. A persona file labels its examples `## english`, `## hinglish` and `## hindi`, and keeps one of each.

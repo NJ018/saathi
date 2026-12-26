@@ -89,7 +89,7 @@ def test_0008_keeps_existing_details_matches_the_models_and_downgrades(on_postgr
         await migrate.migrate_database()
         columns, tables, differences = await schema()
         assert NEW_COLUMNS <= columns and "memory_settings" in tables and differences == []
-        assert await migrate.current_revision() == migrate.head_revision() == "0008_memory_lane"
+        assert await migrate.current_revision() == migrate.head_revision() == "0009_auth_session_details"
         async with engine.connect() as connection:
             row = (await connection.execute(text(
                 "SELECT content, is_shared, version, kept, origin, updated_at, edited_at FROM saved_memories"))).one()

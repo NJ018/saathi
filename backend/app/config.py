@@ -36,6 +36,8 @@ class Settings(BaseSettings):
   supabase_publishable_key: str = ""
   auth_cookie_secure: bool = True
   auth_session_days: int = Field(default=30, ge=1, le=90)
+  # How long an email-code confirmation for a sensitive action lasts on its session (S11). Never over 10.
+  recent_auth_minutes: int = Field(default=10, ge=1, le=10)
   
   late_hour: str= "4 AM"
   session_limit: str= "120 minutes"
@@ -71,6 +73,11 @@ class Settings(BaseSettings):
   rate_limit_otp_email: str = "5/hour"
   rate_limit_verify_ip: str = "60/hour"
   rate_limit_verify_email: str = "10/hour"
+  # Confirming a sensitive action with an email code (S11), per account, on top of the email and IP limits above.
+  rate_limit_recent_auth_account: str = "5/hour"
+  rate_limit_recent_verify_account: str = "10/hour"
+  # Pages of the account's server export (S16), per account.
+  rate_limit_export: str = "300/hour"
   rate_limit_chat: str = "30/minute"
   rate_limit_voice: str = "12/minute"
   rate_limit_writes: str = "120/minute"
@@ -216,7 +223,7 @@ class Settings(BaseSettings):
   cost_elevenlabs_per_thousand_characters: float = Field(default=0, ge=0)
 
   @field_validator("rate_limit_otp_ip", "rate_limit_otp_email", "rate_limit_verify_ip",
-                   "rate_limit_verify_email", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes",
+                   "rate_limit_verify_email", "rate_limit_recent_auth_account", "rate_limit_recent_verify_account", "rate_limit_export", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes",
                    "rate_limit_group_chat", "rate_limit_diary_search")
   @classmethod
   def validate_rate_rule(cls, value: str) -> str:

@@ -31,7 +31,7 @@ def test_upgrading_from_0005_keeps_every_existing_row_and_adds_empty_diary_table
     execute(path, *EXISTING_DATA, *GROUP_DATA, *GAME_DATA, relax_session("r1"), relax_story("s1"))
     asyncio.run(session.init_db())
     assert DIARY_TABLES <= tables(path)
-    assert asyncio.run(migrate.current_revision()) == "0008_memory_lane"
+    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
     assert scalar(path, "SELECT name FROM users") == "Asha"
     assert scalar(path, "SELECT content FROM saved_memories") == "learn tabla"
     assert scalar(path, "SELECT game FROM game_matches") == "tic-tac-toe"
@@ -109,7 +109,7 @@ def test_an_interrupted_upgrade_gets_its_missing_index_on_the_next_run(scratch):
     asyncio.run(session.init_db())
     execute(path, "DROP INDEX ix_diary_entries_deleted_at", "UPDATE alembic_version SET version_num = '0005_relax_sessions'")
     asyncio.run(session.init_db())
-    assert asyncio.run(migrate.current_revision()) == "0008_memory_lane"
+    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
     assert scalar(path, "SELECT count(*) FROM sqlite_master WHERE name = 'ix_diary_entries_deleted_at'") == 1
 
 

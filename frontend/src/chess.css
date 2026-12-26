@@ -69,6 +69,7 @@
 }
 /* With less motion there's no fade, so a taken piece just goes. */
 @media (prefers-reduced-motion: reduce) { .chess-man-leaving { opacity: 0; } }
+:root[data-motion="reduce"] .chess-man-leaving { opacity: 0; }
 
 :root[data-theme="dark"] .chess-page { --chess-light: #e6d7d6; --chess-dark: #a585a3; --chess-ink: #4c3250; }
 :root[data-theme="dark"] .chess-moves { background: var(--night-wash); color: var(--night-text); }

@@ -45,6 +45,10 @@ let cluePaceSettings;
 let groupPaceSettings;
 let localDay;
 let gameCatalogue;
+// Removing an account's data from this browser reloads the page; here it is counted instead.
+let deviceData;
+let reloads = 0;
+let logoutFails = false;
 const gameIdByName = name => gameCatalogue.find(game => game.name === name)?.id;
 let autosavePause;
 let trackStops = 0;
@@ -73,6 +77,16 @@ let failedMemoryActions = new Set();
 const testAccount = { id: "supabase:test-account", email: "saathi-test@gmail.com" };
 let currentAccount = testAccount;
 let codesRequested = [];
+// The account's sign-in sessions and any recent email-code confirmation (S11, S12).
+const newAuthSessions = () => ({ grant: null, codes: [], list: [
+  { id: 'current-session', current: true, client: 'Chrome on macOS', created_at: '2026-12-20T10:00:00Z', last_seen_at: '2026-12-26T09:00:00Z', expires_at: '2027-01-19T10:00:00Z' },
+  { id: 'phone-session', current: false, client: 'Safari on iPhone', created_at: '2026-12-21T08:00:00Z', last_seen_at: '2026-12-25T20:00:00Z', expires_at: '2027-01-20T08:00:00Z' },
+  { id: 'old-session', current: false, client: null, created_at: null, last_seen_at: null, expires_at: '2027-01-02T08:00:00Z' },
+] });
+let authSessions = newAuthSessions();
+// The account's server export (S16): categories that fail, and every export request seen.
+let exportFailures = new Set();
+let exportRequests = [];
 let profiles = new Map([[testAccount.id, profile]]);
 // Scripted chat failures ('network' or { status, body, headers }) and extra reply fields.
 let chatFailures = [];
@@ -121,6 +135,8 @@ before(async () => {
   groupPaceSettings = (await server.ssrLoadModule('/src/lib/groups.js')).GROUP_PACE;
   localDay = (await server.ssrLoadModule('/src/lib/dates.js')).localDay;
   gameCatalogue = (await server.ssrLoadModule('/src/lib/games.js')).games;
+  deviceData = await server.ssrLoadModule('/src/lib/deviceData.js');
+  deviceData.page.reload = () => { reloads += 1; };
   groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.startsWith('/audio/relax/')) { relaxAudio.push(url); return new Response(new ArrayBuffer(8)); }
@@ -138,14 +154,75 @@ before(async () => {
       currentAccount = testAccount;
       return new Response(JSON.stringify(currentAccount));
     }
+    if (new URL(url).pathname.startsWith('/auth/recent/') || new URL(url).pathname.startsWith('/auth/sessions') || url.endsWith('/auth/logout-all')) {
+      assert.equal(options?.headers?.get('X-Saathi-Account'), currentAccount.id);
+      const path = new URL(url).pathname;
+      const body = options.body ? JSON.parse(options.body) : {};
+      const needs = () => authSessions.grant === 'sessions' ? null
+        : new Response(JSON.stringify({ detail: 'Confirm it’s you with a code from your email first.', code: 'recent_auth_required', purpose: 'sessions' }), { status: 403 });
+      if (path === '/auth/recent/request') { authSessions.codes.push(body.purpose); return new Response('{"ok":true}'); }
+      if (path === '/auth/recent/verify') {
+        if (body.code !== '012345') return new Response('{"detail":"That code is invalid or expired. Check it or request a new one."}', { status: 400 });
+        authSessions.grant = body.purpose;
+        return new Response(JSON.stringify({ purpose: body.purpose, valid_for: 600 }));
+      }
+      if (path === '/auth/sessions') return new Response(JSON.stringify({ sessions: authSessions.list }));
+      const refused = needs();
+      if (refused) return refused;
+      if (path === '/auth/sessions/revoke-others') {
+        const revoked = authSessions.list.filter(item => !item.current).length;
+        authSessions.list = authSessions.list.filter(item => item.current);
+        return new Response(JSON.stringify({ revoked }));
+      }
+      if (path === '/auth/logout-all') { currentAccount = null; return new Response(JSON.stringify({ revoked: authSessions.list.length })); }
+      authSessions.list = authSessions.list.filter(item => item.id !== decodeURIComponent(path.split('/')[3]));
+      return new Response('{"ok":true}');
+    }
+    if (new URL(url).pathname.startsWith('/account/export')) {
+      assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      const { pathname, searchParams } = new URL(url);
+      exportRequests.push(`${pathname}${searchParams.size ? `?${searchParams}` : ''}`);
+      // Export requests only read: nothing kept in the browser is sent.
+      assert.equal(options.method ?? 'GET', 'GET');
+      assert.equal(options.body, undefined);
+      if (authSessions.grant !== 'export') {
+        return new Response(JSON.stringify({ detail: 'Confirm it’s you with a code from your email first.', code: 'recent_auth_required', purpose: 'export' }), { status: 403 });
+      }
+      if (pathname === '/account/export') {
+        return new Response(JSON.stringify({ format: 'saathi-server-export', version: 1, generated_at: '2026-12-26T10:00:00Z',
+          account: { id: currentAccount.id, email: currentAccount.email },
+          categories: [{ name: 'account', description: 'Profile', paged: false }, { name: 'diary', description: 'Cloud diary', paged: true },
+            { name: 'conversations', description: 'Conversation context', paged: true }],
+          excluded: ['Sign-in tokens, their hashes and email codes'], limitations: ['Latest snapshot only'] }));
+      }
+      const name = pathname.split('/').at(-1);
+      if (exportFailures.has(name)) return new Response('{"detail":"Something went wrong on our side."}', { status: 500 });
+      const pages = { account: [[{ profile: { preferred_name: 'Asha' } }]], diary: [[{ id: 'cloud-1', body: 'Cloud entry one' }], [{ id: 'cloud-2', body: 'Cloud entry two' }]],
+        conversations: [[{ persona: 'aarav', messages: [{ role: 'user', text: 'Server context line' }] }]] };
+      const index = Number(searchParams.get('cursor') ?? 0);
+      return new Response(JSON.stringify({ category: name, items: pages[name][index],
+        next_cursor: index + 1 < pages[name].length ? String(index + 1) : null, not_included: [] }));
+    }
     if (url.endsWith('/auth/logout')) {
       assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      if (logoutFails) return new Response('{"detail":"Saathi couldn’t be reached."}', { status: 503 });
       currentAccount = null;
       return new Response('{"ok":true}');
     }
     if (url.endsWith('/profile')) {
       assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
-      if (options.method === 'PUT') profiles.set(currentAccount.id, JSON.parse(options.body));
+      if (options.method === 'PUT') {
+        // Like the server: a save that names the version it read is refused if the profile changed since.
+        const { expected, ...saved } = JSON.parse(options.body);
+        const current = profiles.get(currentAccount.id) || null;
+        if (expected && JSON.stringify(expected) !== JSON.stringify(current && { preferred_name: current.preferred_name,
+          age: current.age, gender: current.gender ?? null, preferred_language: current.preferred_language ?? 'english',
+          hindi_address: current.hindi_address ?? 'neutral' })) {
+          return new Response(JSON.stringify({ detail: 'Your profile was changed somewhere else. Review the latest version, then save again.',
+            code: 'profile_changed', current }), { status: 409 });
+        }
+        profiles.set(currentAccount.id, saved);
+      }
       return new Response(JSON.stringify(profiles.get(currentAccount.id) || null));
     }
     if (new URL(url).pathname.startsWith('/memories')) {
@@ -232,7 +309,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; speechOff = false; features.voiceLounge = false; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; speechOff = false; features.voiceLounge = false; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; authSessions = newAuthSessions(); exportFailures = new Set(); exportRequests = []; reloads = 0; logoutFails = false; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -606,6 +683,290 @@ test('Settings leaves saved chats intact during temporary use and requires confi
   assert.deepEqual(JSON.parse(localStorage.getItem(key)), []);
 });
 
+// Cross-tab safety for consent and saved chats (docs/SETTINGS_PRIVACY.md#cross-tab-preferences-and-chats-s1-s2).
+// "Another tab" writes straight to storage; a tab that missed it gets no storage event, like one that was asleep.
+const chatsKeyOf = (account = testAccount) => `saathi_chats:${account.id}`;
+const deletionsKeyOf = (account = testAccount) => `saathi_chats_deleted:${account.id}`;
+const storedChats = (account = testAccount) => JSON.parse(localStorage.getItem(chatsKeyOf(account)) ?? '[]');
+const clearedElsewhere = (clearedAt = Date.now(), generation = 1) => {
+  localStorage.setItem(deletionsKeyOf(), JSON.stringify({ generation, clearedAt, chats: {}, messages: {} }));
+  localStorage.setItem(chatsKeyOf(), '[]');
+};
+const settingsChanged = /Remember our conversations” was changed in another tab, so this message wasn’t sent/;
+
+test('a tab that missed another tab turning remembering off follows it instead of sending under the old choice', async () => {
+  const key = `saathi_preferences:${testAccount.id}`;
+  localStorage.setItem(key, JSON.stringify({ remember: true, saveDetails: true }));
+  render(React.createElement(App));
+  await enterChat();
+  send('Remembered thought');
+  await messages().findByText('I hear you. Tell me more.');
+  assert.deepEqual([requests[0].remember, requests[0].save_details], [true, true]);
+
+  // Another tab turns saved details off: the next request already leaves them off.
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), saveDetails: false }));
+  send('Second thought');
+  await waitFor(() => assert.equal(requests.length, 2));
+  assert.deepEqual([requests[1].remember, requests[1].save_details], [true, false]);
+  await waitFor(() => assert.equal(messages().getAllByText('I hear you. Tell me more.').length, 2));
+
+  // Another tab turns remembering off. Nothing is sent under the old choice, and the text stays.
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), remember: false }));
+  send('Not to be remembered');
+  assert.ok(await screen.findByText(settingsChanged));
+  assert.equal(screen.getByRole('textbox', { name: 'Your message' }).value, 'Not to be remembered');
+  await waitFor(() => assert.ok(!messages().queryByText('Remembered thought')), 'the tab now shows a temporary chat');
+  assert.equal(requests.length, 2);
+  assert.equal(JSON.parse(localStorage.getItem(key)).remember, false, 'the old choice isn’t written back');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await messages().findByText('I hear you. Tell me more.');
+  assert.deepEqual([requests[2].remember, requests[2].save_details], [false, false]);
+  assert.ok(Array.isArray(requests[2].history));
+  assert.doesNotMatch(localStorage.getItem(chatsKeyOf()), /Not to be remembered/);
+  assert.ok(!screen.queryByText(settingsChanged));
+});
+
+test('a stale tab follows preference changes when it is shown again and never writes an old choice back', async () => {
+  const key = `saathi_preferences:${testAccount.id}`;
+  window.history.replaceState(null, '', '/settings?section=history');
+  render(React.createElement(App));
+  const remember = await screen.findByRole('switch', { name: 'Remember our conversations' });
+  assert.equal(remember.checked, true);
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), remember: false, theme: 'dark' }));
+  // This tab changes something else before it hears about it.
+  visitSetting('Voice');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Playback speed' }), { target: { value: '1.15' } });
+  assert.deepEqual([JSON.parse(localStorage.getItem(key)).remember, JSON.parse(localStorage.getItem(key)).speed], [false, '1.15']);
+  visitSetting('History and memory');
+  await waitFor(() => assert.equal(screen.getByRole('switch', { name: 'Remember our conversations' }).checked, false));
+
+  // Turned back on in another tab while this one was hidden: it follows when shown.
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), remember: true }));
+  await act(async () => { window.dispatchEvent(new window.Event('pageshow')); });
+  assert.equal(screen.getByRole('switch', { name: 'Remember our conversations' }).checked, true);
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+});
+
+test('chats cleared in another tab can’t be stored again by a tab that missed it', async () => {
+  const other = { id: 'supabase:another-account' };
+  const old = Date.now() - 60_000;
+  seedChats([savedChat('old', 'aarav', 'An old thought', old)]);
+  localStorage.setItem(chatsKeyOf(other), JSON.stringify([savedChat('theirs', 'aarav', 'Another account’s thought', old)]));
+  render(React.createElement(App));
+  await enterChat();
+  assert.ok(messages().getByText('An old thought'));
+  clearedElsewhere(Date.now() - 1_000);
+
+  // Still showing the old conversation, this tab sends in it.
+  send('Written after the clear');
+  await messages().findByText('I hear you. Tell me more.');
+  await waitFor(() => assert.ok(!messages().queryByText('An old thought')));
+  assert.doesNotMatch(localStorage.getItem(chatsKeyOf()), /An old thought/);
+  assert.match(localStorage.getItem(chatsKeyOf()), /Written after the clear/, 'what was written after the clear stays');
+  assert.match(localStorage.getItem(chatsKeyOf(other)), /Another account’s thought/, 'other accounts’ chats are untouched');
+
+  // Cleared again, and this time the tab hears about it.
+  clearedElsewhere(Date.now(), 2);
+  await act(async () => { window.dispatchEvent(new window.StorageEvent('storage', { key: deletionsKeyOf() })); });
+  await waitFor(() => assert.ok(!screen.queryByText('Written after the clear')));
+  assert.deepEqual(storedChats(), []);
+});
+
+test('a reply that arrives after another tab cleared the saved chats is dropped', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('Waiting on this');
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  await waitFor(() => assert.match(localStorage.getItem(chatsKeyOf()), /Waiting on this/));
+  clearedElsewhere(Date.now() + 1);
+  reply();
+  await waitFor(() => assert.ok(!messages().queryByRole('status', { name: 'Aarav is typing…' })));
+  assert.ok(!messages().queryByText('I hear you. Tell me more.'));
+  assert.deepEqual(storedChats(), [], 'the late reply brings nothing back');
+  await act(async () => { window.dispatchEvent(new window.StorageEvent('storage', { key: chatsKeyOf() })); });
+  await waitFor(() => assert.ok(!screen.queryByText('Waiting on this')));
+  assert.deepEqual(storedChats(), []);
+});
+
+test('a tab open before this account’s data was removed in another tab can’t save it again, and reloads', async () => {
+  let reply;
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('Waiting on this');
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  await waitFor(() => assert.match(localStorage.getItem(chatsKeyOf()), /Waiting on this/));
+  // Another tab removes this account's data; this one, asleep, hears nothing yet.
+  deviceData.removeDeviceData(testAccount.id, localStorage, Date.now() + 1);
+  reply();
+  await waitFor(() => assert.ok(!messages().queryByRole('status', { name: 'Aarav is typing…' })));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Occasional voice replies' })); });
+  assert.equal(localStorage.getItem(chatsKeyOf()), null, 'the late reply brings nothing back');
+  assert.equal(localStorage.getItem(`saathi_preferences:${testAccount.id}`), null, 'nor does a changed setting');
+  assert.equal(reloads, 0);
+  await act(async () => { window.dispatchEvent(new window.Event('pageshow')); });
+  assert.equal(reloads, 1, 'it reloads once it is shown again');
+  await act(async () => { window.dispatchEvent(new window.StorageEvent('storage', { key: deviceData.removedKey(testAccount.id) })); });
+  assert.equal(reloads, 2, 'or as soon as it hears of the removal');
+});
+
+test('two tabs writing saved chats at once keep both conversations', async () => {
+  render(React.createElement(App));
+  await enterChat();
+  send('From this tab');
+  await messages().findByText('I hear you. Tell me more.');
+  // Another tab, working from the list before this tab's message, stores its own conversation last.
+  localStorage.setItem(chatsKeyOf(), JSON.stringify([savedChat('elsewhere', 'meera', 'From the other tab')]));
+  await act(async () => { window.dispatchEvent(new window.StorageEvent('storage', { key: chatsKeyOf() })); });
+  await waitFor(() => assert.deepEqual(storedChats().map(chat => chat.personaKey).sort(), ['aarav', 'meera']));
+  assert.match(localStorage.getItem(chatsKeyOf()), /From this tab/);
+  assert.ok(await companions().findByText('You: From the other tab'));
+});
+
+test('a profile form opened before a change elsewhere shows the newer profile instead of saving over it', async () => {
+  window.history.replaceState(null, '', '/settings?section=profile');
+  profiles.set(testAccount.id, { ...profile, hindi_address: 'neutral' });
+  render(React.createElement(App));
+  const name = await screen.findByRole('textbox', { name: 'Preferred name' });
+  // Another tab or device saves a new name and language.
+  profiles.set(testAccount.id, { ...profiles.get(testAccount.id), preferred_name: 'Changed elsewhere', preferred_language: 'hinglish' });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Age' }), { target: { value: '30' } });
+  fireEvent.click(screen.getByRole('button', { name: /Save profile and language/ }));
+  assert.ok(await screen.findByText('Your profile was changed somewhere else. Review the latest version, then save again.'));
+  assert.equal(profiles.get(testAccount.id).preferred_name, 'Changed elsewhere', 'nothing was saved over the newer profile');
+  assert.equal(name.value, 'Changed elsewhere');
+  assert.equal(screen.getByRole('combobox', { name: 'Conversation language' }).value, 'hinglish');
+  // Saving again starts from the version now shown.
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Age' }), { target: { value: '30' } });
+  fireEvent.click(screen.getByRole('button', { name: /Save profile and language/ }));
+  await screen.findByText('Profile and language saved to your account.');
+  assert.deepEqual([profiles.get(testAccount.id).preferred_name, profiles.get(testAccount.id).age], ['Changed elsewhere', 30]);
+  assert.equal(profiles.get(testAccount.id).expected, undefined);
+});
+
+test('Settings lists where the account is signed in and ends other sessions only after an email code', async () => {
+  window.history.replaceState(null, '', '/settings?section=account');
+  render(React.createElement(App));
+  const panel = within(await screen.findByRole('region', { name: 'Where you’re signed in' }));
+  await panel.findByText(/This browser · Chrome on macOS/);
+  assert.ok(panel.getByText('Safari on iPhone'));
+  assert.ok(panel.getByText('Signed in: unknown · Last active: unknown'), 'older sessions say what isn’t known');
+
+  fireEvent.click(panel.getByRole('button', { name: /^Sign out Safari on iPhone/ }));
+  const confirm = within(await screen.findByRole('dialog', { name: 'Confirm it’s you' }));
+  assert.ok(confirm.getByText(`To sign out that session, we’ll email a one-time code to ${testAccount.email}.`));
+  assert.equal(authSessions.list.length, 3, 'nothing changes before the code');
+  fireEvent.click(confirm.getByRole('button', { name: 'Send code' }));
+  fireEvent.change(await confirm.findByRole('textbox', { name: 'Email code' }), { target: { value: '111111' } });
+  fireEvent.click(confirm.getByRole('button', { name: 'Confirm' }));
+  assert.ok(await confirm.findByText('That code is invalid or expired. Check it or request a new one.'));
+  fireEvent.change(confirm.getByRole('textbox', { name: 'Email code' }), { target: { value: '012345' } });
+  fireEvent.click(confirm.getByRole('button', { name: 'Confirm' }));
+  assert.ok(await panel.findByText('That session was signed out.'));
+  assert.ok(!screen.queryByRole('dialog', { name: 'Confirm it’s you' }));
+  assert.deepEqual(authSessions.list.map(item => item.id), ['current-session', 'old-session']);
+  assert.deepEqual(authSessions.codes, ['sessions']);
+
+  // Still confirmed: the next action needs no new code.
+  fireEvent.click(panel.getByRole('button', { name: 'Sign out other sessions' }));
+  assert.ok(await panel.findByText('1 other session was signed out.'));
+  assert.equal(panel.getByRole('button', { name: 'Sign out other sessions' }).disabled, true);
+  fireEvent.click(panel.getByRole('button', { name: 'Sign out everywhere' }));
+  await screen.findByRole('button', { name: 'Sign in', exact: true });
+  assert.equal(currentAccount, null);
+});
+
+test('Settings downloads this browser’s copy at once and the account’s data after an email code', async () => {
+  const otherAccount = 'supabase:someone-else';
+  localStorage.setItem(`saathi_chats:${testAccount.id}`, JSON.stringify([{ id: 'local-chat', personaKey: 'aarav', updatedAt: 1,
+    messages: [{ id: 'local-1', from: 'me', text: 'Only in this browser', createdAt: 1 }] }]));
+  localStorage.setItem(`saathi_chats:${otherAccount}`, JSON.stringify([{ id: 'theirs', personaKey: 'aarav', updatedAt: 1,
+    messages: [{ id: 'theirs-1', from: 'me', text: 'Someone else’s chat', createdAt: 1 }] }]));
+  const files = [];
+  const { createObjectURL, revokeObjectURL } = URL;
+  Object.assign(URL, { createObjectURL: blob => { files.push({ blob }); return 'blob:export'; }, revokeObjectURL() {} });
+  const click = window.HTMLAnchorElement.prototype.click;
+  window.HTMLAnchorElement.prototype.click = function () { files.at(-1).name = this.download; };
+  const read = async index => JSON.parse(await files[index].blob.text());
+  try {
+    window.history.replaceState(null, '', '/settings?section=privacy');
+    render(React.createElement(App));
+    const panel = within(await screen.findByRole('region', { name: 'Download your data' }));
+    const [device, everything] = panel.getAllByRole('button', { name: 'Download' });
+
+    fireEvent.click(device);
+    assert.ok(await panel.findByText('This browser’s copy was downloaded.'));
+    assert.match(files[0].name, /^saathi-device-export-\d{4}-\d{2}-\d{2}\.json$/);
+    const local = await read(0);
+    assert.equal(local.format, 'saathi-device-export');
+    assert.equal(local.data.chats[0].messages[0].text, 'Only in this browser');
+    assert.ok(!JSON.stringify(local).includes('Someone else’s chat'));
+    assert.deepEqual(exportRequests, [], 'this browser’s copy needs no server request');
+
+    exportFailures.add('conversations');
+    fireEvent.click(everything);
+    const confirm = within(await screen.findByRole('dialog', { name: 'Confirm it’s you' }));
+    assert.ok(confirm.getByText(`To download your account data, we’ll email a one-time code to ${testAccount.email}.`));
+    fireEvent.click(confirm.getByRole('button', { name: 'Send code' }));
+    fireEvent.change(await confirm.findByRole('textbox', { name: 'Email code' }), { target: { value: '012345' } });
+    fireEvent.click(confirm.getByRole('button', { name: 'Confirm' }));
+    assert.ok(await panel.findByText('Your account data was downloaded. Some parts couldn’t be read and are marked in the file as incomplete: conversation context.'));
+    assert.deepEqual(authSessions.codes, ['export']);
+    assert.deepEqual(exportRequests, ['/account/export', '/account/export', '/account/export/account', '/account/export/diary',
+      '/account/export/diary?cursor=1', '/account/export/conversations']);
+    assert.match(files[1].name, /^saathi-account-export-\d{4}-\d{2}-\d{2}\.json$/);
+    const combined = await read(1);
+    assert.equal(combined.format, 'saathi-account-export');
+    assert.deepEqual(combined.account_data.diary.map(entry => entry.id), ['cloud-1', 'cloud-2']);
+    assert.equal(combined.this_browser.chats[0].messages[0].text, 'Only in this browser');
+    assert.deepEqual(combined.manifest.partial_failures, [{ category: 'conversations', source: 'account', reason: 'Something went wrong on our side.' }]);
+    assert.equal(combined.manifest.categories.find(item => item.name === 'conversations').complete, false);
+    assert.ok(!JSON.stringify(combined).includes('Someone else’s chat'));
+  } finally {
+    window.HTMLAnchorElement.prototype.click = click;
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+  }
+});
+
+test('Settings removes only this account’s data from this browser and then signs out', async () => {
+  const otherAccount = 'supabase:someone-else';
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([{ id: 'local-entry' }]));
+  localStorage.setItem(`saathi_moods:${testAccount.id}`, JSON.stringify({ version: 1, checkins: [] }));
+  localStorage.setItem(`saathi_chats:${otherAccount}`, '[]');
+  localStorage.setItem(`saathi_diary:${otherAccount}`, '[]');
+  localStorage.setItem('saathi_navigation_collapsed', 'true');
+  window.history.replaceState(null, '', '/settings?section=privacy');
+  render(React.createElement(App));
+  const panel = within(await screen.findByRole('region', { name: 'This browser' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Remove' }));
+  let dialog = within(await screen.findByRole('dialog', { name: 'Remove this account’s data from this browser?' }));
+  assert.ok(dialog.getByText(/doesn’t remove what Saathi’s server keeps for your account, copies in other browsers or on devices that are offline, files you’ve downloaded/));
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  assert.ok(localStorage.getItem(`saathi_diary:${testAccount.id}`), 'cancelling removes nothing');
+
+  logoutFails = true;
+  fireEvent.click(panel.getByRole('button', { name: 'Remove' }));
+  dialog = within(await screen.findByRole('dialog', { name: 'Remove this account’s data from this browser?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Remove and sign out' }));
+  assert.ok(await dialog.findByText('This account’s data was removed from this browser, but signing out didn’t finish: Saathi couldn’t be reached. Try again, or sign out from Account.'));
+  const mine = () => Object.keys(localStorage).filter(key => key.endsWith(`:${testAccount.id}`));
+  assert.deepEqual(mine(), [deviceData.removedKey(testAccount.id)]);
+  assert.equal(reloads, 0);
+
+  logoutFails = false;
+  fireEvent.click(dialog.getByRole('button', { name: 'Sign out again' }));
+  await screen.findByRole('button', { name: 'Sign in', exact: true });
+  assert.equal(currentAccount, null);
+  assert.equal(reloads, 1, 'the page reloads to drop what it still held');
+  assert.deepEqual(mine(), [deviceData.removedKey(testAccount.id)], 'nothing was written back on the way out');
+  assert.equal(localStorage.getItem(`saathi_chats:${otherAccount}`), '[]');
+  assert.equal(localStorage.getItem(`saathi_diary:${otherAccount}`), '[]');
+  assert.equal(localStorage.getItem('saathi_navigation_collapsed'), 'true');
+});
+
 test('Settings applies and persists account-scoped themes across workspace routes', async () => {
   window.history.replaceState(null, '', '/settings?section=appearance');
   const key = `saathi_preferences:${testAccount.id}`;
@@ -638,11 +999,13 @@ test('mobile Settings separates planned options from live controls and signs out
   const section = await screen.findByRole('combobox', { name: 'Settings section' });
   assert.equal(section.value, 'notifications');
   assert.ok(screen.getByRole('heading', { name: 'Notification preferences' }));
-  assert.equal(screen.getAllByText('Planned').length, 2);
+  assert.equal(screen.getAllByText('Planned').length, 1);
+  assert.ok(!screen.queryByText('Companion updates'), 'no engagement notifications are offered');
   assert.equal(screen.queryByRole('switch'), null);
   fireEvent.change(section, { target: { value: 'privacy' } });
   assert.equal(window.location.search, '?section=privacy');
-  assert.ok(screen.getByText('Download account data'));
+  assert.ok(screen.getByRole('heading', { name: 'Download your data' }));
+  assert.ok(screen.getByText('Delete your account'));
   assert.equal(screen.queryByRole('button', { name: 'Delete your account' }), null);
   assert.ok(screen.getByRole('link', { name: 'Memory Lane' }));
   fireEvent.change(section, { target: { value: 'about' } });
@@ -2948,6 +3311,34 @@ test('guided breathing follows the server’s timer in the session’s language 
   assert.equal(container.querySelector('.relax-breath-circle').getAttribute('style'), null);
   assert.equal(container.querySelector('.relax-breath').dataset.still, 'true');
   assert.ok(player.getByText('चक्कर आए या बेचैनी हो, तो रुक जाओ और सामान्य साँस लो।'));
+});
+
+test('Reduce motion in Settings applies to the whole app, and Relax follows it without changing its own choice', async () => {
+  const key = `saathi_preferences:${testAccount.id}`;
+  window.history.replaceState(null, '', '/settings?section=appearance');
+  const view = render(React.createElement(App));
+  const motion = await screen.findByRole('switch', { name: 'Reduce motion' });
+  assert.equal(motion.checked, false);
+  assert.equal(document.documentElement.dataset.motion, undefined);
+  assert.ok(screen.getByText(/use your browser’s zoom/));
+  fireEvent.click(motion);
+  assert.equal(document.documentElement.dataset.motion, 'reduce');
+  assert.equal(JSON.parse(localStorage.getItem(key)).reduceMotion, 'reduce');
+  view.unmount();
+  assert.equal(document.documentElement.dataset.motion, undefined, 'signing out or leaving takes the setting off the page');
+
+  relax.open(testAccount.id, 'breathing', { minutes: 5, inhale: 4, exhale: 6 });
+  const { container } = await openRelax();
+  assert.equal(document.documentElement.dataset.motion, 'reduce', 'the choice is kept for this account in this browser');
+  const player = await resumeRelax('Guided breathing');
+  assert.equal(container.querySelector('.relax-breath').dataset.still, 'true');
+  const relaxMotion = screen.getByRole('switch', { name: 'Reduce motion' });
+  assert.equal(screen.getByRole('main').dataset.reduceMotion, 'true');
+  assert.equal(relaxMotion.checked, true);
+  assert.equal(relaxMotion.disabled, true);
+  assert.ok(screen.getByText('Reduced for all of Saathi in Settings'));
+  assert.equal(JSON.parse(localStorage.getItem(key)).relaxReduceMotion, false, 'Relax’s own choice is unchanged');
+  assert.ok(player);
 });
 
 test('Zen mode hides everything but the activity until Esc or Show controls, and asks the server nothing', async () => {

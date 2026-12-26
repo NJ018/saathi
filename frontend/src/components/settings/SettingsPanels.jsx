@@ -118,9 +118,10 @@ const themes = [
   { id: "system", label: "System theme", icon: "monitor" },
 ];
 
-export function AppearanceSettings({ theme, onPreferences }) {
+export function AppearanceSettings({ theme, reduceMotion = "system", onPreferences }) {
   const id = useId();
-  return <SettingsPanel title="Appearance" icon="monitor" description="Choose a theme for the signed-in workspace. Your choice is saved in this browser.">
+  const deviceStill = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  return <SettingsPanel title="Appearance" icon="monitor" description="Choose a theme and how much motion Saathi uses. Your choices are saved in this browser.">
     <fieldset className="settings-themes"><legend className="sr-only">Theme</legend>
       {themes.map(option => <label className="settings-theme" key={option.id}>
         <input className="sr-only" type="radio" name={id} checked={theme === option.id} onChange={() => onPreferences({ theme: option.id })}/>
@@ -129,6 +130,10 @@ export function AppearanceSettings({ theme, onPreferences }) {
       </label>)}
     </fieldset>
     <p className="settings-caption">System theme follows your device’s light or dark appearance.</p>
+    <Toggle label="Reduce motion" description="Turn off animations and smooth scrolling everywhere in Saathi. When off, Saathi follows your device’s motion setting."
+      checked={reduceMotion === "reduce"} onChange={value => onPreferences({ reduceMotion: value ? "reduce" : "system" })}/>
+    {deviceStill && reduceMotion !== "reduce" && <p className="settings-caption">Your device already asks for less motion, so Saathi reduces it.</p>}
+    <p className="settings-caption">To make text and everything else larger, use your browser’s zoom: Ctrl and + on Windows or Linux, ⌘ and + on a Mac.</p>
   </SettingsPanel>;
 }
 
@@ -161,8 +166,9 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
 
   return <>
     <SettingsPanel title="Conversation history management" icon="chat" description="Manage chat history on this browser and whether earlier messages are used for context.">
-      <Toggle label="Remember our conversations" description="Turn on to save new chats and use earlier messages for context. Turning off starts a temporary chat space and keeps your existing saved chats for when you turn it back on."
+      <Toggle label="Remember our conversations" description="Turn on to save new chats in this browser and let Saathi’s server keep their context for later replies. Turning off starts a temporary chat space and keeps your existing saved chats for when you turn it back on."
         checked={preferences.remember} disabled={chatBusy} onChange={value => onPreferences({ remember: value })}/>
+      <p className="settings-caption">This choice and the one below apply in this browser. Each browser you sign in on has its own.</p>
       <div className="settings-option"><div><strong>Saved conversations on this browser</strong><p>{count} {count === 1 ? "conversation" : "conversations"}</p></div>
         <button className="button soft settings-action settings-danger" disabled={!count || chatBusy}
           onClick={open}>Clear saved chats</button>
@@ -187,7 +193,8 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
       {error && !confirm && <p className="settings-error" role="alert">{error}</p>}
     </SettingsPanel>
     {confirm && <Dialog title="Clear saved chats?" className="settings-confirm" onClose={() => setConfirm(false)}>
-      <p>This clears {count} {count === 1 ? "saved conversation" : "saved conversations"} from this browser. Server records follow their existing retention settings. You can manage saved details separately in Memory Lane.</p>
+      <p>This clears {count} {count === 1 ? "saved conversation" : "saved conversations"} from this browser only. Other browsers keep their own copies.</p>
+      <p>The context Saathi’s server keeps for remembered chats stays, and has no time limit yet. A way to delete it is planned. Saved details are separate: manage them in Memory Lane.</p>
       {moments > 0 && <>
         <p>{moments === 1 ? "One moment you kept from these chats stays" : `${moments} moments you kept from these chats stay`} in your scrapbook unless you remove {moments === 1 ? "it" : "them"} too.</p>
         <label className="settings-check"><input type="checkbox" checked={alsoMoments} onChange={event => setAlsoMoments(event.target.checked)}/>
@@ -201,9 +208,8 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
 }
 
 export function NotificationSettings() {
-  return <SettingsPanel title="Notification preferences" icon="bell" description="Notifications are a planned feature.">
-    <Planned name="Check-in reminders" description="Choose when Saathi reminds you to check in."/>
-    <Planned name="Companion updates" description="Choose which companion activity can notify you."/>
+  return <SettingsPanel title="Notification preferences" icon="bell" description="Notifications are a planned feature. Saathi sends none today.">
+    <Planned name="Check-in reminders" description="Choose when Saathi reminds you to check in, if you want reminders at all."/>
   </SettingsPanel>;
 }
 
@@ -219,12 +225,14 @@ export function PrivacySettings({ navigate, preferences, onPreferences }) {
   <SettingsPanel title="Privacy and data management" icon="lock" description="Know what Saathi stores and where you can manage it.">
     <div className="settings-option"><div><strong>Chats in this browser</strong><p>Review local history and clear saved chats.</p></div>
       <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
-    <div className="settings-option"><div><strong>Diary entries</strong><p>Entries are kept in this browser. Download, restore or clear them in My Diary settings.</p></div>
+    <div className="settings-option"><div><strong>Conversation context on Saathi’s server</strong><p>When remembering is on, the server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. They have no time limit yet, and a way to delete them is planned.</p></div></div>
+    <div className="settings-option"><div><strong>Diary entries</strong><p>Entries stay in this browser unless you use the cloud journal, which keeps them in your account. Download, restore or clear them in My Diary settings.</p></div>
       <ScreenLink to="settings" search="?section=diary" navigate={navigate} className="settings-link">My Diary settings<Icon name="arrow" size={16}/></ScreenLink></div>
+    <div className="settings-option"><div><strong>Mood check-ins</strong><p>Check-ins stay in this browser unless you use cloud mood history, which keeps them in your account. Manage them in Mood Insights settings.</p></div>
+      <ScreenLink to="settings" search="?section=mood-insights" navigate={navigate} className="settings-link">Mood Insights settings<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Details Saathi remembers</strong><p>Review the companion that saved a detail and choose who can use it.</p></div>
       <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Memory Lane<Icon name="arrow" size={16}/></ScreenLink></div>
-    <Planned name="Download account data" description="Request a downloadable copy of your account data."/>
-    <Planned name="Delete your account" description="Manage permanent account removal."/>
+    <Planned name="Delete your account" description="Permanently remove your account and what Saathi’s server keeps for it. Until then, you can download your data below."/>
   </SettingsPanel>
   </>;
 }
@@ -249,6 +257,22 @@ export function AboutSettings({ navigate }) {
         <p>In Memory Lane you can review, share, or delete a detail. Use History and memory to clear the chat copies in this browser.</p>
         <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Open Memory Lane<Icon name="arrow" size={16}/></ScreenLink>
       </details>
+      <details className="settings-help"><summary>Why does Saathi ask me for a code again?</summary>
+        <p>Before downloading your account data or signing out other sessions, Saathi emails a one-time code to your sign-in address. It confirms that action for ten minutes in this browser.</p></details>
+      <details className="settings-help"><summary>How do I make text larger, or turn off animations?</summary>
+        <p>Use your browser’s zoom to make everything larger: Ctrl and + on Windows or Linux, ⌘ and + on a Mac. Turn on Reduce motion in Appearance, or reduce motion in your device’s settings, and Saathi follows it.</p>
+        <ScreenLink to="settings" search="?section=appearance" navigate={navigate} className="settings-link">Appearance<Icon name="arrow" size={16}/></ScreenLink>
+      </details>
+      <details className="settings-help"><summary>Where am I signed in?</summary>
+        <p>Account shows each browser signed in to your account, with when it signed in and was last active. You can sign out any of them.</p>
+        <ScreenLink to="settings" search="?section=account" navigate={navigate} className="settings-link">Account<Icon name="arrow" size={16}/></ScreenLink>
+      </details>
+      <details className="settings-help"><summary>How do I get a copy of my data, or remove it from this browser?</summary>
+        <p>Privacy and data has a download of what this browser keeps, and of everything for your account. There you can also remove this account’s data from this browser.</p>
+        <ScreenLink to="settings" search="?section=privacy" navigate={navigate} className="settings-link">Privacy and data<Icon name="arrow" size={16}/></ScreenLink>
+      </details>
+      <details className="settings-help"><summary>Can I delete my account?</summary>
+        <p>Not yet. Deleting your account, and the conversation context Saathi’s server keeps, is planned. Today you can delete saved details in Memory Lane, group chats, Relax Together history, cloud diary entries in My Diary and cloud check-ins in Mood Insights.</p></details>
     </SettingsPanel>
   </>;
 }

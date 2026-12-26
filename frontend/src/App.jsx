@@ -20,8 +20,11 @@ import SignIn from "./components/SignIn";
 import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
 import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
-import { buildCompanionList, PRIVACY_KEYS, indexCharacters, loadChats, loadPreferences, readStored, samePrivacyChoices,
-  withStoredPrivacyChoices, writeStored } from "./lib/state";
+import { buildCompanionList, consentForRequest, indexCharacters, loadPreferences, readStored, sameChoices,
+  withStoredChoices, writeStored } from "./lib/state";
+import { chatsKey as chatsKeyFor, deletionsKey, loadSavedChats, mergeChats, readChats, readDeletions, recordDeletion,
+  writeChats } from "./lib/chatStore";
+import { beginAccount, page as devicePage, removedKey, removedSinceStart } from "./lib/deviceData";
 import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationHistory, failureFor, isOffline, placeReply,
   sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
@@ -38,6 +41,7 @@ const HOME_SECTIONS_CHANGED_BY = {
 };
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
+const SETTINGS_CHANGED = "“Remember our conversations” was changed in another tab, so this message wasn’t sent. Check the setting, then send it again.";
 
 function message(from, text, extra = {}) {
   return { id: crypto.randomUUID(), from, text, createdAt: Date.now(), ...extra };
@@ -99,8 +103,10 @@ export default function App() {
 
 function Saathi({ account, route, search, navigate, onAccountChange }) {
   const accountId = account.id;
+  // Before anything is written: a tab open before this account's data was removed here can't write it back.
+  useState(() => beginAccount(accountId));
   const preferencesKey = `saathi_preferences:${accountId}`;
-  const chatsKey = `saathi_chats:${accountId}`;
+  const chatsKey = chatsKeyFor(accountId);
   const [personas, setPersonas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
@@ -119,15 +125,21 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   // remounted for another account) and dropped once My Diary uses it or another screen opens.
   const [diaryIntent, setDiaryIntent] = useState(null);
   const [storageWarning, setStorageWarning] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState(false);
   const [preferences, setPreferences] = useState(() => loadPreferences(undefined, preferencesKey));
   const latestPreferences = useRef(preferences);
   latestPreferences.current = preferences;
-  // My Diary's privacy choices changed in this tab since the last write, and whether the next change of
-  // `preferences` only took on another tab's choices (and so mustn't be written back).
-  const privacyChangedHere = useRef(new Set());
+  // The choices changed in this tab since the last write, and whether the next change of `preferences` only
+  // took on another tab's choices (and so mustn't be written back).
+  const changedHere = useRef(new Set());
   const followedOtherTab = useRef(false);
-  const [savedChats, setSavedChats] = useState(() => loadChats(undefined, chatsKey));
+  const [savedChats, setSavedChats] = useState(() => loadSavedChats(accountId));
+  // The saved chats as last written or taken from storage. They are written once on loading too: a turn
+  // marked failed there loses, by its older time, to the reply another tab may still be waiting for.
+  const writtenChats = useRef(null);
   const [temporaryChats, setTemporaryChats] = useState([]);
+  const latestTemporaryChats = useRef(temporaryChats);
+  latestTemporaryChats.current = temporaryChats;
   const [chats, setChats] = preferences.remember ? [savedChats, setSavedChats] : [temporaryChats, setTemporaryChats];
   const [selection, setSelection] = useState(null);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
@@ -141,7 +153,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   // Home's server summaries for this account only; this component is remounted for another account.
   const [homeCache] = useState(() => createHomeCache());
   useEffect(() => () => homeCache.clear(), [homeCache]);
-  useAppearance(preferences.theme);
+  useAppearance(preferences.theme, preferences.reduceMotion);
   const { rows, partnerOptions, partnerKey } = useMemo(
     () => buildCompanionList(personas, profile, chats, preferences.partner),
     [personas, profile, chats, preferences.partner],
@@ -217,36 +229,93 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     return () => { for (const controller of controllers.values()) controller.abort("closed"); };
   }, []);
 
+  // The preferences stored for this account, or null if there are none or the browser won't read them (then
+  // this tab's own choices stand).
+  const storedPreferences = useCallback(() => {
+    try { if (globalThis.localStorage.getItem(preferencesKey) === null) return null; } catch { return null; }
+    return loadPreferences(undefined, preferencesKey);
+  }, [preferencesKey]);
+
+  // Write only what this tab changed, keep what other tabs stored for everything else, and show it here.
   useEffect(() => {
-    if (followedOtherTab.current) {
-      followedOtherTab.current = false;
-      return;
-    }
-    const next = withStoredPrivacyChoices(preferences, loadPreferences(undefined, preferencesKey), privacyChangedHere.current);
-    privacyChangedHere.current = new Set();
+    const followed = followedOtherTab.current;
+    followedOtherTab.current = false;
+    if (followed && !changedHere.current.size) return;
+    const stored = storedPreferences();
+    const next = stored ? withStoredChoices(preferences, stored, changedHere.current) : preferences;
+    changedHere.current = new Set();
     writeStored(preferencesKey, next);
-    if (!samePrivacyChoices(next, preferences)) {
+    if (!sameChoices(next, preferences)) {
       followedOtherTab.current = true;
       setPreferences(next);
     }
-  }, [preferences, preferencesKey]);
+  }, [preferences, preferencesKey, storedPreferences]);
 
-  // Another tab changed My Diary's or Mood Insights' privacy choices: follow them here without writing anything back.
+  // Another tab changed a choice: follow it here without writing anything back. Choices this tab changed but
+  // hasn't written yet stay. A tab that was asleep checks again when it is shown.
+  const followPreferences = useCallback(() => {
+    const stored = storedPreferences();
+    if (!stored || sameChoices(withStoredChoices(latestPreferences.current, stored, changedHere.current), latestPreferences.current)) return;
+    followedOtherTab.current = true;
+    setPreferences(previous => withStoredChoices(previous, stored, changedHere.current));
+  }, [storedPreferences]);
+
+  // Take what other tabs stored into this tab's saved chats (dropping anything deleted), keeping what only this
+  // tab has; the write below then stores that too. A conversation open here is read.
+  const followChats = useCallback(() => {
+    setSavedChats(previous => {
+      const merged = mergeChats(readChats(accountId), previous, readDeletions(accountId));
+      const open = document.visibilityState !== "hidden" && readingThread.current;
+      return merged.some(chat => chat.id === open && chat.unread)
+        ? merged.map(chat => chat.id === open ? { ...chat, unread: false } : chat) : merged;
+    });
+  }, [accountId]);
+
   useEffect(() => {
-    function follow(event) {
-      if (event.key !== preferencesKey) return;
-      const stored = loadPreferences(undefined, preferencesKey);
-      if (samePrivacyChoices(stored, latestPreferences.current)) return;
-      followedOtherTab.current = true;
-      setPreferences(previous => withStoredPrivacyChoices(previous, stored));
+    function stored(event) {
+      if ((event.key === null || event.key === removedKey(accountId)) && removedSinceStart(accountId)) { devicePage.reload(); return; }
+      if (event.key === null || event.key === preferencesKey) followPreferences();
+      if (event.key === null || event.key === chatsKey || event.key === deletionsKey(accountId)) followChats();
     }
-    window.addEventListener("storage", follow);
-    return () => window.removeEventListener("storage", follow);
-  }, [preferencesKey]);
+    function shown() {
+      if (document.visibilityState === "hidden") return;
+      if (removedSinceStart(accountId)) { devicePage.reload(); return; }
+      followPreferences();
+      followChats();
+    }
+    window.addEventListener("storage", stored);
+    window.addEventListener("focus", shown);
+    window.addEventListener("pageshow", shown);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      window.removeEventListener("storage", stored);
+      window.removeEventListener("focus", shown);
+      window.removeEventListener("pageshow", shown);
+      document.removeEventListener("visibilitychange", shown);
+    };
+  }, [accountId, chatsKey, preferencesKey, followPreferences, followChats]);
 
+  // Store this tab's saved chats merged with what other tabs stored meanwhile, never replacing them.
   useEffect(() => {
-    setStorageWarning(!writeStored(chatsKey, savedChats));
-  }, [savedChats, chatsKey]);
+    if (savedChats === writtenChats.current) return;
+    const merged = mergeChats(readChats(accountId), savedChats, readDeletions(accountId));
+    writtenChats.current = merged;
+    setStorageWarning(!writeChats(accountId, merged));
+    if (merged !== savedChats) setSavedChats(merged);
+  }, [savedChats, accountId]);
+
+  // "Remember our conversations" changed, here or in another tab: temporary chats end, and the companion
+  // shown stays open.
+  const shownCharacterKey = useRef();
+  const rememberShown = useRef(preferences.remember);
+  useEffect(() => {
+    if (rememberShown.current === preferences.remember) return;
+    rememberShown.current = preferences.remember;
+    for (const chat of latestTemporaryChats.current) for (const item of chat.messages) sentRecordings.current.delete(item.id);
+    setTemporaryChats([]);
+    setSelection(shownCharacterKey.current ? { key: shownCharacterKey.current } : null);
+  }, [preferences.remember]);
+  useEffect(() => { shownCharacterKey.current = character?.key; });
 
   useLayoutEffect(() => {
     readingThread.current = openThreadId;
@@ -268,18 +337,15 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   }
 
   function changePreferences(change) {
-    if (typeof change.remember === "boolean" && change.remember !== preferences.remember) {
-      if (pending.current.size) return;
-      for (const chat of temporaryChats) for (const message of chat.messages) sentRecordings.current.delete(message.id);
-      setTemporaryChats([]);
-      setSelection(character ? { key: character.key } : null);
-    }
+    if (typeof change.remember === "boolean" && change.remember !== preferences.remember && pending.current.size) return;
     if (change.partner && character?.category.key === "partner" && change.partner !== character.key) {
       setSelection(null);
       setMobileChatOpen(false);
     }
-    for (const key of PRIVACY_KEYS) if (key in change) privacyChangedHere.current.add(key);
-    setPreferences(previous => ({ ...previous, ...change, ...(change.remember === false ? { saveDetails: false } : {}) }));
+    // Turning remembering off turns saved details off too, and that is this tab's change as well.
+    const effective = { ...change, ...(change.remember === false ? { saveDetails: false } : {}) };
+    for (const key of Object.keys(effective)) changedHere.current.add(key);
+    setPreferences(previous => ({ ...previous, ...effective }));
   }
 
   function setPendingTurn(key, value) {
@@ -289,14 +355,35 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     setPendingTurns(pending.current);
   }
 
+  // A tab that hasn't yet heard that another tab changed "Remember our conversations" mustn't send under the
+  // old choice, or put the message in the wrong kind of chat. It takes on the new choice instead.
+  function rememberChanged() {
+    const stored = storedPreferences();
+    if (!stored || stored.remember === preferences.remember) return false;
+    followPreferences();
+    setSettingsNotice(true);
+    return true;
+  }
+
   // One turn: the user's message (or voice note) and the companion's reply. The turn
   // id lets the server recognise a retry, so a reply is never generated twice.
   async function run(text, recording, voiceMode, retryOf) {
     if (!character || pending.current.has(character.key)) return;
     if (character.category.adults_only && !(profile?.age >= 18)) return;
+    if (rememberChanged()) return { error: SETTINGS_CHANGED };
+    setSettingsNotice(false);
 
     const key = character.key;
     const thread = selected;
+    // Saved details are read again from storage too: another tab may have just turned them off.
+    const consent = consentForRequest(preferences, storedPreferences() ?? preferences);
+    // Replies to a saved chat cleared or deleted meanwhile, here or in another tab, are dropped.
+    const clearedBefore = preferences.remember ? readDeletions(accountId).generation : undefined;
+    const deleted = () => {
+      if (clearedBefore === undefined) return false;
+      const deletions = readDeletions(accountId);
+      return deletions.generation !== clearedBefore || Object.hasOwn(deletions.chats, id);
+    };
     const id = thread?.id ?? crypto.randomUUID();
     // A note re-sent from the Voice Lounge carries the turn id of its first attempt.
     const earlier = retryOf ?? (recording?.turnId
@@ -307,17 +394,17 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     let sent;
     if (earlier) {
       const { failure: _failure, ...rest } = earlier;
-      sent = { ...rest, status: "sending" };
+      sent = { ...rest, status: "sending", changedAt: Date.now() };
     } else {
       sent = message("me", recording ? "Voice note" : text, { turnId, status: "sending",
         ...(recording ? { voice: true, ...(mode ? { voiceMode: mode } : {}) } : {}) });
     }
     if (recording) sentRecordings.current.set(sent.id, recording);
-    const fields = { persona: key, conversation_id: id, remember: preferences.remember,
-      voice_replies: preferences.voiceReplies, save_details: preferences.saveDetails, turn_id: turnId };
+    const fields = { persona: key, conversation_id: id, remember: consent.remember,
+      voice_replies: preferences.voiceReplies, save_details: consent.saveDetails, turn_id: turnId };
     if (recording && mode) fields.voice_mode = mode;
     // Temporary chats have no server checkpoint, so recent turns travel with the request.
-    if (!preferences.remember) fields.history = conversationHistory(thread?.messages ?? [], sent.id);
+    if (!consent.remember) fields.history = conversationHistory(thread?.messages ?? [], sent.id);
     const updatedAt = Date.now();
     setPendingTurn(key, { id, kind: recording ? "voice" : "text", turnId });
     setChats(previous => {
@@ -328,16 +415,19 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     });
 
     function updateSent(change) {
+      if (deleted()) return;
       setChats(previous => previous.map(chat => chat.id === id ? { ...chat, updatedAt: Date.now(),
-        messages: chat.messages.map(item => item.id === sent.id ? change(item) : item) } : chat));
+        messages: chat.messages.map(item => item.id === sent.id ? { ...change(item), changedAt: Date.now() } : item) } : chat));
     }
 
     function receive(response) {
+      if (deleted()) return;
       const unread = readingThread.current !== id || document.visibilityState === "hidden";
       setChats(previous => previous.map(chat => {
         if (chat.id !== id) return chat;
         const index = chat.messages.findIndex(item => item.id === sent.id);
         const { status: _status, failure: _failure, ...delivered } = chat.messages[index] ?? sent;
+        delivered.changedAt = Date.now();
         if (response.transcript) delivered.text = response.transcript;
         if (!response.replayed && index !== -1 && index !== chat.messages.length - 1) delivered.createdAt = Date.now();
         const replies = [...(response.ai_notice ? [message("system", response.ai_notice)] : []),
@@ -414,6 +504,8 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
 
   function discardMessage(failed) {
     if (!selected || failed.status !== "failed") return;
+    // Recorded first, so another tab's copy of the message can't bring it back.
+    if (preferences.remember && !recordDeletion(accountId, { messages: [failed.id] })) return;
     sentRecordings.current.delete(failed.id);
     setChats(previous => previous.map(chat => chat.id === selected.id
       ? { ...chat, messages: chat.messages.filter(item => item.id !== failed.id) } : chat));
@@ -427,14 +519,24 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     finally { setLogoutBusy(false); }
   }
 
-  async function updateProfile(values) {
-    const saved = await saveProfile(accountId, values);
-    if (profile?.age == null) navigate("chats", { replace: true });
-    if (saved.age < 18 && character?.category.adults_only) {
+  function showProfile(next) {
+    if (next.age < 18 && character?.category.adults_only) {
       setSelection(null);
       setMobileChatOpen(false);
     }
-    setProfile(saved);
+    setProfile(next);
+  }
+
+  async function updateProfile(values) {
+    let saved;
+    try { saved = await saveProfile(accountId, values); }
+    catch (error) {
+      // Changed elsewhere since the form opened: show the saved version everywhere, and the form says why.
+      if (error.code === "profile_changed" && error.current) showProfile(error.current);
+      throw error;
+    }
+    if (profile?.age == null) navigate("chats", { replace: true });
+    showProfile(saved);
     setDialog(null);
   }
 
@@ -454,9 +556,13 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   function clearChats({ moments = false } = {}) {
     if (pending.current.size) return "Wait for the current reply before clearing saved chats.";
     const kept = moments ? chatMoments() : [];
-    if (!writeStored(chatsKey, [])) return "This browser couldn’t clear your saved chats.";
+    // The clear is recorded before the chats go, so a tab that hasn't caught up, or a reply still on its way,
+    // can't store them again. Once it is recorded, the chats are cleared even if removing the list fails.
+    if (!recordDeletion(accountId, { all: true })) return "This browser couldn’t clear your saved chats.";
+    writeChats(accountId, []);
     for (const chat of savedChats) for (const message of chat.messages) sentRecordings.current.delete(message.id);
-    setSavedChats([]);
+    writtenChats.current = [];
+    setSavedChats(writtenChats.current);
     if (preferences.remember) {
       setSelection(null);
       setMobileChatOpen(false);
@@ -504,7 +610,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       {showChat ? <ChatWindow key={`${character.key}:${selection?.key === character.key ? selection.id ?? "" : ""}`}
         persona={character} messages={messages} threads={active.threads} selectedId={selected?.id}
         busy={Boolean(pendingTurn)} responsePending={responsePending} responseWaiting={responseWaiting} sentRecordings={sentRecordings.current}
-        onSend={text => run(text)} onRecorded={(blob, seconds) => run(null, { blob, seconds })}
+        onSend={text => { if (rememberChanged()) return false; run(text); }} onRecorded={(blob, seconds) => run(null, { blob, seconds })}
         onCancel={stopWaiting} onRetry={retryMessage} onDiscard={discardMessage}
         onThread={id => setSelection({ key: character.key, id })}
         onBack={() => setMobileChatOpen(false)} onInfo={() => setDialog("companion")} mobile={mobile}
@@ -557,7 +663,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       characters={characters} rows={rows} partnerOptions={partnerOptions}
       partnerKey={partnerKey} savedChatCount={savedChats.length} chatBusy={pendingTurns.size > 0} signOutBusy={logoutBusy} signOutError={logoutError}
       search={search} mobile={mobile} navigate={navigate} onSaveProfile={updateProfile} onPreferences={changePreferences} onManage={() => setDialog("memory")}
-      onClearChats={clearChats} chatMoments={chatMoments} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}
+      onClearChats={clearChats} chatMoments={chatMoments} onLogout={logout} onSignedOut={() => onAccountChange(null)}
+      onRemovedFromBrowser={() => { onAccountChange(null); devicePage.reload(); }}
+      onChat={row => { openCompanion(row); navigate("chats"); }}
       companionsLoading={loading} companionsError={apiError} onRetryCompanions={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "play-together") {
     screen = <PlayTogether key={gameKey ?? "games"} accountId={accountId} matchId={matchId} requestedGame={gameParams.get("game")}
@@ -574,13 +682,14 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     screen = <RelaxTogether accountId={accountId} companions={rows.map(row => row.character)} language={profile?.preferred_language}
       loading={loading} error={apiError} requested={new URLSearchParams(search).get("activity")}
       onRequestHandled={() => navigate("relax-together", { replace: true })}
-      onRetry={() => setReload(value => value + 1)} reduceMotion={preferences.relaxReduceMotion}
+      onRetry={() => setReload(value => value + 1)} reduceMotion={preferences.relaxReduceMotion} appReduceMotion={preferences.reduceMotion === "reduce"}
       onMotion={value => changePreferences({ relaxReduceMotion: value })}/>;
   }
 
   return <>
     <AppLayout route={currentScreen.id} navigate={navigate} mobile={mobile} chatOpen={mobile && showChat}>{screen}</AppLayout>
     {storageWarning && <div className="storage-warning" role="status">Your browser couldn’t save this conversation. It will remain available while this page is open.</div>}
+    {settingsNotice && <div className="storage-warning" role="status">{SETTINGS_CHANGED}</div>}
     {dialog === "profile" && <Dialog title="Your profile" onClose={() => setDialog(null)}>
       <p>Signed in as {account.email}. Your profile is saved to your account.</p>
       <ProfileForm initial={profile} onSave={updateProfile}/>

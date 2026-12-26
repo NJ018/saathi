@@ -1,12 +1,12 @@
 """Data access for daily provider usage counters."""
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import case, delete, select
+from sqlalchemy import case, delete, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import ProviderUsage, utcnow
+from app.db.models import ProviderUsage, UsageEvent, utcnow
 
 
 async def add(db: AsyncSession, user_id: str, day: date, provider: str, metric: str, amount: int) -> int:
@@ -33,4 +33,15 @@ async def quantities(db: AsyncSession, user_id: str, day: date) -> dict[tuple[st
 
 async def delete_before(db: AsyncSession, day: date) -> int:
     result = await db.execute(delete(ProviderUsage).where(ProviderUsage.usage_date < day))
+    return result.rowcount or 0
+
+
+async def delete_events_before(db: AsyncSession, moment: datetime) -> int:
+    result = await db.execute(delete(UsageEvent).where(UsageEvent.created_at < moment))
+    return result.rowcount or 0
+
+
+async def clear_crisis_flags(db: AsyncSession) -> int:
+    """Older rows recorded whether a message looked like a crisis. Nothing reads that, so it is cleared."""
+    result = await db.execute(update(UsageEvent).where(UsageEvent.crisis.is_(True)).values(crisis=False))
     return result.rowcount or 0
