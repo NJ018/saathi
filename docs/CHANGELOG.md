@@ -4,6 +4,18 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **Home dashboard integrated (2026-12-26, on `feature/home-dashboard` from `66444cb`, for a pull request into `main`).** Built on the project owner's approval of nine decisions, one changed ([Home dashboard](HOME_DASHBOARD.md)).
+  - Home now shows the open Relax Together session, up to three saved games, the last completed Relax session and up to three recent groups, each opening that exact record without creating anything. It also shows upcoming events, active goals and the latest achievement, and a diary line.
+  - Recent conversations show "Sending…", "Not sent", an unread dot and a voice-note icon, with the label once.
+  - The greeting comes in English, Hinglish or Hindi. 42 reflections in three languages follow the local date, with **Write about this**.
+  - The featured game rotates daily and opens its setup (`/play-together?game=`); Love Talk is featured only for adults.
+  - Six shortcuts (Group Chats, Mood Insights and Memory Lane added, "Voice conversations" removed).
+  - Settings: favourite companions (shown first on Home), and "What Home shows" with conversation previews (on) and Memory Lane details (off by default).
+  - `GET /groups?presets=false` lists rooms without creating the presets. `/group-chats?group=` opens one of the account's rooms.
+  - Without the cloud journal shown, the diary line covers this device; with it, Home reads this month's day counts only and never presents them as the whole history.
+  - Home makes four requests of its own (five when the cloud journal is shown). Each section loads, fails and retries on its own, and answers are kept in memory for a minute per account.
+  - The final review fixed the cache under StrictMode (development builds left every server section loading) and the diary line's coverage.
+  - Backend 3,630 (1 new), frontend 530 (25 new), the build (JavaScript 987.90 kB, up 33.41 kB); checked in headless Chrome at eight widths in both themes with synthetic accounts, under the development server, and with back, forward and refresh.
 - **Voice Lounge deferred and speech switched off (2026-12-26, `100df70` on `feature/voice-lounge`, [pull request #5](https://github.com/NJ018/saathi/pull/5); CI [run 51845545496](https://github.com/NJ018/saathi/actions/runs/51845545496) passed).** On the project owner's request and approval Voice Lounge leaves the first release and ElevenLabs speech is off until licensing, voices and budgets are in place. Three new settings, all `false` by default:
   - `VITE_VOICE_LOUNGE_ENABLED` (frontend, build time): no Voice Lounge link in the desktop navigation, mobile tab bar or Settings, and `/voice-lounge` or a history entry for it opens Chats. The screen, its styles and the shared send handler are unchanged.
   - `VOICE_LOUNGE_ENABLED` (backend): `lounge_voices` is empty, so lounge notes are answered in text.

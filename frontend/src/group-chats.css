@@ -61,6 +61,8 @@
 .group-row small { margin-top: 3px; color: var(--group-muted); font-size: 12px; line-height: 1.32; }
 .group-row-meta { display: grid; justify-items: end; gap: 5px; align-self: start; padding-top: 2px; }
 .group-row-meta time { color: var(--group-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.group-request-notice { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: #f7ecef; color: #7d4758; font-size: 12px; line-height: 1.4; }
+:root[data-theme="dark"] .group-request-notice { background: var(--night-danger-fill); color: var(--night-danger); }
 .group-unread { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #8d5d9d; color: white; font-size: 11px; font-weight: 700; text-align: center; }
 .group-artwork {
   display: grid;

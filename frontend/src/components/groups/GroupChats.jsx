@@ -33,7 +33,8 @@ const activity = group => Date.parse(group.last_message_at ?? group.created_at) 
 const byActivity = list => [...list].sort((a, b) => activity(b) - activity(a));
 const newestSeq = items => items.reduce((most, message) => (message.local ? most : Math.max(most, message.seq ?? 0)), 0);
 
-export default function GroupChats({ accountId, companions, roster: characters, profileName, mobile, loading, error, onRetry }) {
+export default function GroupChats({ accountId, companions, roster: characters, profileName, mobile, loading, error, onRetry,
+  requested = null, onRequestHandled = () => {} }) {
   const compact = useMedia(COMPACT_LAYOUT);
   const single = useMedia(SINGLE_PANE) || mobile;
   const roster = useMemo(() => new Map(characters.map(character => [character.key, character])), [characters]);
@@ -46,6 +47,7 @@ export default function GroupChats({ accountId, companions, roster: characters, 
   const [held, setHeld] = useState({});          // replies waiting to be shown, per group
   const [sending, setSending] = useState({});
   const [notices, setNotices] = useState({});
+  const [requestNotice, setRequestNotice] = useState("");   // a link to a room this account doesn't have
   const [search, setSearch] = useState("");
   const [infoChoice, setInfoChoice] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -102,6 +104,15 @@ export default function GroupChats({ accountId, companions, roster: characters, 
   const threadOpen = single && Boolean(group);
   const infoOpen = !mobile && Boolean(group) && (infoChoice ?? !compact);
   const waitingHere = group ? held[group.id] ?? [] : [];
+
+  // A link from Home (`?group=<id>`) opens that room once the account's own rooms have loaded, and only if it is
+  // one of them. Either way the address loses it.
+  useEffect(() => {
+    if (!requested || !Array.isArray(groups)) return;
+    onRequestHandled();
+    if (groups.some(item => item.id === requested)) select(requested);
+    else setRequestNotice("This group no longer exists. It may have been deleted.");
+  }, [requested, groups]);
 
   const loadThread = useCallback(async id => {
     loads.current.get(id)?.abort();
@@ -260,6 +271,7 @@ export default function GroupChats({ accountId, companions, roster: characters, 
   }, [single, threadOpen, dialog]);
 
   function select(id) {
+    setRequestNotice("");
     if (group && group.id !== id) reveal(group.id);    // moving on shows whatever was waiting
     focusTarget.current = single ? (id ? "thread" : "list") : null;
     setSelectedId(id);
@@ -391,6 +403,7 @@ export default function GroupChats({ accountId, companions, roster: characters, 
         <label className="group-search"><Icon name="search" size={16}/>
           <input type="search" aria-label="Search groups" placeholder="Search groups" value={search}
             onChange={event => setSearch(event.target.value)}/></label>
+        {requestNotice && <p className="group-request-notice" role="status">{requestNotice}</p>}
         <ul>
           {visible.map(item => <li key={item.id}><button className="group-row" onClick={() => select(item.id)}
             aria-current={item.id === group?.id ? "true" : undefined}>

@@ -192,8 +192,9 @@ async def ensure_presets(db: AsyncSession, user_id: str) -> None:
         await db.rollback()     # another request created them at the same moment
 
 
-async def list_groups(db: AsyncSession, user_id: str) -> list[GroupOut]:
-    await ensure_presets(db, user_id)
+async def list_groups(db: AsyncSession, user_id: str, *, presets: bool = True) -> list[GroupOut]:
+    if presets:
+        await ensure_presets(db, user_id)
     profile = await profile_of(db, user_id)
     rows = await repository.active_groups(db, user_id)
     ids = [group.id for group in rows]

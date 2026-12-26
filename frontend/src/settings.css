@@ -84,6 +84,18 @@
 .settings-companions small { color: var(--settings-muted); font-size: 10px; }
 .settings-companions button > svg { color: var(--settings-accent); }
 .settings-companions .portrait, .settings-partner .portrait { width: 34px; height: 34px; border-radius: 9px; }
+.settings-favourites { display: grid; gap: 7px; padding: 9px 0; border-top: 1px solid var(--settings-line); }
+.settings-favourites strong { color: var(--settings-ink); font-size: 13px; }
+.settings-favourites p { color: var(--settings-muted); font-size: 12px; line-height: 1.45; }
+.settings-favourite-list, .settings-favourite-away { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.settings-favourite { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 11px; border: 1px solid var(--settings-line); border-radius: 17px; color: var(--settings-ink); font-size: 12px; font-weight: 600; }
+.settings-favourite:hover:not(:disabled) { background: var(--settings-soft); }
+.settings-favourite svg { color: var(--settings-muted); }
+.settings-favourite.on { border-color: var(--settings-accent); background: var(--settings-active); }
+.settings-favourite.on svg { color: var(--settings-accent); fill: currentColor; }
+.settings-favourite:disabled { opacity: .55; cursor: not-allowed; }
+.settings-favourite-away { display: grid; }
+.settings-favourite-away li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 9px; color: var(--settings-muted); font-size: 12px; }
 .settings-partner { display: flex; align-items: end; gap: 7px; }
 .settings-partner > .portrait { width: 43px; height: 43px; }
 .settings-partner .setting-field { width: min(100%, 245px); }

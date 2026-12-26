@@ -44,6 +44,8 @@ let choicePaceSettings;
 let cluePaceSettings;
 let groupPaceSettings;
 let localDay;
+let gameCatalogue;
+const gameIdByName = name => gameCatalogue.find(game => game.name === name)?.id;
 let autosavePause;
 let trackStops = 0;
 let requests = [];
@@ -118,6 +120,7 @@ before(async () => {
   cluePace([0, 0]);
   groupPaceSettings = (await server.ssrLoadModule('/src/lib/groups.js')).GROUP_PACE;
   localDay = (await server.ssrLoadModule('/src/lib/dates.js')).localDay;
+  gameCatalogue = (await server.ssrLoadModule('/src/lib/games.js')).games;
   groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.startsWith('/audio/relax/')) { relaxAudio.push(url); return new Response(new ArrayBuffer(8)); }
@@ -3933,30 +3936,421 @@ test('Home asks which check-in to keep when today has one on this device and ano
   assert.equal(moodCloud.checkins.filter(item => !item.deleted).length, 1);
 });
 
-test('Home routes its feature previews and active voice-note card through the existing app screens', async () => {
+test('Home routes its six shortcuts and the featured game’s setup through the existing screens, and voice notes stay in Chats', async () => {
   window.history.replaceState(null, '', '/home');
+  profiles.set(testAccount.id, { ...profile, age: 17 });
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Your little corner of the world.' });
   assert.ok(screen.getByRole('heading', { name: 'Today’s reflection' }));
   const activities = within(screen.getByRole('region', { name: 'Make some time for you' }));
-  assert.equal(activities.getAllByRole('link').length, 4);
-  assert.equal(activities.queryAllByText('Preview').length, 0, 'Relax together works now, so nothing here is a preview');
+  assert.deepEqual(activities.getAllByRole('link').map(link => link.getAttribute('href')),
+    ['/play-together', '/group-chats', '/my-diary', '/mood-insights', '/memory-lane', '/relax-together']);
+  assert.equal(activities.queryAllByText('Preview').length, 0, 'every shortcut opens a working screen, so nothing here is a preview');
+  assert.equal(activities.queryByRole('link', { name: /Voice conversations/ }), null);
   const play = activities.getByRole('link', { name: /Play together/ });
-  assert.equal(play.getAttribute('href'), '/play-together');
   assert.ok(within(play).getByText('Ludo, chess, quizzes and more'));
-  assert.equal(Boolean(within(play).queryByText('Preview')), false);
   fireEvent.click(activities.getByRole('link', { name: /Write in your diary/ }));
   assert.equal(window.location.pathname, '/my-diary');
   assert.ok(screen.getByRole('heading', { name: 'My Diary' }));
   visit('Home');
-  fireEvent.click(screen.getByRole('link', { name: 'Play Ludo' }));
+  const featured = within(screen.getByRole('region', { name: / with (a companion|companions)$/ }));
+  const setUp = featured.getByRole('link', { name: /^Set up / });
+  const name = setUp.textContent.replace('Set up ', '').trim();
+  assert.notEqual(name, 'Love Talk', 'Love Talk is never featured for someone under 18');
+  assert.equal(setUp.getAttribute('href'), `/play-together?game=${encodeURIComponent(gameIdByName(name))}`);
+  fireEvent.click(setUp);
+  assert.ok(await screen.findByRole('dialog', { name: `Set up ${name}` }));
   assert.equal(window.location.pathname, '/play-together');
-  assert.ok(screen.getByRole('heading', { name: 'Ludo with companions' }));
+  assert.equal(window.location.search, '', 'the request leaves the address once the setup is open');
+  assert.equal(games.state.matches.size, 0, 'opening the setup starts no match');
   visit('Home');
-  fireEvent.click(screen.getByRole('link', { name: /Voice conversations/ }));
+  fireEvent.click(screen.getByRole('link', { name: 'Open chats' }));
   assert.equal(window.location.pathname, '/chats');
   await enterChat();
   assert.ok(screen.getByRole('button', { name: 'Record a voice message' }));
+});
+
+// Home's summaries (docs/HOME_DASHBOARD.md): favourites, the two privacy choices, saved activities and groups,
+// the request budget and cache, partial failures and account switches.
+const preferencesKey = () => `saathi_preferences:${currentAccount.id}`;
+const storedPreferences = () => JSON.parse(localStorage.getItem(preferencesKey()) ?? '{}');
+const tellOtherTab = (key, value) => {
+  const newValue = JSON.stringify(value);
+  localStorage.setItem(key, newValue);
+  window.dispatchEvent(new window.StorageEvent('storage', { key, newValue }));
+};
+const atHome = () => screen.findByRole('heading', { name: 'Your little corner of the world.' });
+const homeRegion = name => within(screen.getByRole('region', { name }));
+const apiPath = url => { const address = new URL(url); return `${address.pathname}${address.search}`; };
+
+async function homeRequests(work) {
+  const sent = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (url, options = {}) => { sent.push(`${options.method ?? 'GET'} ${apiPath(url)}`); return original(url, options); };
+  try { await work(); } finally { globalThis.fetch = original; }
+  return sent;
+}
+
+// Home's own requests have all been answered.
+async function homeSettled() {
+  await waitFor(() => {
+    assert.ok(games.state.calls.some(call => call.path === '/matches'));
+    assert.ok(groups.requests.some(request => request.path === '/groups'));
+    assert.ok(relax.requests.some(request => request.path === '/relax/sessions/current'));
+    assert.ok(relax.requests.some(request => request.path === '/relax/sessions'));
+  });
+  await pause(20);
+}
+
+function homeScrapbook(records) {
+  localStorage.setItem(scrapbookKey(), JSON.stringify({ format: 'saathi-scrapbook', version: 1, storeId: 's', removed: [],
+    records: records.map(record => ({ createdAt: 1, updatedAt: 1, version: 1, ...record })) }));
+}
+
+test('favourites chosen in Settings come first on Home, survive a reload, and follow another tab without a stale tab undoing them', async () => {
+  window.history.replaceState(null, '', '/settings?section=companions');
+  const first = render(React.createElement(App));
+  const choices = within(await screen.findByRole('group', { name: 'Favourite companions' }));
+  const meera = await choices.findByRole('button', { name: 'Meera' });
+  assert.equal(meera.getAttribute('aria-pressed'), 'false', 'nothing is a favourite until the user chooses it');
+  fireEvent.click(meera);
+  fireEvent.click(choices.getByRole('button', { name: 'Maa' }));
+  assert.equal(meera.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(storedPreferences().favourites, ['meera', 'maa']);
+  visit('Home');
+  const order = () => homeRegion('Your companions').getAllByRole('button', { name: /^Chat with / }).map(button => button.getAttribute('aria-label'));
+  assert.deepEqual(order().slice(0, 2), ['Chat with Meera', 'Chat with Maa']);
+  assert.equal(homeRegion('Your companions').getAllByText('Favourite').length, 2);
+  assert.equal(new Set(order()).size, order().length, 'each companion once');
+  first.unmount();
+  render(React.createElement(App));
+  await atHome();
+  await waitFor(() => assert.deepEqual(order().slice(0, 2), ['Chat with Meera', 'Chat with Maa']));
+  tellOtherTab(preferencesKey(), { ...storedPreferences(), favourites: ['maa'] });
+  await waitFor(() => assert.equal(order()[0], 'Chat with Maa'));
+  assert.equal(homeRegion('Your companions').getAllByText('Favourite').length, 1);
+  // Another tab's newer choice that this tab hasn't heard about yet survives this tab saving something else.
+  localStorage.setItem(preferencesKey(), JSON.stringify({ ...storedPreferences(), favourites: ['papa'] }));
+  fireEvent.click(screen.getByRole('link', { name: 'Choose what Home shows' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Conversation previews on Home' }));
+  assert.equal(storedPreferences().homeChatPreviews, false);
+  assert.deepEqual(storedPreferences().favourites, ['papa']);
+});
+
+test('a favourite that is no longer available stays listed in Settings until removed, and never shows on Home', async () => {
+  profiles.set(testAccount.id, { ...profile, age: 17 });
+  localStorage.setItem(`saathi_preferences:${testAccount.id}`, JSON.stringify({ favourites: ['kiara', 'friend', 'not-a-companion'] }));
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  await atHome();
+  await waitFor(() => assert.equal(homeRegion('Your companions').getAllByRole('button', { name: /^Chat with / })[0].getAttribute('aria-label'), 'Chat with Aarav'));
+  assert.equal(screen.queryByRole('button', { name: 'Chat with Kiara' }), null);
+  assert.equal(homeRegion('Your companions').getAllByText('Favourite').length, 1, 'a legacy alias counts as its companion');
+  window.history.replaceState(null, '', '/settings?section=companions');
+  visit('Settings');
+  visitSetting('Companions');
+  const choices = within(await screen.findByRole('group', { name: 'Favourite companions' }));
+  assert.equal(choices.getByRole('button', { name: 'Aarav' }).getAttribute('aria-pressed'), 'true');
+  assert.ok(choices.getByText('Kiara isn’t available to your profile right now.'));
+  fireEvent.click(choices.getByRole('button', { name: 'Remove Kiara from favourites' }));
+  fireEvent.click(choices.getByRole('button', { name: 'Remove the unavailable favourite' }));
+  assert.deepEqual(storedPreferences().favourites, ['aarav']);
+});
+
+test('Home’s privacy choices apply at once, here and from another tab, and diary writing never shows', async () => {
+  const now = Date.now();
+  seedChats([{ id: 'maa', personaKey: 'maa', updatedAt: now, messages: [{ id: 'm1', from: 'me', text: 'A private update', createdAt: now }] }]);
+  const tomorrow = localDay(new Date(now + 86_400_000));
+  homeScrapbook([
+    { id: 'interview', type: 'event', title: 'Interview at the bank', description: 'Private notes', date: tomorrow, time: null, timeZone: null,
+      category: 'interview', companion: null, status: 'upcoming' },
+    { id: 'run', type: 'goal', title: 'Run 5 km', description: 'Why it matters to me', targetDate: null, status: 'in_progress', completedAt: null },
+  ]);
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([{ id: 'd1', title: 'Secret title', body: 'Secret diary writing', day: localDay(new Date()), updatedAt: 1 }]));
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  await atHome();
+  assert.ok(await homeRegion('Continue a conversation').findByText('You: A private update'), 'previews are on by default');
+  const plans = homeRegion('Plans and notes');
+  assert.ok(plans.getByText('1 upcoming event'));
+  assert.ok(plans.getByText('1 active goal'));
+  assert.equal(plans.queryByText(/Interview at the bank|Run 5 km/), null, 'Memory Lane titles are off by default');
+  assert.ok(plans.getByText('You wrote today.'));
+  assert.equal(screen.queryByText(/Secret|Private notes|Why it matters/), null);
+  fireEvent.click(plans.getByRole('link', { name: 'Choose what Home shows' }));
+  assert.equal(window.location.search, '?section=privacy');
+  fireEvent.click(await screen.findByRole('switch', { name: 'Conversation previews on Home' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Memory Lane details on Home' }));
+  visit('Home');
+  const recent = homeRegion('Continue a conversation');
+  assert.ok(recent.getByText('Last message from you'));
+  assert.equal(recent.queryByText(/A private update/), null);
+  const shown = homeRegion('Plans and notes');
+  assert.ok(within(shown.getByRole('link', { name: /Interview at the bank/ })).getByText(/Tomorrow/));
+  assert.equal(shown.getByRole('link', { name: /Interview at the bank/ }).getAttribute('href'), '/memory-lane?item=interview');
+  assert.ok(shown.getByText('In progress'));
+  assert.equal(screen.queryByText(/Private notes|Why it matters|Secret/), null, 'descriptions and diary text never show');
+  tellOtherTab(preferencesKey(), { ...storedPreferences(), homeChatPreviews: true, homeScrapbookDetails: false });
+  await waitFor(() => assert.ok(homeRegion('Continue a conversation').getByText('You: A private update')));
+  assert.equal(homeRegion('Plans and notes').queryByText(/Interview at the bank/), null);
+});
+
+test('Home lists existing groups without making the preset rooms, and a group link opens that room or says it is gone', async () => {
+  window.history.replaceState(null, '', '/home');
+  const first = render(React.createElement(App));
+  await atHome();
+  await homeSettled();
+  assert.deepEqual(groups.requests.map(request => [request.method, request.path, request.query.presets]), [['GET', '/groups', 'false']]);
+  assert.equal(groups.groups.length, 0, 'visiting Home makes no rooms');
+  assert.equal(screen.queryByRole('heading', { name: 'Recent groups' }), null);
+  visit('Group Chats');
+  await waitFor(() => assert.equal(groups.groups.length, 4, 'Group Chats still makes its preset rooms'));
+  const career = groups.byTemplate('career');
+  const friends = groups.byTemplate('friends');
+  const say = (group, companion, text) => {
+    group.last_seq += 1;
+    const at = new Date(Date.now() + group.last_seq * 1000).toISOString();
+    groups.messages.get(group.id).push({ id: `${group.id}-${group.last_seq}`, seq: group.last_seq, sender: 'companion', companion, text, mentions: [],
+      not_asked: [], turn_id: null, reply_to: null, status: null, failure: null, crisis: false, created_at: at });
+    group.last_message_at = at;
+  };
+  say(career, 'kabir', 'A private career line');
+  say(friends, 'meera', 'A private friends line');
+  friends.last_message_at = new Date(Date.now() + 60_000).toISOString();
+  visit('Home');
+  const pickUp = within(await screen.findByRole('region', { name: 'Pick up where you left off' }));
+  const rooms = within(await pickUp.findByRole('group', { name: 'Recent groups' }));
+  assert.deepEqual(rooms.getAllByRole('link', { name: /^Open / }).map(link => link.getAttribute('aria-label')), ['Open Best Friends', 'Open Career Guidance']);
+  const room = rooms.getByRole('link', { name: 'Open Career Guidance' });
+  assert.equal(room.getAttribute('href'), `/group-chats?group=${career.id}`);
+  assert.ok(within(room).getByText('Arjun Bhaiya and Kabir'));
+  assert.ok(within(room).getByText(/unread/));
+  assert.equal(screen.queryByText(/A private (career|friends) line/), null, 'no line of a group conversation shows on Home');
+  assert.equal(groups.groups.length, 4);
+  fireEvent.click(room);
+  assert.ok(await screen.findByRole('heading', { name: 'Career Guidance', level: 2 }), 'the room linked, not the most recent one');
+  await waitFor(() => assert.equal(window.location.search, ''));
+  first.unmount();
+  window.history.replaceState(null, '', '/group-chats?group=group-that-was-deleted');
+  render(React.createElement(App));
+  assert.ok(await screen.findByText('This group no longer exists. It may have been deleted.'));
+  assert.equal(window.location.search, '');
+});
+
+test('Pick up where you left off resumes the exact match and Relax Together session and starts nothing', async () => {
+  const match = games.create({ companion: 'aarav', difficulty: 'easy', first: 'human' });
+  const finished = relax.open(testAccount.id, 'focus', { minutes: 25 });
+  relax.advance(25 * 60_000);
+  relax.act(finished.id, 'complete');
+  const paused = relax.open(testAccount.id, 'focus', { minutes: 25 }, { companion: 'meera' });
+  relax.act(paused.id, 'pause');
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  await atHome();
+  const pickUp = within(await screen.findByRole('region', { name: 'Pick up where you left off' }));
+  const game = await pickUp.findByRole('link', { name: 'Resume Tic-Tac-Toe with Aarav' });
+  assert.equal(game.getAttribute('href'), `/play-together?match=${match.id}`);
+  const session = pickUp.getByRole('link', { name: 'Resume Focus session' });
+  assert.equal(session.getAttribute('href'), '/relax-together');
+  assert.ok(within(session).getByText('Paused · with Meera'));
+  assert.ok(pickUp.getByText(/^Last finished: Focus session · 25 min recorded · /));
+  fireEvent.click(game);
+  assert.ok(await screen.findByRole('group', { name: 'Tic-Tac-Toe board, 3 by 3' }));
+  assert.equal(window.location.search, `?match=${match.id}`);
+  assert.equal(games.state.matches.size, 1, 'resuming made no new match');
+  visit('Home');
+  fireEvent.click(await screen.findByRole('link', { name: 'Resume Focus session' }));
+  assert.equal(window.location.pathname, '/relax-together');
+  assert.ok(await screen.findByRole('button', { name: 'Resume' }));
+  assert.equal(relax.requests.filter(request => request.method !== 'GET').length, 0, 'nothing was started, resumed or created');
+  assert.equal(relax.sessions.length, 2);
+});
+
+test('Home shows a message still sending, one that failed and an unread reply, names a voice note once, and opens the thread it shows', async () => {
+  let reply;
+  const now = Date.now();
+  seedChats([
+    { id: 'maa', personaKey: 'maa', updatedAt: now - 2000, messages: [{ id: 'v1', from: 'me', text: 'Voice note', voice: true, status: 'failed',
+      turnId: 'turn-v1', failure: { text: 'This message wasn’t sent.', retryable: true }, createdAt: now - 2000 }] },
+    { id: 'meera-older', personaKey: 'meera', updatedAt: now - 9000, messages: [{ id: 'o1', from: 'me', text: 'An older thread', createdAt: now - 9000 }] },
+    { id: 'meera', personaKey: 'meera', updatedAt: now - 3000, unread: true, messages: [{ id: 'q1', from: 'me', text: 'How was your day?', createdAt: now - 4000 },
+      { id: 'r1', from: 'bot', text: 'A lovely reply', createdAt: now - 3000 }] },
+  ]);
+  holdReply = { persona: 'aarav', promise: new Promise(resolve => { reply = resolve; }) };
+  render(React.createElement(App));
+  await enterChat();
+  send('Still on its way');
+  await messages().findByRole('status', { name: 'Aarav is typing…' });
+  visit('Home');
+  const recent = homeRegion('Continue a conversation');
+  const aarav = recent.getByRole('button', { name: 'Open Aarav chat' });
+  assert.ok(within(aarav).getByText('Sending…'));
+  const maa = recent.getByRole('button', { name: 'Open Maa chat' });
+  assert.ok(within(maa).getByText('Not sent'));
+  assert.equal(maa.textContent.match(/Voice note/g).length, 1, 'the label isn’t repeated as its text');
+  const meera = recent.getByRole('button', { name: 'Open Meera chat' });
+  assert.ok(within(meera).getByText('Unread reply'));
+  assert.ok(within(meera).getByText('A lovely reply'));
+  assert.equal(within(aarav).queryByText('Unread reply'), null);
+  reply();
+  // A boolean, so a retry that fails doesn't make assert describe a whole DOM element.
+  await waitFor(() => assert.equal(Boolean(within(recent.getByRole('button', { name: 'Open Aarav chat' })).queryByText('Sending…')), false));
+  assert.ok(within(recent.getByRole('button', { name: 'Open Aarav chat' })).getByText('Unread reply'), 'a reply that came while away is new');
+  fireEvent.click(recent.getByRole('button', { name: 'Open Meera chat' }));
+  assert.ok(messages().getByText('A lovely reply'), 'the thread Home previewed');
+  assert.equal(messages().queryByText('An older thread'), null);
+  visit('Home');
+  assert.equal(within(homeRegion('Continue a conversation').getByRole('button', { name: 'Open Meera chat' })).queryByText('Unread reply'), null);
+});
+
+test('Home sends only GET requests for its summaries, uploads nothing local, asks no model, and a quick return asks for nothing again', async () => {
+  homeScrapbook([{ id: 'goal', type: 'goal', title: 'Read more', description: '', targetDate: null, status: 'not_started', completedAt: null }]);
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([{ id: 'd1', title: 'Local', body: 'Kept here', day: '2026-01-02', updatedAt: 1 }]));
+  localStorage.setItem(`saathi_moods:${testAccount.id}`, JSON.stringify([{ id: 'c1', day: '2026-01-02', mood: 'good', intensity: null, note: 'A note', source: 'mood-insights', createdAt: 1 }]));
+  const stored = { scrapbook: localStorage.getItem(scrapbookKey()), diary: localStorage.getItem(`saathi_diary:${testAccount.id}`) };
+  window.history.replaceState(null, '', '/home');
+  const sent = await homeRequests(async () => {
+    render(React.createElement(App));
+    await atHome();
+    await homeSettled();
+  });
+  assert.deepEqual([...sent].sort(), ['GET /auth/me', 'GET /games/matches?view=saved&limit=5', 'GET /groups?presets=false', 'GET /personas',
+    'GET /profile', 'GET /relax/sessions/current', 'GET /relax/sessions?limit=5'].sort());
+  assert.equal(requests.length, 0, 'no chat or model request');
+  assert.ok(homeRegion('Plans and notes').getByText(/^Last entry on this device: /), 'without the cloud journal, the date is this device’s');
+  assert.deepEqual({ scrapbook: localStorage.getItem(scrapbookKey()), diary: localStorage.getItem(`saathi_diary:${testAccount.id}`) }, stored, 'Home writes nothing');
+  const again = await homeRequests(async () => {
+    visit('Chats');
+    visit('Home');
+    await atHome();
+    await pause(20);
+  });
+  assert.deepEqual(again, [], 'within a minute, Home uses what it already has');
+  const afterGames = await homeRequests(async () => {
+    visit('Play Together');
+    await screen.findByRole('heading', { name: 'All games' });
+    await pause(20);
+    games.create({ companion: 'meera', difficulty: 'easy', first: 'human' });
+    visit('Home');
+    await screen.findByRole('link', { name: 'Resume Tic-Tac-Toe with Meera' });
+  });
+  assert.equal(afterGames.filter(request => request === 'GET /games/matches?view=saved&limit=5').length, 2,
+    'Play Together’s own list, then Home asks again after Play Together was open');
+  assert.equal(afterGames.some(request => /\/(groups|relax)/.test(request)), false, 'the other sections are still fresh');
+});
+
+test('with the cloud journal shown on this device, Home reads only that month’s day counts; otherwise it asks nothing of it', async () => {
+  diary.available = true;
+  const today = localDay(new Date());
+  diary.seed(testAccount.id, { client_id: 'c1', title: 'Cloud', body: 'Cloud words', day: today });
+  window.history.replaceState(null, '', '/home');
+  const off = render(React.createElement(App));
+  await atHome();
+  await homeSettled();
+  assert.equal(diary.requests.length, 0, 'the cloud journal isn’t shown here, so Home asks nothing of it');
+  assert.ok(homeRegion('Plans and notes').getByText('No entries on this device yet.'));
+  off.unmount();
+  localStorage.setItem(`saathi_preferences:${testAccount.id}`, JSON.stringify({ diaryCloud: true }));
+  render(React.createElement(App));
+  await atHome();
+  assert.ok(await homeRegion('Plans and notes').findByText('You wrote today.'));
+  assert.deepEqual(diary.requests.map(request => [request.method, request.path, request.query]), [['GET', '/diary/calendar', { month: today.slice(0, 7) }]]);
+  assert.equal(screen.queryByText(/Cloud words/), null);
+});
+
+test('Home’s diary line never presents the cloud journal’s current month as its whole history', async () => {
+  diary.available = true;
+  const today = localDay(new Date());
+  const [year, month] = today.split('-').map(Number);
+  const earlier = (back, day) => { const date = new Date(year, month - 1 - back, day); return localDay(date); };
+  // An entry from an earlier month in the cloud, which this month's counts can't show, and an older one on the device.
+  diary.seed(testAccount.id, { client_id: 'c-old', title: 'Cloud', body: 'Cloud words', day: earlier(1, 10) });
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([{ id: 'd1', title: 'Local', body: 'Kept here', day: earlier(2, 3), updatedAt: 1 }]));
+  localStorage.setItem(`saathi_preferences:${testAccount.id}`, JSON.stringify({ diaryCloud: true }));
+  window.history.replaceState(null, '', '/home');
+  const first = render(React.createElement(App));
+  await atHome();
+  const plans = homeRegion('Plans and notes');
+  assert.ok(await plans.findByText(/^Nothing written this month\. Last entry on this device: /));
+  assert.equal(Boolean(plans.queryByText(/^Last entry: /)), false, 'never a lifetime "Last entry" from one month of counts');
+  first.unmount();
+  if (Number(today.slice(8)) > 1) {
+    // An entry this month, before today: the month's counts are complete, so this is the latest anywhere.
+    diary.seed(testAccount.id, { client_id: 'c-month', title: 'Cloud', body: 'Cloud words', day: `${today.slice(0, 8)}01` });
+    render(React.createElement(App));
+    await atHome();
+    assert.ok(await homeRegion('Plans and notes').findByText(/^Last entry: /));
+  }
+  assert.equal(diary.requests.every(request => request.method === 'GET' && request.path === '/diary/calendar'), true);
+  assert.equal(Boolean(screen.queryByText(/Cloud words|Kept here/)), false);
+});
+
+// main.jsx renders under StrictMode, which runs every effect's cleanup once and mounts again with the same state, so
+// the account's cache must still answer afterwards.
+test('Home’s summaries load under StrictMode, whose second mount keeps the same cache', async () => {
+  games.create({ companion: 'aarav', difficulty: 'easy', first: 'human' });
+  relax.act(relax.open(testAccount.id, 'breathing').id, 'pause');
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(React.StrictMode, null, React.createElement(App)));
+  await atHome();
+  const pickUp = within(await screen.findByRole('region', { name: 'Pick up where you left off' }));
+  assert.ok(await pickUp.findByRole('link', { name: 'Resume Tic-Tac-Toe with Aarav' }));
+  assert.ok(pickUp.getByRole('link', { name: 'Resume Guided breathing' }));
+  assert.equal(Boolean(screen.queryByText(/Loading|couldn’t be loaded/)), false);
+  visit('Chats');
+  visit('Home');
+  assert.ok(await screen.findByRole('link', { name: 'Resume Tic-Tac-Toe with Aarav' }), 'the cache still answers after a return');
+  assert.equal(games.state.matches.size, 1);
+});
+
+test('a Home section that fails says so with its own Try again, never as nothing to show, while the others still load', async () => {
+  games.create({ companion: 'aarav', difficulty: 'easy', first: 'human' });
+  relax.act(relax.open(testAccount.id, 'breathing').id, 'pause');
+  games.state.failures.push('network');
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  await atHome();
+  const pickUp = within(await screen.findByRole('region', { name: 'Pick up where you left off' }));
+  assert.ok(await pickUp.findByText('You’re offline, so your saved games couldn’t be loaded.'));
+  assert.ok(pickUp.getByRole('link', { name: 'Resume Guided breathing' }), 'the Relax session still shows');
+  fireEvent.click(pickUp.getByRole('button', { name: 'Try again' }));
+  assert.ok(await pickUp.findByRole('link', { name: 'Resume Tic-Tac-Toe with Aarav' }));
+  assert.equal(pickUp.queryByText(/couldn’t be loaded/), null);
+});
+
+test('switching accounts drops the previous account’s Home summaries, even an answer still on its way', async () => {
+  const match = games.create({ companion: 'aarav', difficulty: 'easy', first: 'human' });
+  let release;
+  games.state.hold = { path: '/matches', promise: new Promise(resolve => { release = resolve; }) };
+  window.history.replaceState(null, '', '/home');
+  render(React.createElement(App));
+  await atHome();
+  await waitFor(() => assert.equal(games.state.calls.filter(call => call.path === '/matches').length, 1));
+  games.state.hold = null;
+  games.state.matches.delete(match.id);
+  const other = { id: 'supabase:home-other', email: 'home-other@example.invalid' };
+  profiles.set(other.id, { ...profile, preferred_name: 'Other' });
+  currentAccount = other;
+  window.dispatchEvent(new window.Event('saathi-session-changed'));
+  await screen.findByText(/Good (morning|afternoon|evening), Other/);
+  window.history.replaceState(null, '', '/home');
+  window.dispatchEvent(new window.PopStateEvent('popstate'));
+  await atHome();
+  await waitFor(() => assert.equal(games.state.calls.filter(call => call.path === '/matches').at(-1).account, other.id));
+  games.state.matches.set(match.id, match);
+  release();
+  await pause(30);
+  assert.equal(screen.queryByRole('link', { name: /Resume Tic-Tac-Toe/ }), null, 'the first account’s late answer is dropped');
+  assert.equal(screen.queryByRole('region', { name: 'Pick up where you left off' }), null);
+});
+
+test('links Home makes that no longer match anything are ignored and cleaned from the address', async () => {
+  window.history.replaceState(null, '', '/play-together?game=no-such-game');
+  render(React.createElement(App));
+  assert.ok(await screen.findByRole('heading', { name: 'All games' }));
+  await waitFor(() => assert.equal(window.location.search, ''));
+  assert.equal(screen.queryByRole('dialog'), null);
+  assert.equal(games.state.matches.size, 0);
 });
 
 test('the companion panel and Play shortcut preserve context and return to the selected saved thread', async () => {

@@ -90,7 +90,7 @@ PostgreSQL compresses long text. The synthetic text repeats a small vocabulary, 
 
 ### Saving, sync and conflicts
 
-- The browser loads every cloud entry (pages of 100; at most 1,000 entries) and does search, filters and the calendar on the device, so search terms never leave it. `POST /diary/entries/search` and `GET /diary/calendar` exist for other clients.
+- The browser loads every cloud entry (pages of 100; at most 1,000 entries) and does search, filters and the calendar on the device, so search terms never leave it. `POST /diary/entries/search` exists for other clients. Home uses `GET /diary/calendar` for its diary line, only when this device shows the cloud journal ([Home dashboard](HOME_DASHBOARD.md#data-sources-and-requests)).
 - Each cloud entry has a `version`. An update names it, and a mismatch returns 409 `diary_conflict` with the current entry. The editor shows both versions and offers **Keep the other version**, **Use my version** (after "Replace it with mine?"), **Save mine as a new entry** and **Copy my writing**. Nothing is merged.
 - Creating is idempotent on `client_id`: the same create again returns the saved entry, and different writing under the same ID is 409 `diary_exists` with the stored entry.
 - Refreshes happen when My Diary opens, on tab focus or `visibilitychange`, on `online`, and on a `BroadcastChannel` notice `saathi-diary:<account-id>` that carries only `{type: "changed"}`. There's no polling or WebSocket, so another device sees a change when it next refreshes.

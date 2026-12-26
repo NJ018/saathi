@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from PIL import Image
+from sqlalchemy import func, select
 
 from app.config import settings
 from app.core.errors import AppError
@@ -81,6 +82,33 @@ def test_presets_are_made_once_and_a_deleted_preset_never_comes_back(local_clien
             return await db.get(ChatGroup, family["id"])
         row = run_db(client, marker)
         assert (row.status, row.name, row.description, row.settings) == ("deleted", "Family Room", "", {})
+
+
+def test_listing_without_presets_creates_nothing_and_group_chats_still_makes_them(local_client):
+    with local_client() as client:
+        async def count(db):
+            groups_ = (await db.execute(select(func.count()).select_from(ChatGroup))).scalar_one()
+            messages = (await db.execute(select(func.count()).select_from(ChatGroupMessage))).scalar_one()
+            details = (await db.execute(select(func.count()).select_from(ChatGroupMemory))).scalar_one()
+            return groups_, messages, details
+
+        # Home's list, on a new account: nothing exists, nothing is made, nothing is asked of a model.
+        for _ in range(2):
+            home = client.get("/groups", params={"presets": "false"})
+            assert home.status_code == 200 and home.json() == []
+        assert run_db(client, count) == (0, 0, 0)
+
+        # Group Chats' own list still makes the four presets once.
+        rooms = client.get("/groups").json()
+        assert [room["template"] for room in rooms] == ["family", "friends", "career", "weekend"]
+        assert run_db(client, count) == (4, 0, 0)
+
+        # After that, Home sees the same rooms, and still creates nothing (a deleted preset stays deleted).
+        family = next(room for room in rooms if room["template"] == "family")
+        client.delete(f"/groups/{family['id']}")
+        home = client.get("/groups", params={"presets": "false"}).json()
+        assert sorted(room["template"] for room in home) == ["career", "friends", "weekend"]
+        assert run_db(client, count) == (4, 0, 0)
 
 
 def test_a_new_group_checks_its_members(local_client):

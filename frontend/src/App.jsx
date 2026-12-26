@@ -20,14 +20,22 @@ import SignIn from "./components/SignIn";
 import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
 import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
-import { buildCompanionList, PRIVACY_KEYS, loadChats, loadPreferences, readStored, samePrivacyChoices, withStoredPrivacyChoices,
-  writeStored } from "./lib/state";
+import { buildCompanionList, PRIVACY_KEYS, indexCharacters, loadChats, loadPreferences, readStored, samePrivacyChoices,
+  withStoredPrivacyChoices, writeStored } from "./lib/state";
 import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationHistory, failureFor, isOffline, placeReply,
   sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
 import { screenFor, useScreenRoute } from "./lib/routes";
 import { playSearch } from "./lib/games/tictactoe";
 import { readScrapbook, removeRecords } from "./lib/scrapbook/store";
+import { createHomeCache } from "./lib/home/cache";
+import { favouriteKeys } from "./lib/home/selectors";
+
+// Home's cached summaries a screen can change: leaving that screen drops them, so Home asks again.
+const HOME_SECTIONS_CHANGED_BY = {
+  "play-together": ["games"], "relax-together": ["relaxCurrent", "relaxLast"], "group-chats": ["groups"],
+  "my-diary": ["diary"], settings: ["diary"],
+};
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
 
@@ -130,17 +138,30 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const [pendingTurns, setPendingTurns] = useState(pending.current);
   const readingThread = useRef(null);
   const mobile = useMobileLayout();
+  // Home's server summaries for this account only; this component is remounted for another account.
+  const [homeCache] = useState(() => createHomeCache());
+  useEffect(() => () => homeCache.clear(), [homeCache]);
   useAppearance(preferences.theme);
   const { rows, partnerOptions, partnerKey } = useMemo(
     () => buildCompanionList(personas, profile, chats, preferences.partner),
     [personas, profile, chats, preferences.partner],
   );
+  const characters = useMemo(() => indexCharacters(personas), [personas]);
+  const favourites = useMemo(() => favouriteKeys(preferences.favourites, characters), [preferences.favourites, characters]);
   const memoryCompanions = useMemo(() => personas.filter(category => !category.adults_only || profile?.age >= 18)
     .flatMap(category => category.characters), [personas, profile?.age]);
   // Every companion, for showing group members the account can no longer talk to as unavailable.
   const roster = useMemo(() => personas.flatMap(category => category.characters
     .map(character => ({ ...character, adultsOnly: Boolean(category.adults_only) }))), [personas]);
   const currentScreen = screenFor(route ?? "chats");
+  // Leaving a screen that can change one of Home's summaries forgets it. This runs while rendering, before Home
+  // mounts and reads the cache (its effects run before App's); forgetting twice only costs one more request.
+  const shownScreen = useRef(currentScreen.id);
+  if (shownScreen.current !== currentScreen.id) {
+    const left = shownScreen.current;
+    shownScreen.current = currentScreen.id;
+    if (HOME_SECTIONS_CHANGED_BY[left]) homeCache.forget(...HOME_SECTIONS_CHANGED_BY[left]);
+  }
   // Also when leaving Mood Insights was refused, so an intent never waits for a later visit to My Diary.
   useEffect(() => { if (diaryIntent && currentScreen.id !== "my-diary") setDiaryIntent(null); }, [currentScreen.id, diaryIntent]);
   const inLounge = currentScreen.id === "voice-lounge";
@@ -499,9 +520,10 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     </ChatDashboard>;
   } else if (currentScreen.id === "home") {
     screen = <HomeScreen profile={profile} accountId={accountId} rows={rows} loading={loading} error={apiError}
-      moodCloud={preferences.moodCloud} moodNewCheckins={preferences.moodNewCheckins}
-      onRetry={() => setReload(value => value + 1)} navigate={navigate}
-      onOpenChat={row => { openCompanion(row); navigate("chats"); }}/>;
+      moodCloud={preferences.moodCloud} moodNewCheckins={preferences.moodNewCheckins} preferences={preferences}
+      favourites={favourites} cache={homeCache} onRetry={() => setReload(value => value + 1)} navigate={navigate}
+      onOpenChat={row => { openCompanion(row); navigate("chats"); }}
+      onDiary={intent => { setDiaryIntent(intent); navigate("my-diary"); }}/>;
   } else if (inLounge) {
     const loungeKey = selection?.key === character?.key ? selection?.id ?? "" : "";
     screen = <VoiceLounge persona={character} roomKey={`${character?.key}:${loungeKey}`} rows={rows}
@@ -514,7 +536,8 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       onSend={(recording, mode) => run(null, recording, mode)}/>;
   } else if (currentScreen.id === "group-chats") {
     screen = <GroupChats accountId={accountId} companions={rows.map(row => row.character)} roster={roster} profileName={profile.preferred_name}
-      mobile={mobile} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}/>;
+      mobile={mobile} loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)}
+      requested={new URLSearchParams(search).get("group")} onRequestHandled={() => navigate("group-chats", { replace: true })}/>;
   } else if (currentScreen.id === "my-diary") {
     screen = <DiaryScreen accountId={accountId} rows={rows} mobile={mobile} loading={loading} error={apiError}
       intent={diaryIntent} onIntentUsed={() => setDiaryIntent(null)}
@@ -530,13 +553,15 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
       loading={loading} error={apiError} onRetry={() => setReload(value => value + 1)} navigate={navigate}
       chatOf={chatOf} onOpenChat={openMomentChat} focusItem={new URLSearchParams(search).get("item")}/>;
   } else if (currentScreen.id === "settings") {
-    screen = <SettingsScreen accountId={accountId} profile={profile} email={account.email} preferences={preferences} rows={rows} partnerOptions={partnerOptions}
+    screen = <SettingsScreen accountId={accountId} profile={profile} email={account.email} preferences={preferences} favourites={favourites}
+      characters={characters} rows={rows} partnerOptions={partnerOptions}
       partnerKey={partnerKey} savedChatCount={savedChats.length} chatBusy={pendingTurns.size > 0} signOutBusy={logoutBusy} signOutError={logoutError}
       search={search} mobile={mobile} navigate={navigate} onSaveProfile={updateProfile} onPreferences={changePreferences} onManage={() => setDialog("memory")}
       onClearChats={clearChats} chatMoments={chatMoments} onLogout={logout} onChat={row => { openCompanion(row); navigate("chats"); }}
       companionsLoading={loading} companionsError={apiError} onRetryCompanions={() => setReload(value => value + 1)}/>;
   } else if (currentScreen.id === "play-together") {
-    screen = <PlayTogether key={gameKey ?? "games"} accountId={accountId} matchId={matchId}
+    screen = <PlayTogether key={gameKey ?? "games"} accountId={accountId} matchId={matchId} requestedGame={gameParams.get("game")}
+      onRequestHandled={() => navigate("play-together", { search: playSearch(gameKey, matchId), replace: true })}
       onOpenMatch={(id, { replace = false } = {}) => navigate("play-together", { search: playSearch(gameKey, id), replace })}
       companions={rows.map(row => row.character)} companion={gameRow?.character}
       gameSpeed={preferences.gameSpeed} onGameSpeed={value => changePreferences({ gameSpeed: value })}
