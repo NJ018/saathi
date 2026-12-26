@@ -1,6 +1,6 @@
 # Home dashboard: integration and personalization
 
-Status: **implemented and verified on `feature/home-dashboard` (from `main` at `66444cb`, in a separate worktree), 26 December 2026.** The project owner approved the Phase A proposal with decision 3 changed, then approved the finished work for a pull request into `main`, to be merged once every CI check passes. It was committed as `9bbad2b` and sent as [pull request #7](https://github.com/NJ018/saathi/pull/7); CI [run 51906048611](https://github.com/NJ018/saathi/actions/runs/51906048611) passed all three jobs (backend 3,630, frontend 530 and the build, Chess Engine 19).
+Status: **on `main` since 26 December 2026, merged through [pull request #7](https://github.com/NJ018/saathi/pull/7) as `60923e8`.** Built and verified on `feature/home-dashboard` from `main` at `66444cb` in a separate worktree, both removed after the merge ([merge and cleanup](#merge-and-cleanup)). The project owner approved the Phase A proposal with decision 3 changed, then approved the finished work for a pull request into `main`, to be merged once every CI check passes. It was committed as `9bbad2b` and sent as [pull request #7](https://github.com/NJ018/saathi/pull/7); CI [run 51906048611](https://github.com/NJ018/saathi/actions/runs/51906048611) passed all three jobs (backend 3,630, frontend 530 and the build, Chess Engine 19).
 
 Evidence labels:
 
@@ -198,7 +198,7 @@ Stockfish isn't installed locally, so the Chess Engine job must pass in CI. It d
 
 ## Browser verification
 
-Measured in headless Chrome with an offline backend on port 18491, Vite preview on 15491, a disposable SQLite database and checkpoint file, and synthetic `@example.invalid` accounts (adult with games, Relax and groups; under 18; new; Hindi):
+Measured in headless Chrome with an offline backend and Vite preview on separate local ports, a disposable SQLite database and checkpoint file, and synthetic `@example.invalid` accounts (adult with games, Relax and groups; under 18; new; Hindi):
 
 - 1440, 1280, 1024, 820, 768, 390, 360 and 320 px, light and dark: no horizontal overflow, no page errors.
 - All 17 Home links landed on the right screen and record. The featured link opened "Set up Would You Rather". Opening the diary saved nothing.
@@ -231,7 +231,7 @@ One test was renamed from "read-only summaries" to "only GET requests", because 
 
 ### Manual testing
 
-The preview servers listen on 127.0.0.1 only. Browsers share cookies between ports on `localhost`, so a session cookie set for the preview (`saathi_session`) is also sent to, and replaces, the session of any other Saathi running on `localhost`. Use a separate browser profile or a private window for the preview. Its accounts, sessions and records are synthetic, and nothing for signing in to it is in the repository.
+For a scratch preview, listen on 127.0.0.1 only. Browsers share cookies between ports on `localhost`, so a session cookie set for a preview (`saathi_session`) is also sent to, and replaces, the session of any other Saathi running on `localhost`. Use a separate browser profile or a private window. The verification's servers were stopped and its synthetic accounts, sessions and records were never in the repository.
 
 26 screenshots are kept outside the repository ([where](HANDOFF.md#home-dashboard)).
 
@@ -262,7 +262,16 @@ Follow-ups, none of them a regression:
 | F | Empty and error states, responsive and dark mode, accessibility | Done 2026-12-26 |
 | G | Full regression, browser verification, measurements, docs | Done 2026-12-26 |
 | Final | Review, StrictMode and diary-line fixes, history and side-effect checks, final measurements; commit and pull request | Done 2026-12-26 |
+| Merge and cleanup | [Pull request #7](https://github.com/NJ018/saathi/pull/7) merged; preview servers stopped; worktree and branch removed | Done 2026-12-26 |
 
-The worktree's `frontend/node_modules` is a link to the main checkout's and must never be committed. Unlink it before removing the worktree.
+## Merge and cleanup
 
-Next: merge once every CI check passes, including Chess Engine; then the follow-ups above. Removing the branch and worktree waits for the owner's approval.
+- **Merge.** [Pull request #7](https://github.com/NJ018/saathi/pull/7) was merged into `main` as `60923e8`, a merge commit like the earlier pull requests. It carried `9bbad2b` (the implementation) and `95733e2` (the docs recording the pull request and CI run). CI passed all three jobs on both pull-request runs and on `main` ([run 51907391338](https://github.com/NJ018/saathi/actions/runs/51907391338)): Backend Tests 3,630, Frontend Tests and Build 530 (JavaScript 987.90 kB), Chess Engine 19.
+- **Cleanup**, approved by the project owner ("Home Dashboard — Final Cleanup and Documentation Handoff"):
+  - Checks came first: every commit on the branch was in `origin/main`, `main`'s files matched the branch's last commit, and the worktree had no changes, stash or Git exclude entries.
+  - The scratch preview servers were stopped by process ID after their identity was confirmed.
+  - The worktree's `frontend/node_modules` link to the main checkout's was removed, leaving its target alone. Then the worktree was removed without `--force`, and `feature/home-dashboard` was deleted with `git branch -d` and on GitHub.
+  - This record went in through a documentation-only pull request.
+- **Screenshots.** The 26 verification screenshots and their README, with synthetic data only, stay outside the repository ([where](HANDOFF.md#home-dashboard)).
+
+Next: the follow-ups above. To update a checkout to this code, see [HANDOFF](HANDOFF.md#home-dashboard). A backend running code from before `60923e8` ignores `presets=false`, so restart it before opening Home.

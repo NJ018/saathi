@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Home dashboard integrated (2026-12-26, `9bbad2b` on `feature/home-dashboard` from `66444cb`, [pull request #7](https://github.com/NJ018/saathi/pull/7); CI [run 51906048611](https://github.com/NJ018/saathi/actions/runs/51906048611) passed).** Built on the project owner's approval of nine decisions, one changed ([Home dashboard](HOME_DASHBOARD.md)).
+- **Home dashboard integrated (2026-12-26, `9bbad2b` on `feature/home-dashboard` from `66444cb`, merged into `main` as `60923e8` through [pull request #7](https://github.com/NJ018/saathi/pull/7); CI passed on the pull request and on `main`, [run 51907391338](https://github.com/NJ018/saathi/actions/runs/51907391338)).** Built on the project owner's approval of nine decisions, one changed ([Home dashboard](HOME_DASHBOARD.md)).
   - Home now shows the open Relax Together session, up to three saved games, the last completed Relax session and up to three recent groups, each opening that exact record without creating anything. It also shows upcoming events, active goals and the latest achievement, and a diary line.
   - Recent conversations show "Sending…", "Not sent", an unread dot and a voice-note icon, with the label once.
   - The greeting comes in English, Hinglish or Hindi. 42 reflections in three languages follow the local date, with **Write about this**.
