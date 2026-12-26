@@ -33,16 +33,32 @@ export function loadPreferences(storage = globalThis.localStorage, key = "saathi
     // check-ins go by default.
     moodCloud: value?.moodCloud === true,
     moodNewCheckins: value?.moodNewCheckins === "cloud" ? "cloud" : "device",
+    // Home, per device: favourite companions the user starred in Settings (canonical character keys, in the
+    // order chosen), whether Home shows chat previews (on, as before), and whether it shows Memory Lane
+    // titles and details (off: Home shows counts instead).
+    favourites: favouriteList(value?.favourites),
+    homeChatPreviews: value?.homeChatPreviews !== false,
+    homeScrapbookDetails: value?.homeScrapbookDetails === true,
   };
+}
+
+export const FAVOURITE_LIMIT = 9;
+const CHARACTER_KEY = /^[a-z][a-z0-9-]{0,39}$/;
+
+function favouriteList(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter(key => typeof key === "string" && CHARACTER_KEY.test(key)))].slice(0, FAVOURITE_LIMIT);
 }
 
 export const preferencesKeyFor = accountId => `saathi_preferences:${accountId}`;
 
-// My Diary's and Mood Insights' privacy choices on this device. Every tab keeps all preferences in memory
+// My Diary's, Mood Insights' and Home's choices on this device. Every tab keeps all preferences in memory
 // and writes them back whole, so a tab opened earlier could switch these back on after another tab turned
-// them off. For these keys only, a tab writes its own value only when it changed the key itself, and
-// otherwise keeps what is stored (the rest of the preferences behave as before).
-export const PRIVACY_KEYS = ["diaryDrafts", "diaryAutosave", "diaryCloud", "diaryNewEntries", "moodCloud", "moodNewCheckins"];
+// them off, or bring back a favourite another tab removed. For these keys only, a tab writes its own value
+// only when it changed the key itself, and otherwise keeps what is stored (the rest of the preferences
+// behave as before).
+export const PRIVACY_KEYS = ["diaryDrafts", "diaryAutosave", "diaryCloud", "diaryNewEntries", "moodCloud", "moodNewCheckins",
+  "favourites", "homeChatPreviews", "homeScrapbookDetails"];
 
 export function withStoredPrivacyChoices(preferences, stored, changedHere = new Set()) {
   const next = { ...preferences };
@@ -50,7 +66,9 @@ export function withStoredPrivacyChoices(preferences, stored, changedHere = new 
   return next;
 }
 
-export const samePrivacyChoices = (a, b) => PRIVACY_KEYS.every(key => a[key] === b[key]);
+const sameValue = (a, b) => Array.isArray(a) && Array.isArray(b)
+  ? a.length === b.length && a.every((item, index) => item === b[index]) : a === b;
+export const samePrivacyChoices = (a, b) => PRIVACY_KEYS.every(key => sameValue(a[key], b[key]));
 
 export function loadChats(storage = globalThis.localStorage, key = "saathi_chats") {
   const value = readStored(key, [], storage);

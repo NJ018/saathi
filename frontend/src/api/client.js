@@ -197,8 +197,9 @@ export function sendTableChat(accountId, matchId, body, signal) {
 // Group Chats. Only sendGroupMessage asks companions for anything; the rest read or change the group.
 const groupPath = (groupId, rest = "") => `/groups/${encodeURIComponent(groupId)}${rest}`;
 
-export function getGroups(accountId, signal) {
-  return request("/groups", { accountId, signal });
+// Home passes `presets: false`: only rooms that already exist, and the four preset rooms aren't created.
+export function getGroups(accountId, signal, { presets = true } = {}) {
+  return request(presets ? "/groups" : "/groups?presets=false", { accountId, signal });
 }
 
 export function getGroup(accountId, groupId, signal) {
@@ -366,6 +367,11 @@ export function getDiaryEntries(accountId, { cursor, limit = 100, signal } = {})
   const query = new URLSearchParams({ limit: String(limit) });
   if (cursor) query.set("cursor", cursor);
   return request(`/diary/entries?${query}`, { accountId, signal });
+}
+
+// How many cloud entries each day of a month has (`YYYY-MM`). Counts only, never an entry's words.
+export function getDiaryCalendar(accountId, month, signal) {
+  return request(`/diary/calendar?${new URLSearchParams({ month })}`, { accountId, signal });
 }
 
 export function createDiaryEntry(accountId, body) {

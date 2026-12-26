@@ -35,7 +35,7 @@ function Recommended({ onPlay }) {
 }
 
 export default function PlayTogether({ accountId, matchId, onOpenMatch, companions, companion, profileName, gameSpeed, onGameSpeed, loading, error, onRetry,
-  onReturnToChat }) {
+  onReturnToChat, requestedGame = null, onRequestHandled = () => {} }) {
   const [setup, setSetup] = useState(null);
   const [preview, setPreview] = useState(null);
   const [loveTalk, setLoveTalk] = useState(null);   // Love Talk's mode screen: { mode } to start with, or null
@@ -158,6 +158,15 @@ export default function PlayTogether({ accountId, matchId, onOpenMatch, companio
     setLoveTalk(null);
     onOpenMatch(id, options);
   }
+
+  // A link from Home (`?game=<id>`) opens that game's setup, or Love Talk's mode screen, and nothing more: no match
+  // exists until the user starts one there. An unknown ID is ignored, and either way the address loses it.
+  useEffect(() => {
+    if (!requestedGame || matchId) return;
+    onRequestHandled();
+    const game = gameById.get(requestedGame);
+    if (game?.playable) openPicker(game);
+  }, [requestedGame]);
 
   async function startMatch(body) {
     const match = await createMatch(accountId, body);

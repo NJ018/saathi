@@ -66,7 +66,7 @@
 
 /* Common panels across the signed-in screens */
 :root[data-theme="dark"] :where(.companion-sidebar, .chat-header, .composer-area, .chat-welcome, .chat-screen, .companion-info-profile, .companion-info-details,
-  .home-recent-list, .home-recent-empty, .home-mood, .home-companion, .home-activity, .home-feature, .home-reflection,
+  .home-recent-list, .home-recent-empty, .home-mood, .home-companion, .home-activity, .home-feature, .home-reflection, .home-plans-part,
   .game-card, .game-feature, .game-feature-art, .game-preview-section, .game-picker-summary, .game-picker-option, .game-lineup li, .play-companion-context,
   .game-board-panel, .game-dice-panel, .game-conversation, .game-table-tools button, .game-table-message > div,
   .group-sidebar, .group-info, .group-thread-header, .group-composer, .group-mention-menu, .group-search, .group-memories li,
@@ -97,7 +97,7 @@
 :root[data-theme="dark"] :is(.game-delete-error, .game-preview-section ul .play-history-delete:hover) { color: var(--night-danger); }
 :root[data-theme="dark"] .typing-actions { color: var(--night-muted); }
 :root[data-theme="dark"] :where(.bubble-time, .audio-time, .conversation-date, .companion-role, .companion-preview, .companion-row time, .sidebar-status,
-  .typing-bubble, .chat-history label, .recording-timer, .home-recent time, .home-recent-copy span, .home-companion-copy span,
+  .typing-bubble, .chat-history label, .recording-timer, .home-recent time, .home-recent-copy span, .home-companion-copy span, .home-continue-note,
   .game-players, .game-preview-section li small, .game-picker-option small, .game-dice-panel small, .table-seat-name small,
   .group-row small, .group-row-meta time, .group-bubble :is(small,time), .group-members-list small, .group-picker small, .group-info-profile small,
   .group-info-note, .group-setting-toggle small, .group-message-note, .group-clear-choices small,
@@ -108,6 +108,13 @@
   .lounge-mode span, .diary-entry li, .memory-save-status, .relax-library > header > span, .relax-card-badge,
   .calendar-nav .icon-button) { border-color: var(--night-line); background: var(--night-wash); color: var(--night-accent); }
 :root[data-theme="dark"] .chat-header-actions .voice-replies[aria-pressed="true"] { background: var(--night-active); color: var(--night-accent); }
+
+/* Home's summaries */
+:root[data-theme="dark"] :where(.home-continue-part h3, .home-plans-part h3, .home-plan-counts, .home-diary-line) { color: var(--night-text); }
+:root[data-theme="dark"] .home-recent.unread .home-recent-copy > span:first-of-type { color: var(--night-text); }
+:root[data-theme="dark"] :where(.home-continue-action, .home-recent-copy .home-recent-state, .home-favourite-badge) { background: var(--night-wash); color: var(--night-accent); }
+:root[data-theme="dark"] .home-recent-copy .home-recent-state.failed { background: var(--night-danger-fill); color: var(--night-danger); }
+:root[data-theme="dark"] :where(.home-plan-counts svg, .home-reflection .home-text-link) { color: var(--night-accent); }
 
 /* Keep illustrations and the game board in their original colours. */
 :root[data-theme="dark"] .home-hero { border-color: var(--night-line); background: linear-gradient(115deg, #302435, #473146); }

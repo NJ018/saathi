@@ -105,6 +105,12 @@ export function createDiaryServer({ adult = () => true } = {}) {
       }
       return json(settings(user));
     }
+    if (pathname === '/diary/calendar' && method === 'GET') {
+      const month = searchParams.get('month');
+      const days = {};
+      for (const entry of live(user)) if (entry.day.startsWith(`${month}-`)) days[entry.day] = (days[entry.day] ?? 0) + 1;
+      return json({ month, days });
+    }
     if (pathname === '/diary/entries' && method === 'GET') {
       const all = live(user).sort(newest);
       const start = Number(searchParams.get('cursor') ?? 0);

@@ -23,9 +23,11 @@ MESSAGE_PAGE = 50
 
 
 @router.get("", response_model=list[GroupOut])
-async def list_groups(account: SignedInAccount, db: DbSession):
-    """The account's rooms, most recently active first. The four preset rooms are made on the first visit."""
-    return await groups.list_groups(db, account.id)
+async def list_groups(account: SignedInAccount, db: DbSession, presets: bool = True):
+    """The account's rooms, most recently active first. The four preset rooms are made on the first visit.
+
+    `presets=false` (Home) lists only the rooms that already exist and creates nothing."""
+    return await groups.list_groups(db, account.id, presets=presets)
 
 
 @router.post("", response_model=GroupOut, status_code=201)

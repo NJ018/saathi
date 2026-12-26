@@ -25,7 +25,7 @@ function sectionSearch(id) { return id === "profile" ? "" : `?section=${id}`; }
 
 export default function SettingsScreen({ accountId, profile, email, preferences, rows, partnerOptions, partnerKey, savedChatCount, chatBusy,
   companionsLoading, companionsError, signOutBusy, signOutError, search, mobile, navigate, onSaveProfile, onPreferences,
-  onManage, onClearChats, chatMoments, onLogout, onChat, onRetryCompanions }) {
+  onManage, onClearChats, chatMoments, onLogout, onChat, onRetryCompanions, favourites = [], characters }) {
   const requested = new URLSearchParams(search).get("section");
   const section = settingsSections.find(item => item.id === requested) ?? settingsSections[0];
   const page = useRef(null);
@@ -43,7 +43,8 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
   switch (section.id) {
     case "companions":
       panel = <CompanionSettings profile={profile} rows={rows} partnerOptions={partnerOptions} partnerKey={partnerKey}
-        loading={companionsLoading} error={companionsError} onRetry={onRetryCompanions} onChat={onChat} onPreferences={onPreferences}/>;
+        loading={companionsLoading} error={companionsError} onRetry={onRetryCompanions} onChat={onChat} onPreferences={onPreferences}
+        favourites={favourites} characters={characters}/>;
       break;
     case "voice":
       panel = <VoiceSettings preferences={preferences} onPreferences={onPreferences} navigate={navigate}
@@ -66,7 +67,7 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
       panel = <NotificationSettings/>;
       break;
     case "privacy":
-      panel = <PrivacySettings navigate={navigate}/>;
+      panel = <PrivacySettings navigate={navigate} preferences={preferences} onPreferences={onPreferences}/>;
       break;
     case "account":
       panel = <AccountSettings email={email} signOutBusy={signOutBusy} signOutError={signOutError} onLogout={onLogout}/>;

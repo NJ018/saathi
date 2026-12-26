@@ -70,11 +70,15 @@ picker shows the configured companion voice, a distinct Saathi default voice
 when available, and text replies. Speaking speed adjusts playback on this
 device.
 
-Home greets the signed-in user using the device's local time. Its recent chat
-rows and companion cards open the same conversations as Chats. The optional
-daily mood check-in keeps one of five moods a day in the Mood Insights history,
-and **Clear mood** deletes it. Home links to existing voice notes through
-Chats, to Play Together and its featured Ludo, and to Relax Together.
+Home greets the signed-in user by the device's local time, in English, Hinglish
+or Hindi. Its recent chat rows (with sending, failed and unread states) and
+companion cards (favourites first) open the same conversations as Chats. The
+optional daily mood check-in keeps one of five moods a day in the Mood Insights
+history, and **Clear mood** deletes it. **Pick up where you left off** opens the
+exact saved game, Relax Together session or group; **Plans and notes** summarises
+Memory Lane and the diary. Six shortcuts, a featured game that opens its setup
+and a daily reflection follow. Details are in
+[the Home dashboard notes](../docs/HOME_DASHBOARD.md).
 
 **Your companions** lists individual characters with previews and timestamps for
 chat activity. Search by name or relationship. Desktop restores the most recent
@@ -201,7 +205,7 @@ API. See [architecture](../docs/ARCHITECTURE.md#play-together-games) and
 
 ### Game artwork
 
-The featured game reuses the existing [Ludo illustration](public/images/home/ludo.jpg).
+Home's featured game changes daily and uses that game's card. Ludo's card is the existing [Ludo illustration](public/images/home/ludo.jpg).
 The built-in ImageGen tool created six of the [other card illustrations](public/images/games/).
 Love Talk's card is a 768×512 crop of `love talk.png`, which the project owner
 added at the repository root; where it came from isn't recorded. Its six mode

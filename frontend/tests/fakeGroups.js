@@ -127,10 +127,11 @@ export function createGroupServer(personas, { adult = () => true } = {}) {
     const method = options.method ?? 'GET';
     const [, , id, part, extra] = address.pathname.split('/');
     const body = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
-    requests.push({ method, path: address.pathname, body: typeof options.body === 'string' ? body : undefined });
+    requests.push({ method, path: address.pathname, query: Object.fromEntries(address.searchParams), body: typeof options.body === 'string' ? body : undefined });
     if (!id) {
       if (method === 'GET') {
-        seed();
+        // `presets=false` (Home) lists what exists and creates nothing.
+        if (address.searchParams.get('presets') !== 'false') seed();
         return json(live().map(group => view(group)).reverse());
       }
       const earlier = groups.find(group => group.request_id === body.request_id);

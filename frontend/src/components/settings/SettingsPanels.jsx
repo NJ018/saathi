@@ -3,6 +3,7 @@ import Dialog from "../Dialog";
 import ScreenLink from "../ScreenLink";
 import { Icon, Portrait } from "../Ui";
 import { features } from "../../lib/features";
+import { FAVOURITE_LIMIT } from "../../lib/state";
 import { download } from "../../lib/journal/backup";
 import { readBackupCopy, removeBackupCopy } from "../../lib/scrapbook/store";
 
@@ -25,13 +26,47 @@ export function Toggle({ label, description, checked, disabled, onChange }) {
   </label>;
 }
 
+// Favourites are chosen here only, kept in this browser's preferences for the account and shown first on Home.
+// A favourite that isn't available now (another Partner chosen, or a companion that was removed) stays listed
+// until the user removes it, so changing the Partner back brings it back.
+function FavouriteCompanions({ rows, favourites, characters, loading, onPreferences }) {
+  const shown = new Set(rows.map(row => row.character.key));
+  const away = favourites.filter(key => !shown.has(key));
+  const full = favourites.length >= FAVOURITE_LIMIT;
+  const change = (key, on) => onPreferences({ favourites: on ? [...favourites, key] : favourites.filter(item => item !== key) });
+  return <div className="settings-favourites" role="group" aria-labelledby="settings-favourites-heading">
+    <div><strong id="settings-favourites-heading">Favourite companions</strong>
+      <p>Star up to {FAVOURITE_LIMIT} companions to show them first on Home. This choice applies in this browser.</p></div>
+    {rows.length > 0 && <ul className="settings-favourite-list">
+      {rows.map(({ character }) => {
+        const on = favourites.includes(character.key);
+        return <li key={character.key}>
+          <button className={`settings-favourite${on ? " on" : ""}`} aria-pressed={on} disabled={!on && full}
+            onClick={() => change(character.key, !on)}><Icon name="star" size={15}/>{character.name}</button>
+        </li>;
+      })}
+    </ul>}
+    {loading && !rows.length && <p role="status">Loading companions…</p>}
+    {full && <p className="settings-caption">You’ve chosen {FAVOURITE_LIMIT} favourites. Remove one to choose another.</p>}
+    {away.length > 0 && <ul className="settings-favourite-away">
+      {away.map(key => {
+        const name = characters?.get(key)?.name;
+        return <li key={key}><span>{name ? `${name} isn’t available to your profile right now.` : "A favourite companion is no longer available."}</span>
+          <button className="text-button" aria-label={name ? `Remove ${name} from favourites` : "Remove the unavailable favourite"}
+            onClick={() => change(key, false)}>Remove</button></li>;
+      })}
+    </ul>}
+  </div>;
+}
+
 function Planned({ name, description }) {
   return <div className="settings-option settings-planned">
     <div><strong>{name}</strong><p>{description}</p></div><span>Planned</span>
   </div>;
 }
 
-export function CompanionSettings({ profile, rows, partnerOptions, partnerKey, loading, error, onRetry, onChat, onPreferences }) {
+export function CompanionSettings({ profile, rows, partnerOptions, partnerKey, loading, error, onRetry, onChat, onPreferences,
+  favourites = [], characters }) {
   const partner = partnerOptions.find(option => option.key === partnerKey);
   return <>
     <SettingsPanel title="Companion preferences" icon="people" description="See the companions available to you and open their individual chats.">
@@ -45,7 +80,7 @@ export function CompanionSettings({ profile, rows, partnerOptions, partnerKey, l
           </button></li>;
         })}
       </ul>
-      <Planned name="Favourite companions" description="Personalise which companions appear first."/>
+      <FavouriteCompanions rows={rows} favourites={favourites} characters={characters} loading={loading} onPreferences={onPreferences}/>
     </SettingsPanel>
     <SettingsPanel title="Partner preference and eligibility" icon="heart" description="Partner companions are available from age 18, based on the age saved in your profile.">
       {profile.age >= 18 ? partnerOptions.length > 0 ? <div className="settings-partner">
@@ -172,8 +207,16 @@ export function NotificationSettings() {
   </SettingsPanel>;
 }
 
-export function PrivacySettings({ navigate }) {
-  return <SettingsPanel title="Privacy and data management" icon="lock" description="Know what Saathi stores and where you can manage it.">
+export function PrivacySettings({ navigate, preferences, onPreferences }) {
+  return <>
+  <SettingsPanel title="What Home shows" icon="home" description="Home is built from what this browser and your account already keep. These choices apply in this browser.">
+    <Toggle label="Conversation previews on Home" description="Show the last line of your recent chats. When off, Home says only who sent the last message."
+      checked={preferences.homeChatPreviews !== false} onChange={value => onPreferences({ homeChatPreviews: value })}/>
+    <Toggle label="Memory Lane details on Home" description="Show the titles and dates of upcoming events, active goals and your latest achievement. When off, Home shows how many there are."
+      checked={preferences.homeScrapbookDetails === true} onChange={value => onPreferences({ homeScrapbookDetails: value })}/>
+    <p className="settings-caption">Home never shows diary writing, mood notes, details companions keep or group conversations.</p>
+  </SettingsPanel>
+  <SettingsPanel title="Privacy and data management" icon="lock" description="Know what Saathi stores and where you can manage it.">
     <div className="settings-option"><div><strong>Chats in this browser</strong><p>Review local history and clear saved chats.</p></div>
       <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Diary entries</strong><p>Entries are kept in this browser. Download, restore or clear them in My Diary settings.</p></div>
@@ -182,7 +225,8 @@ export function PrivacySettings({ navigate }) {
       <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Memory Lane<Icon name="arrow" size={16}/></ScreenLink></div>
     <Planned name="Download account data" description="Request a downloadable copy of your account data."/>
     <Planned name="Delete your account" description="Manage permanent account removal."/>
-  </SettingsPanel>;
+  </SettingsPanel>
+  </>;
 }
 
 export function AccountSettings({ email, signOutBusy, signOutError, onLogout }) {
