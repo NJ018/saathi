@@ -1,6 +1,6 @@
 # Home dashboard: integration and personalization
 
-Status: **implemented and verified on `feature/home-dashboard` (from `main` at `66444cb`, in a separate worktree), 26 December 2026.** The project owner approved the Phase A proposal with decision 3 changed, then approved the finished work for a pull request into `main`, to be merged once every CI check passes.
+Status: **implemented and verified on `feature/home-dashboard` (from `main` at `66444cb`, in a separate worktree), 26 December 2026.** The project owner approved the Phase A proposal with decision 3 changed, then approved the finished work for a pull request into `main`, to be merged once every CI check passes. It was committed as `9bbad2b` and sent as [pull request #7](https://github.com/NJ018/saathi/pull/7); CI [run 51906048611](https://github.com/NJ018/saathi/actions/runs/51906048611) passed all three jobs (backend 3,630, frontend 530 and the build, Chess Engine 19).
 
 Evidence labels:
 
@@ -194,7 +194,7 @@ Results on this branch:
 - build succeeds;
 - `git diff --check` clean.
 
-Stockfish isn't installed locally, so the Chess Engine job must pass in CI.
+Stockfish isn't installed locally, so the Chess Engine job must pass in CI. It did on [pull request #7](https://github.com/NJ018/saathi/pull/7) ([run 51906048611](https://github.com/NJ018/saathi/actions/runs/51906048611): 19 passed), with Backend Tests (3,630) and Frontend Tests and Build (530, JavaScript 987.90 kB).
 
 ## Browser verification
 

@@ -325,7 +325,7 @@ On `main` since 25 December (`487083a`). Two kinds of memory kept apart: saved d
 
 ## Home dashboard
 
-On `feature/home-dashboard` (26 December), for a pull request into `main`. Home summarises what other screens already keep; it owns no data apart from three preferences. [How it behaves](HOME_DASHBOARD.md)
+Committed as `9bbad2b` on `feature/home-dashboard` (26 December) and sent as [pull request #7](https://github.com/NJ018/saathi/pull/7). Home summarises what other screens already keep; it owns no data apart from three preferences. [How it behaves](HOME_DASHBOARD.md)
 
 - **Pure selectors.** [lib/home/selectors.js](../frontend/src/lib/home/selectors.js) turns App's `rows`, the favourites, saved matches, Relax sessions, groups, the scrapbook and the journal into what each section shows, and trims each server answer to the fields Home uses (no board, session settings, or a room's last line or picture). [copy.js](../frontend/src/lib/home/copy.js) holds the greetings and 42 reflections in three languages, picked by the local calendar day.
 - **Server sections.** [useHomeSummaries.js](../frontend/src/lib/home/useHomeSummaries.js) loads saved games, the open and recent Relax sessions (`GET /relax/sessions/current` saves a timer's progress, as Relax Together's own opening does), groups (`GET /groups?presets=false`, which creates nothing) and, only when this device shows the cloud journal, `GET /diary/calendar`. Each section has its own state and retry, and a ticket drops older answers. Focus, visibility and `online` refresh only sections older than a minute. Nothing polls.
