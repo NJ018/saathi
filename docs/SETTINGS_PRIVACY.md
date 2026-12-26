@@ -1,6 +1,6 @@
 # Settings, privacy and account management
 
-**Status (26 Dec 2026): approved items built on `feature/settings-privacy-claude`, account deletion and deleting the server's conversation context included ([account deletion](#account-deletion)); deletion stays a release blocker until verified on production-like infrastructure.** Worktree `../saathi-settings-claude`, created from `origin/main` at `f976fd9`. Draft pull request into `main`, not merged. [As built](#as-built-26-december-2026) says what works and how it was checked, and [deployment readiness](#deployment-readiness) lists what a launch still needs. The audit and proposals below are kept as they were approved; where the built version differs, the as-built section wins.
+**Status (26 Dec 2026): approved items built, account deletion and deleting the server's conversation context included ([account deletion](#account-deletion)), and merged into `main` as `3e019de` through [pull request #9](https://github.com/NJ018/saathi/pull/9); deletion stays a release blocker until verified on production-like infrastructure.** Built on `feature/settings-privacy-claude` in `../saathi-settings-claude`, from `origin/main` at `f976fd9`. [As built](#as-built-26-december-2026) says what works and how it was checked, and [deployment readiness](#deployment-readiness) lists what a launch still needs. The audit and proposals below are kept as they were approved; where the built version differs, the as-built section wins.
 
 Evidence levels used below: **source** (read in the code at `f976fd9`), **tested** (an existing automated test covers it), **provider docs** (read in the provider's official documentation or server source on 26 December 2026), **proposal** (not built).
 
@@ -563,7 +563,7 @@ Every account-scoped writer (`writeStored`, saved chats, deletion records, journ
 
 ## Account deletion
 
-Built on 26 December 2026 on the owner's approval ("Final Account Deletion and Privacy Implementation Approval"), on `feature/settings-privacy-claude` for draft [pull request #9](https://github.com/NJ018/saathi/pull/9), not merged. It covers deleting the server's conversation context (S7, S8), the account fence, account deletion with its ledger, worker and status page (S18, S24), and reconciling a restored backup (S19).
+Built on 26 December 2026 on the owner's approval ("Final Account Deletion and Privacy Implementation Approval"), on `feature/settings-privacy-claude`, and merged into `main` as `3e019de` through [pull request #9](https://github.com/NJ018/saathi/pull/9). It covers deleting the server's conversation context (S7, S8), the account fence, account deletion with its ledger, worker and status page (S18, S24), and reconciling a restored backup (S19).
 
 Evidence: **tested** means an automated test covers it (offline, synthetic accounts, Supabase mocked); **PostgreSQL** means the disposable PostgreSQL 18 smoke files cover it; **browser** means it was run in headless Chrome against an offline scratch backend ([verification](#deletion-verification)); **source** means read in the code only. Nothing here was run against a real Supabase project or a real database.
 
@@ -846,7 +846,7 @@ On 26 December 2026, in the worktree, with the shipped defaults unless stated. E
 | Frontend `npm run build` | Passed: JavaScript 1,030.45 kB in all (292.69 kB gzipped), with the usual chunk-size warning. The status page loads its own 3.99 kB script and 1.90 kB of CSS, and the 231.90 kB chunk it shares with the app (React and the API client), with no third-party URL |
 | Browser, dev server (StrictMode) and `vite preview` | 34 of 34 checks passed under each. Headless Chrome with its own profile, separate contexts for two accounts, a second device of one of them and a device with only the status link, against this worktree's backend offline on a scratch SQLite database, with a scripted model and stand-ins for Supabase's code and admin endpoints |
 | Layout, `vite preview` | The two new panels and their dialogs at 1440, 1024, 768, 390 and 320 px, light and dark: no sideways scrolling, dialogs fit, no script errors |
-| CI on GitHub | [run 51974005727](https://github.com/NJ018/saathi/actions/runs/51974005727) at `38d44a6` (this work's commit) passed all three jobs: Backend Tests 3,793, Frontend Tests and Build 576 and the build, Chess Engine 19. The checkpoint `86ed02b` passed in [run 51930061812](https://github.com/NJ018/saathi/actions/runs/51930061812) |
+| CI on GitHub | [run 51974005727](https://github.com/NJ018/saathi/actions/runs/51974005727) at `38d44a6` (this work's commit) passed all three jobs: Backend Tests 3,793, Frontend Tests and Build 576 and the build, Chess Engine 19. The checkpoint `86ed02b` passed in [run 51930061812](https://github.com/NJ018/saathi/actions/runs/51930061812). After the merge, [run 51977950207](https://github.com/NJ018/saathi/actions/runs/51977950207) on `main` at `3e019de` passed all three jobs |
 
 The browser checks covered:
 - deleting one companion's context after a wrong and then a right email code;
@@ -877,7 +877,7 @@ The browser checks covered:
 | Supabase admin key (`SUPABASE_SECRET_KEY`) | Not configured | Needed for account deletion ([production configuration](#production-configuration)). Backend-only: never in `VITE_` variables, logs, CI or exports. The admin API has never been called live |
 | Deletion ledger (`ACCOUNT_DELETION_LEDGER_PATH`) | Not chosen | Must be durable, outside the database's backup and restore boundary, independently backed up and not public. No paid service without the owner's approval. Without it, deletion stays unavailable |
 | Backup horizon (`ACCOUNT_DELETION_BACKUP_DAYS`) | Not confirmed | Default 0 keeps deletion unavailable. Ledger retention is the horizon plus `ACCOUNT_DELETION_MARGIN_DAYS` (14) |
-| Migrations `0010`, `0011` on the real database | Not applied | On pull request #9, not merged. Applied only to disposable SQLite and PostgreSQL databases |
+| Migrations `0010`, `0011` on the real database | Not applied | On `main` since `3e019de`. So far applied only to disposable SQLite and PostgreSQL databases; the next backend start applies them to the database it's given, so back it up first |
 | Custom SMTP for Supabase Auth | Owner to set up | Supabase's built-in sender allows 2 emails an hour, shared by sign-in and confirmation codes |
 | Email templates with `{{ .Token }}` | Owner to check | Sign-in and confirmation use codes, not links |
 | Groq retention / zero data retention | Owner to check | Replies are generated by Groq; their retention isn't Saathi's |
@@ -906,7 +906,7 @@ The browser checks covered:
 | C, recent confirmation and sessions | Done 26 Dec 2026 | S11, S12; migration `0009` |
 | D, downloads | Done 26 Dec 2026 | S15–S17 |
 | E, this browser and Help | Done 26 Dec 2026 | S20, S22 |
-| F–G, deletion | Done 26 Dec 2026, on pull request #9 | Design and `0010`/`0011` approved. Tested offline, on disposable PostgreSQL and in the browser ([account deletion](#account-deletion)). Release blocker until verified on production-like infrastructure. |
+| F–G, deletion | Done 26 Dec 2026, on `main` since `3e019de` | Design and `0010`/`0011` approved. Tested offline, on disposable PostgreSQL and in the browser ([account deletion](#account-deletion)). Release blocker until verified on production-like infrastructure. |
 | H, verification | Done 26 Dec 2026 for B–E, and for F–G ([deletion verification](#deletion-verification)) | Backend 3,663 with `-W error`; offline evaluations 383; PostgreSQL smoke 56 × 5 runs; frontend 561; build 1,012.50 kB; browser check under the development server and `vite preview`. Chess Engine needs CI (no Stockfish here). |
 
 Mandatory tests from the approval, and where they are:
@@ -922,6 +922,6 @@ Mandatory tests from the approval, and where they are:
 | Other-account preservation | `deviceData.test.js`, `interactions.test.js`; browser check | Tested |
 | Deletion during active chat, delayed checkpoint writes, stale generations, concurrent profile, journal and mood writes, pending game and group operations, concurrent deletion requests, worker lease expiry and stale completion, restart between stages, database and ledger failures, provider timeout and retry, backup restoration, near-prefix IDs | `test_account_deletion.py`, `test_fence.py`, `test_conversation_context.py`, `test_deletion_ledger.py`, `test_deletion_reconcile.py`, `test_deletion_migrations.py`, `smoke_postgres_deletion.py`, frontend `interactions.test.js` and `accountDeletion.test.js`; browser check | Tested offline, on PostgreSQL and in the browser |
 
-Committed as a checkpoint on `feature/settings-privacy-claude` and opened as a draft pull request into `main` on the owner's approval (26 Dec); not merged. The deletion work followed on the same pull request, as the final approval authorized.
+Committed as a checkpoint on `feature/settings-privacy-claude` and opened as a draft pull request into `main` on the owner's approval (26 Dec). The deletion work followed on the same pull request, as the final approval authorized. On the owner's request, [pull request #9](https://github.com/NJ018/saathi/pull/9) was marked ready and merged into `main` as `3e019de` on 26 December, after CI passed ([run 51977950207](https://github.com/NJ018/saathi/actions/runs/51977950207) on `main`).
 
 Native-speaker review needed after Phase B: Settings labels and captions, reminder texts, and Home's greetings and reflections (already pending).

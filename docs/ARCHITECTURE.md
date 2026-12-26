@@ -336,7 +336,7 @@ On `main` since 26 December (`60923e8`, [pull request #7](https://github.com/NJ0
 
 ## Settings and privacy
 
-On `feature/settings-privacy-claude`, in draft [pull request #9](https://github.com/NJ018/saathi/pull/9), not merged ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
+On `main` since `3e019de`, merged through [pull request #9](https://github.com/NJ018/saathi/pull/9) on 26 December ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
 
 - **Browser.** [chatStore.js](../frontend/src/lib/chatStore.js) merges saved chats by ID and applies recorded deletions; [state.js](../frontend/src/lib/state.js) decides which preference keys a tab owns and the consent a request may use; [deviceData.js](../frontend/src/lib/deviceData.js) removes an account's keys and refuses writes from tabs opened before the removal; [accountExport.js](../frontend/src/lib/accountExport.js) builds the device, server and combined downloads; [motion.js](../frontend/src/lib/motion.js) is the one reduce-motion check.
 - **Server.** [api/sessions.py](../backend/app/api/sessions.py) → [services/sessions.py](../backend/app/services/sessions.py) → [repositories/sessions.py](../backend/app/repositories/sessions.py) for email-code confirmation and sessions; [api/account.py](../backend/app/api/account.py) → [services/account_export.py](../backend/app/services/account_export.py) for the export, reading the checkpoint saver by exact account prefix. `current_account` records the session hash for these and updates `last_seen_at` at most hourly.
