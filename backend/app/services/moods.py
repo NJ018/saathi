@@ -1,4 +1,4 @@
-"""Mood Insights' cloud mood history (docs/MOOD_INSIGHTS.md#optional-cloud-mood-history).
+"""Mood Insights' cloud mood history (docs/MOOD_INSIGHTS.md#cloud-mood-history).
 
 Built like My Diary's cloud journal (app.services.diary). Check-ins reach the server only when an account
 has turned the cloud mood history on and the user saves or imports them. Nothing here moves check-ins on

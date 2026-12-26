@@ -88,14 +88,14 @@ def test_the_diary_tables_migrate_match_the_models_and_downgrade(on_postgres):
         assert DIARY_TABLES <= tables and differences == []
         assert uniques == {"uq_diary_entries_client"}
         assert indexes - uniques == {"ix_diary_entries_user_listing", "ix_diary_entries_deleted_at"}   # PostgreSQL lists a unique constraint's index too
-        assert await migrate.current_revision() == migrate.head_revision() == "0008_memory_lane"
+        assert await migrate.current_revision() == migrate.head_revision() == "0011_account_deletions"
         async with engine.begin() as connection:
             await connection.run_sync(lambda sync: command.downgrade(migrate.alembic_config(sync), "0005_relax_sessions"))
         async with engine.connect() as connection:
             after = await connection.run_sync(lambda conn: set(inspect(conn).get_table_names()))
         assert not DIARY_TABLES & after and {"relax_sessions", "chat_groups"} <= after
         await migrate.migrate_database()
-        assert await migrate.current_revision() == "0008_memory_lane"
+        assert await migrate.current_revision() == "0011_account_deletions"
 
     on_postgres(scenario, migrated=False)
 

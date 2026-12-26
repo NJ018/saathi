@@ -1,12 +1,13 @@
 import { SPEEDS } from "./games/ludoPace.js";
 import { restoreTurnStatus } from "./turns.js";
+import { assertWritable } from "./deviceData.js";
 
 export function readStored(key, fallback, storage = globalThis.localStorage) {
   try { const value = storage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; }
 }
 
 export function writeStored(key, value, storage = globalThis.localStorage) {
-  try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+  try { assertWritable(key, storage); storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
 export function loadPreferences(storage = globalThis.localStorage, key = "saathi_preferences") {
@@ -39,6 +40,8 @@ export function loadPreferences(storage = globalThis.localStorage, key = "saathi
     favourites: favouriteList(value?.favourites),
     homeChatPreviews: value?.homeChatPreviews !== false,
     homeScrapbookDetails: value?.homeScrapbookDetails === true,
+    // Motion across the app: follow the device's setting, or always reduce it.
+    reduceMotion: value?.reduceMotion === "reduce" ? "reduce" : "system",
   };
 }
 
@@ -52,23 +55,28 @@ function favouriteList(value) {
 
 export const preferencesKeyFor = accountId => `saathi_preferences:${accountId}`;
 
-// My Diary's, Mood Insights' and Home's choices on this device. Every tab keeps all preferences in memory
-// and writes them back whole, so a tab opened earlier could switch these back on after another tab turned
-// them off, or bring back a favourite another tab removed. For these keys only, a tab writes its own value
-// only when it changed the key itself, and otherwise keeps what is stored (the rest of the preferences
-// behave as before).
-export const PRIVACY_KEYS = ["diaryDrafts", "diaryAutosave", "diaryCloud", "diaryNewEntries", "moodCloud", "moodNewCheckins",
-  "favourites", "homeChatPreviews", "homeScrapbookDetails"];
+// Every tab keeps the preferences in memory. If it wrote them back whole, a tab opened earlier would switch
+// a choice back after another tab changed it: "Remember our conversations" or saved details back on, a
+// removed favourite back. So a tab writes a key only when it changed that key itself, keeps what is stored
+// for every other key, and follows other tabs' changes (docs/SETTINGS_PRIVACY.md#cross-tab-preferences-and-chats-s1-s2).
+export const PREFERENCE_KEYS = Object.keys(loadPreferences({ getItem: () => null }));
 
-export function withStoredPrivacyChoices(preferences, stored, changedHere = new Set()) {
+export function withStoredChoices(preferences, stored, changedHere = new Set()) {
   const next = { ...preferences };
-  for (const key of PRIVACY_KEYS) if (!changedHere.has(key)) next[key] = stored[key];
+  for (const key of PREFERENCE_KEYS) if (!changedHere.has(key)) next[key] = stored[key];
   return next;
 }
 
 const sameValue = (a, b) => Array.isArray(a) && Array.isArray(b)
   ? a.length === b.length && a.every((item, index) => item === b[index]) : a === b;
-export const samePrivacyChoices = (a, b) => PRIVACY_KEYS.every(key => sameValue(a[key], b[key]));
+export const sameChoices = (a, b) => PREFERENCE_KEYS.every(key => sameValue(a[key], b[key]));
+
+// What a chat request may claim, read again from storage when it is sent: a tab that hasn't yet heard that
+// another tab turned remembering or saved details off still sends them off.
+export function consentForRequest(preferences, stored) {
+  const remember = preferences.remember && stored.remember;
+  return { remember, saveDetails: remember && preferences.saveDetails && stored.saveDetails };
+}
 
 export function loadChats(storage = globalThis.localStorage, key = "saathi_chats") {
   const value = readStored(key, [], storage);

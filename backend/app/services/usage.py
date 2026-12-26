@@ -7,6 +7,10 @@ reservation is visible to other workers immediately.
 
 Turns that the local crisis check routes to the fixed crisis reply make no
 provider call and are never reserved or blocked (see app.api.chat).
+
+An account being deleted can't write its own counters (app.db.fence). A reservation it held is still given
+back, and usage measured after its last call still counted, in the total across all accounts, so global
+budgets stay exact.
 """
 import logging
 from dataclasses import dataclass
@@ -18,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.errors import UsageLimitError
 from app.core.logging import log_event
+from app.db import fence
 from app.db.models import utcnow
 from app.repositories import usage as repository
 from app.schemas.usage import UsageMeter, UsageSummary
@@ -115,6 +120,20 @@ async def release(db: AsyncSession, reservation: Reservation | None) -> None:
             await repository.add(db, user_id, reservation.day, reservation.meter.provider,
                                  reservation.meter.metric, -reservation.amount)
         await db.commit()
+    except fence.AccountDeleting:
+        await db.rollback()
+        await _total_only(db, reservation.day, reservation.meter, -reservation.amount)
+    except Exception:
+        await db.rollback()
+        logger.warning("usage_release_failed", exc_info=True)
+
+
+async def _total_only(db: AsyncSession, day: date, meter: "Meter", amount: int) -> None:
+    """The all-accounts total alone, for an account being deleted. Not the account's data, so outside its fence."""
+    try:
+        with fence.lifted():
+            await repository.add(db, ALL_ACCOUNTS, day, meter.provider, meter.metric, amount)
+            await db.commit()
     except Exception:
         await db.rollback()
         logger.warning("usage_release_failed", exc_info=True)
@@ -125,9 +144,14 @@ async def record(db: AsyncSession, user_id: str, meter: Meter, amount: int) -> N
     if amount <= 0:
         return
     day = usage_day()
-    for scope in (user_id, ALL_ACCOUNTS):
-        await repository.add(db, scope, day, meter.provider, meter.metric, amount)
-    await db.commit()
+    try:
+        for scope in (user_id, ALL_ACCOUNTS):
+            await repository.add(db, scope, day, meter.provider, meter.metric, amount)
+        await db.commit()
+    except fence.AccountDeleting:
+        await db.rollback()
+        await _total_only(db, day, meter, amount)
+        raise
 
 
 async def ensure_available(db: AsyncSession, user_id: str, meter: Meter) -> None:
@@ -161,6 +185,9 @@ async def summary(db: AsyncSession, user_id: str) -> UsageSummary:
 
 
 async def prune_expired(db: AsyncSession) -> int:
+    """Daily counters and per-message usage records are kept for `USAGE_RETENTION_DAYS` (90 by default)."""
     removed = await repository.delete_before(db, usage_day() - timedelta(days=settings.usage_retention_days))
+    removed += await repository.delete_events_before(db, utcnow() - timedelta(days=settings.usage_retention_days))
+    await repository.clear_crisis_flags(db)
     await db.commit()
     return removed

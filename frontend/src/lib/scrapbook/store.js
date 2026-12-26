@@ -9,6 +9,7 @@
 // Browser storage has no transactions. `removed` keeps a marker for each deleted record, and `verifyWrites` lets a
 // tab apply a lost write of its own again, or report a real clash as a conflict instead of choosing silently.
 import { contentOf, fieldProblem, findMoment, readableRecord, tidy, TYPES, withDefaults } from "./records.js";
+import { assertWritable } from "../deviceData.js";
 
 export const FORMAT = "saathi-scrapbook";
 export const FORMAT_VERSION = 1;
@@ -48,7 +49,11 @@ export function readScrapbook(accountId, storage) {
 }
 
 function write(accountId, value, storage) {
-  try { storageOf(storage).setItem(scrapbookKey(accountId), JSON.stringify(value)); return null; }
+  try {
+    assertWritable(scrapbookKey(accountId), storageOf(storage));
+    storageOf(storage).setItem(scrapbookKey(accountId), JSON.stringify(value));
+    return null;
+  }
   catch (issue) { return isFull(issue) ? "full" : "storage"; }
 }
 
@@ -193,7 +198,8 @@ export function replaceUnreadable(accountId, { keepCopy = true } = {}, storage) 
   const store = readScrapbook(accountId, storage);
   if (store.status !== "invalid" && store.status !== "unsupported") return { error: store.status };
   if (keepCopy) {
-    try { storageOf(storage).setItem(scrapbookBackupKey(accountId), store.raw); } catch { return { error: "backup" }; }
+    try { assertWritable(scrapbookBackupKey(accountId), storageOf(storage)); storageOf(storage).setItem(scrapbookBackupKey(accountId), store.raw); }
+    catch { return { error: "backup" }; }
   }
   const failure = write(accountId, fresh(), storage);
   return failure ? { error: failure } : { ok: true };

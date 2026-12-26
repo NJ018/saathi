@@ -40,6 +40,7 @@ RELAX_TABLES = {"relax_sessions", "relax_stories"}       # newer than 0004, so a
 DIARY_TABLES = {"diary_entries", "diary_settings"}       # 0006, likewise
 MOOD_TABLES = {"mood_checkins", "mood_settings"}         # 0007, likewise
 MEMORY_TABLES = {"memory_settings"}                       # 0008, likewise
+DELETION_TABLES = {"conversation_threads", "account_deletions"}   # 0010 and 0011, likewise
 
 
 def disposable_url() -> str:
@@ -151,18 +152,19 @@ def test_the_migrations_go_up_down_and_up_again_matching_the_models(on_postgres)
         await migrate.migrate_database()
         await migrate.migrate_database()          # again at head: nothing to do
         tables, differences, revision = await schema()
-        assert revision == migrate.head_revision() == "0008_memory_lane"
+        assert revision == migrate.head_revision() == "0011_account_deletions"
         assert differences == [] and GROUP_TABLES <= tables
 
         async with engine.begin() as connection:
             await connection.run_sync(lambda sync: command.downgrade(migrate.alembic_config(sync), "0003_game_matches"))
         after, _, revision = await schema()
-        assert revision == "0003_game_matches" and not (GROUP_TABLES | RELAX_TABLES | DIARY_TABLES | MOOD_TABLES | MEMORY_TABLES) & after
-        assert tables - GROUP_TABLES - RELAX_TABLES - DIARY_TABLES - MOOD_TABLES - MEMORY_TABLES <= after
+        later = GROUP_TABLES | RELAX_TABLES | DIARY_TABLES | MOOD_TABLES | MEMORY_TABLES | DELETION_TABLES
+        assert revision == "0003_game_matches" and not later & after
+        assert tables - later <= after
 
         await migrate.migrate_database()
         tables, differences, revision = await schema()
-        assert revision == "0008_memory_lane" and differences == [] and GROUP_TABLES <= tables
+        assert revision == "0011_account_deletions" and differences == [] and GROUP_TABLES <= tables
 
     on_postgres(scenario, migrated=False)
 

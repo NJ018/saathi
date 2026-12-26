@@ -435,3 +435,4 @@
 @media (prefers-reduced-motion: reduce) {
   .memory-lane .button:hover:not(:disabled), .memory-dialog .button:hover:not(:disabled) { transform: none; }
 }
+:root[data-motion="reduce"] :is(.memory-lane, .memory-dialog) .button:hover:not(:disabled) { transform: none; }

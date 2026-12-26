@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.config import settings
+from app.db import fence  # noqa: F401  (registers the account fence on every session and engine)
 
 engine= create_async_engine(settings.database_url)
 SessionLocal= async_sessionmaker(engine,expire_on_commit=False)

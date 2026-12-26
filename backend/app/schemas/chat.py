@@ -64,6 +64,9 @@ class ChatRequest(BaseModel):
   # Earlier turns of a temporary chat (remember=false), which has no server
   # checkpoint. Ignored for saved conversations.
   history: list[HistoryTurn] = Field(default_factory=list, max_length=HISTORY_ITEMS)
+  # The server-context generation this saved conversation continues, as the last reply gave it. Leaving it
+  # out means 1, which is what every conversation from before generations has.
+  context_generation: int | None = Field(default=None, ge=1)
 
   @field_validator("message")
   @classmethod
@@ -86,3 +89,5 @@ class ChatResponse(BaseModel):
   # True when the user's message asked the companion to forget something or not to remember it, so the
   # browser can point to where saved details are removed. Nothing is deleted through chat.
   forget_request: bool = False
+  # A saved conversation's server-context generation, for the browser to send with its next turn.
+  context_generation: int | None = None

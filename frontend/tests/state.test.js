@@ -25,8 +25,8 @@ test('corrupted or unavailable storage does not prevent startup', () => {
 });
 
 test('preferences validate stored values and preserve explicit opt-outs', () => {
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya', diaryDrafts: true, diaryAutosave: false, diaryPreviews: true, diaryCloud: false, diaryNewEntries: 'device', moodCloud: false, moodNewCheckins: 'device', favourites: [], homeChatPreviews: true, homeScrapbookDetails: false });
-  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', theme: 'automatic', gameSpeed: 'toString', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, theme: 'light', gameSpeed: 'normal', partner: '', diaryDrafts: true, diaryAutosave: false, diaryPreviews: true, diaryCloud: false, diaryNewEntries: 'device', moodCloud: false, moodNewCheckins: 'device', favourites: [], homeChatPreviews: true, homeScrapbookDetails: false });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: false, remember: false, saveDetails: true, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya' }) })), { voiceReplies: false, remember: false, saveDetails: false, speed: '1.15', loungeVoice: 'default', relaxReduceMotion: true, theme: 'system', gameSpeed: 'fast', partner: 'aditya', diaryDrafts: true, diaryAutosave: false, diaryPreviews: true, diaryCloud: false, diaryNewEntries: 'device', moodCloud: false, moodNewCheckins: 'device', favourites: [], homeChatPreviews: true, homeScrapbookDetails: false, reduceMotion: 'system' });
+  assert.deepEqual(loadPreferences(storage({ saathi_preferences: JSON.stringify({ voiceReplies: 'no', speed: '9', relaxReduceMotion: 'yes', theme: 'automatic', gameSpeed: 'toString', partner: 1 }) })), { voiceReplies: true, remember: true, saveDetails: false, speed: '1', loungeVoice: 'companion', relaxReduceMotion: false, theme: 'light', gameSpeed: 'normal', partner: '', diaryDrafts: true, diaryAutosave: false, diaryPreviews: true, diaryCloud: false, diaryNewEntries: 'device', moodCloud: false, moodNewCheckins: 'device', favourites: [], homeChatPreviews: true, homeScrapbookDetails: false, reduceMotion: 'system' });
   const diary = loadPreferences(storage({ saathi_preferences: JSON.stringify({ diaryDrafts: false, diaryAutosave: true, diaryPreviews: false, diaryCloud: true, diaryNewEntries: 'cloud' }) }));
   assert.deepEqual([diary.diaryDrafts, diary.diaryAutosave, diary.diaryPreviews, diary.diaryCloud, diary.diaryNewEntries], [false, true, false, true, 'cloud']);
   const odd = loadPreferences(storage({ saathi_preferences: JSON.stringify({ diaryDrafts: 0, diaryAutosave: 'yes', diaryCloud: 1, diaryNewEntries: 'server' }) }));
@@ -35,6 +35,9 @@ test('preferences validate stored values and preserve explicit opt-outs', () => 
   assert.deepEqual([mood.moodCloud, mood.moodNewCheckins], [true, 'cloud']);
   const oddMood = loadPreferences(storage({ saathi_preferences: JSON.stringify({ moodCloud: 'yes', moodNewCheckins: 'server' }) }));
   assert.deepEqual([oddMood.moodCloud, oddMood.moodNewCheckins], [false, 'device'], 'only exact values change a mood preference');
+  assert.equal(loadPreferences(storage({ saathi_preferences: JSON.stringify({ reduceMotion: 'reduce' }) })).reduceMotion, 'reduce');
+  assert.equal(loadPreferences(storage({ saathi_preferences: JSON.stringify({ reduceMotion: true }) })).reduceMotion, 'system',
+    'only "reduce" overrides the device setting');
 });
 
 test('invalid conversation records are discarded', () => {

@@ -16,13 +16,11 @@ import useGameAudio from "../useGameAudio";
 import LudoBoard from "./LudoBoard";
 import LudoResult from "./LudoResult";
 import useTurnPlayer from "./useTurnPlayer";
+import { prefersReducedMotion } from "../../../lib/motion";
 
 const TONES = { roll: 500, move: 330, capture: 220, home: 660 };
 const LOG_LINES = 5;
 
-function prefersReducedMotion() {
-  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-}
 
 // The server's match is the only game state. `scene` is one frame of catching up with steps the
 // server has already committed; when it is null the screen shows the match itself.

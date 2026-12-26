@@ -130,3 +130,11 @@
   .settings-theme-label { flex-wrap: wrap; font-size: 11px; }
   .settings-companions { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Settings › Account: where the account is signed in */
+.settings-sessions { list-style: none; margin: 0 0 10px; padding: 0; }
+
+/* Server conversation context, account deletion, and the notice a signed-out tab shows for a deletion it asked for. */
+.settings-context-list { margin: 0 0 10px; padding: 0; list-style: none; }
+.deletion-pending { position: sticky; top: 0; z-index: 5; margin: 0; padding: 10px 16px; background: #ead9ef; color: #4f2f66; font-size: 14px; text-align: center; }
+.deletion-pending a { color: inherit; font-weight: 650; }

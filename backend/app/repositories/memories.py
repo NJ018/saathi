@@ -61,3 +61,8 @@ async def delete_scope(db: AsyncSession, user_id: str, persona: str) -> int:
 async def delete_all(db: AsyncSession, user_id: str) -> int:
     result = await db.execute(delete(SavedMemory).where(SavedMemory.user_id == user_id))
     return result.rowcount
+
+
+def account_scope(user_id: str):
+    """The table's key and every row of the account, for erasing a deleted account (app.repositories.account_deletion)."""
+    return SavedMemory.id, SavedMemory.user_id == user_id

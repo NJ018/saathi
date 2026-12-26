@@ -97,9 +97,10 @@ export default function ChatWindow({ persona, messages, threads = [], selectedId
   function sendText() {
     const text = input.trim();
     if (!text || busy) return;
+    // Refused (another tab changed a chat setting): the text stays to send again.
+    if (onSend(text) === false) return;
     followsLatest.current = true;
     setAtLatest(true);
-    onSend(text);
     setInput("");
   }
 

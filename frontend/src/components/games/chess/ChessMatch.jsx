@@ -17,15 +17,13 @@ import ChessBoard from "./ChessBoard";
 import ChessDialogs from "./ChessDialogs";
 import ChessResult from "./ChessResult";
 import { ChessMoves, ChessSeat } from "./ChessSeats";
+import { prefersReducedMotion } from "../../../lib/motion";
 
 const TONES = { move: 330, capture: 220, castle: 392, check: 520, end: 660 };
 const LOG_LINES = 5;
 const REACTION_DELAY = 300;
 const NO_MOVES = [];
 
-function prefersReducedMotion() {
-  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-}
 
 function saveFile({ filename, pgn }) {
   const url = URL.createObjectURL(new Blob([pgn], { type: "application/x-chess-pgn" }));

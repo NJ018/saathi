@@ -46,6 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app import llm
+from app.db import fence
 from app.config import settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.logging import log_event
@@ -175,6 +176,7 @@ class Outcome:
 async def write_and_review(body: StoryCreate, character) -> Outcome:
     """Ask the writer (once more if the answer fails the local checks), then the reviewer. Touches no
     database, so no transaction is open while the models answer."""
+    fence.assert_no_open_transaction("relax story")
     counter = [0]
     token = llm.provider_requests.set(counter)
     tokens = 0
@@ -392,6 +394,7 @@ async def synthesize_story(db: AsyncSession, user_id: str, body: NarrationIn, te
     """Reserve, synthesize and check the story may still be heard. The audio as base64."""
     reservation = await usage.reserve(db, user_id, usage.TTS_CHARACTERS, characters)
     try:
+        fence.assert_no_open_transaction("relax narration")
         audio = await synthesize(text, voice_id)
     except Exception as error:
         await usage.release(db, reservation)

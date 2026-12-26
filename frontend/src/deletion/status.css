@@ -1,0 +1,21 @@
+/* The deletion status page: Saathi's colours with local fonts only (no third-party resources). */
+:root { color: #302635; background: #f3eae5; font: 400 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+@media (prefers-color-scheme: dark) { :root { color: #efe4ee; background: #211b24; } .deletion-card { background: #2d2531 !important; border-color: #4a3d4f !important; } .deletion-note, .deletion-link label { color: #c9b8c8 !important; } .deletion-link input { color: inherit; } }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.deletion-page { display: grid; min-height: 100dvh; place-items: center; padding: 24px 16px; }
+.deletion-card { width: 100%; max-width: 560px; padding: clamp(20px, 5vw, 36px); border: 1px solid #e4d6d9; border-radius: 22px; background: #fffaf5; box-shadow: 0 20px 70px #49395018; }
+.deletion-brand { margin: 0 0 12px; color: #714591; font: 650 22px/1 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+.deletion-card h1 { margin: 0 0 14px; font: 500 clamp(24px, 5vw, 31px)/1.2 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+.deletion-card p { margin: 10px 0; }
+.deletion-note { color: #7b6d7d; font-size: 13.5px; }
+.deletion-error { color: #8c4656; }
+.deletion-link { margin: 18px 0 6px; }
+.deletion-link label { display: block; margin-bottom: 6px; color: #7b6d7d; font-size: 13px; }
+.deletion-link div { display: flex; gap: 8px; }
+.deletion-link input { flex: 1; min-width: 0; padding: 9px 11px; border: 1px solid #e5d7cf; border-radius: 11px; background: transparent; font: 12.5px/1.3 ui-monospace, Menlo, monospace; }
+.deletion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.deletion-card button, .deletion-actions a { display: inline-flex; min-height: 38px; align-items: center; padding: 0 16px; border: 0; border-radius: 999px; background: #9461b5; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.deletion-card button.quiet, .deletion-actions a { background: #ead9ef; color: #4f2f66; }
+.deletion-card button:disabled { opacity: .6; cursor: default; }
+.deletion-card button:focus-visible, .deletion-actions a:focus-visible, .deletion-link input:focus-visible { outline: 3px solid #baa0c7; outline-offset: 2px; }

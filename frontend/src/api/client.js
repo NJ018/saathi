@@ -4,7 +4,7 @@ export const SESSION_CHANGED = "saathi-session-changed";
 async function request(path, { accountId, as = "json", ...options } = {}) {
   const headers = new Headers(options.headers);
   if (accountId) headers.set("X-Saathi-Account", accountId);
-  const response = await fetch(`${API}${path}`, { ...options, headers, credentials: "include" });
+  const response = await fetch(`${API}${path}`, { credentials: "include", ...options, headers });
   if (!response.ok) {
     if (response.status === 401 && accountId) window.dispatchEvent(new Event(SESSION_CHANGED));
     const body = await response.json().catch(() => ({}));
@@ -34,6 +34,10 @@ async function request(path, { accountId, as = "json", ...options } = {}) {
       current: body.current && typeof body.current === "object" ? body.current : null,
       reason: typeof body.reason === "string" ? body.reason : null,
       max: Number.isFinite(body.max) ? body.max : null,
+      // A sensitive action that needs a fresh email code says what the code is for.
+      purpose: typeof body.purpose === "string" ? body.purpose : null,
+      // A deleted or restarted conversation says which generation of its server context is current.
+      contextGeneration: Number.isSafeInteger(body.context_generation) ? body.context_generation : null,
     });
   }
   return as === "blob" ? response.blob() : response.json();
@@ -66,6 +70,70 @@ export function verifyCode(email, code) {
 
 export function signOut(accountId) {
   return request("/auth/logout", { method: "POST", accountId });
+}
+
+// Confirming a sensitive action with a fresh email code, and the account's sign-in sessions (S11, S12).
+export function requestRecentCode(accountId, purpose) {
+  return request("/auth/recent/request", jsonRequest("POST", { purpose }, accountId));
+}
+
+export function verifyRecentCode(accountId, purpose, code) {
+  return request("/auth/recent/verify", jsonRequest("POST", { purpose, code }, accountId));
+}
+
+export function listSessions(accountId) {
+  return request("/auth/sessions", { accountId, signal: AbortSignal.timeout(8000) });
+}
+
+export function revokeSession(accountId, id) {
+  return request(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE", accountId });
+}
+
+export function revokeOtherSessions(accountId) {
+  return request("/auth/sessions/revoke-others", { method: "POST", accountId });
+}
+
+export function signOutEverywhere(accountId) {
+  return request("/auth/logout-all", { method: "POST", accountId });
+}
+
+// The account's server export (S16), one description and then one page of a category at a time.
+export function exportDescription(accountId, signal) {
+  return request("/account/export", { accountId, signal });
+}
+
+export function exportCategory(accountId, category, cursor, signal) {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  return request(`/account/export/${encodeURIComponent(category)}${query}`, { accountId, signal });
+}
+
+// Conversation context the server keeps for remembered chats: how much, deleting it, starting a chat again
+// after its context was deleted (docs/SETTINGS_PRIVACY.md#conversation-generations).
+export function getConversationContext(accountId, signal) {
+  return request("/chat/conversations", { accountId, signal: signal ?? AbortSignal.timeout(8000) });
+}
+
+export function deleteConversationContext(accountId, body) {
+  return request("/chat/conversations/delete", jsonRequest("POST", body, accountId));
+}
+
+export function restartConversation(accountId, persona, conversationId) {
+  return request("/chat/conversations/restart", jsonRequest("POST", { persona, conversation_id: conversationId }, accountId));
+}
+
+// Deleting the account (docs/SETTINGS_PRIVACY.md#account-deletion). The status lookup sends no cookie: the
+// account can't sign in any more, and the token the browser made is the only key to it.
+export function getDeletionAvailability(accountId) {
+  return request("/account/deletion", { accountId, signal: AbortSignal.timeout(8000) });
+}
+
+export function startAccountDeletion(accountId, confirmation, statusToken) {
+  return request("/account/deletion", jsonRequest("POST", { confirmation, status_token: statusToken }, accountId));
+}
+
+export function getDeletionStatus(statusToken, signal) {
+  return request("/account/deletion/status", { credentials: "omit", cache: "no-store", signal,
+    headers: { "X-Saathi-Deletion-Token": statusToken } });
 }
 
 export function getProfile(accountId) {

@@ -26,11 +26,12 @@ function useSystemMotion() {
   return reduced;
 }
 
-function MotionControl({ reducedMotion, systemMotion, onMotion }) {
+// `following` says why the switch can't be turned off here: the device, or Settings for the whole app.
+function MotionControl({ reducedMotion, following, onMotion }) {
   const id = useId();
   return <label className="relax-motion preference-toggle">
-    <span><strong>Reduce motion</strong>{systemMotion && <small id={id}>Following your device</small>}</span>
-    <input type="checkbox" role="switch" aria-label="Reduce motion" checked={reducedMotion} disabled={systemMotion} aria-describedby={systemMotion ? id : undefined}
+    <span><strong>Reduce motion</strong>{following && <small id={id}>{following}</small>}</span>
+    <input type="checkbox" role="switch" aria-label="Reduce motion" checked={reducedMotion} disabled={Boolean(following)} aria-describedby={following ? id : undefined}
       onChange={event => onMotion(event.target.checked)}/><i aria-hidden="true"/>
   </label>;
 }
@@ -95,9 +96,9 @@ function AwayNotice({ session, onDismiss }) {
 export const LINKABLE_ACTIVITIES = ["breathing", "relaxation", "ambient", "gratitude", "quiet", "focus"];
 
 export default function RelaxTogether({ accountId, companions, language, loading, error, onRetry, reduceMotion, onMotion,
-  requested = null, onRequestHandled = () => {} }) {
+  appReduceMotion = false, requested = null, onRequestHandled = () => {} }) {
   const systemMotion = useSystemMotion();
-  const reduced = reduceMotion || systemMotion;
+  const reduced = reduceMotion || systemMotion || appReduceMotion;
   const relax = useRelaxSession(accountId);
   const { session, catalog } = relax;
   const [environmentId, setEnvironment] = useState(environments[0].id);
@@ -112,7 +113,8 @@ export default function RelaxTogether({ accountId, companions, language, loading
   const showsPlayer = Boolean(playerOpen && session && catalog);
   const environment = environmentById(showsPlayer ? session.environment : environmentId);
   const sessionCompanion = companions.find(item => item.key === session?.companion);
-  const motionControl = <MotionControl reducedMotion={reduced} systemMotion={systemMotion} onMotion={onMotion}/>;
+  const motionControl = <MotionControl reducedMotion={reduced} onMotion={onMotion}
+    following={systemMotion ? "Following your device" : appReduceMotion ? "Reduced for all of Saathi in Settings" : null}/>;
 
   useLayoutEffect(() => {
     if (showsPlayer === wasPlayer.current) return;

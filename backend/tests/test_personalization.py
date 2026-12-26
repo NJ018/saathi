@@ -41,6 +41,73 @@ def test_profile_requires_auth_allowed_origin_and_valid_preferences(local_client
         assert client.get("/profile").json() is None
 
 
+def test_profile_saves_only_over_the_version_the_client_read(local_client):
+    with local_client() as client:
+        first = client.put("/profile", json=PROFILE).json()
+        newer = client.put("/profile", json={**PROFILE, "preferred_name": "Nisha N", "expected": first})
+        assert newer.status_code == 200 and newer.json()["preferred_name"] == "Nisha N"
+        assert "expected" not in newer.json()
+
+        # A form opened before that change tries to save over it.
+        stale = client.put("/profile", json={**PROFILE, "age": 18, "expected": first})
+        assert stale.status_code == 409
+        body = stale.json()
+        assert body["code"] == "profile_changed"
+        assert body["current"] == client.get("/profile").json() == newer.json()
+        assert "Nisha N" not in body["detail"], "the message names no profile values"
+
+        # Clients that don't send what they read keep the old behaviour.
+        assert client.put("/profile", json={**PROFILE, "age": 19}).status_code == 200
+        assert client.get("/profile").json()["age"] == 19
+
+
+def test_an_expected_profile_matches_legacy_rows_and_needs_a_stored_profile(local_client):
+    with local_client() as client:
+        expected = {"preferred_name": "Old", "age": None, "gender": None, "preferred_language": "english", "hindi_address": "neutral"}
+        missing = client.put("/profile", json={**PROFILE, "expected": expected})
+        assert missing.status_code == 409 and missing.json()["current"] is None
+        assert client.get("/profile").json() is None
+
+        async def legacy():
+            async with session.SessionLocal() as db:
+                await db.execute(text("INSERT INTO users (id, name, is_adult, created_at) VALUES ('integration-user', 'Old', 0, CURRENT_TIMESTAMP)"))
+                await db.commit()
+
+        client.portal.call(legacy)
+        assert client.get("/profile").json() == expected, "unset language and address read as their defaults"
+        saved = client.put("/profile", json={**PROFILE, "expected": expected})
+        assert saved.status_code == 200
+        assert client.get("/profile").json() == saved.json()
+
+
+def test_two_saves_from_the_same_version_at_once_keep_exactly_one(local_client):
+    from types import SimpleNamespace
+
+    from app.api import profile as profile_api
+    from app.core.errors import AppError
+
+    with local_client() as client:
+        first = client.put("/profile", json=PROFILE).json()
+        account = SimpleNamespace(id="integration-user")
+
+        async def race():
+            async def save(name):
+                body = profile_api.ProfileUpdate(**{**PROFILE, "preferred_name": name, "expected": first})
+                try:
+                    return (await profile_api.save_profile(body, account)).preferred_name
+                except AppError as error:
+                    return error.code
+
+            return await asyncio.gather(*(save(f"Name {number}") for number in range(6)))
+
+        for _ in range(3):
+            client.put("/profile", json=PROFILE)
+            results = client.portal.call(race)
+            winners = [result for result in results if result != "profile_changed"]
+            assert len(winners) == 1, results
+            assert client.get("/profile").json()["preferred_name"] == winners[0]
+
+
 @pytest.mark.parametrize("character", ["partner", "aditya", "kiara"])
 def test_partner_gate_checks_persisted_age_before_text_or_transcription(local_client, fake_models, monkeypatch, character):
     transcribe = AsyncMock(return_value="Hello")

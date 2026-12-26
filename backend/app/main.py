@@ -1,3 +1,4 @@
+import logging
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,23 +6,38 @@ from fastapi.middleware.cors import CORSMiddleware
 from groq import APIError as GroqAPIError
 from groq import APITimeoutError as GroqTimeoutError
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from sqlalchemy.engine import make_url
 
-from app.api import auth, chat, diary, games, groups, internal, memories, moods, personas, profile, relax, usage
+from app.api import account, account_deletion, auth, chat, conversations as conversation_context, diary, games, groups, internal, memories, moods, personas, profile, relax, usage, sessions as account_sessions
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging, log_event
 from app.core.middleware import BodySizeLimitMiddleware, ErrorBoundaryMiddleware, RequestContextMiddleware
-from app.db import session as database
+from app.db import fence, session as database
 from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
+from app.graph.fenced_saver import open_saver
 from app.relax import content as relax_content
-from app.services import diary as diary_service, moods as mood_service, relax as relax_service, stockfish, usage as usage_service
+from app.services.deletion_ledger import LedgerCorrupt, LedgerUnavailable
+from app.services import account_deletion as deletion_service, conversations, diary as diary_service, moods as mood_service, relax as relax_service, stockfish, usage as usage_service
 
 configure_logging()
+logger = logging.getLogger(__name__)
+
+
+async def refuse_a_restored_database() -> None:
+  """A database restored from a backup has forgotten deletions accepted since, and brings back their sessions
+  and rows. The ledger remembers them, so the backend won't serve until they're reconciled."""
+  try:
+    behind = await deletion_service.database_behind()
+  except (LedgerUnavailable, LedgerCorrupt) as error:
+    # Deletion is unavailable too (availability() says why); the check can't be made without the ledger.
+    log_event(logger, "account_deletion_ledger_unreadable", level=logging.CRITICAL, reason=type(error).__name__)
+    return
+  if behind:
+    raise RuntimeError(f"The database has no record of {behind} account deletion(s) the ledger has accepted, so it "
+                       "was probably restored from a backup. With every backend stopped, run "
+                       "`python -m app.accounts reconcile --backend-stopped` (docs/SETTINGS_PRIVACY.md#restoring-a-backup).")
 
 
 @asynccontextmanager
@@ -31,31 +47,32 @@ async def lifespan(app: FastAPI):
       await init_db()
     else:
       await ensure_schema_current()
+    await refuse_a_restored_database()
     relax_content.load_all()
-    async with database.SessionLocal() as db:
-      await usage_service.prune_expired(db)
-      await relax_service.prune_expired(db)
-      await diary_service.prune_markers(db)
-      await mood_service.prune_markers(db)
+    # Startup routines write for every account: operator work, outside any account's fence.
+    with fence.lifted():
+      async with database.SessionLocal() as db:
+        await usage_service.prune_expired(db)
+        await relax_service.prune_expired(db)
+        await diary_service.prune_markers(db)
+        await mood_service.prune_markers(db)
     async with AsyncExitStack() as stack:
-      database_url = make_url(settings.database_url)
-      if database_url.get_backend_name() == "sqlite":
-        saver = await stack.enter_async_context(
-          AsyncSqliteSaver.from_conn_string(settings.checkpoint_path)
-        )
-      elif database_url.get_backend_name() == "postgresql":
-        checkpointer_url = database_url.set(drivername="postgresql")
-        saver = await stack.enter_async_context(
-          AsyncPostgresSaver.from_conn_string(
-            checkpointer_url.render_as_string(hide_password=False)
-          )
-        )
-      else:
-        raise ValueError("DATABASE_URL must use SQLite or PostgreSQL")
-      await saver.setup()
+      # Every checkpoint write is fenced by the conversation registry (app.graph.fenced_saver).
+      saver = await stack.enter_async_context(open_saver(settings.database_url, settings.checkpoint_path))
+      # Conversations from before the registry existed become generation 1. Inserts only.
+      await conversations.adopt(saver)
+      app.state.saver = saver
       app.state.graph= build_graph(checkpointer=saver)
       app.state.ephemeral_graph = build_graph()
       stockfish.check_installed()
+      # Account deletions, and purging deleted conversations' checkpoints (app.services.account_deletion).
+      worker = app.state.deletion_worker = deletion_service.DeletionWorker(saver)
+      if settings.account_deletion_worker_enabled:
+        worker.start()
+        stack.push_async_callback(worker.stop)
+      ready = deletion_service.availability()
+      if not ready.available:
+        log_event(logger, "account_deletion_unavailable", reasons=",".join(ready.reasons))
       yield
   finally:
     await stockfish.pool.close()
@@ -104,7 +121,7 @@ app.add_middleware(
   expose_headers=["X-Request-ID", "Retry-After"],
 )
 
-PRIVATE_PREFIXES = {"auth", "chat", "diary", "games", "groups", "internal", "memories", "moods", "profile", "relax", "usage"}
+PRIVATE_PREFIXES = {"account", "auth", "chat", "diary", "games", "groups", "internal", "memories", "moods", "profile", "relax", "usage"}
 
 
 @app.middleware("http")
@@ -120,6 +137,10 @@ async def prevent_private_response_caching(request, call_next):
 app.add_middleware(RequestContextMiddleware)
 
 app.include_router(auth.router)
+app.include_router(account_sessions.router)
+app.include_router(account.router)
+app.include_router(account_deletion.router)
+app.include_router(conversation_context.router)
 app.include_router(chat.router)
 app.include_router(personas.router)
 app.include_router(memories.router)

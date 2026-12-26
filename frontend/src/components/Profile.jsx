@@ -13,17 +13,30 @@ export function ProfileForm({ initial, onSave, onCancel, onboarding = false, set
   const changed = name.trim() !== initial?.preferred_name || Number(age) !== initial?.age || (gender || null) !== (initial?.gender ?? null)
     || language !== initial?.preferred_language || address !== initial?.hindi_address;
 
+  function show(profile) {
+    setName(profile.preferred_name || "");
+    setAge(profile.age ?? "");
+    setGender(profile.gender || "");
+    setLanguage(profile.preferred_language || "english");
+    setAddress(profile.hindi_address || "neutral");
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
     if (!name.trim()) { setError("Enter the name you’d like Saathi to use."); return; }
     setBusy(true);
     setError("");
+    // Editing a saved profile sends the version this form started from, so the server refuses to save over a
+    // change made since in another tab or device.
+    const expected = !onboarding && initial?.age != null ? { preferred_name: initial.preferred_name, age: initial.age,
+      gender: initial.gender ?? null, preferred_language: initial.preferred_language, hindi_address: initial.hindi_address } : undefined;
     try {
       await onSave({ preferred_name: name.trim(), age: Number(age), gender: gender || null,
-        preferred_language: language, hindi_address: address });
+        preferred_language: language, hindi_address: address, ...(expected ? { expected } : {}) });
       setSaved(true);
     } catch (issue) {
+      if (issue.code === "profile_changed" && issue.current) show(issue.current);
       setError(issue.message);
     } finally { setBusy(false); }
   }

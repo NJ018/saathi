@@ -28,13 +28,22 @@ class AuthSession(Base):
   __tablename__ = "auth_sessions"
 
   token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-  user_id: Mapped[str] = mapped_column(String(80))
+  user_id: Mapped[str] = mapped_column(String(80), index=True)
   email: Mapped[str] = mapped_column(String(254))
   expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+  # Shown in Settings › Account (0009). Unknown (NULL) for sessions from before it; `last_seen_at` is updated
+  # at most hourly, and `client_label` is a coarse "Browser on System", never the raw User-Agent.
+  created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  client_label: Mapped[str | None] = mapped_column(String(48))
+  # A recent email-code confirmation on this session, for one purpose (app.services.sessions).
+  recent_auth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  recent_auth_purpose: Mapped[str | None] = mapped_column(String(24))
   
 
 class UsageEvent(Base):
-  """One row per message. Used to spot heavy or late-night use per persona."""
+  """One row per message: companion, length and time, kept `USAGE_RETENTION_DAYS`. Meant for spotting heavy or
+  late-night use per persona; nothing reads it yet. `crisis` is no longer recorded and is cleared at startup."""
   
   __tablename__="usage_events"
   
@@ -475,3 +484,75 @@ class MoodSetting(Base):
   consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
   created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
   updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConversationThread(Base):
+  """One remembered conversation's place in the checkpoint store (0010, docs/SETTINGS_PRIVACY.md#conversation-generations).
+
+  `thread_key` is the thread ID conversations have always had, `<account>:<history key>[:<conversation>]`, and
+  generation 1's checkpoint ID. A deleted conversation keeps its row: `deleted_generation` says which
+  generations are gone, so no request can write to them again, and `purged_generation` says which have been
+  verified empty in the checkpoint store. Only an explicit restart starts generation `deleted_generation + 1`,
+  under its own checkpoint ID (app.services.conversations).
+  """
+
+  __tablename__ = "conversation_threads"
+  __table_args__ = (
+    CheckConstraint("generation >= 1 AND purged_generation >= 0 AND purged_generation <= deleted_generation "
+                    "AND deleted_generation <= generation", name="ck_conversation_threads_generations"),
+    Index("ix_conversation_threads_user_id", "user_id"),
+    Index("ix_conversation_threads_unpurged", "updated_at",
+          sqlite_where=text("purged_generation < deleted_generation"),
+          postgresql_where=text("purged_generation < deleted_generation")),
+  )
+
+  thread_key: Mapped[str] = mapped_column(String(320), primary_key=True)
+  user_id: Mapped[str] = mapped_column(String(80))
+  history_key: Mapped[str] = mapped_column(String(32))
+  generation: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+  deleted_generation: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  purged_generation: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AccountDeletion(Base):
+  """A deletion the account asked for, and the fence that keeps it deleted (0011, docs/SETTINGS_PRIVACY.md#account-deletion-as-built).
+
+  While a row exists, nothing may write for the account (app.db.fence) and it can't sign in. `stage` is the
+  next step the worker owes it; `claim_id` and `claimed_until` are the lease of the worker running it. No
+  email, content or token is kept: `status_token_hash` is the SHA-256 of a random token only the browser has.
+  `quarantined` rows come from reconciling a restored database whose deletion can't be proved either way.
+  """
+
+  __tablename__ = "account_deletions"
+  __table_args__ = (
+    CheckConstraint("status IN ('pending', 'completed', 'quarantined')", name="ck_account_deletions_status"),
+    CheckConstraint("stage IN ('accept', 'erase', 'checkpoints', 'verify', 'provider', 'confirm', 'record', 'done')",
+                    name="ck_account_deletions_stage"),
+    CheckConstraint("provider_status IN ('pending', 'deleted', 'absent', 'not_applicable')",
+                    name="ck_account_deletions_provider"),
+    CheckConstraint("(status = 'completed') = (completed_at IS NOT NULL)", name="ck_account_deletions_completed"),
+    CheckConstraint("attempts >= 0", name="ck_account_deletions_attempts"),
+    UniqueConstraint("deletion_id", name="uq_account_deletions_deletion_id"),
+    UniqueConstraint("status_token_hash", name="uq_account_deletions_status_token"),
+    Index("ix_account_deletions_due", "next_run_at",
+          sqlite_where=text("status = 'pending'"), postgresql_where=text("status = 'pending'")),
+    Index("ix_account_deletions_completed", "completed_at",
+          sqlite_where=text("status = 'completed'"), postgresql_where=text("status = 'completed'")),
+  )
+
+  user_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+  deletion_id: Mapped[str] = mapped_column(String(36))
+  status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+  stage: Mapped[str] = mapped_column(String(16), default="accept", server_default="accept")
+  attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+  last_error: Mapped[str | None] = mapped_column(String(48))
+  provider_status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+  status_token_hash: Mapped[str] = mapped_column(String(64))
+  requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+  next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+  completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+  claim_id: Mapped[str | None] = mapped_column(String(36))
+  claimed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

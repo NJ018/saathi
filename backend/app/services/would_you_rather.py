@@ -409,6 +409,9 @@ async def choose_all(db: AsyncSession, user_id: str, record: games.MatchRecord, 
             await db.rollback()
             return games.to_view(await games.load(db, user_id, match_id), replayed=True)
         listener = detached(profile)
+        # End any read before the companions start, not only after: their provider calls begin at once, and no
+        # transaction of this request may be open while they run (app.db.fence).
+        await db.rollback()
         for seat, tries in started:
             key = (match_id, round_id, seat)
             task = asyncio.create_task(choose(speak, plans[seat], listener, user_id, match_id, round_id, seat, tries,

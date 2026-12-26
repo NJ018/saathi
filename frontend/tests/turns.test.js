@@ -90,3 +90,24 @@ test('replies land beside their message, and fresh replies to older retries move
   assert.deepEqual(placeReply(messages, 'a', { id: 'a' }, [reply]).map(m => m.id), ['b', 'c', 'a', 'r']);
   assert.deepEqual(placeReply(messages, 'gone', { id: 'x' }, [reply]).map(m => m.id), ['a', 'b', 'c', 'x', 'r']);
 });
+
+test('a chat whose server context was deleted offers to start fresh, and one started fresh elsewhere to retry', () => {
+  const deleted = failureFor(apiError(409, 'conversation_deleted'));
+  assert.equal(deleted.restart, true);
+  assert.equal(deleted.retryable, true);
+  assert.match(deleted.text, /context on Saathi’s server was deleted\. Start fresh/);
+  assert.match(deleted.text, /won’t remember what came before/);
+  const outdated = failureFor(apiError(409, 'conversation_outdated'));
+  assert.deepEqual([outdated.retryable, outdated.restart], [true, undefined]);
+  assert.match(outdated.text, /started fresh in another tab or on another device/);
+  assert.equal(automaticRetry(apiError(409, 'conversation_deleted'), { busyAttempts: 0, networkRetried: false }), null,
+    'never retried on its own');
+});
+
+test('after a reload a deleted chat’s failed message still offers to start fresh, and nothing else gains the offer', () => {
+  const failed = { id: 'm', from: 'me', text: 'Hi', turnId: 'turn-1', status: 'failed',
+    failure: { text: 'This chat’s context was deleted.', retryable: true, restart: true } };
+  assert.deepEqual(restoreTurnStatus(failed).failure, { text: 'This chat’s context was deleted.', retryable: true, restart: true });
+  assert.deepEqual(restoreTurnStatus({ ...failed, turnId: undefined }).failure, { text: 'This chat’s context was deleted.', retryable: false });
+  assert.deepEqual(restoreTurnStatus({ ...failed, failure: { text: 'x', retryable: true, restart: 'yes' } }).failure, { text: 'x', retryable: true });
+});

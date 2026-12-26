@@ -13,6 +13,7 @@
   answer in memory for a minute or two, in case the same turn is sent again.
 """
 import time
+import weakref
 from collections import OrderedDict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -86,12 +87,26 @@ def user_messages(text: str, turn_id: str, stored: list[BaseMessage]) -> list[Ba
   return [*earlier, HumanMessage(text, id=new_id)]
 
 
+_recent_answers: "weakref.WeakSet[RecentAnswers]" = weakref.WeakSet()
+
+
+def forget_threads(prefix: str) -> None:
+  """Drop every kept answer whose thread starts with `prefix`, such as an account being deleted (`<id>:`)."""
+  for answers in list(_recent_answers):
+    answers.forget(prefix)
+
+
 class RecentAnswers:
   """Answers by (thread, turn), for a short while. Memory only: never written down or logged."""
 
   def __init__(self, seconds: float = 120, size: int = 500):
     self.seconds, self.size = seconds, size
     self._answers: OrderedDict[tuple[str, str], tuple[float, object]] = OrderedDict()
+    _recent_answers.add(self)
+
+  def forget(self, prefix: str) -> None:
+    for key in [key for key in self._answers if key[0].startswith(prefix)]:
+      del self._answers[key]
 
   def find(self, thread_id: str, turn_id: str):
     self._drop_old()

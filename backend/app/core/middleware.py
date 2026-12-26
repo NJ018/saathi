@@ -15,6 +15,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from app.config import settings
 from app.core.errors import error_response
 from app.core.logging import log_event, request_context
+from app.db import fence
 
 logger = logging.getLogger("app.http")
 REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
@@ -40,6 +41,8 @@ class RequestContextMiddleware:
         incoming = Headers(scope=scope).get("x-request-id", "")
         request_id = incoming if REQUEST_ID.match(incoming) else uuid4().hex
         token = request_context.set({"request_id": request_id})
+        # Every request starts unfenced and strict: only `current_account` (or sign-in) fences it to an account.
+        fenced = fence.enter_request()
         started = time.perf_counter()
         status = 500
 
@@ -59,6 +62,7 @@ class RequestContextMiddleware:
             level = logging.WARNING if status >= 500 else logging.DEBUG if quiet else logging.INFO
             log_event(logger, "http_request", level=level, method=scope["method"], path=route,
                       status=status, duration_ms=round((time.perf_counter() - started) * 1000, 1))
+            fence.leave_request(fenced)
             request_context.reset(token)
 
 

@@ -23,6 +23,15 @@ export function failureFor(error, { offline = false } = {}) {
     return { text: "Your previous message is still being answered. Try again in a moment.", retryable: true };
   }
   if (error.code === "usage_limit_reached") return { text: error.message, retryable: false };
+  // The server context of this chat was deleted (here, in another tab or on another device). Only the
+  // user's choice starts it again, and nothing from this browser's copy is sent back.
+  if (error.code === "conversation_deleted") {
+    return { text: "This chat’s context on Saathi’s server was deleted. Start fresh to keep talking: the companion won’t remember what came before.",
+      retryable: true, restart: true };
+  }
+  if (error.code === "conversation_outdated") {
+    return { text: "This chat was started fresh in another tab or on another device. Retry to carry on from there.", retryable: true };
+  }
   if (status === 429) {
     return { text: error.retryAfter ? `Too many messages at once. Try again in ${error.retryAfter} seconds.`
       : "Too many messages at once. Wait a moment and try again.", retryable: true };
@@ -81,7 +90,8 @@ export function restoreTurnStatus(message) {
   }
   if (status === "failed") {
     const text = typeof failure?.text === "string" && failure.text ? failure.text : INTERRUPTED;
-    return { ...rest, status, failure: { text, retryable: failure?.retryable === true && Boolean(message.turnId) } };
+    const retryable = failure?.retryable === true && Boolean(message.turnId);
+    return { ...rest, status, failure: { text, retryable, ...(retryable && failure.restart === true ? { restart: true } : {}) } };
   }
   return rest;
 }

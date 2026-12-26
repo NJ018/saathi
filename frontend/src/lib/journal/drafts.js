@@ -3,6 +3,7 @@
 // two drafts instead of overwriting each other's.
 import { parseLocalDay } from "../dates.js";
 import { loadPreferences, preferencesKeyFor } from "../state.js";
+import { assertWritable } from "../deviceData.js";
 
 export const draftsKey = accountId => `saathi_diary_drafts:${accountId}`;
 export const DRAFT_LIMIT = 20;
@@ -35,6 +36,7 @@ export function readDrafts(accountId, storage) {
 
 function writeDrafts(accountId, drafts, storage) {
   try {
+    assertWritable(draftsKey(accountId), storageOf(storage));
     if (drafts.length) storageOf(storage).setItem(draftsKey(accountId), JSON.stringify(drafts));
     else storageOf(storage).removeItem(draftsKey(accountId));
     return true;

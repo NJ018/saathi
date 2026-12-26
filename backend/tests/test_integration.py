@@ -11,6 +11,7 @@ from tests.conftest import turn_message
 
 from app.api import chat
 from app import main
+from app.graph import fenced_saver
 from app.db.models import Base, UsageEvent
 from app.db import session
 
@@ -28,12 +29,16 @@ def test_postgres_startup_selects_postgres_checkpointer(local_client, monkeypatc
         connections.append(connection_string)
         yield saver
 
+    adopt = AsyncMock(return_value={})
     monkeypatch.setattr(main.settings, "database_url", "postgresql+psycopg://test:test@localhost/test")
-    monkeypatch.setattr(main.AsyncPostgresSaver, "from_conn_string", open_saver)
+    monkeypatch.setattr(fenced_saver.FencedPostgresSaver, "from_conn_string", open_saver)
+    # Adoption reads PostgreSQL's checkpoint tables, which this stand-in saver doesn't have.
+    monkeypatch.setattr(main.conversations, "adopt", adopt)
     with local_client() as client:
         assert client.get("/health").status_code == 200
     assert connections == ["postgresql://test:test@localhost/test"]
     saver.setup.assert_awaited_once()
+    adopt.assert_awaited_once_with(saver)
 
 
 def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models):
@@ -42,8 +47,10 @@ def test_startup_chat_logging_and_memory_after_restart(local_client, fake_models
         first = client.post("/chat", json=PAYLOAD)
         assert first.status_code == 200
         assert first.json()["ai_notice"]
-        assert set(first.json()) == {"reply", "crisis", "audio_b64", "transcript", "ai_notice", "replayed", "forget_request"}
+        assert set(first.json()) == {"reply", "crisis", "audio_b64", "transcript", "ai_notice", "replayed", "forget_request",
+                                     "context_generation"}
         assert first.json()["replayed"] is False
+        assert first.json()["context_generation"] == 1
 
     # Re-enter lifespan: reopen the on-disk checkpoint with a newly compiled graph.
     with local_client() as client:

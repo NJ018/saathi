@@ -10,6 +10,7 @@
 // own was lost and apply it again, or report a real clash as a conflict instead of choosing silently.
 import { parseLocalDay } from "../dates.js";
 import { isIntensity, isMood, isQuickMood } from "../moods.js";
+import { assertWritable } from "../deviceData.js";
 
 export const FORMAT = "saathi-moods";
 export const FORMAT_VERSION = 1;
@@ -72,7 +73,11 @@ export function readMoods(accountId, storage) {
 }
 
 function write(accountId, value, storage) {
-  try { storageOf(storage).setItem(moodsKey(accountId), JSON.stringify(value)); return true; } catch { return false; }
+  try {
+    assertWritable(moodsKey(accountId), storageOf(storage));
+    storageOf(storage).setItem(moodsKey(accountId), JSON.stringify(value));
+    return true;
+  } catch { return false; }
 }
 
 // Reads, lets `edit` change a copy, and writes it. `edit` returns `{ value, ... }` to write, `{ unchanged, ... }`
@@ -271,7 +276,8 @@ export function replaceUnreadable(accountId, { keepCopy = true } = {}, storage) 
   const store = readMoods(accountId, storage);
   if (store.status !== "invalid" && store.status !== "unsupported") return { error: store.status };
   if (keepCopy) {
-    try { storageOf(storage).setItem(moodsBackupKey(accountId), store.raw); } catch { return { error: "backup" }; }
+    try { assertWritable(moodsBackupKey(accountId), storageOf(storage)); storageOf(storage).setItem(moodsBackupKey(accountId), store.raw); }
+    catch { return { error: "backup" }; }
   }
   return write(accountId, fresh(), storage) ? { ok: true } : { error: "storage" };
 }
@@ -289,7 +295,10 @@ export function importLegacy(accountId, { now = Date.now() } = {}, storage) {
   const store = readMoods(accountId, storage);
   if (store.status !== "ready") return { skipped: store.status };
   const markDone = marker => {
-    try { storageOf(storage).setItem(legacyMarkerKey(accountId), JSON.stringify({ imported: true, ...marker })); } catch { /* the store still says so */ }
+    try {
+      assertWritable(legacyMarkerKey(accountId), storageOf(storage));
+      storageOf(storage).setItem(legacyMarkerKey(accountId), JSON.stringify({ imported: true, ...marker }));
+    } catch { /* the store still says so */ }
   };
   if (store.value.legacyHome) { markDone(store.value.legacyHome); return { skipped: "done" }; }
   let legacy;

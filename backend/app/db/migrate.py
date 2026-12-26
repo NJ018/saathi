@@ -12,7 +12,7 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 
-from app.db import session as database
+from app.db import fence, session as database
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 
@@ -31,8 +31,9 @@ def head_revision() -> str:
 
 async def migrate_database() -> None:
     """Upgrade the application tables to the latest revision in one transaction."""
-    async with database.engine.begin() as connection:
-        await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
+    with fence.lifted():
+        async with database.engine.begin() as connection:
+            await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
 
 
 async def current_revision() -> str | None:

@@ -42,7 +42,7 @@ export default function MessageBubble({ message, persona, speed, grouped, animat
       <p role="alert"><Icon name="info" size={13}/>{failure?.text || "This message wasn’t sent."}</p>
       <div className="message-failure-actions">
         {failure?.retryable && onRetry && <button type="button" className="text-button" disabled={busy}
-          onClick={() => onRetry(message)}>Retry</button>}
+          onClick={() => onRetry(message)}>{failure.restart ? "Start fresh" : "Retry"}</button>}
         {onDiscard && <button type="button" className="text-button" onClick={() => onDiscard(message)}>Remove</button>}
       </div>
     </div>}

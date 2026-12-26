@@ -7,10 +7,8 @@ import { Icon, Portrait } from "../../Ui";
 import GameTable from "../GameTable";
 import TableTalk from "../TableTalk";
 import TicTacToeBoard from "./TicTacToeBoard";
+import { prefersReducedMotion } from "../../../lib/motion";
 
-function prefersReducedMotion() {
-  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-}
 
 // The server's match is the only game state. `staged` only delays showing the
 // companion's reply for a moment; it never changes what the server returned.

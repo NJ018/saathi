@@ -9,6 +9,7 @@
 // opened is reported as a conflict instead of being overwritten. Two tabs writing at the very same moment
 // can still lose one change; the `storage` event then shows each tab what is stored.
 import { readableEntry } from "./entries.js";
+import { assertWritable } from "../deviceData.js";
 
 export const journalKey = accountId => `saathi_diary:${accountId}`;
 export const backupKey = accountId => `saathi_diary_backup:${accountId}`;
@@ -35,7 +36,11 @@ export function readJournal(accountId, storage) {
 }
 
 function write(accountId, records, storage) {
-  try { storageOf(storage).setItem(journalKey(accountId), JSON.stringify(records)); return true; } catch { return false; }
+  try {
+    assertWritable(journalKey(accountId), storageOf(storage));
+    storageOf(storage).setItem(journalKey(accountId), JSON.stringify(records));
+    return true;
+  } catch { return false; }
 }
 
 // Reads, applies `edit` to a copy of the stored records and writes the result. `edit` returns
@@ -116,7 +121,8 @@ export function replaceUnreadable(accountId, { keepCopy = true } = {}, storage) 
   const journal = readJournal(accountId, storage);
   if (journal.status !== "invalid" && journal.status !== "unsupported") return { error: journal.status };
   if (keepCopy) {
-    try { storageOf(storage).setItem(backupKey(accountId), journal.raw); } catch { return { error: "backup" }; }
+    try { assertWritable(backupKey(accountId), storageOf(storage)); storageOf(storage).setItem(backupKey(accountId), journal.raw); }
+    catch { return { error: "backup" }; }
   }
   return write(accountId, [], storage) ? { ok: true } : { error: "storage" };
 }
