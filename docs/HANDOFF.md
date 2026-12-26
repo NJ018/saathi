@@ -7,7 +7,7 @@
 1. Read [AGENTS.md](../AGENTS.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md), then run `git status --short --branch` and `git log -5 --oneline`.
 2. Use `frontend/` and `backend/`. Find the route or data flow in [ARCHITECTURE.md](ARCHITECTURE.md) or [API.md](API.md), and check [FEATURES.md](FEATURES.md) before assuming a screen is real.
 3. Read [DATABASE.md](DATABASE.md) before changing browser keys, account scoping, history keys or retention. Keep environment values and user records out of inspection output.
-4. **Check which database the local backend is using** (see [unresolved issues](#known-bugs-and-unresolved-issues)). Starting the backend applies pending migrations, so use a scratch `DATABASE_URL` and `CHECKPOINT_PATH` for schema experiments.
+4. **Check which database the local backend is using** (see [local development servers](#local-development-servers) and [unresolved issues](#known-bugs-and-unresolved-issues)). Starting the backend applies pending migrations, so use a scratch `DATABASE_URL` and `CHECKPOINT_PATH` for schema experiments.
 5. For a new backend feature, follow the [layout](API.md#response-conventions). Get approval before adding an Alembic revision ([workflow](DATABASE.md#migrations)), and reserve budget through `app.services.usage` before any new Groq or ElevenLabs call.
 6. Pushes to `main` and pull requests into it run [CI](CI.md). Check that it passed for the commit you start from.
 
@@ -65,7 +65,7 @@ On `main` since `3e019de`, merged through [pull request #9](https://github.com/N
   - Screenshots with synthetic data only are kept beside the main checkout in `../saathi-verification-screenshots/settings-privacy-2026-12-26/`, with a README. They aren't committed.
 - **Startup cleanup (irreversible).** The first start with this code deletes `usage_events` older than `USAGE_RETENTION_DAYS` (90) and sets every `crisis` flag on them to false, and does so again at each start. Back up first if those rows are wanted.
 - **Next steps.**
-  1. Back up the local database, then update the owner's checkout to `3e019de` or later and restart its backend. That start applies `0009`–`0011` and deletes `usage_events` older than 90 days, as every start does from now on.
+  1. Done on 26 December: both local databases backed up, the owner's checkout updated to `34866cb`, the preview copy migrated to `0011`, and the backend and Vite restarted ([local development servers](#local-development-servers)).
   2. Choose the ledger's storage and confirm the Supabase backup horizon.
   3. With separate approval, try the admin API on a non-production Supabase project, then run a staging deletion and a restore with `reconcile`.
   4. With approval, apply `0009`–`0011` to the real database.
@@ -1077,6 +1077,28 @@ No known failing behavior in the app. Open issues:
 25. **Mood Insights (24 December, on `main` since `1c29cbd`).** Nobody has used it by hand, on a phone, in Safari or Firefox, or with a screen reader, and nobody has read the live replies to shared check-ins ([results](MOOD_LIVE_EVAL.md)). The dependence check is a set of patterns that can miss paraphrases, and the stock reply after a second failure mentions no one in the user's life. Two tabs writing at the same instant can still lose one change, which is then re-applied or shown as a conflict. The Hinglish and Hindi wording is a draft, and a long Hinglish label could still wrap inside a word. [Known limits](MOOD_INSIGHTS.md#known-limits)
 26. **Memory Lane (25 December, `487083a` on `main`).** Live, once (25 December, 16 synthetic turns): retrieval sent the right notes, but companions seldom used them, Kiara went along with pulling away ([item 24](#known-bugs-and-unresolved-issues)) and Arjun said "yaad nahi rakhunga" against the forget line, which the harness's `FORGOT` didn't catch ([results](MEMORY_LANE_LIVE_EVAL.md#findings)). Both checks are fixed offline since. Nobody has read the replies, used it by hand, on a phone, in Safari or Firefox, or with a screen reader, and no native speaker has read its labels or word lists. Its known limits are listed [above](#memory-lane).
 
+## Local development servers
+
+A snapshot from the project owner's machine, 26 December 2026, about 23:30 IST. Process IDs change at every restart, so check them before relying on this: `lsof -nP -iTCP:8000 -sTCP:LISTEN` and `lsof -nP -iTCP:5173 -sTCP:LISTEN`.
+
+| Server | PID | Address | How it runs |
+| --- | --- | --- | --- |
+| Backend | 45022 | `http://127.0.0.1:8000` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` from `backend/` at `34866cb`, without `--reload`, detached (its parent is PID 1). Its environment sets only `DATABASE_URL` and `CHECKPOINT_PATH`, pointing at the preview copy in `backend/backups/my-diary-local-preview-vlw9suaa/`, and `DB_AUTO_MIGRATE=false`, apart from a minimal shell environment. Everything else comes from `backend/.env` |
+| Vite | 45632 (`npm run dev -- --strictPort`) and 45652 (`vite`) | `http://localhost:5173` | From `frontend/`, detached. Port 5173 is the backend's default CORS origin, so `--strictPort` keeps Vite from moving to another |
+
+- **Databases.**
+  - The preview copy was migrated from `0008` to `0011` on 26 December. Its rows were unchanged, and its first start registered 16 remembered conversations at generation 1.
+  - `backend/saathi.db` is untouched, at `0005`. A plain start (default settings, `DB_AUTO_MIGRATE` on) would migrate it to `0011`.
+  - Both were backed up first, and the copies verified, in `backend/backups/before-0011-account-deletion-20261226-231632/` (`default/` and `preview/`).
+- **Every start** deletes `usage_events` older than 90 days, which can't be undone.
+- **After a pull:**
+  1. stop the backend;
+  2. back up the preview copy;
+  3. apply any new migration with `python -m app.db.migrate`, using the same three settings;
+  4. start the backend the same way.
+- **Stopping.** `kill 45022` for the backend; `kill 45632 45652` for Vite.
+- **Provider calls.** Chats through these servers make real Groq calls. Account deletion reports itself unavailable, because the Supabase key, ledger and backup horizon aren't configured.
+
 ## Checking the local database
 
 For [item 23](#known-bugs-and-unresolved-issues): whether `0006_diary_entries` reached the database the local backend uses. Nothing here has been run against it; these steps only read it, and inspect a copy.
@@ -1187,7 +1209,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. Back up the local database, then update the owner's checkout (`git pull --ff-only`, to `3e019de` or later) and restart the backend. The start applies migrations `0009`–`0011` and deletes `usage_events` older than 90 days ([Settings and privacy](#settings-and-privacy)). Then arrange the native-speaker, browser, phone and screen-reader checks of the [Home dashboard](#home-dashboard) and of Settings.
+1. The owner's checkout runs `34866cb` with both local databases backed up and the preview copy at `0011` ([local development servers](#local-development-servers)). Arrange the native-speaker, browser, phone and screen-reader checks of the [Home dashboard](#home-dashboard) and of Settings.
 2. Review [Memory Lane](#memory-lane), now on `main` (`487083a`), read its [live replies](MEMORY_LANE_LIVE_EVAL.md) and decide on their [follow-ups](MEMORY_LANE_LIVE_EVAL.md#possible-follow-ups).
 3. Finish reviewing [Mood Insights](#mood-insights), now on `main`: read its [live replies](MOOD_LIVE_EVAL.md), including the missed hinted crisis, use it by hand, and decide on the hinted-crisis gap ([item 8](#known-bugs-and-unresolved-issues)).
 4. Check the local database ([steps](#checking-the-local-database)), then finish reviewing [My Diary](#my-diary), now on `main`: use it by hand, have a person read its [live results](DIARY_LIVE_EVAL.md), and decide on the pending [emotional-safety regression requirement](#pending-tasks).
