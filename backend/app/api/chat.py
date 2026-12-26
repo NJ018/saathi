@@ -12,6 +12,7 @@ from app.api.auth import SignedInAccount
 from app.api.deps import limit_account
 from app.config import settings
 from app.core.errors import AppError
+from app.db import fence
 from app.db.models import UsageEvent, User
 from app.db.memory import read_fence, retrieve, save_candidates
 from app.db.session import SessionLocal
@@ -22,7 +23,8 @@ from app.memory_text import opted_out
 from app.personas.registry import Character
 from app.schemas.chat import (TURN_ID_PATTERN, ChatRequest, ChatResponse, VoiceMode, bounded_history,
                               parse_history_field)
-from app.services import eligibility, turns, usage
+from app.services import conversations, eligibility, turns, usage
+from app.services.conversations import Conversation
 from app.services.metrics import TurnMetrics, metrics
 from app.voice.stt import transcribe
 from app.voice.tts import synthesize
@@ -90,18 +92,41 @@ def graph_for(request: Request, remember: bool):
   return request.app.state.graph if remember else request.app.state.ephemeral_graph
 
 
-async def earlier_turn(request: Request, remember: bool, thread_id: str, turn_id: str):
+async def open_conversation(remember: bool, user_id: str, character: Character, conversation_id: str,
+                            context_generation: int | None) -> Conversation | None:
+  """The live generation of a remembered conversation. Refuses a deleted or outdated one before anything
+  stored is read, so neither a delayed request nor an old tab can reach deleted context."""
+  if not remember:
+    return None
+  return await conversations.open_turn(user_id, character.history_key, conversation_id, context_generation)
+
+
+async def earlier_turn(request: Request, conversation: Conversation | None, turn_id: str):
   """Stored messages of a saved conversation (for retries) and the reply already given to turn_id, if any."""
-  if not (remember and turn_id):
+  if not (conversation and turn_id):
     return [], None
-  stored = await turns.stored_messages(graph_for(request, remember), thread_id)
-  return stored, turns.find_answer(stored, turn_id)
+  stored = await turns.stored_messages(graph_for(request, True), conversation.checkpoint_id)
+  answer = turns.find_answer(stored, turn_id)
+  if answer:
+    # Deleting marks the conversation before purging it, so an answer read before a deletion committed is
+    # replayed only if the conversation is still live afterwards.
+    async with SessionLocal() as db:
+      live = await conversations.still_live(db, conversation)
+      await db.commit()
+    if not live:
+      raise conversations.ConversationDeleted(extra={"context_generation": conversation.generation})
+  return stored, answer
 
 
 def replay_response(answer: turns.AnsweredTurn, *, voice: bool) -> ChatResponse:
   # No provider call, usage event or audio: the reply was produced and counted earlier.
   return marked(ChatResponse(reply=answer.reply, crisis=answer.crisis,
                              transcript=answer.user_text if voice else None, replayed=True), answer.user_text)
+
+
+def with_generation(response: ChatResponse, conversation: Conversation | None) -> ChatResponse:
+  response.context_generation = conversation.generation if conversation else None
+  return response
 
 
 def marked(response: ChatResponse, message: str) -> ChatResponse:
@@ -117,6 +142,7 @@ async def run_turn(*args, **options) -> ChatResponse:
 
 async def complete_turn(request: Request, req: ChatRequest, user_id: str, character: Character, profile: User | None,
                         *, thread_id: str, recorder: TurnRecorder, stored: list | None = None,
+                        conversation: Conversation | None = None,
                         voice_mode: VoiceMode = "auto", game_context: str = "", group: GroupContext | None = None,
                         transcript: tuple[dict, ...] = (), choice: tuple[str, ...] = (), choice_game: str = "",
                         action: GameAction | None = None, language: str | None = None,
@@ -128,7 +154,8 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
   language the caller has already settled, as a game does for its own lines; ordinary turns leave it out
   and follow the user's messages. `setting` describes a Relax Together activity, in the server's words.
   `excerpt` is text the user confirmed sharing for a My Diary or Mood Insights conversation, quoted in the
-  prompt; `excerpt_kind` ("diary" or "mood") says which."""
+  prompt; `excerpt_kind` ("diary" or "mood") says which. A remembered turn passes its `conversation`
+  (open_conversation): its checkpoint and saved details are written only while that generation is live."""
   history_key = character.history_key
   consent = req.remember and req.save_details
   memories = []
@@ -173,7 +200,10 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
       reservation = await usage.reserve(db, user_id, usage.CHAT_TURNS)
   messages = turns.user_messages(req.message, req.turn_id, stored or [])
   try:
-    state = await invoke_graph(graph, messages, character, voice_requested, thread_id, context)
+    state = await invoke_graph(graph, messages, character, voice_requested, conversation or thread_id, context)
+  except conversations.ConversationDeleted:
+    # Deleted while it was being answered: its reply may already have been generated, so the turn stays counted.
+    raise
   except Exception:
     async with SessionLocal() as db:
       await usage.release(db, reservation)
@@ -199,7 +229,10 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
       recorder.facts["tts_characters"] = len(spoken_text(reply))
 
   async with SessionLocal() as db:
-    if consent and not crisis:
+    # A conversation deleted while it was being answered saves nothing from the turn; the reply is still
+    # returned, as it was produced and counted.
+    live = conversation is None or await conversations.still_live(db, conversation)
+    if consent and not crisis and live:
       await save_candidates(db, user_id, history_key, req.message, state.get("memory_candidates", []), generation)
     # Companion, length and time only: whether the message looked like a crisis isn't kept.
     db.add(UsageEvent(user_id=user_id, persona=history_key, message_chars=len(req.message)))
@@ -211,11 +244,15 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
     crisis=crisis,
     audio_b64=audio,
     ai_notice=AI_NOTICE if notice_due(thread_id) else None,
+    context_generation=conversation.generation if conversation else None,
   ), state
 
 
 async def invoke_graph(graph, messages: list, character: Character, voice_requested: bool,
-                       thread_id: str, context: TurnContext) -> dict:
+                       thread: str | Conversation, context: TurnContext) -> dict:
+  # A remembered conversation's config names its generation, which the fenced saver checks on every write.
+  configurable = thread.configurable() if isinstance(thread, Conversation) else {"thread_id": thread}
+  fence.assert_no_open_transaction("chat graph")
   return await graph.ainvoke(
     {
       "messages": messages,
@@ -234,7 +271,7 @@ async def invoke_graph(graph, messages: list, character: Character, voice_reques
       "provider_tokens": 0, "provider_calls": 0, "input_tokens": 0, "output_tokens": 0,
       "used_fallback": False, "salvaged_output": False, "selected_option": None, "game_action": None,
     },
-    {"configurable": {"thread_id": thread_id}},
+    {"configurable": configurable},
     context=context,
   )
 
@@ -253,6 +290,7 @@ async def synthesize_reply(user_id: str, character: Character, reply: str, state
     delivery = voice_profile(character.key, state.get("emotion", "neutral"),
                              state.get("intensity", .3), state.get("confidence", .5))
     voice_id = "" if voice_mode == "default" else character.voice_id
+    fence.assert_no_open_transaction("speech")
     audio_bytes = await synthesize(reply, voice_id, delivery=delivery)
   except Exception as error:
     async with SessionLocal() as db:
@@ -286,12 +324,14 @@ async def chat(body: ChatRequest, request: Request, account: SignedInAccount):
   recorder = TurnRecorder("text", character.history_key)
   try:
     async with turns.exclusive_turn(thread_id):
-      stored, answer = await earlier_turn(request, body.remember, thread_id, body.turn_id)
+      conversation = await open_conversation(body.remember, account.id, character, body.conversation_id,
+                                             body.context_generation)
+      stored, answer = await earlier_turn(request, conversation, body.turn_id)
       if answer:
         recorder.finish("replayed")
-        return replay_response(answer, voice=False)
-      response = await run_turn(request, body, account.id, character, profile,
-                                thread_id=thread_id, recorder=recorder, stored=stored)
+        return with_generation(replay_response(answer, voice=False), conversation)
+      response = await run_turn(request, body, account.id, character, profile, thread_id=thread_id,
+                                recorder=recorder, stored=stored, conversation=conversation)
       return marked(response, body.message)
   except Exception as error:
     recorder.fail(error)
@@ -310,6 +350,7 @@ async def chat_voice(
   voice_mode: VoiceMode = Form("auto"),
   turn_id: str = Form("", pattern=TURN_ID_PATTERN),
   history: str = Form("", max_length=64_000),
+  context_generation: int | None = Form(None, ge=1),
 ):
   character, profile = await authorize_character(persona, account.id)
   if voice_mode != "auto" and voice_mode not in character.lounge_voices:
@@ -319,15 +360,18 @@ async def chat_voice(
   recorder = TurnRecorder("voice", character.history_key)
   try:
     async with turns.exclusive_turn(thread_id):
+      # Before transcribing: a deleted or outdated conversation costs nothing.
+      conversation = await open_conversation(remember, account.id, character, conversation_id, context_generation)
       # A retried voice note is answered from the checkpoint without transcribing it again.
-      stored, answer = await earlier_turn(request, remember, thread_id, turn_id)
+      stored, answer = await earlier_turn(request, conversation, turn_id)
       if answer:
         recorder.finish("replayed")
-        return replay_response(answer, voice=True)
+        return with_generation(replay_response(answer, voice=True), conversation)
       data = await read_audio(audio)
       async with SessionLocal() as db:
         reservation = await usage.reserve(db, account.id, usage.VOICE_NOTES)
       try:
+        fence.assert_no_open_transaction("transcription")
         text = await transcribe(audio.filename or "note.webm", data)
       except Exception:
         async with SessionLocal() as db:
@@ -341,9 +385,10 @@ async def chat_voice(
 
       req = ChatRequest(persona=persona, message=text,
                       conversation_id=conversation_id, remember=remember, voice_replies=voice_replies,
-                      save_details=save_details, turn_id=turn_id, history=earlier)
+                      save_details=save_details, turn_id=turn_id, history=earlier,
+                      context_generation=context_generation)
       response = await run_turn(request, req, account.id, character, profile, thread_id=thread_id,
-                                recorder=recorder, stored=stored, voice_mode=voice_mode)
+                                recorder=recorder, stored=stored, voice_mode=voice_mode, conversation=conversation)
   except Exception as error:
     recorder.fail(error)
     raise

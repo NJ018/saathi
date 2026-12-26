@@ -38,7 +38,7 @@ def test_upgrading_from_0006_keeps_every_existing_row_and_adds_empty_mood_tables
             diary_settings())
     asyncio.run(session.init_db())
     assert MOOD_TABLES <= tables(path)
-    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
+    assert asyncio.run(migrate.current_revision()) == "0011_account_deletions"
     assert scalar(path, "SELECT name FROM users") == "Asha"
     assert scalar(path, "SELECT content FROM saved_memories") == "learn tabla"
     assert scalar(path, "SELECT game FROM game_matches") == "tic-tac-toe"
@@ -149,7 +149,7 @@ def test_an_interrupted_upgrade_gets_its_missing_index_on_the_next_run(scratch, 
     asyncio.run(session.init_db())
     execute(path, f"DROP INDEX {index}", "UPDATE alembic_version SET version_num = '0006_diary_entries'")
     asyncio.run(session.init_db())
-    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
+    assert asyncio.run(migrate.current_revision()) == "0011_account_deletions"
     assert scalar(path, f"SELECT count(*) FROM sqlite_master WHERE name = '{index}'") == 1
     if index == "uq_mood_checkins_home_day":
         execute(path, checkin("h1", source="home"))

@@ -78,7 +78,7 @@ def test_upgrading_from_0003_keeps_existing_data(scratch):
     assert GROUP_TABLES <= tables(path)
     assert scalar(path, "SELECT content FROM saved_memories") == "learn tabla"
     assert scalar(path, "SELECT name FROM users") == "Asha"
-    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
+    assert asyncio.run(migrate.current_revision()) == "0011_account_deletions"
 
 
 def test_deleting_a_group_cascades_where_foreign_keys_are_enforced(scratch):
@@ -131,7 +131,7 @@ def test_an_interrupted_upgrade_gets_its_missing_index_on_the_next_run(scratch):
     asyncio.run(session.init_db())
     execute(path, "DROP INDEX ix_chat_group_memories_expires_at", "UPDATE alembic_version SET version_num = '0003_game_matches'")
     asyncio.run(session.init_db())
-    assert asyncio.run(migrate.current_revision()) == "0009_auth_session_details"
+    assert asyncio.run(migrate.current_revision()) == "0011_account_deletions"
     assert scalar(path, "SELECT count(*) FROM sqlite_master WHERE name = 'ix_chat_group_memories_expires_at'") == 1
 
 

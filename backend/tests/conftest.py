@@ -81,6 +81,28 @@ def fresh_turn_state():
     turns._active_threads.clear()
 
 
+@pytest.fixture(autouse=True)
+def fenced_writes(monkeypatch):
+    """The account fence (app.db.fence) as the tests need it. Setup code that writes rows directly, outside
+    any request, acts as an operator would. Every HTTP request still starts strict, because the request
+    middleware sets that, and is fenced by `current_account`, so the app's own paths are checked exactly
+    as in production. A transaction left open during a provider call, or a nested fenced transaction,
+    fails the test instead of being logged. tests/test_fence.py checks the production default."""
+    from app.db import fence
+    monkeypatch.setattr(fence, "DEFAULT", fence.LIFTED)
+    monkeypatch.setattr(fence, "POLICY", "raise")
+
+
+@pytest.fixture(autouse=True)
+def no_deletion_worker(monkeypatch):
+    """The account deletion worker runs on its own timer in a real backend. Tests call its `tick` instead,
+    so nothing runs between their steps; tests/test_account_deletion.py starts it once through the lifespan."""
+    from app.config import settings
+    from app.services import account_deletion
+    monkeypatch.setattr(settings, "account_deletion_worker_enabled", False)
+    monkeypatch.setattr(account_deletion, "_unclosed", {})
+
+
 @pytest.fixture
 def speech_on(monkeypatch):
     """Spoken replies and Relax narration, which TTS_ENABLED keeps off by default."""
@@ -120,11 +142,13 @@ def sign_in_test_account():
         token = token_urlsafe(32)
 
         async def save():
-            async with session.SessionLocal() as db:
-                db.add(AuthSession(token_hash=sha256(token.encode()).hexdigest(),
-                                   user_id=user_id, email=f"{user_id}@example.com",
-                                   expires_at=utcnow() + timedelta(days=1)))
-                await db.commit()
+            from app.db import fence
+            with fence.lifted():            # setup, as an operator: also under the production default
+                async with session.SessionLocal() as db:
+                    db.add(AuthSession(token_hash=sha256(token.encode()).hexdigest(),
+                                       user_id=user_id, email=f"{user_id}@example.com",
+                                       expires_at=utcnow() + timedelta(days=1)))
+                    await db.commit()
 
         client.portal.call(save)
         client.cookies.set(cookie_name(), token)

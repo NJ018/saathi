@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyDeletions, chatsKey, deletionsKey, loadSavedChats, mergeChats, readChats, readDeletions, recordDeletion,
-  writeChats } from '../src/lib/chatStore.js';
+import { applyDeletions, chatsKey, contextGeneration, deletionsKey, loadSavedChats, mergeChats, readChats, readDeletions,
+  recordDeletion, writeChats } from '../src/lib/chatStore.js';
 import { consentForRequest, loadPreferences, sameChoices, withStoredChoices } from '../src/lib/state.js';
 
 function memory(values = {}) {
@@ -155,4 +155,18 @@ test('a tab writes only the choices it changed and sends what storage allows', (
   assert.deepEqual(consentForRequest(stale, stored), { remember: false, saveDetails: false });
   assert.deepEqual(consentForRequest(stale, { ...stored, remember: true, saveDetails: false }), { remember: true, saveDetails: false });
   assert.deepEqual(consentForRequest(stale, stale), { remember: true, saveDetails: true });
+});
+
+test('merging keeps the latest generation of a chat’s server context, which only goes up', () => {
+  const chat = (generation, messages = [{ id: 'a', from: 'me', text: 'Hi', createdAt: 1 }]) => ({ id: 'c1', personaKey: 'aarav', updatedAt: 1,
+    messages, ...(generation ? { contextGeneration: generation } : {}) });
+  const none = { generation: 0, clearedAt: 0, chats: {}, messages: {} };
+  assert.equal(contextGeneration(chat()), 1, 'a chat saved before generations is on the first');
+  assert.equal(contextGeneration(chat(0)), 1);
+  assert.equal(contextGeneration({ contextGeneration: 'two' }), 1);
+  const mine = [chat(2)];
+  assert.equal(mergeChats([chat(1)], mine, none), mine, 'an older copy elsewhere changes nothing');
+  const [merged] = mergeChats([chat(3)], [chat()], none);
+  assert.equal(merged.contextGeneration, 3, 'another tab started it fresh');
+  assert.equal(mergeChats([chat()], [chat()], none)[0].contextGeneration, undefined);
 });

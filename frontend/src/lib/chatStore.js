@@ -123,9 +123,17 @@ function mergeChat(stored, mine) {
   // Reading a conversation is the newest thing that can happen to the messages both copies have, so it wins;
   // a new message keeps the conversation unread in the copy that brought it.
   const unread = Boolean((mine.unread && stored.unread) || (added && stored.unread) || (storedLacks && mine.unread));
-  if (!newer && !added && unread === Boolean(mine.unread)) return mine;
-  return { ...mine, messages, unread, updatedAt: Math.max(mine.updatedAt ?? 0, stored.updatedAt ?? 0) };
+  // The server context's generation only goes up (a tab started the chat fresh), so the higher one is current.
+  const generation = Math.max(contextGeneration(mine), contextGeneration(stored));
+  const laterGeneration = generation > contextGeneration(mine);
+  if (!newer && !added && !laterGeneration && unread === Boolean(mine.unread)) return mine;
+  return { ...mine, messages, unread, updatedAt: Math.max(mine.updatedAt ?? 0, stored.updatedAt ?? 0),
+    ...(generation > 1 ? { contextGeneration: generation } : {}) };
 }
+
+// The generation of a chat's server context it last heard of. Chats saved before generations existed are on 1.
+export const contextGeneration = chat => Number.isSafeInteger(chat?.contextGeneration) && chat.contextGeneration > 0
+  ? chat.contextGeneration : 1;
 
 // This tab's chats with what other tabs stored, minus deletions: this tab's conversations in its order, then
 // conversations only another tab has. Returns `mine` itself when nothing changes.

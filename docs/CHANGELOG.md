@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Settings, privacy and account management (2026-12-26, on `feature/settings-privacy-claude` from `f976fd9`, draft pull request, not merged).** Built on the project owner's approval of the Phase A proposal with amendments ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
+- **Settings, privacy and account management (2026-12-26, on `feature/settings-privacy-claude` from `f976fd9`, draft [pull request #9](https://github.com/NJ018/saathi/pull/9), not merged).** Built on the project owner's approval of the Phase A proposal with amendments ([Settings and privacy](SETTINGS_PRIVACY.md#as-built-26-december-2026)).
   - Other tabs follow preference and saved-chat changes. A tab writes only the preferences changed in it, chat requests use the stricter consent of the tab and storage, and deletions are recorded (`saathi_chats_deleted:<id>`) before anything is removed, so a stale tab or a late reply can't bring a cleared chat or deleted message back.
   - `PUT /profile` takes an optional `expected` profile and answers 409 `profile_changed` with the current one instead of overwriting a newer save.
   - Reduce motion for all of Saathi; browser-zoom guidance; Privacy, History, Notifications and Help copy corrected ("Companion updates" removed).
@@ -12,7 +12,9 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
   - Downloads: this browser's data, the server's data after a confirmation (`/account/export`), and both combined in the browser, each with a manifest of what's included, excluded and incomplete.
   - Removing this account's data from this browser, by key, with a marker that stops tabs opened earlier from saving it again.
   - `usage_events` kept 90 days; the unused crisis flag is no longer written and is cleared.
-  - Not built: account deletion and deleting the server's conversation context (release blocker).
+  - Deleting the server's conversation context per companion or all at once (Settings › History and memory), after an email-code confirmation. Remembered conversations have generations (`0010_conversation_threads`): a deleted chat asks the user to Start fresh, and an old tab is refused with 409 rather than repopulating it. Every checkpoint write is fenced.
+  - Account deletion (Settings › Privacy and data), after the typed phrase and a single-use email code, with a status page that needs no session (`0011_account_deletions`). Every account write is fenced, and a leased worker erases every table and checkpoint, deletes the Supabase identity and verifies each step. An append-only ledger outside the database lets `python -m app.accounts reconcile` reapply deletions after a backup is restored.
+  - Deletion stays unavailable until the ledger, the Supabase secret key and a confirmed backup horizon are configured, and it remains a release blocker until verified on production-like infrastructure. The Supabase admin API has never been called live.
 
 - **Home dashboard integrated (2026-12-26, `9bbad2b` on `feature/home-dashboard` from `66444cb`, merged into `main` as `60923e8` through [pull request #7](https://github.com/NJ018/saathi/pull/7); CI passed on the pull request and on `main`, [run 51907391338](https://github.com/NJ018/saathi/actions/runs/51907391338)).** Built on the project owner's approval of nine decisions, one changed ([Home dashboard](HOME_DASHBOARD.md)).
   - Home now shows the open Relax Together session, up to three saved games, the last completed Relax session and up to three recent groups, each opening that exact record without creating anything. It also shows upcoming events, active goals and the latest achievement, and a diary line.

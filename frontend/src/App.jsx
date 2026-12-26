@@ -19,12 +19,13 @@ import { KeepMoment } from "./components/memory/KeepDialogs";
 import SignIn from "./components/SignIn";
 import Onboarding, { ProfileForm } from "./components/Profile";
 import { Icon } from "./components/Ui";
-import { getAccount, getPersonas, getProfile, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
+import { getAccount, getPersonas, getProfile, restartConversation, saveProfile, sendText, sendVoice, signOut, SESSION_CHANGED } from "./api/client";
 import { buildCompanionList, consentForRequest, indexCharacters, loadPreferences, readStored, sameChoices,
   withStoredChoices, writeStored } from "./lib/state";
-import { chatsKey as chatsKeyFor, deletionsKey, loadSavedChats, mergeChats, readChats, readDeletions, recordDeletion,
-  writeChats } from "./lib/chatStore";
+import { chatsKey as chatsKeyFor, contextGeneration, deletionsKey, loadSavedChats, mergeChats, readChats, readDeletions,
+  recordDeletion, writeChats } from "./lib/chatStore";
 import { beginAccount, page as devicePage, removedKey, removedSinceStart } from "./lib/deviceData";
+import { readStatusToken, statusPage } from "./lib/accountDeletion";
 import { abortable, abortError, automaticRetry, CLIENT_TIMEOUT_MS, conversationHistory, failureFor, isOffline, placeReply,
   sleep, whenOnline } from "./lib/turns";
 import useAppearance from "./lib/useAppearance";
@@ -42,6 +43,7 @@ const HOME_SECTIONS_CHANGED_BY = {
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
 const SETTINGS_CHANGED = "“Remember our conversations” was changed in another tab, so this message wasn’t sent. Check the setting, then send it again.";
+const FRESH_START = "This chat started fresh: its earlier context on Saathi’s server was deleted, so the companion doesn’t remember what came before.";
 
 function message(from, text, extra = {}) {
   return { id: crypto.randomUUID(), from, text, createdAt: Date.now(), ...extra };
@@ -95,7 +97,11 @@ export default function App() {
 
   if (account === undefined) return <main className="empty-workspace" role="status">Opening Saathi…</main>;
   if (account) return <Saathi key={account.id} account={account} route={route} search={search} navigate={navigate} onAccountChange={changeAccount}/>;
+  // A deletion asked for in this tab whose answer was lost signs the tab out; its status is still here.
+  const deletionAsked = readStatusToken() !== null;
   return <>
+    {deletionAsked && <p className="deletion-pending" role="status">An account deletion was asked for in this tab.{" "}
+      <a href={statusPage()}>See how it’s going</a></p>}
     <Landing onSignIn={() => setSigningIn(true)}/>
     {signingIn && <SignIn onClose={() => setSigningIn(false)} onSignedIn={changeAccount}/>}
   </>;
@@ -147,6 +153,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   const pending = useRef(new Map());
   const turnControllers = useRef(new Map());
   const sentRecordings = useRef(new Map());
+  const restarting = useRef(false);
   const [pendingTurns, setPendingTurns] = useState(pending.current);
   const readingThread = useRef(null);
   const mobile = useMobileLayout();
@@ -366,8 +373,9 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   }
 
   // One turn: the user's message (or voice note) and the companion's reply. The turn
-  // id lets the server recognise a retry, so a reply is never generated twice.
-  async function run(text, recording, voiceMode, retryOf) {
+  // id lets the server recognise a retry, so a reply is never generated twice. A remembered chat
+  // names the generation of its server context it knows; the server refuses an old one.
+  async function run(text, recording, voiceMode, retryOf, generation) {
     if (!character || pending.current.has(character.key)) return;
     if (character.category.adults_only && !(profile?.age >= 18)) return;
     if (rememberChanged()) return { error: SETTINGS_CHANGED };
@@ -405,6 +413,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
     if (recording && mode) fields.voice_mode = mode;
     // Temporary chats have no server checkpoint, so recent turns travel with the request.
     if (!consent.remember) fields.history = conversationHistory(thread?.messages ?? [], sent.id);
+    else fields.context_generation = generation ?? contextGeneration(thread);
     const updatedAt = Date.now();
     setPendingTurn(key, { id, kind: recording ? "voice" : "text", turnId });
     setChats(previous => {
@@ -434,8 +443,16 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
           message("bot", response.reply, { audio: response.audio_b64, crisis: response.crisis,
             ...(response.forget_request ? { forgetRequest: true } : {}) })];
         return { ...chat, updatedAt: Date.now(), unread: chat.unread || unread,
+          ...(Number.isSafeInteger(response.context_generation) ? { contextGeneration: response.context_generation } : {}),
           messages: placeReply(chat.messages, sent.id, delivered, replies, { replayed: response.replayed }) };
       }));
+    }
+
+    // Another tab or device started this chat fresh: a retry carries on in its generation.
+    function follow(error) {
+      if (error?.code !== "conversation_outdated" || !Number.isSafeInteger(error.contextGeneration) || deleted()) return;
+      setChats(previous => previous.map(chat => chat.id === id && contextGeneration(chat) < error.contextGeneration
+        ? { ...chat, contextGeneration: error.contextGeneration } : chat));
     }
 
     async function attempt(signal) {
@@ -481,6 +498,7 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
           }
           const failure = failureFor(controller.signal.aborted ? abortError(controller.signal.reason) : error,
             { offline: isOffline() });
+          follow(error);
           updateSent(item => ({ ...item, status: "failed",
             failure: { ...failure, retryable: failure.retryable && (!item.voice || sentRecordings.current.has(item.id)) } }));
           return { error: failure.text };
@@ -499,7 +517,38 @@ function Saathi({ account, route, search, navigate, onAccountChange }) {
   function retryMessage(failed) {
     const recording = sentRecordings.current.get(failed.id);
     if (failed.voice && !recording) return;
-    run(failed.text, recording, failed.voiceMode, failed);
+    if (failed.failure?.restart) startFresh(failed, recording);
+    else run(failed.text, recording, failed.voiceMode, failed);
+  }
+
+  // The user chose to carry on in a chat whose server context was deleted: the server opens a new, empty
+  // generation (or says which one another tab already opened), then the message is sent again into it.
+  async function startFresh(failed, recording) {
+    const thread = selected;
+    if (!character || !thread || pending.current.has(character.key) || restarting.current) return;
+    restarting.current = true;
+    let generation;
+    try {
+      ({ context_generation: generation } = await restartConversation(accountId, character.key, thread.id));
+    } catch (error) {
+      if (error.code === "conversation_active" && Number.isSafeInteger(error.contextGeneration)) generation = error.contextGeneration;
+      else {
+        const failure = failureFor(error, { offline: isOffline() });
+        setChats(previous => previous.map(chat => chat.id === thread.id ? { ...chat, messages: chat.messages.map(item =>
+          item.id === failed.id ? { ...item, changedAt: Date.now(), failure: { ...failed.failure, text: failure.text } } : item) } : chat));
+        return;
+      }
+    } finally {
+      restarting.current = false;
+    }
+    setChats(previous => previous.map(chat => {
+      if (chat.id !== thread.id) return chat;
+      const at = chat.messages.findIndex(item => item.id === failed.id);
+      const note = message("system", FRESH_START);
+      const messages = at === -1 ? [...chat.messages, note] : [...chat.messages.slice(0, at), note, ...chat.messages.slice(at)];
+      return { ...chat, contextGeneration: Math.max(generation, contextGeneration(chat)), updatedAt: Date.now(), messages };
+    }));
+    run(failed.text, recording, failed.voiceMode, failed, generation);
   }
 
   function discardMessage(failed) {

@@ -12,6 +12,7 @@ from sqlalchemy import pool, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
+from app.db import fence
 from app.db.models import Base
 
 config = context.config
@@ -35,7 +36,8 @@ def run_migrations(connection) -> None:
         render_as_batch=connection.dialect.name == "sqlite",
         compare_type=True,
     )
-    with context.begin_transaction():
+    # Migrations may rewrite any account's rows: an operator action, not a request.
+    with fence.lifted(), context.begin_transaction():
         if connection.dialect.name == "postgresql":
             connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": ADVISORY_LOCK_KEY})
         context.run_migrations()

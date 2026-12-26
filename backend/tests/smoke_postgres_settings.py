@@ -55,7 +55,7 @@ def test_0009_keeps_existing_sessions_matches_the_models_and_downgrades(on_postg
         await migrate.migrate_database()
         columns, indexes, differences = await schema()
         assert NEW_COLUMNS <= columns and "ix_auth_sessions_user_id" in indexes and differences == []
-        assert await migrate.current_revision() == migrate.head_revision() == "0009_auth_session_details"
+        assert await migrate.current_revision() == migrate.head_revision() == "0011_account_deletions"
         async with engine.connect() as connection:
             row = (await connection.execute(text(
                 "SELECT user_id, created_at, last_seen_at, client_label, recent_auth_at, recent_auth_purpose FROM auth_sessions"))).one()

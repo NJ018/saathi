@@ -8,6 +8,8 @@ import { AboutSettings, AccountSettings, AppearanceSettings, CompanionSettings, 
   NotificationSettings, PrivacySettings, VoiceSettings } from "./SettingsPanels";
 import AccountData, { RemoveFromBrowser } from "./AccountData";
 import AccountSessions from "./AccountSessions";
+import DeleteAccount from "./DeleteAccount";
+import ServerContext from "./ServerContext";
 
 const settingsSections = [
   { id: "profile", label: "Profile and language", icon: "user" },
@@ -57,7 +59,8 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
       break;
     case "history":
       panel = <HistorySettings accountId={accountId} preferences={preferences} count={savedChatCount} chatBusy={chatBusy} navigate={navigate}
-        onPreferences={onPreferences} onManage={onManage} onClearChats={onClearChats} chatMoments={chatMoments}/>;
+        onPreferences={onPreferences} onManage={onManage} onClearChats={onClearChats} chatMoments={chatMoments}
+        serverContext={<ServerContext accountId={accountId} email={email} characters={characters}/>}/>;
       break;
     case "diary":
       panel = <DiarySettings accountId={accountId} preferences={preferences} onPreferences={onPreferences} navigate={navigate}/>;
@@ -73,6 +76,7 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
         <PrivacySettings navigate={navigate} preferences={preferences} onPreferences={onPreferences}/>
         <AccountData accountId={accountId} email={email}/>
         <RemoveFromBrowser accountId={accountId} email={email} onRemoved={onRemovedFromBrowser}/>
+        <DeleteAccount accountId={accountId} email={email}/>
       </>;
       break;
     case "account":

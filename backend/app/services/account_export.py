@@ -10,15 +10,17 @@ import base64
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import memory
+from app.graph import checkpoint_store
 from app.db.models import (ChatGroup, ChatGroupImage, ChatGroupMember, ChatGroupMemory, ChatGroupMessage, DiaryEntry,
                            DiarySetting, GameMatch, MoodCheckin, MoodSetting, ProviderUsage, RelaxSession, RelaxStory,
                            UsageEvent, User)
 from app.personas.registry import CHARACTERS
+from app.repositories import conversations as conversation_repository
+from app.services import conversations as conversation_context
 from app.services import eligibility
 from app.services import games as games_service
 from app.services import memories as memories_service
@@ -133,19 +135,9 @@ def text_of(message) -> str:
 
 
 async def conversation_threads(db: AsyncSession, graph, user_id: str, cursor: str | None) -> list[str]:
-    """Thread IDs in the checkpoint store that start with exactly this account's ID. Read only."""
-    prefix, after, size = f"{user_id}:", cursor or "", PAGE["conversations"]
-    saver = graph.checkpointer
-    if isinstance(saver, AsyncSqliteSaver):
-        query = ("SELECT DISTINCT thread_id FROM checkpoints WHERE substr(thread_id, 1, ?) = ? AND thread_id > ? "
-                 "ORDER BY thread_id LIMIT ?")
-        async with saver.lock, saver.conn.execute(query, (len(prefix), prefix, after, size)) as rows:
-            return [row[0] for row in await rows.fetchall()]
-    # The PostgreSQL saver keeps its tables in the application database.
-    rows = await db.execute(text("SELECT DISTINCT thread_id FROM checkpoints WHERE left(thread_id, :n) = :prefix "
-                                 "AND thread_id > :after ORDER BY thread_id LIMIT :size"),
-                            {"n": len(prefix), "prefix": prefix, "after": after, "size": size})
-    return [row[0] for row in rows]
+    """Thread IDs with a checkpoint that start with exactly this account's ID. Read only."""
+    return await checkpoint_store.thread_ids(graph.checkpointer, f"{user_id}:", cursor or "", PAGE["conversations"],
+                                             checkpoints_only=True)
 
 
 async def conversations(db: AsyncSession, graph, user_id: str, cursor: str | None) -> Page:
@@ -153,11 +145,21 @@ async def conversations(db: AsyncSession, graph, user_id: str, cursor: str | Non
     excluded = set(eligibility.excluded_history_keys(profile))
     companions = {character.history_key: character for character in CHARACTERS.values()}
     threads = await conversation_threads(db, graph, user_id, cursor)
+    parsed = {thread_id: conversation_context.parse_for(user_id, thread_id) for thread_id in threads}
+    registry = await conversation_repository.get_many(
+        db, sorted({conversation.key for conversation in parsed.values() if conversation}), user_id)
     items, hidden = [], 0
     for thread_id in threads:
-        history_key, _, conversation_id = thread_id.removeprefix(f"{user_id}:").partition(":")
-        if history_key not in companions:
+        conversation = parsed[thread_id]
+        if conversation is None:
             continue                                    # not this account's thread after all
+        row = registry.get(conversation.key)
+        # Only the live generation: a deleted one (or an older one) may still be waiting to be purged.
+        live = conversation.generation == 1 if row is None else (
+            conversation.generation == row.generation and row.deleted_generation < row.generation)
+        if not live:
+            continue
+        history_key, conversation_id = conversation.history_key, conversation.conversation_id
         if history_key in excluded:
             hidden += 1
             continue

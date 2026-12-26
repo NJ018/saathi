@@ -1,6 +1,6 @@
 # Settings, privacy and account management
 
-**Status (26 Dec 2026): approved items built on `feature/settings-privacy-claude`; account deletion and server conversation deletion not built (release blocker).** Worktree `../saathi-settings-claude`, created from `origin/main` at `f976fd9`. Draft pull request into `main`, not merged. [As built](#as-built-26-december-2026) says what works and how it was checked, and [deployment readiness](#deployment-readiness) lists what a launch still needs. The audit and proposals below are kept as they were approved; where the built version differs, the as-built section wins.
+**Status (26 Dec 2026): approved items built on `feature/settings-privacy-claude`, account deletion and deleting the server's conversation context included ([account deletion](#account-deletion)); deletion stays a release blocker until verified on production-like infrastructure.** Worktree `../saathi-settings-claude`, created from `origin/main` at `f976fd9`. Draft pull request into `main`, not merged. [As built](#as-built-26-december-2026) says what works and how it was checked, and [deployment readiness](#deployment-readiness) lists what a launch still needs. The audit and proposals below are kept as they were approved; where the built version differs, the as-built section wins.
 
 Evidence levels used below: **source** (read in the code at `f976fd9`), **tested** (an existing automated test covers it), **provider docs** (read in the provider's official documentation or server source on 26 December 2026), **proposal** (not built).
 
@@ -312,6 +312,8 @@ Help answers, from the implementation: email codes and account access; what comp
 
 ## New and changed APIs
 
+The Phase A proposal. What was built differs for deletion: see [account deletion](#account-deletion-as-built) and [conversation generations](#conversation-generations).
+
 | Method and path | Auth | Phase |
 | --- | --- | --- |
 | `PUT /profile` (optional `expected`) | Session, Origin | B |
@@ -328,6 +330,8 @@ Help answers, from the implementation: email codes and account access; what comp
 No Settings, export or deletion request calls a model. New settings go in [.env.example](../backend/.env.example) with comments and no values for secrets: `SUPABASE_SECRET_KEY`, `RECENT_AUTH_MINUTES`, `RATE_LIMIT_RECENT_CODE`, `RATE_LIMIT_RECENT_VERIFY`, `EMAIL_CHANGE_MINUTES`, `ACCOUNT_DELETION_DRAIN_SECONDS`, `ACCOUNT_DELETION_MARKER_DAYS`, `ACCOUNT_DELETION_PROVIDER`, `CONVERSATION_CONTEXT_DAYS`, `CHECKPOINT_KEEP_LATEST`.
 
 ## Proposed migrations
+
+The Phase A proposal. Email change was deferred, so the thread and deletion revisions became `0010` and `0011`; their final schemas and the amendments are in [account deletion as built](#account-deletion-as-built).
 
 Four revisions, so each can be approved on its own. All follow the existing pattern ([0008](../backend/app/db/migrations/versions/0008_memory_lane.py)): idempotent on SQLite (DDL runs outside the transaction there), a partial table with the wrong columns stops the upgrade, and `alembic check` must show no drift. Startup migration (`DB_AUTO_MIGRATE`) runs them only on databases the worktree's own servers open, which are disposable.
 
@@ -502,8 +506,8 @@ Evidence: **tested** means an automated test covers it (offline, synthetic data,
 | S11, S12 confirmation and sessions | [Below](#recent-confirmation-and-sessions-s11-s12) | Tested with Supabase mocked; not live |
 | S15–S17 exports | [Below](#exports-s15-s17) | Tested |
 | S20 remove from this browser | [Below](#removing-data-from-this-browser-s20) | Tested |
-| S22 Help | Answers for codes, zoom and motion, sessions, downloads and removal, and that account deletion isn't available yet | Source |
-| S7, S8, S18, S19, S23 (deletion part), S24 | Not built: account deletion and server conversation deletion are unavailable and say so | Release blocker, [below](#not-built-deletion) |
+| S22 Help | Answers for codes, zoom and motion, sessions, downloads and removal, and account deletion (available once the server is set up for it) | Source |
+| S7, S8, S18, S19, S23 (deletion part), S24 | Conversation generations and context deletion, the account fence, account deletion with ledger, worker, status page and reconciliation: [Account deletion](#account-deletion) | Tested offline (provider mocked) and on disposable PostgreSQL; browser-checked; not live. Release blocker |
 | S9a, S9b, S13, S14, S21 | Deferred by the owner. Shown as planned or not shown | — |
 
 ### Browser storage
@@ -524,8 +528,8 @@ Source: [api/sessions.py](../backend/app/api/sessions.py), [services/sessions.py
 **Confirming with a code.**
 - `POST /auth/recent/request {purpose}` sends a code to the email on the current session, never one from the request, through Supabase `POST /otp` with `create_user: false`, so no provider account can be created.
 - `POST /auth/recent/verify {purpose, code}` verifies it through Supabase. The returned user ID must equal the account's Supabase UUID and the email must match, or the answer is a generic 400. Supabase's tokens are discarded.
-- The grant is written to this session's row with the server's clock: `recent_auth_at` and `recent_auth_purpose`. It covers one purpose (`export` or `sessions`), this session and this account, for `RECENT_AUTH_MINUTES` (default and maximum 10). A new grant replaces the old one. Revoking or signing out the session removes it.
-- Both purposes are reusable within the window (an export takes many page requests). Reuse is limited to the session that confirmed: another browser, another account or a stolen code can't use the grant, it ends with the window (server clock), it's replaced by a grant for any other purpose, and it's deleted with the session row when that session signs out, is revoked or the user signs out everywhere. Single-use consumption is built for account deletion: one conditional `UPDATE` clears the grant, and only the request that changed the row may proceed. Eight concurrent attempts give exactly one success in the tests.
+- The grant is written to this session's row with the server's clock: `recent_auth_at` and `recent_auth_purpose`. It covers one purpose (`export`, `sessions`, `conversations` for deleting server context, or `delete_account`), this session and this account, for `RECENT_AUTH_MINUTES` (default and maximum 10). A new grant replaces the old one. Revoking or signing out the session removes it.
+- Every purpose but `delete_account` is reusable within the window (an export takes many page requests). Reuse is limited to the session that confirmed: another browser, another account or a stolen code can't use the grant, it ends with the window (server clock), it's replaced by a grant for any other purpose, and it's deleted with the session row when that session signs out, is revoked or the user signs out everywhere. Single-use consumption is built for account deletion: one conditional `UPDATE` clears the grant, and only the request that changed the row may proceed. Eight concurrent attempts give exactly one success in the tests.
 - Limits: the existing per-IP and per-address OTP limits, plus `RATE_LIMIT_RECENT_AUTH_ACCOUNT` (5/hour) and `RATE_LIMIT_RECENT_VERIFY_ACCOUNT` (10/hour) per account. Errors don't say whether an address exists. Codes, tokens and provider bodies are never logged.
 - Accounts not from email sign-in get 409; there is no code to send.
 
@@ -557,23 +561,328 @@ Settings › Privacy and data › This browser › Remove. Source: [deviceData.j
 
 Every account-scoped writer (`writeStored`, saved chats, deletion records, journal, drafts, moods, scrapbook) refuses to write when the marker is newer than the time this tab began using the account. So a tab that was open before the removal can't write anything back, a late reply included, and it reloads as soon as it sees the marker (`storage`, `focus`, `pageshow`, `visibilitychange`). A tab that signs in after the removal starts after the marker and saves as usual. Other browsers and devices can't be reached from here.
 
-### Not built: deletion
+## Account deletion
 
-Account deletion (S18, S19, S24) and deleting the conversation context Saathi's server keeps (S7, S8) are not implemented. The [revised fencing design](#revised-deletion-and-fencing-design) waits for the owner's acceptance, and migrations `0010` and `0011` don't exist. Settings shows "Delete your account" as planned, the Privacy panel and the clear-chats dialog say the server's context has no time limit yet and that deleting it is planned, and Help says account deletion isn't available yet. The single-use grant it will need is built and tested.
+Built on 26 December 2026 on the owner's approval ("Final Account Deletion and Privacy Implementation Approval"), on `feature/settings-privacy-claude` for draft [pull request #9](https://github.com/NJ018/saathi/pull/9), not merged. It covers deleting the server's conversation context (S7, S8), the account fence, account deletion with its ledger, worker and status page (S18, S24), and reconciling a restored backup (S19).
 
-Until deletion exists, a user can delete saved details, cloud diary entries, cloud check-ins, group chats, Relax history and game records, but not their account, their profile or the server's conversation context. **This is a release blocker.** Being told that deletion is unavailable isn't enough to admit real users: either automatic deletion or a tested manual deletion procedure must exist first. Until then, only synthetic or team test accounts should use a deployment.
+Evidence: **tested** means an automated test covers it (offline, synthetic accounts, Supabase mocked); **PostgreSQL** means the disposable PostgreSQL 18 smoke files cover it; **browser** means it was run in headless Chrome against an offline scratch backend ([verification](#deletion-verification)); **source** means read in the code only. Nothing here was run against a real Supabase project or a real database.
+
+**Release blocker.** Mocked provider tests don't verify production deletion. Until it is verified on production-like infrastructure ([production configuration](#production-configuration)), only synthetic or team test accounts should use a deployment. Telling users that deletion is unavailable isn't enough to admit them.
+
+### Account deletion as built
+
+**In Settings** (Privacy and data › Delete your account, [DeleteAccount.jsx](../frontend/src/components/settings/DeleteAccount.jsx)):
+1. `GET /account/deletion` says whether this server can delete accounts. If it can't, the panel says so and offers nothing else.
+2. The dialog says what is deleted and what isn't: other browsers, downloaded files, the providers' copies and database backups until they expire.
+3. The user types "delete my account" (case and extra spaces ignored), then confirms with a fresh, single-use email code (`delete_account`).
+4. Before sending anything, the browser makes the [status token](#following-a-deletion) and keeps it in this tab.
+5. On acceptance, this account's browser keys are removed by name, as in [S20](#removing-data-from-this-browser-s20), and the tab opens the status page.
+6. If the answer is lost, the tab looks the token up. If it's found, the tab follows the deletion. A 404 means nothing arrived. If the lookup gets no answer either, the tab offers the status page.
+
+**API** ([api/account_deletion.py](../backend/app/api/account_deletion.py)):
+
+| Request | Needs | Answers |
+| --- | --- | --- |
+| `GET /account/deletion` | Session | `{available, confirmation}` |
+| `POST /account/deletion {confirmation, status_token}` | Session, a `delete_account` grant (used up), `RATE_LIMIT_ACCOUNT_DELETION` (5/hour per account) | 202 with the status, and the session cookie removed. 422 `confirmation_required`, 403 `recent_auth_required`, 503 `deletion_unavailable` (nothing changed), 409 `deletion_started` (already started with another token). The same token again gets the status with `replayed: true` |
+| `GET /account/deletion/status` with `X-Saathi-Deletion-Token` | No session and no cookie; `RATE_LIMIT_DELETION_STATUS` (120/hour per address) | `{state, step, requested_at, completed_at, available_until}`, times to the minute, `no-store`. 404 for an unknown or expired token |
+
+**Starting** (`account_deletion.start`, tested):
+1. The ledger records `intent`, fsynced. If it can't, the request gets 503 and nothing changes.
+2. One database transaction, lifted from the fence:
+   - on PostgreSQL, the account's advisory lock is taken exclusively, waiting up to 15 s for transactions already running for it;
+   - checks that no marker exists yet;
+   - uses up the grant;
+   - inserts the marker (`pending`, stage `accept`);
+   - deletes every session.
+
+   From its commit, nothing can be written for the account and it can't sign in.
+3. The ledger records `accepted`. If it can't, the request still succeeds: the worker records it before erasing anything.
+
+**The worker** ([services/account_deletion.py](../backend/app/services/account_deletion.py)):
+- An in-process loop runs every `ACCOUNT_DELETION_WORKER_SECONDS` (60), and a new deletion wakes it at once.
+- It claims due deletions with a conditional `UPDATE` (`SKIP LOCKED` on PostgreSQL), giving each a claim ID and a lease of `ACCOUNT_DELETION_LEASE_SECONDS` (300).
+- Every transaction that records progress renews the lease only while it still matches the claim. Otherwise the transaction rolls back and the worker stops.
+- No transaction is open during the Supabase calls.
+- A failed stage is released with backoff of `min(30 s × 2^attempts, 6 h)` and a short error code.
+- Shutdown hands the claim back without counting an attempt, and restart resumes at the saved stage.
+
+| Stage | Does | If it fails |
+| --- | --- | --- |
+| `accept` | Writes `accepted` to the ledger if it isn't there | Retried. Nothing is erased until the ledger has it |
+| `erase` | Deletes the account's rows table by table, children first, in batches of `ACCOUNT_DELETION_BATCH_ROWS` (500), by the exact account ID | Retried. Every batch is idempotent |
+| `checkpoints` | `adelete_thread` for every checkpoint thread starting with `<account>:` (every namespace and pending write), matched exactly with `substr`/`left` | Retried. A batch that doesn't shrink fails the stage |
+| `verify` | Counts every table in the plan and the checkpoint store again | Anything left sends it back to `erase` |
+| `provider` | Checks that Supabase's user has exactly this account's UUID, then deletes it for good (`should_soft_delete: false`) | Anything unclear is retried, never counted as done |
+| `confirm` | Checks that Supabase no longer has the user | Still there: back to `provider` |
+| `record` | Writes `completed` to the ledger, then marks the row completed | Not reported complete until both are written |
+
+Accounts that don't come from Supabase (`provider_status` `not_applicable`) skip `provider` and `confirm`.
+
+**What is erased** (`repository.plan`): game moves, participants and matches; group messages, details, members, picture and groups; saved details and memory settings; diary entries and settings; mood check-ins and settings; Relax Together stories and sessions; usage events and the account's daily usage rows (never the all-accounts `*` rows); the conversation registry; sessions; the `users` row. Then the checkpoint store. `coverage()` fails a test if a table is added without joining the plan.
+
+**Kept afterwards:**
+- The marker: account and deletion IDs, stage, attempts, error code, provider status, token hash and times.
+- The ledger lines: IDs, times and the token hash.
+
+Both are kept for `ACCOUNT_DELETION_BACKUP_DAYS` plus `ACCOUNT_DELETION_MARGIN_DAYS`, then pruned, database first. Also kept: the all-accounts usage totals and pseudonymous log lines. Outside Saathi: database backups until they expire, Supabase's and Groq's own retention, downloaded files and other browsers' copies.
+
+**Schemas** (final, [0010](../backend/app/db/migrations/versions/0010_conversation_threads.py), [0011](../backend/app/db/migrations/versions/0011_account_deletions.py)):
+
+| Table | Columns | Constraints and indexes |
+| --- | --- | --- |
+| `conversation_threads` | `thread_key` varchar(320) PK, `user_id` varchar(80), `history_key` varchar(32), `generation` int default 1, `deleted_generation` int default 0, `purged_generation` int default 0, `created_at`, `updated_at` timestamptz | `generation >= 1`, `0 <= purged_generation <= deleted_generation <= generation`; `ix_conversation_threads_user_id`; partial `ix_conversation_threads_unpurged (updated_at) WHERE purged_generation < deleted_generation` |
+| `account_deletions` | `user_id` varchar(80) PK, `deletion_id` varchar(36), `status` varchar(16) default `pending`, `stage` varchar(16) default `accept`, `attempts` int default 0, `last_error` varchar(48), `provider_status` varchar(16) default `pending`, `status_token_hash` varchar(64), `requested_at`, `next_run_at`, `updated_at`, `completed_at`, `claim_id` varchar(36), `claimed_until` | status in (`pending`, `completed`, `quarantined`); stage in the eight stages; provider status in (`pending`, `deleted`, `absent`, `not_applicable`); `completed_at` set exactly when completed; `attempts >= 0`; unique `deletion_id` and `status_token_hash`; partial `ix_account_deletions_due (next_run_at) WHERE status = 'pending'` and `ix_account_deletions_completed (completed_at) WHERE status = 'completed'` |
+
+Both upgrades are idempotent on SQLite and stop on a half-made table. Downgrading `0011` is refused while any record exists, and `0010` while context waits to be purged or a conversation was restarted. Tested on SQLite and PostgreSQL: fresh installs, an upgrade from a synthetic `0009` database keeping its rows, recovery, refusals and no drift against the models.
+
+**Amendments to the approved schemas, and why:**
+
+| Change | Why |
+| --- | --- |
+| `account_deletions.deletion_id`, unique | Ties the marker to its ledger events, so the worker and reconciliation can tell one deletion of an account from another and settle the right intent |
+| Status `quarantined` | Reconciliation fences an account whose deletion it can't prove either way, as the approval asks, without deleting anything |
+| `status_token_hash` unique | One record per token, so a status lookup can never answer with another account's deletion |
+| Check constraints on states, stages, attempts, completion and generations | A bug can't write an impossible state |
+| Partial indexes instead of the proposed `(status, next_run_at)`, `(completed_at)` and `(deleted_generation, purged_generation)` | Only the rows the worker scans are indexed |
+| Retention from `ACCOUNT_DELETION_BACKUP_DAYS` plus `ACCOUNT_DELETION_MARGIN_DAYS` (14), not a fixed 60 days | The approval rejects an assumed horizon. The default 0 keeps deletion unavailable |
+| No `ACCOUNT_DELETION_PROVIDER=skip` | The approval asks for no configuration bypass. Tests replace the module variable `account_deletion.provider` |
+| Backoff `min(30 s × 2^n, 6 h)` | Bounded, and never gives up. The proposed `account_deletion_stuck` log after 10 attempts wasn't built; each retry logs `account_deletion_retry` with its attempt count |
+
+### Conversation generations
+
+Source: [services/conversations.py](../backend/app/services/conversations.py), [api/conversations.py](../backend/app/api/conversations.py), [fenced_saver.py](../backend/app/graph/fenced_saver.py), [ServerContext.jsx](../frontend/src/components/settings/ServerContext.jsx).
+
+**Thread IDs.**
+- Each remembered conversation has a row in `conversation_threads`, keyed by the thread ID it always had: `<account>:<history key>[:<conversation>]`. That is generation 1's checkpoint ID, so existing conversations are unchanged.
+- Generation g ≥ 2 uses `<account>:~<g>:<history key>[:<conversation>]`. Only a registered history key may follow the account in a generation-1 ID, so no client-chosen conversation ID can make a `~` ID.
+
+**Turns.**
+- `POST /chat` and `/chat/voice` send `context_generation` (none means 1, as older clients send). Answers carry the live generation, which the browser keeps on the chat (`contextGeneration`).
+- Before anything stored is read or transcribed, the server refuses:
+  - a deleted conversation with 409 `conversation_deleted`;
+  - another generation with 409 `conversation_outdated` and the live `context_generation`.
+- A replayed answer is returned only if the conversation is still live afterwards.
+- Saved details from a turn are written only while its generation is live, in the same transaction.
+- The browser offers **Start fresh** for a deleted chat and **Retry** for an outdated one. Remembered chats send no history, so an old tab can't repopulate deleted context.
+
+**Starting again.** Only `POST /chat/conversations/restart`, which the browser calls when the user chooses Start fresh, opens generation `deleted_generation + 1`. It answers 409 `conversation_active` if the conversation wasn't deleted.
+
+**Deleting** (Settings › History and memory › Conversation context on Saathi's server):
+- `GET /chat/conversations` counts live conversations by companion, with no text.
+- `POST /chat/conversations/delete` takes `{scope: conversation|companion|all, persona, conversation_id, confirm}`; `all` needs `confirm: "delete-all"`.
+- It needs a recent email-code confirmation for `conversations` on this session, as the owner's Phase A approval requires. The confirmation is reusable for its ten minutes, so several companions can be deleted in turn. The check commits before refusing, so an account being deleted gets 410 from the fence rather than a request for a code.
+- Deleting:
+  1. registers any checkpoint threads the registry doesn't know yet;
+  2. sets `deleted_generation = generation` in one transaction, which waits for a checkpoint write in progress;
+  3. purges each deleted generation with `adelete_thread`;
+  4. counts the store's tables before setting `purged_generation`.
+- Anything left is retried by the worker.
+- Chats saved in the browser and saved details (Memory Lane) are separate.
+
+**Checkpoint writes.**
+- `aput` and `aput_writes` run inside a fenced transaction that locks the conversation's row for its live, undeleted generation. The account's marker is checked too: by the fence on PostgreSQL, explicitly on SQLite.
+- The transaction stays open until the saver has written. Writes for another account, a lifted context, a deleted generation or a deleted account are refused.
+- Synchronous writes and copying a thread are refused outright.
+
+**Existing threads.** At startup, `adopt` registers threads from before `0010` by exact parsing, each account under its own fence. It only inserts, skips accounts being deleted and counts what doesn't parse. The export shows only each conversation's live generation.
+
+### Account fence
+
+Source: [app/db/fence.py](../backend/app/db/fence.py). A context variable holds the fence state, and asyncio tasks inherit it:
+
+| State | Set by | May write |
+| --- | --- | --- |
+| `Scope(account)` | `current_account`, sign-in, adoption and purging (per account) | Only in transactions fenced for that account |
+| `LIFTED` | Startup routines, migrations, the deletion worker, `python -m app.accounts` | Anything |
+| `STRICT` | Every request until it's signed in; the process default | Nothing |
+
+- **PostgreSQL.** A fenced transaction's first statements take `pg_advisory_xact_lock_shared` on the account (5 s `lock_timeout`; 503 `account_busy` if it runs out), then look for a marker (410 `account_deleted`). Starting a deletion takes the same lock exclusively, so it waits for every transaction already running for the account, and every later one sees the marker. Advisory locks live in the database server, so this holds across processes and hosts.
+- **SQLite** (development). Just before commit, after flushing, the transaction looks for the marker. A transaction that wrote holds SQLite's only write lock by then, so a deletion committed either before it or after it.
+- **Guard.** An engine-level hook refuses any `INSERT`, `UPDATE` or `DELETE` on an application table outside a fenced transaction (`UnfencedWrite`), before it reaches the database: ORM, Core, raw SQL, bulk statements and direct connections alike.
+- **Detectors.** Per request, they flag a transaction left open across a provider call and a second fenced transaction opened by a task whose first is still open. Production logs them (`POLICY = "log"`); tests raise.
+
+**Write-path coverage:**
+
+| Path | How it is fenced | Evidence |
+| --- | --- | --- |
+| Chat turns, usage events, saved details after a turn | Request scope; details only while the generation is live | Tested; PostgreSQL |
+| Checkpoints | Fenced saver (above) | Tested; PostgreSQL |
+| Saved details (Memory Lane), profile, diary, moods, Relax Together, groups, games | Request scope | Tested: every route refused once a deletion lands after sign-in |
+| Game companion turns and group replies in their own tasks | The task inherits the scope | Tested |
+| Sign-in | `fence.account(id)` around the session insert: 403 `account_deleted` | Tested |
+| Usage reservations and totals | Request scope. For an account being deleted, a reservation is still given back in the all-accounts total, lifted | Tested: totals exact with a reservation in flight |
+| Startup pruning (usage, Relax, diary and mood markers) | Lifted; only removes or updates expired rows | Source |
+| Adoption of existing threads | Each account's own scope; accounts being deleted are skipped | Tested |
+| Purging deleted conversations | The worker reads lifted and records each purge under its account's scope | Tested |
+| Migrations, `python -m app.accounts` | Lifted, with the backend stopped | Source |
+| Raw SQL, bulk statements, direct connections | The guard | Tested: every application table guarded |
+
+**Lock ordering** (PostgreSQL smoke, PostgreSQL 18.6):
+- A running fenced transaction holds off the deletion, and every later one is refused.
+- Lock waits are bounded both ways.
+- A nested fenced transaction queued behind a waiting deletion fails with `account_busy` within the lock timeout. That is a cycle PostgreSQL's deadlock detector can't see, because one side is a client-side wait.
+- With the pool used up, waits end at `pool_timeout`.
+- Twelve fenced checkpoint writes at once on a pool of two all finish.
+
+This is evidence for the orderings tested, not proof that deadlocks are impossible. Ordinary request code opens one transaction at a time, and no transaction is open during a provider call (both detected).
+
+### Deletion ledger
+
+Source: [services/deletion_ledger.py](../backend/app/services/deletion_ledger.py). A database restored from a backup forgets every deletion made after that backup, so the ledger keeps them outside the database's restore boundary.
+
+- **Format.** An append-only file of JSON lines, each with a checksum: `{v, event, deletion, account, at, status}`, where `status` is the token's SHA-256. It never holds an email, a message or anything the account wrote.
+- **Events.** `intent` (before the database transaction; proves nothing alone), `accepted`, `aborted` and `completed`. A deletion's state is its strongest event: completed, then accepted, then aborted, then intent.
+- **Durability.** Each append is one `write` followed by `fsync`, serialised with `flock` on `<path>.lock`; the folder is fsynced when the file is created.
+  - A torn last line (a crash during an unacknowledged write) is ignored, and cut off before the next append.
+  - Any other unreadable line stops everything that reads the ledger and logs CRITICAL, until an operator looks.
+- **Checks.** Run whenever availability is checked: each deletion request, the Settings panel and each worker pass. They need an absolute path; a folder owned by the backend's user that neither group nor others can write; a regular file (not a link) with mode 0600; and a durable write test. Otherwise deletion is unavailable. Every append also refuses a file that isn't a private regular file.
+- **Compaction.** It drops completed and aborted deletions older than the retention period, after their markers are pruned. It writes a complete copy, checks its size, fsyncs it, renames it over the ledger and fsyncs the folder. A short write (a full disk) leaves the ledger as it was.
+- **Where it must live.** A persistent volume of the one host that runs the backend, outside the database's backup and restore boundary, backed up independently, and not public. The owner hasn't chosen it yet ([production configuration](#production-configuration)).
+
+### Failure matrix
+
+Every ordering of database and ledger failure, and the worker's and provider's. All rows are tested offline unless marked.
+
+| When | What fails | Result |
+| --- | --- | --- |
+| Before the transaction | The ledger can't record `intent` | 503 `deletion_unavailable`. The database is untouched |
+| In the transaction | Lock timeout, grant missing, or a database error | Rolled back, and the intent closed `aborted`. If the ledger is down then, the process remembers it and the worker closes it when the ledger is back. After a restart it stays open (below) |
+| In the transaction | A concurrent request got there first | The intent is closed. The same token gets the existing status; another gets 409 `deletion_started` |
+| At commit | The commit raises, so its outcome is unknown | The marker decides; on PostgreSQL the check waits on the exclusive lock first. Marker with this deletion's ID: accepted, and the request succeeds. No marker: intent closed, error returned. The check fails too: the intent stays open |
+| After commit | The ledger can't record `accepted` | 202 anyway; the fence holds. The worker writes `accepted` before erasing anything (`accept`, and each tick's ledger sync) |
+| After commit | The response never reaches the browser | The browser looks its token up. The deletion is followed either way (tested, and in the browser) |
+| Any time | An intent with no marker and no abort | Never closed by its age. Closed when a later deletion of the account was accepted; otherwise counted in the logs, quarantined by reconciliation or released by an operator |
+| Worker | The lease ran out, or another worker took over | The renewal fails, the transaction rolls back, and nothing is recorded |
+| Worker | The backend restarts between stages | Resumes at the saved stage once the lease ends. Shutdown hands the claim back |
+| `erase`, `checkpoints` | A database or store error | The batch rolls back and is retried with backoff |
+| `verify` | Rows or checkpoints reappeared | Back to `erase` |
+| `provider`, `confirm` | Timeout, network error, 401, 403, 429, 5xx, a 404 that isn't `user_not_found`, an unreadable body or another user's ID | Retried with backoff, never counted as done |
+| `confirm` | The user is still there after a delete | Back to `provider` |
+| `accept`, `record` | The ledger is unavailable | Retried. Nothing is erased before `accepted`, and nothing is reported complete before `completed` |
+| Any time | The ledger is corrupt (a damaged line before the last) | CRITICAL; nothing acts on what it holds. Appends still work, so new requests are accepted and fenced, but no deletion goes past `accept`, so nothing is erased, until an operator repairs it (tested for `accept`; the rest source) |
+| Startup | The database was restored and has forgotten deletions the ledger has | The backend refuses to start until [reconciled](#restoring-a-backup) |
+| Startup | The ledger can't be read | The restore check can't run: CRITICAL, and the backend starts. Deletion is unavailable (source) |
+| Reconcile | The ledger lost a deletion the database has (an older copy put back) | Recorded again, and run from `accept`. Other copies can be merged with `--ledger` |
+| — | The database and the ledger both lost a deletion | Not recoverable by Saathi. This is why the ledger needs its own backups |
+
+### Following a deletion
+
+Source: [lib/accountDeletion.js](../frontend/src/lib/accountDeletion.js), [deletion/DeletionStatus.jsx](../frontend/src/deletion/DeletionStatus.jsx), [deletion-status.html](../frontend/deletion-status.html). Tested and browser-checked.
+
+- **The token.** 32 bytes from `crypto.getRandomValues`, base64url (43 characters). It's made before the request and kept only in this tab's `sessionStorage` (`saathi_deletion_status`), never in `localStorage` or a cookie. The server keeps its SHA-256 only, unique per record.
+- **Looking it up.** The token goes in the `X-Saathi-Deletion-Token` header. The lookup sends no cookie and no account header, and it works without a session, because the account can't sign in any more. Responses are `no-store` and limited per address. Request logs hold the method, route and status only, so the token is never logged.
+- **The answer** is minimal: `in_progress` or `completed`; a step (`received`, `erasing`, `signing_in`, `finishing`, `completed`); and times rounded to the minute. A quarantined deletion shows as in progress.
+- **Expiry.** While pending, the token works until the deletion completes. After that it works until `available_until`, which is the completion plus the backup horizon plus the margin. Then the marker is pruned and the lookup answers 404.
+- **The status link.** It is `deletion-status.html#token=…`. Browsers never send a fragment to a server. The page moves the token into this tab's storage and replaces the history entry without it at once; any fragment is removed.
+- **The page.** It is its own Vite entry with its own CSS and system fonts, and loads no third-party resources. It sets `referrer: no-referrer` and `robots: noindex`. While in progress, it checks every 60 seconds when visible, and "Forget this status in this tab" clears the token.
+- **Signed out.** A signed-out tab that still holds a token shows "An account deletion was asked for in this tab" with a link to the page.
+- **Deployment.** It must be served as a static file from the app's origin.
+
+### Restoring a backup
+
+Restoring the database brings back the rows, sessions and (on PostgreSQL) checkpoints that deletions removed. Source: [deletion_reconcile.py](../backend/app/services/deletion_reconcile.py), [accounts.py](../backend/app/accounts.py). Tested with synthetic ledgers on SQLite copies (`test_deletion_reconcile.py`) and a PostgreSQL dump and restore (`smoke_postgres_deletion.py`).
+
+1. Stop the backend on every host, and keep public traffic away.
+2. Copy the ledger and any independent copies of it aside before changing anything.
+3. Restore the database. In development, restore the SQLite checkpoint file too; on PostgreSQL the checkpoints are in the database.
+4. Run `python -m app.accounts status` from `backend/` with the backend's environment. It prints counts only, including "missing from the database".
+5. Run `python -m app.accounts reconcile --backend-stopped [--ledger COPY ...]`. It:
+   - merges the copies into the ledger;
+   - revokes every session;
+   - sets every deletion the ledger shows as accepted, or completed within retention, to run again from `erase`;
+   - quarantines each intent it can't settle (the account is fenced, nothing deleted);
+   - records in the ledger any deletion only the database knows, and runs it from `accept`;
+   - runs every deletion to the end here, Supabase included;
+   - checks each one: no rows, no checkpoints, identity gone.
+6. Read the exit code:
+   - 0: every deletion is verified.
+   - 2: some accounts are quarantined (fenced; settle them).
+   - 3: a deletion is incomplete. Don't reopen; run reconcile again.
+   - 1: an error, such as an unusable ledger, or `--backend-stopped` missing.
+7. Settle quarantined accounts: `python -m app.accounts quarantined`, then `confirm DELETION_ID` (the deletion goes ahead) or `release DELETION_ID` (unfenced, and the intent closed in the ledger). Release only once you've made sure the account wasn't deleted. `release` also closes an intent left open outside a restore.
+8. Start the backend. It refuses to start while the ledger still has deletions the database doesn't (`refuse_a_restored_database`).
+
+Manual requirements that remain:
+- Reconciling needs the Supabase key, because a Supabase restore brings identities back.
+- Every user signs in again after a restore.
+- Per-item deletions made after the backup aren't reapplied: single conversations, saved chats, saved details, diary entries and the like. Only account deletions are.
+- The ledger's own backups must be tested along with the database's.
+
+### Production configuration
+
+Deletion is unavailable, and Settings says so, unless all of these hold. The reasons are logged at startup and on each worker pass with pending work (`account_deletion_unavailable`). No setting skips the identity stage.
+
+| Setting | Default | Needed |
+| --- | --- | --- |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | empty | An HTTPS URL and the project's secret key. Backend only: never in a `VITE_` variable, the bundle, logs, exports or CI. Sent on `apikey` and `Authorization: Bearer` to `GET` and `DELETE /auth/v1/admin/users/{uuid}`, with no redirects and the Supabase timeout |
+| `ACCOUNT_DELETION_LEDGER_PATH` | empty | An absolute path on a persistent volume outside the database's restore boundary. The folder must be owned by the backend's user and writable by nobody else. Back it up independently |
+| `ACCOUNT_DELETION_BACKUP_DAYS` | 0 (unavailable) | The verified backup and point-in-time recovery horizon of the deployment's database |
+| `ACCOUNT_DELETION_MARGIN_DAYS` | 14 | Added to the horizon for how long markers and ledger entries are kept |
+| `ACCOUNT_DELETION_WORKER_ENABLED`, `_WORKER_SECONDS`, `_LEASE_SECONDS`, `_BATCH_ROWS`, `_INTENT_MINUTES` | true, 60, 300, 500, 30 | Keep the lease well above twice `SUPABASE_TIMEOUT_SECONDS` |
+| `RATE_LIMIT_ACCOUNT_DELETION`, `RATE_LIMIT_DELETION_STATUS` | 5/hour, 120/hour | Per-address limits need Uvicorn's `--proxy-headers` behind a proxy |
+
+None of these has been done, and each needs the owner:
+- Choose the ledger storage. No paid service without approval.
+- Confirm the Supabase backup and point-in-time recovery horizon.
+- Configure the secret key.
+- With separate approval, try the admin API against a non-production Supabase project. Its request format has never been tried live.
+- Run one deletion end to end on staging, and a restore with `reconcile`.
+- Run the backend on one host for the ledger.
+- Serve `deletion-status.html` from the app's origin.
+- Apply `0009`–`0011`, which needs approval.
+
+### Deletion verification
+
+On 26 December 2026, in the worktree, with the shipped defaults unless stated. Every account and value was synthetic, and no live Groq, ElevenLabs or Supabase request was made.
+
+| Check | Result |
+| --- | --- |
+| Backend, full, `-W error` | 3,793 passed (3,663 at the checkpoint) |
+| Offline evaluation files (11) | 383 passed |
+| `test_egress.py` (offline network protection) | 28 passed |
+| PostgreSQL smoke, 7 files on a disposable PostgreSQL 18.6 cluster | 67 passed in each of 3 runs |
+| Frontend `npm test` | 576 passed (561 at the checkpoint) |
+| Frontend `npm run build` | Passed: JavaScript 1,030.45 kB in all (292.69 kB gzipped), with the usual chunk-size warning. The status page loads its own 3.99 kB script and 1.90 kB of CSS, and the 231.90 kB chunk it shares with the app (React and the API client), with no third-party URL |
+| Browser, dev server (StrictMode) and `vite preview` | 34 of 34 checks passed under each. Headless Chrome with its own profile, separate contexts for two accounts, a second device of one of them and a device with only the status link, against this worktree's backend offline on a scratch SQLite database, with a scripted model and stand-ins for Supabase's code and admin endpoints |
+| Layout, `vite preview` | The two new panels and their dialogs at 1440, 1024, 768, 390 and 320 px, light and dark: no sideways scrolling, dialogs fit, no script errors |
+
+The browser checks covered:
+- deleting one companion's context after a wrong and then a right email code;
+- Start fresh into generation 2, and an older copy of the chat on another device refused, then carrying on in generation 2 without sending its history;
+- the typed phrase;
+- account deletion followed to the end on the status page, whose requests went only to Saathi's origins: the token in its header, no cookie, no referrer, `no-store`;
+- the status link on a device with no session, its fragment removed;
+- the signed-out notice;
+- the other session refused at once, and signing in again as the same identity refused;
+- the deleted account with no rows in any table, by a raw scan and by the erase plan, no orphaned child rows and no checkpoints;
+- the other account intact and still chatting;
+- the marker completed, the ledger with intent, accepted and completed, mode 0600 and no email.
+
+### Deletion limitations
+
+- **Restores.** A restore brings back per-item deletions made after the backup; only account deletions are reconciled. If the ledger is unreadable at startup, the restore check can't run (CRITICAL is logged).
+- **Timing.** Recent-answer caches in other processes expire on their own within about 2 minutes. Clocks are assumed to be in sync for leases and grants.
+- **Status lookups.** After a lost response, a 404 from the status lookup is true only when it was made.
+- **Thread IDs.** They rely on account IDs being `supabase:<uuid>`, so `<other account>:<x>` can't collide. Adoption scans every thread at startup.
+- **Counting.** The context summary counts registered conversations, including ones without checkpoints.
+- **Scope.** Deleting reaches only this browser's copy of local data. Other browsers keep theirs, and can't sign in to remove it afterwards.
+- **Startup cleanup.** Every start still deletes `usage_events` older than 90 days (irreversible; from the checkpoint commit).
 
 ## Deployment readiness
 
 | Need | State | Notes |
 | --- | --- | --- |
-| Supabase admin key (`SUPABASE_SECRET_KEY`) | Not needed yet | Needed only once account deletion is built; backend-only, never in `VITE_` variables, logs, CI or exports |
+| Supabase admin key (`SUPABASE_SECRET_KEY`) | Not configured | Needed for account deletion ([production configuration](#production-configuration)). Backend-only: never in `VITE_` variables, logs, CI or exports. The admin API has never been called live |
+| Deletion ledger (`ACCOUNT_DELETION_LEDGER_PATH`) | Not chosen | Must be durable, outside the database's backup and restore boundary, independently backed up and not public. No paid service without the owner's approval. Without it, deletion stays unavailable |
+| Backup horizon (`ACCOUNT_DELETION_BACKUP_DAYS`) | Not confirmed | Default 0 keeps deletion unavailable. Ledger retention is the horizon plus `ACCOUNT_DELETION_MARGIN_DAYS` (14) |
+| Migrations `0010`, `0011` on the real database | Not applied | On pull request #9, not merged. Applied only to disposable SQLite and PostgreSQL databases |
 | Custom SMTP for Supabase Auth | Owner to set up | Supabase's built-in sender allows 2 emails an hour, shared by sign-in and confirmation codes |
 | Email templates with `{{ .Token }}` | Owner to check | Sign-in and confirmation use codes, not links |
 | Groq retention / zero data retention | Owner to check | Replies are generated by Groq; their retention isn't Saathi's |
 | Privacy policy and terms | Missing | Help and the docs avoid legal claims |
 | Support contact | Missing | No contact or feedback channel is shown anywhere; deletion requests need one |
-| Backups and restore | Not verified | The Supabase backup horizon hasn't been checked; restoring brings deleted rows back ([S19](#revised-deletion-and-fencing-design)) |
+| Backups and restore | Not verified | The Supabase backup horizon hasn't been checked; restoring brings deleted rows back until [reconciled](#restoring-a-backup) |
 | Migration `0009` on the real database | Not applied | Applied only to disposable SQLite and PostgreSQL databases. It runs at startup (or `python -m app.db.migrate`) |
 | Startup cleanup (irreversible) | Runs at every start | Deletes `usage_events` older than `USAGE_RETENTION_DAYS` (90) and clears their `crisis` flags. Back up first if those rows are wanted |
 | Speech settings | Unchanged | `TTS_ENABLED=false`, `VOICE_LOUNGE_ENABLED=false`, `VITE_VOICE_LOUNGE_ENABLED=false`; voice notes still work |
@@ -596,8 +905,8 @@ Until deletion exists, a user can delete saved details, cloud diary entries, clo
 | C, recent confirmation and sessions | Done 26 Dec 2026 | S11, S12; migration `0009` |
 | D, downloads | Done 26 Dec 2026 | S15–S17 |
 | E, this browser and Help | Done 26 Dec 2026 | S20, S22 |
-| F–G, deletion | Not started | Waits for acceptance of the [revised design](#revised-deletion-and-fencing-design). Release blocker. |
-| H, verification | Done 26 Dec 2026 for B–E | Backend 3,663 with `-W error`; offline evaluations 383; PostgreSQL smoke 56 × 5 runs; frontend 561; build 1,012.50 kB; browser check under the development server and `vite preview`. Chess Engine needs CI (no Stockfish here). |
+| F–G, deletion | Done 26 Dec 2026, on pull request #9 | Design and `0010`/`0011` approved. Tested offline, on disposable PostgreSQL and in the browser ([account deletion](#account-deletion)). Release blocker until verified on production-like infrastructure. |
+| H, verification | Done 26 Dec 2026 for B–E, and for F–G ([deletion verification](#deletion-verification)) | Backend 3,663 with `-W error`; offline evaluations 383; PostgreSQL smoke 56 × 5 runs; frontend 561; build 1,012.50 kB; browser check under the development server and `vite preview`. Chess Engine needs CI (no Stockfish here). |
 
 Mandatory tests from the approval, and where they are:
 
@@ -610,8 +919,8 @@ Mandatory tests from the approval, and where they are:
 | Deleted conversation resurrection | `interactions.test.js`, `chatStore.test.js`, `deviceData.test.js` | Tested |
 | Partial export failure | `accountExport.test.js`, `interactions.test.js` | Tested |
 | Other-account preservation | `deviceData.test.js`, `interactions.test.js`; browser check | Tested |
-| Deletion during active chat, delayed checkpoint writes, concurrent journal and mood writes, deletion during games, restart during deletion, worker lease expiry, provider deletion failure | — | Not applicable yet: deletion isn't built |
+| Deletion during active chat, delayed checkpoint writes, stale generations, concurrent profile, journal and mood writes, pending game and group operations, concurrent deletion requests, worker lease expiry and stale completion, restart between stages, database and ledger failures, provider timeout and retry, backup restoration, near-prefix IDs | `test_account_deletion.py`, `test_fence.py`, `test_conversation_context.py`, `test_deletion_ledger.py`, `test_deletion_reconcile.py`, `test_deletion_migrations.py`, `smoke_postgres_deletion.py`, frontend `interactions.test.js` and `accountDeletion.test.js`; browser check | Tested offline, on PostgreSQL and in the browser |
 
-Committed as a checkpoint on `feature/settings-privacy-claude` and opened as a draft pull request into `main` on the owner's approval (26 Dec); not merged.
+Committed as a checkpoint on `feature/settings-privacy-claude` and opened as a draft pull request into `main` on the owner's approval (26 Dec); not merged. The deletion work followed on the same pull request, as the final approval authorized.
 
 Native-speaker review needed after Phase B: Settings labels and captions, reminder texts, and Home's greetings and reflections (already pending).

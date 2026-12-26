@@ -19,9 +19,10 @@ from app.core.errors import AppError
 from app.db.models import AuthSession, utcnow
 from app.repositories import sessions as repository
 
-# What a confirmation can be for. Each is bound to one purpose; "delete_account" will be single-use.
-Purpose = Literal["export", "sessions"]
-SINGLE_USE: frozenset[str] = frozenset()
+# What a confirmation can be for. Each is bound to one purpose; deleting the account uses its confirmation up.
+# "conversations" covers deleting the conversation context Saathi's server keeps (app.api.conversations).
+Purpose = Literal["export", "sessions", "conversations", "delete_account"]
+SINGLE_USE: frozenset[str] = frozenset({"delete_account"})
 LAST_SEEN_EVERY = timedelta(hours=1)
 
 BROWSERS = (("Edge", r"Edg(e|A|iOS)?/"), ("Opera", r"OPR/"), ("Samsung Internet", r"SamsungBrowser/"),
@@ -105,6 +106,17 @@ async def require_recent(db: AsyncSession, token_hash: str | None, user_id: str,
     else:
         allowed = await repository.has_grant(db, token_hash, user_id, purpose, since)
     if not allowed:
+        raise recent_required(purpose)
+
+
+async def has_recent(db: AsyncSession, token_hash: str | None, user_id: str, purpose: str) -> bool:
+    """Whether this session holds a live confirmation for `purpose`. Never uses one up."""
+    return bool(token_hash) and await repository.has_grant(db, token_hash, user_id, purpose, utcnow() - recent_window())
+
+
+async def check_recent(db: AsyncSession, token_hash: str | None, user_id: str, purpose: str) -> None:
+    """Like require_recent, but never uses a single-use confirmation up: a check before the action itself."""
+    if not await has_recent(db, token_hash, user_id, purpose):
         raise recent_required(purpose)
 
 

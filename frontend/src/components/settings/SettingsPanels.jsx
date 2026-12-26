@@ -138,7 +138,9 @@ export function AppearanceSettings({ theme, reduceMotion = "system", onPreferenc
 }
 
 // `chatMoments()` lists the scrapbook moments kept from the saved chats, so clearing chats can offer to remove them.
-export function HistorySettings({ accountId, preferences, count, chatBusy, navigate, onPreferences, onManage, onClearChats, chatMoments }) {
+// `serverContext` is the panel for the conversation context Saathi's server keeps (ServerContext.jsx).
+export function HistorySettings({ accountId, preferences, count, chatBusy, navigate, onPreferences, onManage, onClearChats, chatMoments,
+  serverContext }) {
   const [confirm, setConfirm] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -176,6 +178,7 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
       {chatBusy && <p className="settings-caption">History controls are available after the current reply finishes.</p>}
       {status && <p className="settings-saved" role="status">{status}</p>}
     </SettingsPanel>
+    {serverContext}
     <SettingsPanel title="Memory and personalization" icon="layers" description="Choose whether companions save and reuse details such as preferences, goals, and events.">
       <Toggle label="Save a few details across chats" description="Saved details start private to the companion that saved them. You decide what to share or delete."
         checked={preferences.saveDetails} disabled={!preferences.remember} onChange={value => onPreferences({ saveDetails: value })}/>
@@ -194,7 +197,7 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
     </SettingsPanel>
     {confirm && <Dialog title="Clear saved chats?" className="settings-confirm" onClose={() => setConfirm(false)}>
       <p>This clears {count} {count === 1 ? "saved conversation" : "saved conversations"} from this browser only. Other browsers keep their own copies.</p>
-      <p>The context Saathi’s server keeps for remembered chats stays, and has no time limit yet. A way to delete it is planned. Saved details are separate: manage them in Memory Lane.</p>
+      <p>The context Saathi’s server keeps for remembered chats stays: delete it under Conversation context on Saathi’s server. Saved details are separate: manage them in Memory Lane.</p>
       {moments > 0 && <>
         <p>{moments === 1 ? "One moment you kept from these chats stays" : `${moments} moments you kept from these chats stay`} in your scrapbook unless you remove {moments === 1 ? "it" : "them"} too.</p>
         <label className="settings-check"><input type="checkbox" checked={alsoMoments} onChange={event => setAlsoMoments(event.target.checked)}/>
@@ -225,14 +228,14 @@ export function PrivacySettings({ navigate, preferences, onPreferences }) {
   <SettingsPanel title="Privacy and data management" icon="lock" description="Know what Saathi stores and where you can manage it.">
     <div className="settings-option"><div><strong>Chats in this browser</strong><p>Review local history and clear saved chats.</p></div>
       <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
-    <div className="settings-option"><div><strong>Conversation context on Saathi’s server</strong><p>When remembering is on, the server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. They have no time limit yet, and a way to delete them is planned.</p></div></div>
+    <div className="settings-option"><div><strong>Conversation context on Saathi’s server</strong><p>When remembering is on, the server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. They have no time limit. Delete them by companion or all at once.</p></div>
+      <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Diary entries</strong><p>Entries stay in this browser unless you use the cloud journal, which keeps them in your account. Download, restore or clear them in My Diary settings.</p></div>
       <ScreenLink to="settings" search="?section=diary" navigate={navigate} className="settings-link">My Diary settings<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Mood check-ins</strong><p>Check-ins stay in this browser unless you use cloud mood history, which keeps them in your account. Manage them in Mood Insights settings.</p></div>
       <ScreenLink to="settings" search="?section=mood-insights" navigate={navigate} className="settings-link">Mood Insights settings<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Details Saathi remembers</strong><p>Review the companion that saved a detail and choose who can use it.</p></div>
       <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Memory Lane<Icon name="arrow" size={16}/></ScreenLink></div>
-    <Planned name="Delete your account" description="Permanently remove your account and what Saathi’s server keeps for it. Until then, you can download your data below."/>
   </SettingsPanel>
   </>;
 }
@@ -258,7 +261,7 @@ export function AboutSettings({ navigate }) {
         <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Open Memory Lane<Icon name="arrow" size={16}/></ScreenLink>
       </details>
       <details className="settings-help"><summary>Why does Saathi ask me for a code again?</summary>
-        <p>Before downloading your account data or signing out other sessions, Saathi emails a one-time code to your sign-in address. It confirms that action for ten minutes in this browser.</p></details>
+        <p>Before downloading your account data, signing out other sessions, deleting conversation context on Saathi’s server or deleting your account, Saathi emails a one-time code to your sign-in address. It confirms that action for ten minutes in this browser; for deleting your account, only once.</p></details>
       <details className="settings-help"><summary>How do I make text larger, or turn off animations?</summary>
         <p>Use your browser’s zoom to make everything larger: Ctrl and + on Windows or Linux, ⌘ and + on a Mac. Turn on Reduce motion in Appearance, or reduce motion in your device’s settings, and Saathi follows it.</p>
         <ScreenLink to="settings" search="?section=appearance" navigate={navigate} className="settings-link">Appearance<Icon name="arrow" size={16}/></ScreenLink>
@@ -272,7 +275,8 @@ export function AboutSettings({ navigate }) {
         <ScreenLink to="settings" search="?section=privacy" navigate={navigate} className="settings-link">Privacy and data<Icon name="arrow" size={16}/></ScreenLink>
       </details>
       <details className="settings-help"><summary>Can I delete my account?</summary>
-        <p>Not yet. Deleting your account, and the conversation context Saathi’s server keeps, is planned. Today you can delete saved details in Memory Lane, group chats, Relax Together history, cloud diary entries in My Diary and cloud check-ins in Mood Insights.</p></details>
+        <p>Yes, in Privacy and data, once the server running Saathi is set up for it (the page says if it isn’t). You confirm with an email code and by typing “delete my account”, and a status page then shows how it’s going, without signing in. You can also delete the conversation context Saathi’s server keeps, in History and memory, and saved details in Memory Lane, group chats, Relax Together history, cloud diary entries in My Diary and cloud check-ins in Mood Insights.</p>
+        <ScreenLink to="settings" search="?section=privacy" navigate={navigate} className="settings-link">Privacy and data<Icon name="arrow" size={16}/></ScreenLink></details>
     </SettingsPanel>
   </>;
 }

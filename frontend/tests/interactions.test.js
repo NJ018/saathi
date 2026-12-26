@@ -14,7 +14,7 @@ import { createMoodServer } from './fakeMoods.js';
 import * as fakeQuiz from './fakeQuiz.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:5173' });
-for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLDialogElement', 'localStorage', 'DOMException']) {
+for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLDialogElement', 'localStorage', 'sessionStorage', 'DOMException']) {
   Object.defineProperty(globalThis, key, { configurable: true, value: key === 'window' ? dom.window : dom.window[key] });
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +48,9 @@ let gameCatalogue;
 // Removing an account's data from this browser reloads the page; here it is counted instead.
 let deviceData;
 let reloads = 0;
+// Account deletion leaves for its status page with a full page load; here the destinations are listed.
+let accountDeletion;
+let left = [];
 let logoutFails = false;
 const gameIdByName = name => gameCatalogue.find(game => game.name === name)?.id;
 let autosavePause;
@@ -88,6 +91,12 @@ let authSessions = newAuthSessions();
 let exportFailures = new Set();
 let exportRequests = [];
 let profiles = new Map([[testAccount.id, profile]]);
+// Conversation context the server keeps, by companion, and what was deleted or started fresh.
+const newContext = () => ({ companions: { aarav: 2, maa: 1 }, deletes: [], restarts: [], generation: 1 });
+let context = newContext();
+// Account deletion: whether the server can, what it accepted, and whether the answer is lost on the way back.
+const newDeletion = () => ({ available: false, accepted: null, requests: [], lookups: [], loseAnswer: false, refuse: null });
+let deletion = newDeletion();
 // Scripted chat failures ('network' or { status, body, headers }) and extra reply fields.
 let chatFailures = [];
 let replyExtras = {};
@@ -137,6 +146,8 @@ before(async () => {
   gameCatalogue = (await server.ssrLoadModule('/src/lib/games.js')).games;
   deviceData = await server.ssrLoadModule('/src/lib/deviceData.js');
   deviceData.page.reload = () => { reloads += 1; };
+  accountDeletion = await server.ssrLoadModule('/src/lib/accountDeletion.js');
+  accountDeletion.leave.to = href => { left.push(href); };
   groupPace([0, 0]);
   globalThis.fetch = async (url, options) => {
     if (url.startsWith('/audio/relax/')) { relaxAudio.push(url); return new Response(new ArrayBuffer(8)); }
@@ -225,6 +236,58 @@ before(async () => {
       }
       return new Response(JSON.stringify(profiles.get(currentAccount.id) || null));
     }
+    if (new URL(url).pathname.startsWith('/chat/conversations')) {
+      assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      const path = new URL(url).pathname;
+      const body = options.body ? JSON.parse(options.body) : {};
+      const total = () => Object.values(context.companions).reduce((sum, count) => sum + count, 0);
+      if (path === '/chat/conversations') return new Response(JSON.stringify({ companions: context.companions, total: total() }));
+      if (path === '/chat/conversations/delete') {
+        // Like the server: deleting server context needs a recent code for "conversations" on this session.
+        if (authSessions.grant !== 'conversations') {
+          return new Response(JSON.stringify({ detail: 'Confirm it’s you with a code from your email first.', code: 'recent_auth_required', purpose: 'conversations' }), { status: 403 });
+        }
+        context.deletes.push(body);
+        const deleted = body.scope === 'all' ? total() : context.companions[body.persona] ?? 0;
+        context.companions = body.scope === 'all' ? {} : Object.fromEntries(Object.entries(context.companions).filter(([key]) => key !== body.persona));
+        return new Response(JSON.stringify({ deleted, pending: 0 }));
+      }
+      context.restarts.push(body);
+      context.generation += 1;
+      return new Response(JSON.stringify({ context_generation: context.generation }));
+    }
+    if (new URL(url).pathname.startsWith('/account/deletion')) {
+      const path = new URL(url).pathname;
+      const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
+      const status = () => ({ state: 'in_progress', step: 'received', requested_at: deletion.accepted.at, completed_at: null, available_until: null });
+      if (path === '/account/deletion/status') {
+        // Followed without a session: no cookie, no account header, the token in its own header.
+        assert.equal(options.credentials, 'omit');
+        assert.equal(options.headers.get('X-Saathi-Account'), null);
+        const token = options.headers.get('X-Saathi-Deletion-Token');
+        deletion.lookups.push(token);
+        return token && token === deletion.accepted?.token ? json(status())
+          : json({ detail: 'This deletion status link isn’t valid, or has expired.', code: 'not_found' }, 404);
+      }
+      assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
+      if ((options.method ?? 'GET') === 'GET') return json({ available: deletion.available, confirmation: 'delete my account' });
+      const body = JSON.parse(options.body);
+      deletion.requests.push(body);
+      if (deletion.refuse) return json(deletion.refuse.body, deletion.refuse.status);
+      if (authSessions.grant !== 'delete_account') {
+        return json({ detail: 'Confirm it’s you with a code from your email first.', code: 'recent_auth_required', purpose: 'delete_account' }, 403);
+      }
+      assert.match(body.status_token, /^[A-Za-z0-9_-]{43}$/);
+      if (deletion.dropRequest) throw new TypeError('Failed to fetch');           // never reached the server
+      // Like the server: spaces and case don't matter.
+      if (body.confirmation.split(/\s+/).filter(Boolean).join(' ').toLowerCase() !== 'delete my account') return json({ detail: 'Type "delete my account" to confirm.', code: 'confirmation_required' }, 422);
+      // Accepted: the confirmation is used up and every session ends.
+      authSessions.grant = null;
+      deletion.accepted = { token: body.status_token, at: '2026-12-26T10:00:00Z' };
+      currentAccount = null;
+      if (deletion.loseAnswer) throw new TypeError('Failed to fetch');
+      return json({ ...status(), replayed: false }, 202);
+    }
     if (new URL(url).pathname.startsWith('/memories')) {
       const path = new URL(url);
       const body = options.body ? JSON.parse(options.body) : {};
@@ -309,7 +372,7 @@ before(async () => {
     return new Response(JSON.stringify({ reply: 'I hear you. Tell me more.', transcript: voice ? 'My recorded thought' : null, audio_b64: voice ? loungeAudio ?? null : null, crisis: false, ai_notice: null, ...replyExtras }));
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; speechOff = false; features.voiceLounge = false; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; authSessions = newAuthSessions(); exportFailures = new Set(); exportRequests = []; reloads = 0; logoutFails = false; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); localStorage.clear(); sessionStorage.clear(); context = newContext(); deletion = newDeletion(); left = []; requests = []; savedDetails = []; memoryRequests = []; memoryBodies = []; memoryPaused = false; failedMemoryScopes.clear(); failedMemoryActions.clear(); trackStops = 0; permissionDenied = false; holdReply = undefined; loungeAudio = undefined; speechOff = false; features.voiceLounge = false; microphoneTrack = undefined; mobile = false; viewportWidth = undefined; systemReduceMotion = false; systemDark = false; currentAccount = testAccount; codesRequested = []; authSessions = newAuthSessions(); exportFailures = new Set(); exportRequests = []; reloads = 0; logoutFails = false; profiles = new Map([[testAccount.id, profile]]); chatFailures = []; replyExtras = {}; online = true; games = createGameServer(); groups = newGroupServer(); relax = newRelaxServer(); diary = newDiaryServer(); moodCloud = newMoodServer(); ludoPace(1); choicePace([0, 0]); cluePace([0, 0]); groupPace([0, 0]); });
 after(async () => { await server?.close(); dom.window.close(); });
 
 function mainNavigation() {
@@ -965,6 +1028,176 @@ test('Settings removes only this account’s data from this browser and then sig
   assert.equal(localStorage.getItem(`saathi_chats:${otherAccount}`), '[]');
   assert.equal(localStorage.getItem(`saathi_diary:${otherAccount}`), '[]');
   assert.equal(localStorage.getItem('saathi_navigation_collapsed'), 'true');
+});
+
+// Server conversation context and account deletion (docs/SETTINGS_PRIVACY.md#conversation-generations,
+// docs/SETTINGS_PRIVACY.md#account-deletion).
+test('Settings deletes the server context of one companion’s or every conversation after confirming, and keeps this browser’s chats', async () => {
+  seedChats([savedChat('local-copy', 'aarav', 'A saved conversation')]);
+  window.history.replaceState(null, '', '/settings?section=history');
+  render(React.createElement(App));
+  const panel = within(await screen.findByRole('region', { name: 'Conversation context on Saathi’s server' }));
+  assert.ok(await panel.findByText('Aarav'));
+  assert.ok(panel.getByText('2 conversations') && panel.getByText('Maa') && panel.getByText('1 conversation'));
+  fireEvent.click(panel.getByRole('button', { name: 'Delete conversation context with Aarav' }));
+  let dialog = within(await screen.findByRole('dialog', { name: 'Delete conversation context with Aarav?' }));
+  assert.ok(dialog.getByText(/Chats saved in this browser stay until you clear them/));
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  assert.deepEqual(context.deletes, [], 'cancelling deletes nothing');
+  fireEvent.click(panel.getByRole('button', { name: 'Delete conversation context with Aarav' }));
+  dialog = within(await screen.findByRole('dialog', { name: 'Delete conversation context with Aarav?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+  // The server asks for a fresh code first; closing that dialog deletes nothing.
+  let code = within(await screen.findByRole('dialog', { name: 'Confirm it’s you' }));
+  fireEvent.click(code.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => assert.equal(Boolean(screen.queryByRole('dialog', { name: 'Confirm it’s you' })), false));
+  assert.deepEqual(context.deletes, [], 'no code, nothing deleted');
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+  code = within(await screen.findByRole('dialog', { name: 'Confirm it’s you' }));
+  fireEvent.click(code.getByRole('button', { name: 'Send code' }));
+  fireEvent.change(await code.findByRole('textbox', { name: 'Email code' }), { target: { value: '012345' } });
+  fireEvent.click(code.getByRole('button', { name: 'Confirm' }));
+  assert.ok(await panel.findByText('Deleted the server context of 2 conversations with Aarav.'));
+  assert.equal(panel.queryByText('Aarav'), null);
+  fireEvent.click(panel.getByRole('button', { name: 'Delete all conversation context' }));
+  dialog = within(await screen.findByRole('dialog', { name: 'Delete all conversation context?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+  assert.ok(await panel.findByText('Saathi’s server keeps no conversation context for your account.'));
+  assert.deepEqual(context.deletes, [{ scope: 'companion', persona: 'aarav' }, { scope: 'all', confirm: 'delete-all' }]);
+  assert.deepEqual(authSessions.codes, ['conversations'], 'one code covers both deletions in its ten minutes');
+  assert.equal(storedChats()[0].messages[0].text, 'A saved conversation', 'this browser’s copy is separate');
+});
+
+test('a chat whose server context was deleted starts fresh only when the user chooses, in a new generation', async () => {
+  seedChats([savedChat('kept-chat', 'aarav', 'Before the deletion')]);
+  render(React.createElement(App));
+  await enterChat();
+  chatFailures = [{ status: 409, body: { detail: 'This conversation’s saved context was deleted. Start again to keep talking.',
+    code: 'conversation_deleted', context_generation: 1 } }];
+  send('Are you there?');
+  assert.ok(await messages().findByText(/This chat’s context on Saathi’s server was deleted/));
+  const refused = requests.at(-1);
+  assert.equal(refused.context_generation, 1);
+  assert.equal(refused.history, undefined, 'a remembered chat never sends this browser’s copy');
+  assert.deepEqual(context.restarts, [], 'nothing starts again on its own');
+  fireEvent.click(messages().getByRole('button', { name: 'Start fresh' }));
+  assert.ok(await messages().findByText('I hear you. Tell me more.'));
+  assert.deepEqual(context.restarts, [{ persona: 'aarav', conversation_id: 'kept-chat' }]);
+  const resent = requests.at(-1);
+  assert.equal(resent.context_generation, 2);
+  assert.equal(resent.turn_id, refused.turn_id, 'the same turn, sent into the new generation');
+  assert.ok(messages().getByText(/This chat started fresh: its earlier context on Saathi’s server was deleted/));
+  assert.ok(messages().getByText('Before the deletion'), 'this browser’s copy stays');
+  await waitFor(() => assert.equal(storedChats()[0].contextGeneration, 2));
+
+  // Another tab or device started it fresh again: this one hears the generation and carries on there.
+  chatFailures = [{ status: 409, body: { detail: 'This conversation changed in another tab or on another device.',
+    code: 'conversation_outdated', context_generation: 4 } }];
+  send('Still here');
+  assert.ok(await messages().findByText(/started fresh in another tab or on another device/));
+  fireEvent.click(messages().getByRole('button', { name: 'Retry' }));
+  await waitFor(() => assert.equal(requests.at(-1).context_generation, 4));
+  await waitFor(() => assert.equal(storedChats()[0].contextGeneration, 4));
+});
+
+test('account deletion says plainly when this server can’t delete accounts and offers no button', async () => {
+  window.history.replaceState(null, '', '/settings?section=privacy');
+  render(React.createElement(App));
+  const panel = within(await screen.findByRole('region', { name: 'Delete your account' }));
+  assert.ok(await panel.findByText(/Deleting accounts isn’t switched on for this Saathi server yet/));
+  assert.equal(panel.queryByRole('button'), null);
+  assert.deepEqual(deletion.requests, []);
+});
+
+test('deleting the account needs the typed words and a fresh email code, then leaves this browser for the status page', async () => {
+  deletion.available = true;
+  localStorage.setItem(`saathi_diary:${testAccount.id}`, JSON.stringify([{ id: 'local-entry' }]));
+  localStorage.setItem('saathi_chats:supabase:someone-else', '[]');
+  window.history.replaceState(null, '', '/settings?section=privacy');
+  render(React.createElement(App));
+  const panel = within(await screen.findByRole('region', { name: 'Delete your account' }));
+  fireEvent.click(await panel.findByRole('button', { name: 'Delete account' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Delete your account?' }));
+  assert.ok(dialog.getByText(/Other browsers can’t sign in to remove their copies afterwards/));
+  const words = dialog.getByRole('textbox', { name: 'Type “delete my account” to confirm' });
+  const submit = dialog.getByRole('button', { name: 'Delete my account' });
+  fireEvent.change(words, { target: { value: 'delete account' } });
+  assert.equal(submit.disabled, true);
+  fireEvent.change(words, { target: { value: ' Delete  my account ' } });
+  assert.equal(submit.disabled, false);
+  fireEvent.click(submit);
+  const code = within(await screen.findByRole('dialog', { name: 'Confirm it’s you' }));
+  fireEvent.click(code.getByRole('button', { name: 'Send code' }));
+  fireEvent.change(await code.findByRole('textbox', { name: 'Email code' }), { target: { value: '012345' } });
+  fireEvent.click(code.getByRole('button', { name: 'Confirm' }));
+  await waitFor(() => assert.deepEqual(left, ['/deletion-status.html']));
+  assert.deepEqual(authSessions.codes, ['delete_account']);
+  const [first, second] = deletion.requests;
+  assert.equal(first.status_token, second.status_token, 'one token, made before the first request');
+  assert.equal(sessionStorage.getItem(accountDeletion.STATUS_KEY), second.status_token, 'kept in this tab to follow it');
+  assert.equal(localStorage.getItem(`saathi_diary:${testAccount.id}`), null, 'this account’s data left this browser');
+  assert.equal(localStorage.getItem('saathi_chats:supabase:someone-else'), '[]', 'and nobody else’s');
+  assert.equal(currentAccount, null);
+});
+
+test('a deletion whose answer was lost is looked up by its token: followed if it arrived, retried if it didn’t', async () => {
+  deletion.available = true;
+  authSessions.grant = 'delete_account';
+  deletion.dropRequest = true;
+  window.history.replaceState(null, '', '/settings?section=privacy');
+  render(React.createElement(App));
+  const panel = within(await screen.findByRole('region', { name: 'Delete your account' }));
+  fireEvent.click(await panel.findByRole('button', { name: 'Delete account' }));
+  let dialog = within(await screen.findByRole('dialog', { name: 'Delete your account?' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Type “delete my account” to confirm' }), { target: { value: 'delete my account' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete my account' }));
+  assert.ok(await dialog.findByText('Saathi didn’t get your request, so nothing was deleted. Check your connection and try again.'));
+  assert.equal(deletion.lookups.length, 1);
+  assert.equal(sessionStorage.getItem(accountDeletion.STATUS_KEY), null);
+  assert.deepEqual(left, []);
+
+  deletion.dropRequest = false;
+  deletion.loseAnswer = true;
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete my account' }));
+  await waitFor(() => assert.deepEqual(left, ['/deletion-status.html']));
+  assert.equal(deletion.lookups.at(-1), deletion.accepted.token, 'found by the token made before asking');
+});
+
+test('a signed-out tab that asked for a deletion points to its status', async () => {
+  currentAccount = null;
+  sessionStorage.setItem('saathi_deletion_status', accountDeletion.makeStatusToken());
+  render(React.createElement(App));
+  const notice = await screen.findByText(/An account deletion was asked for in this tab/);
+  assert.equal(within(notice).getByRole('link', { name: 'See how it’s going' }).getAttribute('href'), '/deletion-status.html');
+});
+
+test('the status page takes its token off the address, follows the deletion without a session and can forget it', async () => {
+  const { default: DeletionStatus } = await server.ssrLoadModule('/src/deletion/DeletionStatus.jsx');
+  const token = accountDeletion.makeStatusToken();
+  deletion.accepted = { token, at: '2026-12-26T10:00:00Z' };
+  window.history.replaceState(null, '', `/deletion-status.html#token=${token}`);
+  render(React.createElement(DeletionStatus));
+  assert.equal(window.location.hash, '', 'the fragment is gone from the address and this history entry');
+  assert.equal(sessionStorage.getItem(accountDeletion.STATUS_KEY), token);
+  assert.ok(await screen.findByText(/We’ve received your request/));
+  assert.deepEqual(deletion.lookups, [token]);
+  assert.equal(screen.getByRole('textbox', { name: /Save this link to check later/ }).value,
+    `http://localhost:5173/deletion-status.html#token=${token}`);
+  fireEvent.click(screen.getByRole('button', { name: 'Forget this status in this tab' }));
+  assert.equal(sessionStorage.getItem(accountDeletion.STATUS_KEY), null);
+  assert.ok(screen.getByText(/There’s no account deletion to follow in this tab/));
+  cleanup();
+
+  window.history.replaceState(null, '', `/deletion-status.html#token=${accountDeletion.makeStatusToken()}`);
+  render(React.createElement(DeletionStatus));
+  assert.ok(await screen.findByText('This status link isn’t valid, or has expired.'));
+  cleanup();
+  sessionStorage.clear();
+  window.history.replaceState(null, '', '/deletion-status.html#something-else');
+  render(React.createElement(DeletionStatus));
+  assert.equal(window.location.hash, '', 'any fragment is removed');
+  assert.equal(sessionStorage.getItem(accountDeletion.STATUS_KEY), null, 'and only a well-formed token is kept');
+  assert.ok(screen.getByText(/There’s no account deletion to follow in this tab/));
 });
 
 test('Settings applies and persists account-scoped themes across workspace routes', async () => {

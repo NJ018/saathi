@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 RATE_RULE = re.compile(r"^(?:off|\d+/(?:second|minute|hour|day))$")
@@ -38,6 +38,25 @@ class Settings(BaseSettings):
   auth_session_days: int = Field(default=30, ge=1, le=90)
   # How long an email-code confirmation for a sensitive action lasts on its session (S11). Never over 10.
   recent_auth_minutes: int = Field(default=10, ge=1, le=10)
+
+  # Account deletion (docs/SETTINGS_PRIVACY.md#account-deletion). Unavailable, and refused, until all three
+  # are set: the Supabase secret key (backend only, never logged or sent to the browser) for deleting the
+  # sign-in identity; the deletion ledger, a file outside the database's backup and restore boundary; and how
+  # many days the database's backups go back, confirmed for the deployment, which sets how long finished
+  # deletions are remembered (that plus the margin).
+  supabase_secret_key: SecretStr = SecretStr("")
+  account_deletion_ledger_path: str = ""
+  account_deletion_backup_days: int = Field(default=0, ge=0, le=3650)
+  account_deletion_margin_days: int = Field(default=14, ge=1, le=365)
+  # The deletion worker: whether this process runs one (it also purges deleted conversations' checkpoints),
+  # how often it looks for work, how long a claim lasts unrenewed, rows per batch.
+  account_deletion_worker_enabled: bool = True
+  account_deletion_worker_seconds: float = Field(default=60, ge=1, le=3600)
+  account_deletion_lease_seconds: int = Field(default=300, ge=60, le=3600)
+  account_deletion_batch_rows: int = Field(default=500, ge=10, le=10_000)
+  # A deletion intent with no marker older than this is reported as unresolved (by count). Its age alone never
+  # closes it: reconciling quarantines it after a restore, or an operator releases it (python -m app.accounts).
+  account_deletion_intent_minutes: int = Field(default=30, ge=5, le=1440)
   
   late_hour: str= "4 AM"
   session_limit: str= "120 minutes"
@@ -82,6 +101,9 @@ class Settings(BaseSettings):
   rate_limit_voice: str = "12/minute"
   rate_limit_writes: str = "120/minute"
   rate_limit_group_chat: str = "20/minute"
+  # Starting an account deletion, per account, and reading a deletion's status, per address.
+  rate_limit_account_deletion: str = "5/hour"
+  rate_limit_deletion_status: str = "120/hour"
 
   # Provider timeouts (seconds) and bounded retries for each provider call.
   provider_max_retries: int = Field(default=1, ge=0, le=3)
@@ -224,7 +246,8 @@ class Settings(BaseSettings):
 
   @field_validator("rate_limit_otp_ip", "rate_limit_otp_email", "rate_limit_verify_ip",
                    "rate_limit_verify_email", "rate_limit_recent_auth_account", "rate_limit_recent_verify_account", "rate_limit_export", "rate_limit_chat", "rate_limit_voice", "rate_limit_writes",
-                   "rate_limit_group_chat", "rate_limit_diary_search")
+                   "rate_limit_group_chat", "rate_limit_diary_search", "rate_limit_account_deletion",
+                   "rate_limit_deletion_status")
   @classmethod
   def validate_rate_rule(cls, value: str) -> str:
     value = value.strip().lower()

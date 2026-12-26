@@ -10,10 +10,11 @@ from pydantic import BaseModel, Field, HttpUrl, ValidationError
 from sqlalchemy import delete, select, update
 
 from app.config import settings
+from app.core.errors import AppError
 from app.core.limits import enforce, limit_by_ip
 from app.core.logging import account_ref, bind_request
-from app.db import session as database
-from app.db.models import AuthSession, utcnow
+from app.db import fence, session as database
+from app.db.models import AccountDeletion, AuthSession, utcnow
 from app.services import sessions
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -72,17 +73,24 @@ async def current_account(request: Request) -> Account:
             session = await db.scalar(select(AuthSession).where(
                 AuthSession.token_hash == token_hash, AuthSession.expires_at > now,
             ))
-            # The optional client hint guards against a different account signing in
-            # in a second tab. Identity always comes from the session record.
-            expected = request.headers.get("x-saathi-account")
-            if session and (expected is None or expected == session.user_id):
-                seen = session.last_seen_at
-                if seen is None or seen.replace(tzinfo=seen.tzinfo or now.tzinfo) <= now - LAST_SEEN_EVERY:
+            # A deletion removes the account's sessions; this also refuses one a restored backup brought back.
+            deleting = session is not None and await db.scalar(
+                select(AccountDeletion.user_id).where(AccountDeletion.user_id == session.user_id)) is not None
+        # The optional client hint guards against a different account signing in
+        # in a second tab. Identity always comes from the session record.
+        expected = request.headers.get("x-saathi-account")
+        if session and not deleting and (expected is None or expected == session.user_id):
+            # From here on, every transaction this request makes, and every task it starts, is fenced to this
+            # account (app.db.fence).
+            fence.bind_account(session.user_id)
+            seen = session.last_seen_at
+            if seen is None or seen.replace(tzinfo=seen.tzinfo or now.tzinfo) <= now - LAST_SEEN_EVERY:
+                async with database.SessionLocal() as db:
                     await db.execute(update(AuthSession).where(AuthSession.token_hash == token_hash).values(last_seen_at=now))
                     await db.commit()
-                request.state.session_hash = token_hash
-                bind_request(account=account_ref(session.user_id))
-                return Account(id=session.user_id, email=session.email)
+            request.state.session_hash = token_hash
+            bind_request(account=account_ref(session.user_id))
+            return Account(id=session.user_id, email=session.email)
     raise HTTPException(401, "Sign in to continue.")
 
 
@@ -139,16 +147,23 @@ async def verify_code(body: VerifyRequest, request: Request, response: Response)
     previous = request_token_hash(request)
     now = utcnow()
     duration = timedelta(days=settings.auth_session_days)
-    async with database.SessionLocal() as db:
-        await db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
-        if previous:
-            await db.execute(delete(AuthSession).where(AuthSession.token_hash == previous))
-        db.add(AuthSession(
-            token_hash=sha256(token.encode()).hexdigest(), user_id=account.id,
-            email=account.email, expires_at=now + duration, created_at=now, last_seen_at=now,
-            client_label=sessions.client_label(request.headers.get("user-agent")),
-        ))
-        await db.commit()
+    try:
+        # Fenced to the account signing in: an account being deleted gets no new session, on any worker.
+        with fence.account(account.id):
+            async with database.SessionLocal() as db:
+                await db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
+                if previous:
+                    await db.execute(delete(AuthSession).where(AuthSession.token_hash == previous))
+                db.add(AuthSession(
+                    token_hash=sha256(token.encode()).hexdigest(), user_id=account.id,
+                    email=account.email, expires_at=now + duration, created_at=now, last_seen_at=now,
+                    client_label=sessions.client_label(request.headers.get("user-agent")),
+                ))
+                await db.commit()
+    except fence.AccountDeleting:
+        raise AppError("This account is being deleted, so it can't be signed in to. If you saved the link to its "
+                       "deletion status, open it to see how far it has got.", code="account_deleted",
+                       status_code=403) from None
     response.set_cookie(
         cookie_name(), token, max_age=int(duration.total_seconds()), path="/",
         secure=settings.auth_cookie_secure, httponly=True, samesite="lax",

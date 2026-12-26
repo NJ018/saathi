@@ -24,6 +24,7 @@ from uuid import uuid4
 
 from sqlalchemy import update
 
+from app.db import fence
 from app.config import settings
 from app.core.errors import AppError, ConflictError, RateLimitedError
 from app.core.logging import log_event
@@ -315,6 +316,7 @@ async def send(user_id: str, group_id: str, body: MessageIn) -> TurnOut:
     counter = [0]
     token = provider_requests.set(counter)
     try:
+        fence.assert_no_open_transaction("group chat")
         state = await group_graph.ainvoke(fresh_state(), context=started.context)
     except Exception as error:
         await give_up(started, "provider_timeout" if "Timeout" in type(error).__name__ else "provider_error")
