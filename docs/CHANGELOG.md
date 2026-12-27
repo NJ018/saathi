@@ -9,6 +9,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
   - Persisted and shared identifiers keep `saathi`, pinned by new frontend and backend tests. No migration, no data rewritten.
   - The landing page serves only the visible crop of its illustration; the full mock-up, which shows the old name, moved to `frontend/art/reference/`.
   - Checks: backend 3,865, evaluations 383, PostgreSQL smoke 70 ×3, Chess 19, frontend 580 and the build, the container test 101 of 101.
+  - Afterwards: [deploy/supabase/update_email_templates.py](../deploy/supabase/update_email_templates.py), for the owner to update the Supabase sign-in emails from their own terminal (preview, backup, typed confirmation, verify, restore), tested offline against a stand-in API.
 
 - **Production deployment foundation and deletion-ledger hardening (2026-12-27, `459771e`, `d27955e` and `d252c03` on `feature/production-infrastructure` from `b73cab0`, merged into `main` as `73d552f` through [pull request #14](https://github.com/NJ018/saathi/pull/14); CI on `main`, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346), passed all five jobs).** Approved in Phase 1 ([deployment](DEPLOYMENT.md)).
   - Two production images (backend with Stockfish 19, and Caddy with the built app), Compose files for production and an isolated test stack, Caddy configuration with HTTPS, same-origin `/api` routing and security headers, and sanitized environment templates (`deploy/`).

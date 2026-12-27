@@ -40,7 +40,7 @@ Requested on 27 December 2026. It is on `main` since `23a841d` through [pull req
   - Safari, Firefox and a real phone.
 - **Next steps:**
   1. Done on 27 December: the owner's checkout is on `1cf7ef6` and the dev backend was restarted on it, with no migration or reinstall.
-  2. Update the Supabase email templates and sender name ([text](REBRANDING.md#supabase-email-text)).
+  2. Update the Supabase email templates and sender name ([text](REBRANDING.md#supabase-email-text)): in the dashboard, or by running `python3 deploy/supabase/update_email_templates.py --project-ref REF` (preview), then `--apply`, with your own access token.
   3. With approval, a short live check of how companions answer "what app is this?".
   4. Decide whether to rename the GitHub repository ([implications](REBRANDING.md#renaming-the-github-repository)).
 
