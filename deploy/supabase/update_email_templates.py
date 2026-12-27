@@ -39,12 +39,15 @@ import urllib.error
 import urllib.request
 
 API_BASE = "https://api.supabase.com/v1"
-SUBJECT = "Your JoySide AI sign-in code"
+# One email for every code: signing in, and confirming it's you before a sensitive action (Settings asks for one
+# before a download of your data, signing out other sessions, deleting server context or deleting the account).
+SUBJECT = "Your JoySide AI code"
 CONTENT = (
-    "<h2>Your JoySide AI sign-in code</h2>\n"
-    "<p>Enter this code in JoySide AI to sign in:</p>\n"
+    "<h2>Your JoySide AI code</h2>\n"
+    "<p>Enter this code in JoySide AI to sign in, or to confirm it's you:</p>\n"
     '<p style="font-size: 24px; letter-spacing: 4px;"><strong>{{ .Token }}</strong></p>\n'
-    "<p>The code expires soon and works once. If you didn't ask for it, you can ignore this email.</p>\n"
+    "<p>The code expires soon and works once. If you didn't ask for it, you can ignore this email: "
+    "nobody can use it without access to your inbox.</p>\n"
 )
 TEMPLATES = {
     "Magic Link": ("mailer_subjects_magic_link", "mailer_templates_magic_link_content"),

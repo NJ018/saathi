@@ -104,6 +104,8 @@ const FAILURES = {
   usage_limit_reached: "Today’s message limit is reached.",
   provider_error: "JoySide AI couldn’t reach the companions.",
   provider_timeout: "The companions took too long to answer.",
+  busy: "Companions are busy right now. Try again in a moment.",
+  ai_paused: "Companion replies are paused for now. Try again later.",
   members_changed: "The members changed before anyone replied.",
   settings_changed: "The settings changed before anyone replied.",
   memories_cleared: "Saved details changed before anyone replied.",

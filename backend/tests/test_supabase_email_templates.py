@@ -89,7 +89,7 @@ def test_apply_backs_up_only_the_template_fields_updates_and_verifies(standin, t
     assert code == 0 and "Checked: Supabase now returns exactly what was sent." in out
     assert "Skipping the sender name" in out, "the built-in email service's sender can't be renamed"
     [patch] = standin["patches"]
-    assert set(patch) == set(OLD) and patch["mailer_subjects_magic_link"] == "Your JoySide AI sign-in code"
+    assert set(patch) == set(OLD) and patch["mailer_subjects_magic_link"] == "Your JoySide AI code"
     assert all("{{ .Token }}" in patch[field] and "ConfirmationURL" not in patch[field]
                for field in ("mailer_templates_magic_link_content", "mailer_templates_confirmation_content"))
     [backup] = list(tmp_path.glob("supabase-email-templates-backup-*.json"))

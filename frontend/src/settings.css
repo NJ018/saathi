@@ -70,6 +70,8 @@
 .settings-planned > span { padding: 3px 6px; border-radius: 6px; background: var(--settings-soft); color: var(--settings-accent); font-size: 10px; font-weight: 700; }
 .settings-link { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; color: var(--settings-accent); font-size: 12px; font-weight: 700; }
 .settings-link:hover { text-decoration: underline; }
+.settings-legal { display: flex; flex-wrap: wrap; gap: 18px; margin: 4px 0 0; }
+.settings-legal a { color: var(--settings-accent); font-size: 12px; font-weight: 700; }
 .settings-action.button.settings-danger, .settings-confirm .settings-danger { background: var(--settings-danger-fill, #f8e9eb); color: var(--settings-danger, #8c4656); }
 .settings-confirm .settings-error, .settings-panel .settings-error { color: var(--settings-danger, #8c4656); }
 .settings-help { padding: 8px 0; border-top: 1px solid var(--settings-line); }

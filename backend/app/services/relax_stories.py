@@ -58,7 +58,7 @@ from app.repositories import relax as repository
 from app.repositories import usage as usage_repository
 from app.schemas.relax import (GeneratedStoryOut, NarrationIn, NarrationOut, StoryCreate, StoryLibrary, StoryOut,
                                StorySummary)
-from app.services import eligibility, usage
+from app.services import eligibility, provider_gate, usage
 from app.services.relax import as_utc, unavailable_language
 from app.voice.delivery import spoken_text
 from app.voice.tts import synthesize
@@ -175,8 +175,18 @@ class Outcome:
 
 async def write_and_review(body: StoryCreate, character) -> Outcome:
     """Ask the writer (once more if the answer fails the local checks), then the reviewer. Touches no
-    database, so no transaction is open while the models answer."""
+    database, so no transaction is open while the models answer. When every provider place stays taken
+    (app.services.provider_gate) nothing is sent, and the story is unavailable with its budget given back."""
     fence.assert_no_open_transaction("relax story")
+    try:
+        async with provider_gate.provider_slot("story"):
+            return await _write_and_review(body, character)
+    except provider_gate.ProviderBusyError:
+        log_event(logger, "relax_story_unavailable", level=logging.WARNING, stage="queue", reason="busy")
+        return Outcome(None, "unavailable")
+
+
+async def _write_and_review(body: StoryCreate, character) -> Outcome:
     counter = [0]
     token = llm.provider_requests.set(counter)
     tokens = 0
@@ -187,6 +197,7 @@ async def write_and_review(body: StoryCreate, character) -> Outcome:
             try:
                 answer = await llm.story_model().ainvoke([SystemMessage(system), HumanMessage(request)])
             except Exception as error:
+                llm.spend_blocked(error)
                 log_event(logger, "relax_story_unavailable", level=logging.WARNING, stage="write",
                           reason=type(error).__name__)
                 return Outcome(None, "unavailable", tokens, counter[0])
@@ -202,6 +213,7 @@ async def write_and_review(body: StoryCreate, character) -> Outcome:
         try:
             verdict = await llm.story_guard_model().ainvoke([SystemMessage(policy), HumanMessage(story)])
         except Exception as error:
+            llm.spend_blocked(error)
             log_event(logger, "relax_story_unavailable", level=logging.WARNING, stage="review",
                       reason=type(error).__name__)
             return Outcome(None, "unavailable", tokens, counter[0])

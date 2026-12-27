@@ -39,7 +39,9 @@ ENV PATH=/opt/venv/bin:$PATH \
     DB_AUTO_MIGRATE=false \
     CHESS_ENGINE_PATH=/opt/stockfish/stockfish \
     ACCOUNT_DELETION_LEDGER_PATH=/var/lib/saathi/ledger/deletions.log \
-    ACCOUNT_DELETION_LEDGER_REQUIRE_MOUNT=true
+    ACCOUNT_DELETION_LEDGER_REQUIRE_MOUNT=true \
+    AUTH_SIGNUPS=invite \
+    MINIMUM_AGE=18
 # One unprivileged user. The ledger folder exists in the image only so that a new, empty volume mounted on it
 # starts owned by that user with mode 700; without a mounted volume the backend refuses to start.
 RUN groupadd --system --gid 10001 saathi \

@@ -4,6 +4,12 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **Production deployment, Phase B (2026-12-28, on `feature/production-deployment` from `0c12032`, in a pull request for review; not merged).** Requested by the project owner, who approved the plan in [production readiness](PRODUCTION_READINESS.md) with a minimum age of 18.
+  - **Beta access:** invite-only sign-in (`AUTH_SIGNUPS`) with neutral answers, and `MINIMUM_AGE` 18 on profiles and every companion route.
+  - **Spending:** staging and production refuse budgets that are off or 0; a process-wide provider cap (`PROVIDER_MAX_CONCURRENCY`) answering 503 `busy`; Groq's spend block answered as 503 `ai_paused`, with a CRITICAL alert; provider messages in plain words.
+  - **Operations:** `deploy/ops` scripts (deploy, rollback, encrypted backup, restore drill, smoke, status, logs, health check), a manual Release workflow to GHCR, and the container test running them.
+  - **Also:** the Supabase email reworded for sign-in and "confirm it's you"; draft privacy and terms pages linked from the footer and Settings; a load-test script; [DEPLOYMENT.md](DEPLOYMENT.md) runbook sections for Supabase, email, host security, staging, live tests and incidents. Phase A's statement that a Groq outage gives every message the crisis reply was wrong, and is corrected.
+  - Checks: see the [handoff](HANDOFF.md).
 - **Rebranded as JoySide AI (2026-12-27, `5d45819` on `feature/joyside-ai-rebranding` from `90b3d8d`, merged into `main` as `23a841d` through [pull request #17](https://github.com/NJ018/saathi/pull/17); CI on `main`, [run 52107984459](https://github.com/NJ018/saathi/actions/runs/52107984459), passed all five jobs).** Requested by the project owner ([rebranding](REBRANDING.md)).
   - The interface, tab titles, page metadata, a favicon from the existing leaf mark, download names, backend messages, the Chess PGN, and the companions' prompts say JoySide AI.
   - Persisted and shared identifiers keep `saathi`, pinned by new frontend and backend tests. No migration, no data rewritten.

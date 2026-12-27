@@ -5,6 +5,7 @@ from fastapi import APIRouter, Header
 
 from app.config import settings
 from app.core.errors import AppError, NotFoundError
+from app.services import provider_gate
 from app.services.metrics import metrics
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
@@ -22,6 +23,7 @@ def require_metrics_token(authorization: str) -> None:
 
 @router.get("/metrics")
 async def read_metrics(authorization: str = Header(default="")) -> dict:
-  """Conversation counts, latency, token usage and estimated cost for this process. No content."""
+  """Conversation counts, latency, token usage and estimated cost for this process, and the provider cap's places
+  in use and waiting. No content."""
   require_metrics_token(authorization)
-  return metrics.snapshot()
+  return {**metrics.snapshot(), "provider_gate": provider_gate.snapshot()}

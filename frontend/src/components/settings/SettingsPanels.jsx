@@ -252,7 +252,9 @@ export function AccountSettings({ email, signOutBusy, signOutError, onLogout }) 
 
 export function AboutSettings({ navigate }) {
   return <>
-    <SettingsPanel title="About JoySide AI" icon="leaf" description="JoySide AI is an AI companion platform where you can talk, play, reflect and relax with your AI companions."/>
+    <SettingsPanel title="About JoySide AI" icon="leaf" description="JoySide AI is an AI companion platform where you can talk, play, reflect and relax with your AI companions.">
+      <p className="settings-legal"><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a></p>
+    </SettingsPanel>
     <SettingsPanel title="Help and support" icon="help" description="Find answers to common questions about using JoySide AI.">
       <details className="settings-help"><summary>I didn’t get a sign-in code</summary><p>Check the address you entered and look in your spam folder. From the sign-in screen you can request a new code.</p></details>
       <details className="settings-help"><summary>My microphone won’t open</summary><p>Allow microphone access in your browser’s site settings, then try recording again. Recording works on HTTPS and on localhost.</p></details>

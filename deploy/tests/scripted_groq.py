@@ -7,6 +7,9 @@ production image: no test code is added to it. Standard library only. It never l
 * Any other request (the safety classifier) gets "OK".
 * A request whose messages contain SLOW_MARKER waits three seconds first, so the smoke test can stop the
   backend while a turn is in flight and see it finish (graceful shutdown).
+* HELD_MARKER waits eight seconds, longer than the test stack's PROVIDER_QUEUE_SECONDS, so the smoke test can
+  fill every provider place and see the next request refused as busy.
+* SPEND_MARKER answers as Groq does once the organisation's spend limit is reached (400 blocked_api_access).
 """
 import json
 import time
@@ -14,6 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "This is a scripted reply from the deployment test stack."
 SLOW_MARKER = "[slow turn for the shutdown check]"
+HELD_MARKER = "[held turn for the busy check]"
+SPEND_MARKER = "[spend limit for the pause check]"
 TURN = {"reply": REPLY, "crisis": False, "emotion": "neutral", "intensity": 0.2, "confidence": 0.9,
         "intent": "casual", "language": "english", "topic": "deployment check", "strategy": "other", "memories": []}
 
@@ -42,7 +47,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         length = int(self.headers.get("Content-Length") or 0)
         request = json.loads(self.rfile.read(length) or b"{}")
-        if any(SLOW_MARKER in str(message.get("content", "")) for message in request.get("messages", [])):
+        said = " ".join(str(message.get("content", "")) for message in request.get("messages", []))
+        if SPEND_MARKER in said:
+            self._send(400, {"error": {"message": "Organization spend limit reached.", "type": "invalid_request_error",
+                                       "code": "blocked_api_access"}})
+            return
+        if HELD_MARKER in said:
+            time.sleep(8)
+        elif SLOW_MARKER in said:
             time.sleep(3)
         wants_json = (request.get("response_format") or {}).get("type") == "json_object"
         content = json.dumps(TURN) if wants_json else "OK"

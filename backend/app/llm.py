@@ -1,3 +1,6 @@
+import logging
+import threading
+import time
 from contextvars import ContextVar
 from functools import lru_cache
 
@@ -5,6 +8,43 @@ import groq
 from langchain_groq import ChatGroq
 
 from app.config import settings
+from app.core.logging import log_event
+
+logger = logging.getLogger(__name__)
+SPEND_ALERT_SECONDS = 60
+_spend_alert = {"at": float("-inf")}
+_spend_alert_lock = threading.Lock()
+
+# Groq's answer once the organisation's spend limit is reached (docs/DEPLOYMENT.md#provider-spend-limit).
+SPEND_BLOCKED = "blocked_api_access"
+
+
+def provider_error_code(error: BaseException) -> str | None:
+  """The provider's own error code from an SDK error's body, if it gave one. Never the body itself."""
+  body = getattr(error, "body", None)
+  detail = body.get("error", body) if isinstance(body, dict) else None
+  code = detail.get("code") if isinstance(detail, dict) else None
+  return code if isinstance(code, str) else None
+
+
+def spend_blocked(error: BaseException) -> bool:
+  """True when `error` is the spend limit's block. Then the operator is told, with a CRITICAL
+  `provider_spend_blocked` log line at most once a minute, wherever the failure was caught."""
+  if provider_error_code(error) != SPEND_BLOCKED:
+    return False
+  with _spend_alert_lock:
+    now = time.monotonic()
+    alert = now - _spend_alert["at"] >= SPEND_ALERT_SECONDS
+    if alert:
+      _spend_alert["at"] = now
+  if alert:
+    log_event(logger, "provider_spend_blocked", level=logging.CRITICAL, provider="Groq")
+  return True
+
+
+def reset_spend_alert() -> None:
+  """Tests only."""
+  _spend_alert["at"] = float("-inf")
 
 def reasoning_options(model: str)-> dict:
   if not model.startswith("openai/gpt-oss-"):

@@ -10,7 +10,7 @@
 | **Backend Tests** | The [hash-checked install](#python-installs), `python -m pip check`, `python -m pytest -q` in `backend/` | Python from [.python-version](../backend/.python-version) (3.13) | 15 minutes |
 | **Chess Engine** | The hash-checked install, Stockfish with [install_stockfish.sh](../backend/scripts/install_stockfish.sh), then `python -m pytest -q tests/smoke_chess.py` in `backend/` | The same Python | 10 minutes |
 | **PostgreSQL Smoke** | A `postgres:18.7-alpine` service container (pinned by digest, trust authentication, no password), the hash-checked install, the PostgreSQL 18 client tools from the PostgreSQL apt repository, then `python -m pytest -q tests/smoke_postgres*.py` | The same Python | 15 minutes |
-| **Containers** | `uv lock --check` and a comparison of both requirement exports with `uv.lock` (uv 0.13.7 pinned by digest), then `bash deploy/tests/run.sh`: both production images, the production-like stack, the smoke test and the browser check through Caddy ([local container testing](DEPLOYMENT.md#local-container-testing)) | Node.js 24, Docker, the runner's Chrome | 30 minutes |
+| **Containers** | `uv lock --check` and a comparison of both requirement exports with `uv.lock` (uv 0.13.7 pinned by digest), a syntax check of every script in `deploy/ops` and `deploy/tests`, then `bash deploy/tests/run.sh`: both production images, the production-like stack, the smoke test, the browser check through Caddy, and the operations scripts run for real (an update with `deploy.sh`, a backup, a restore drill, a rollback and a refused one) ([local container testing](DEPLOYMENT.md#local-container-testing)) | Node.js 24, Docker, the runner's Chrome | 30 minutes |
 
 - **When.** Pull requests into `main`, pushes to `main`, and **Run workflow** on the Actions tab.
 - **Jobs are independent.** Each reports its own result, and any failing step fails its job. Chess Engine [first passed](https://github.com/NJ018/saathi/actions/runs/48651812892) on 11 December 2026. It downloads Stockfish from GitHub and checks its SHA-256, so don't make it a required check: a failed download isn't a fault in the code. Backend Tests covers Chess without Stockfish. PostgreSQL Smoke and Containers (on `main` since `73d552f`; both [passed](https://github.com/NJ018/saathi/actions/runs/52082033657) on their first run, 27 December 2026, and on `main` in [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346)) download images and packages too, and stay unrequired until they have been stable for a while.
@@ -26,6 +26,14 @@
 - **Least privilege.** The token can only read the repository, and isn't left on disk for later steps. Actions are GitHub's own, pinned to a full commit, with the version in a comment.
 - **Public logs.** The repository is public, so anyone can read the logs. Use made-up people and messages in tests.
 - **No real services.** [conftest.py](../backend/tests/conftest.py) blanks provider and Supabase credentials and points the app at a database that can't be opened, so a developer's `backend/.env` has no effect on the tests. A test that tries to reach another machine fails, even if the app handles the error. [test_isolation.py](../backend/tests/test_isolation.py) checks all of this. Frontend tests replace `fetch`.
+
+## Release workflow
+
+[release.yml](../.github/workflows/release.yml) is separate from CI, and runs only when someone with write access starts it (Actions › Release › Run workflow) with the full SHA of a commit on `main` whose CI passed. It runs the same container test, then publishes the tested images to GitHub's container registry as `ghcr.io/nj018/joyside-ai-backend:<sha>` and `joyside-ai-web:<sha>` ([releases](DEPLOYMENT.md#releases)).
+- **No repository secret.** It logs in to the registry with the run's own token, which this job may use to read Actions results and write this repository's packages, nothing else.
+- **Approval.** It runs in the `release` environment; add yourself as its required reviewer.
+- **It deploys nothing.** An operator deploys a release on the host with `deploy/ops/deploy.sh <sha>`.
+- **Not run yet**: GitHub offers a workflow only once it's on `main`.
 
 ## When a check fails
 

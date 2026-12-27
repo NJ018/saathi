@@ -24,6 +24,18 @@ test('landing preserves JoySide AI branding and provides a direct sign-in entry'
   assert.doesNotMatch(html, />Companions</);
 });
 
+test('the landing footer links to the privacy policy and terms, which ship as static pages', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = await render('components/Landing.jsx', { onSignIn: noop });
+  assert.match(html, /<nav class="legal-links" aria-label="Legal"><a href="\/privacy.html">Privacy<\/a><a href="\/terms.html">Terms<\/a><\/nav>/);
+  for (const page of ['privacy', 'terms']) {
+    const source = readFileSync(new URL(`../public/${page}.html`, import.meta.url), 'utf8');
+    assert.match(source, new RegExp(`data-legal-page="${page}"`));
+    assert.match(source, /<strong>Draft\.<\/strong>/, 'marked as a draft until reviewed');
+    assert.doesNotMatch(source, /<script|<style|style=|https?:\/\/(?!localhost)/, 'no script, inline style or other site: the CSP allows none');
+  }
+});
+
 test('companion sidebar shows eligible characters and only real message previews', async () => {
   const chats = [{ id: '1', personaKey: 'friend', updatedAt: Date.now(), messages: [{ from: 'me', text: 'Hi Aarav' }] }];
   const { rows } = buildCompanionList(personas, { ...profile, age: 16 }, chats);

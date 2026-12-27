@@ -22,6 +22,13 @@ PRODUCTION_LIKE = {
     "db_auto_migrate": False,
     "tts_enabled": False,
     "voice_lounge_enabled": False,
+    "usage_limits_enabled": True,
+    "usage_daily_chat_turns": 150, "usage_global_daily_chat_turns": 1_500,
+    "usage_daily_chat_tokens": 400_000, "usage_global_daily_chat_tokens": 6_000_000,
+    "usage_daily_voice_notes": 30, "usage_global_daily_voice_notes": 300,
+    "relax_story_global_daily_limit": 60, "relax_story_global_daily_attempts": 120,
+    "auth_signups": "invite",
+    "minimum_age": 18,
 }
 
 
@@ -65,6 +72,42 @@ def test_production_refuses_each_unsafe_setting(production, name, value, problem
     with pytest.raises(deployment.DeploymentConfigError, match=problem) as refused:
         deployment.enforce()
     assert "saathi.example.test" not in str(refused.value), "codes only, never values"
+
+
+@pytest.mark.parametrize("environment", deployment.PROTECTED)
+@pytest.mark.parametrize("budget", deployment.REQUIRED_BUDGETS)
+def test_staging_and_production_refuse_an_unlimited_budget(production, environment, budget):
+    """0 means no limit, so a budget left unset or cleared must stop the backend, not lift the cap."""
+    production.setattr(settings, "saathi_environment", environment)
+    production.setattr(settings, budget, 0)
+    assert deployment.problems() == [f"budget_unlimited:{budget.upper()}"]
+
+
+@pytest.mark.parametrize("environment", deployment.PROTECTED)
+def test_staging_and_production_refuse_budgets_switched_off(production, environment):
+    production.setattr(settings, "saathi_environment", environment)
+    production.setattr(settings, "usage_limits_enabled", False)
+    assert deployment.problems() == ["usage_limits_off"]
+
+
+@pytest.mark.parametrize("environment", deployment.PROTECTED)
+def test_staging_and_production_refuse_open_sign_ups_and_an_age_under_18(production, environment):
+    production.setattr(settings, "saathi_environment", environment)
+    production.setattr(settings, "auth_signups", "open")
+    assert deployment.problems() == ["signups_open"]
+    production.setattr(settings, "auth_signups", "invite")
+    for age in (1, 13, 17):
+        production.setattr(settings, "minimum_age", age)
+        assert deployment.problems() == ["minimum_age_below_18"]
+    production.setattr(settings, "minimum_age", 21)
+    assert deployment.problems() == []
+
+
+def test_the_production_image_sets_invite_only_sign_ups_and_age_18():
+    """The image's defaults are the safe ones, so an operator who leaves them out still gets them."""
+    from pathlib import Path
+    dockerfile = (Path(__file__).resolve().parents[2] / "deploy" / "backend.Dockerfile").read_text()
+    assert "AUTH_SIGNUPS=invite" in dockerfile and "MINIMUM_AGE=18" in dockerfile
 
 
 @pytest.mark.parametrize("query", ["", "?sslmode=require", "?sslmode=prefer", "?sslmode=disable"])

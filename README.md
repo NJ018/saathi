@@ -100,29 +100,16 @@ browser keys. Signed-in accounts start with their own history.
 
 ### Public deployment
 
-The supported production setup is two containers (Caddy with the built app, and the backend) with
-Supabase and Groq managed elsewhere. [Deployment](docs/DEPLOYMENT.md) is the runbook: configuration,
-the explicit migration step, the deletion ledger, backups, health checks and troubleshooting. It hasn't
-been deployed anywhere yet. What it sets up:
+The supported production setup is two containers (Caddy with the built app, and the backend) on one host,
+with Supabase and Groq managed elsewhere. It hasn't been deployed anywhere yet.
 
-- Serve the frontend and API on one HTTPS origin. Build the frontend with
-  `VITE_API_URL=/api`. Route `/api/*` to FastAPI with `/api` stripped from the
-  forwarded path, and preserve the original `Origin` header and cookies.
-  Serve the frontend's `index.html` for app routes such as `/chats` and `/settings`.
-- On the backend, set `AUTH_COOKIE_SECURE=true` and set `CORS_ORIGINS` to the
-  exact public frontend origin, for example `["https://joyside-ai.example.com"]`.
-  Set `DATABASE_URL` to a persistent, private PostgreSQL database to share sessions,
-  checkpoints, and saved details across restarts. If you use Supabase Postgres
-  for app data as well as Auth, keep JoySide AI’s tables outside the public Data API.
-- Configure OTP expiry, send limits, and custom SMTP in Supabase. Apply a
-  per-client rate limit to the public OTP routes at the reverse proxy or hosting
-  edge. FastAPI also applies per-process limits. Run Uvicorn with
-  `--proxy-headers --forwarded-allow-ips=<proxy address>` so they see client
-  addresses. Use a verified sender domain and keep provider credentials on the backend.
-- Set the `USAGE_GLOBAL_DAILY_*` budgets in `backend/.env` to match your Groq and
-  ElevenLabs plans. See [request and usage limits](docs/API.md#request-and-usage-limits).
-- Check `/api/health/ready`, send a real code to Gmail, and verify that the browser
-  stays signed in after reopening the site and after restarting FastAPI.
+- [Deployment](docs/DEPLOYMENT.md) is the runbook: configuration, Supabase and email setup, host security,
+  releases (`deploy/ops/deploy.sh <sha>`), rollback, encrypted backups and restore drills, monitoring,
+  staging, live smoke tests, incident response and troubleshooting.
+- [Production readiness](docs/PRODUCTION_READINESS.md) says what is ready for staging, a closed beta and a
+  public launch, what it costs, and what only the owner can do.
+- The production image is invite-only (`AUTH_SIGNUPS=invite`) and for adults (`MINIMUM_AGE=18`), and the
+  production profile refuses unsafe settings, unlimited budgets and open sign-ups before it starts.
 
 ## Storage
 

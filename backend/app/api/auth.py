@@ -4,6 +4,8 @@ from secrets import token_urlsafe
 from typing import Annotated
 from uuid import UUID
 
+import logging
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, HttpUrl, ValidationError
@@ -12,7 +14,7 @@ from sqlalchemy import delete, select, update
 from app.config import settings
 from app.core.errors import AppError
 from app.core.limits import enforce, limit_by_ip
-from app.core.logging import account_ref, bind_request
+from app.core.logging import account_ref, bind_request, log_event
 from app.db import fence, session as database
 from app.db.models import AccountDeletion, AuthSession, utcnow
 from app.services import sessions
@@ -97,7 +99,28 @@ async def current_account(request: Request) -> Account:
 SignedInAccount = Annotated[Account, Depends(current_account)]
 
 
-async def supabase_auth(path: str, payload: dict) -> httpx.Response:
+logger = logging.getLogger(__name__)
+# Supabase's answer to a code request with `create_user` false for an address that has no account.
+NO_ACCOUNT_CODES = {"otp_disabled", "signup_disabled", "user_not_found"}
+
+
+def no_account(response: httpx.Response) -> bool:
+    if response.status_code not in {400, 403, 404, 422}:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    if not isinstance(body, dict):
+        return False
+    message = str(body.get("msg") or body.get("message") or "").lower()
+    return str(body.get("error_code") or "") in NO_ACCOUNT_CODES or "signups not allowed" in message
+
+
+async def supabase_auth(path: str, payload: dict, *, invite_only: bool = False) -> httpx.Response | None:
+    """Call Supabase Auth. With `invite_only` (a sign-in code request when AUTH_SIGNUPS=invite), an address with no
+    account, or Supabase's limit on emails to one address, answers None instead of an error, so the response never
+    shows whether an address has an account. Neither is logged with the address."""
     try:
         url = HttpUrl(settings.supabase_url)
     except ValidationError:
@@ -115,6 +138,11 @@ async def supabase_auth(path: str, payload: dict) -> httpx.Response:
     except httpx.RequestError:
         raise HTTPException(503, "Email sign-in is temporarily unavailable. Try again shortly.") from None
 
+    if invite_only and (no_account(response) or response.status_code == 429):
+        reason = "provider_rate_limited" if response.status_code == 429 else "no_account"
+        log_event(logger, "sign_in_code_not_sent", level=logging.WARNING if reason != "no_account" else logging.INFO,
+                  reason=reason)
+        return None
     if response.status_code == 429:
         raise HTTPException(429, "Too many requests. Wait a minute and try again.")
     if path == "verify" and response.status_code in {400, 403, 422}:
@@ -126,8 +154,12 @@ async def supabase_auth(path: str, payload: dict) -> httpx.Response:
 
 @router.post("/request-code", dependencies=[Depends(require_site_origin), limit_by_ip("otp_ip")])
 async def request_code(body: EmailRequest):
-    enforce("otp_email", body.email.lower())
-    await supabase_auth("otp", {"email": body.email.lower(), "create_user": True})
+    """Email a sign-in code. In invite-only mode (AUTH_SIGNUPS=invite, docs/DEPLOYMENT.md#beta-access) only an
+    address that already has an account gets one, and every address gets the same answer."""
+    email = body.email.lower()
+    enforce("otp_email", email)
+    invite_only = settings.auth_signups == "invite"
+    await supabase_auth("otp", {"email": email, "create_user": not invite_only}, invite_only=invite_only)
     return {"ok": True}
 
 

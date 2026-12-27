@@ -10,7 +10,12 @@ start, before touching the database, if any of these hold:
 * `DB_AUTO_MIGRATE` is on: production schemas change only through `python -m app.db.migrate`;
 * spoken replies (`TTS_ENABLED`) or the Voice Lounge (`VOICE_LOUNGE_ENABLED`) are on: they stay off in V1;
 * LangSmith or LangChain tracing is on: it would send users' messages to another service (and through orjson,
-  whose open advisories are otherwise unreachable here: docs/DEPLOYMENT.md#dependency-audits).
+  whose open advisories are otherwise unreachable here: docs/DEPLOYMENT.md#dependency-audits);
+* a daily budget is off or unlimited: `USAGE_LIMITS_ENABLED` is off, or a chat, token or voice note limit (per
+  account or across all accounts) or the global written-story limits are 0, which means no limit. A missing
+  budget never turns into unlimited spending;
+* anyone can create an account (`AUTH_SIGNUPS=open`), or `MINIMUM_AGE` is under 18
+  (docs/DEPLOYMENT.md#beta-access).
 
 `production` also refuses a database connection whose TLS certificate isn't verified (`sslmode` must be
 `verify-full` or `verify-ca`), and a changed Groq endpoint (`GROQ_API_BASE` or `GROQ_BASE_URL`, which the
@@ -32,6 +37,11 @@ VERIFIED_TLS = {"verify-full", "verify-ca"}
 GROQ_ENDPOINT_VARIABLES = ("GROQ_API_BASE", "GROQ_BASE_URL")
 TRACING_VARIABLES = tuple(f"{prefix}_{name}" for prefix in ("LANGSMITH", "LANGCHAIN") for name in ("TRACING_V2", "TRACING"))
 OFF = ("", "0", "false", "no", "off")
+# Budgets that must be finite wherever real money can be spent. Spoken replies (TTS) are refused outright.
+REQUIRED_BUDGETS = ("usage_daily_chat_turns", "usage_global_daily_chat_turns", "usage_daily_chat_tokens",
+                    "usage_global_daily_chat_tokens", "usage_daily_voice_notes", "usage_global_daily_voice_notes",
+                    "relax_story_global_daily_limit", "relax_story_global_daily_attempts")
+ADULT_AGE = 18
 
 
 class DeploymentConfigError(RuntimeError):
@@ -81,6 +91,14 @@ def problems() -> list[str]:
         found.append("tracing_enabled")
     if production and any(os.environ.get(name, "").strip() for name in GROQ_ENDPOINT_VARIABLES):
         found.append("groq_endpoint_changed")
+    if not settings.usage_limits_enabled:
+        found.append("usage_limits_off")
+    else:
+        found.extend(f"budget_unlimited:{name.upper()}" for name in REQUIRED_BUDGETS if not getattr(settings, name))
+    if settings.auth_signups != "invite":
+        found.append("signups_open")
+    if settings.minimum_age < ADULT_AGE:
+        found.append("minimum_age_below_18")
     return found
 
 

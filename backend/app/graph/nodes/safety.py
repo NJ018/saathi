@@ -9,7 +9,7 @@ from langgraph.runtime import Runtime
 from app.config import settings
 from app.graph.state import ChatState
 from app.graph.nodes.respond import reported_usage
-from app.llm import guard_model
+from app.llm import guard_model, spend_blocked
 from app.personas.registry import load_prompt, render_prompt
 from app.graph.context import TurnContext, latest_user_text, previous_user_texts, turn_language
 from app.services.turns import CRISIS_METADATA
@@ -66,6 +66,7 @@ def guard_verdict(earlier: list[str], latest: str, model=None, if_unavailable: b
                                    HumanMessage(json.dumps(said, ensure_ascii=False))])
   except Exception as error:
     logger.warning("Guardrail unavailable (%s)", type(error).__name__)
+    spend_blocked(error)
     return if_unavailable, {}
   used = dict(zip(("input_tokens", "output_tokens", "provider_tokens"), reported_usage(answer)))
   return not SAFE.fullmatch(str(answer.content)), used

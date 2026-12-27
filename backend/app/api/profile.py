@@ -9,9 +9,11 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.api.auth import SignedInAccount
 from app.api.deps import AccountWriteLimit
+from app.config import settings
 from app.core.errors import AppError
 from app.db import session as database
 from app.db.models import User
+from app.services import eligibility
 
 router = APIRouter(prefix="/profile", tags=["profile"], dependencies=[AccountWriteLimit])
 Language = Literal["english", "hindi", "hinglish"]
@@ -52,6 +54,8 @@ async def read_profile(account: SignedInAccount) -> Profile | None:
 
 @router.put("")
 async def save_profile(body: ProfileUpdate, account: SignedInAccount) -> Profile:
+    if body.age < settings.minimum_age:
+        raise AppError(eligibility.minimum_age_message(), code="age_below_minimum", status_code=422)
     values = {
         "name": body.preferred_name, "age": body.age, "is_adult": body.age >= 18,
         "gender": body.gender, "preferred_language": body.preferred_language, "hindi_address": body.hindi_address,

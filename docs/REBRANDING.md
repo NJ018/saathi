@@ -143,16 +143,18 @@ None of these have been changed; each needs the owner. Copy-ready text is in the
 
 ### Supabase email text
 
-- **Subject:** `Your JoySide AI sign-in code`
+- **Subject:** `Your JoySide AI code`
 - **Sender name:** `JoySide AI`
 - **Body:**
 
 ```html
-<h2>Your JoySide AI sign-in code</h2>
-<p>Enter this code in JoySide AI to sign in:</p>
+<h2>Your JoySide AI code</h2>
+<p>Enter this code in JoySide AI to sign in, or to confirm it's you:</p>
 <p style="font-size: 24px; letter-spacing: 4px;"><strong>{{ .Token }}</strong></p>
-<p>The code expires soon and works once. If you didn't ask for it, you can ignore this email.</p>
+<p>The code expires soon and works once. If you didn't ask for it, you can ignore this email: nobody can use it without access to your inbox.</p>
 ```
+
+The same email carries every code: signing in, and the confirmation Settings asks for before a data download, signing out other sessions, deleting server context or deleting the account (`create_user: false`, so Supabase sends the **Magic Link** template). It was worded for sign-in only until 28 December 2026.
 
 Use this for both **Magic Link** and **Confirm signup**, in the dashboard (Authentication › Emails › Templates) or with [deploy/supabase/update_email_templates.py](../deploy/supabase/update_email_templates.py).
 

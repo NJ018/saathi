@@ -163,6 +163,8 @@ def images() -> None:
                             capture_output=True, text=True, timeout=60)
     check("real Stockfish searches inside the backend image", "bestmove" in engine.stdout and "uciok" in engine.stdout,
           engine.stdout[-200:])
+    check("the image's own defaults are invite-only sign-in and age 18",
+          "AUTH_SIGNUPS=invite" in env and "MINIMUM_AGE=18" in env, env)
 
 
 def routing() -> None:
@@ -281,6 +283,117 @@ def chat_and_chess(token: str) -> None:
           created.status == 201 and moved.status == 200 and len(moves) == 1, f"{created.status} {moved.status}")
 
 
+ADULT = {"preferred_name": "Smoke", "age": 30, "preferred_language": "english"}
+CHAT_LIMIT, GLOBAL_CHAT_LIMIT = 40, 60          # USAGE_DAILY_CHAT_TURNS and its global, deploy/test.env
+
+
+def adult(user_id: str) -> str:
+    token = sign_in(user_id)
+    saved = request("PUT", "/api/profile", body=ADULT, cookie=token)
+    assert saved.status == 200, f"profile for {user_id}: {saved.status}"
+    return token
+
+
+def turn(token: str, message: str = "Hello from the smoke test.", persona: str = "aarav", timeout: float = 120):
+    body = {"persona": persona, "message": message, "turn_id": uuid.uuid4().hex, "remember": False,
+            "voice_replies": False}
+    return request("POST", "/api/chat", body=body, cookie=token, timeout=timeout)
+
+
+def at_once(calls) -> list[Response]:
+    """Run the calls together, each on its own thread and connection; their answers in order."""
+    import threading
+    answers = [None] * len(calls)
+
+    def one(n):
+        answers[n] = calls[n]()
+    workers = [threading.Thread(target=one, args=(n,)) for n in range(len(calls))]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=180)
+    return answers
+
+
+def chat_turns_used(user_id: str) -> int:
+    used = psql("SELECT coalesce(sum(quantity), 0) FROM provider_usage_daily WHERE metric = 'chat_turns' "
+                f"AND user_id = '{user_id}' AND usage_date = (now() AT TIME ZONE 'utc')::date")
+    return int(used or 0)
+
+
+def set_chat_turns(user_id: str, quantity: int) -> None:
+    psql("INSERT INTO provider_usage_daily (user_id, usage_date, provider, metric, quantity, updated_at) "
+         f"VALUES ('{user_id}', (now() AT TIME ZONE 'utc')::date, 'groq', 'chat_turns', {quantity}, now()) "
+         "ON CONFLICT (user_id, usage_date, provider, metric) DO UPDATE SET quantity = EXCLUDED.quantity")
+
+
+def beta_access() -> None:
+    token = sign_in("smoke-young")
+    young = request("PUT", "/api/profile", body={**ADULT, "age": 17}, cookie=token)
+    check("a profile under the minimum age (18) is refused", young.status == 422 and
+          young.json().get("code") == "age_below_minimum", f"{young.status} {young.body[:120]}")
+    unprofiled = turn(token, persona="friend")
+    check("no companion answers an account without a saved age", unprofiled.status == 403 and
+          unprofiled.json().get("code") == "age_below_minimum", str(unprofiled.status))
+
+
+def budgets_under_concurrency() -> None:
+    """Reservations are atomic in PostgreSQL: requests arriving together never pass a limit. Each account's
+    count is set close to its limit first (the counters are quantities only), so a few requests reach it."""
+    personas = [character["key"] for category in request("GET", "/api/personas", origin=False).json()
+                for character in category["characters"]]
+    token = adult("smoke-budget")
+    set_chat_turns("smoke-budget", CHAT_LIMIT - 3)
+    answers = at_once([lambda persona=persona: turn(token, persona=persona) for persona in personas])
+    statuses = sorted(answer.status for answer in answers)
+    check(f"{len(personas)} turns at once from one account stop exactly at its daily limit",
+          statuses.count(200) == 3 and statuses.count(429) == len(personas) - 3 and
+          chat_turns_used("smoke-budget") == CHAT_LIMIT, f"{statuses} used {chat_turns_used('smoke-budget')}")
+    before = chat_turns_used("*")
+    tokens = [adult(f"smoke-global-{n}") for n in range(5)]
+    set_chat_turns("*", GLOBAL_CHAT_LIMIT - 2)
+    try:
+        answers = at_once([lambda token=token: turn(token) for token in tokens])
+        statuses = sorted(answer.status for answer in answers)
+        check("turns at once from five accounts stop exactly at the global limit",
+              statuses.count(200) == 2 and statuses.count(429) == 3 and chat_turns_used("*") == GLOBAL_CHAT_LIMIT,
+              f"{statuses} used {chat_turns_used('*')}")
+    finally:
+        set_chat_turns("*", before + 2)          # back to what was really used, so later checks have room
+
+
+def busy_and_paused() -> None:
+    """PROVIDER_MAX_CONCURRENCY is 4 and PROVIDER_QUEUE_SECONDS 5 here; a held turn takes eight seconds."""
+    holders = [adult(f"smoke-held-{n}") for n in range(4)]
+    waiting = adult("smoke-waiting")
+    import threading
+    held = []
+    workers = [threading.Thread(target=lambda token=token: held.append(
+        turn(token, "[held turn for the busy check] still there?").status)) for token in holders]
+    for worker in workers:
+        worker.start()
+    time.sleep(1.5)
+    started = time.monotonic()
+    busy = turn(waiting)
+    waited = time.monotonic() - started
+    for worker in workers:
+        worker.join(timeout=60)
+    check("with every provider place taken, the next turn waits, then answers busy with Retry-After",
+          busy.status == 503 and busy.json().get("code") == "busy" and busy.header("retry-after") == "10" and
+          4 <= waited < 8, f"{busy.status} {busy.body[:100]} after {waited:.1f}s")
+    check("the held turns all complete", sorted(held) == [200] * 4, str(held))
+    check("the busy turn's budget was given back", chat_turns_used("smoke-waiting") == 0,
+          str(chat_turns_used("smoke-waiting")))
+    check("once a place frees up, turns are answered again", turn(waiting).status == 200)
+    paused = turn(waiting, "[spend limit for the pause check] hello")
+    logs = compose("logs", "--no-log-prefix", "--since", "2m", "backend").stdout
+    check("Groq's spend limit pauses replies with plain words (503 ai_paused)", paused.status == 503 and
+          paused.json().get("code") == "ai_paused" and "Groq" not in paused.json().get("detail", ""),
+          f"{paused.status} {paused.body[:160]}")
+    check("and alerts the operator with a CRITICAL log line", '"level": "CRITICAL"' in logs and
+          "provider_spend_blocked" in logs)
+
+
 def restart_and_persistence(token: str) -> None:
     compose("restart", "backend", timeout=120)
     check("the backend is ready again after a restart", wait_until(lambda: healthy("backend"), 90))
@@ -288,6 +401,11 @@ def restart_and_persistence(token: str) -> None:
     check("sessions and data survive a backend restart", me.status == 200, str(me.status))
     check("the ledger is still verified after the restart",
           request("GET", "/api/health/ready", origin=False).status == 200)
+    compose("up", "-d", "--force-recreate", "--wait", "backend", timeout=180)
+    check("a recreated backend container is ready, with the same ledger volume",
+          request("GET", "/api/health/ready", origin=False).status == 200)
+    check("sessions and data survive container recreation",
+          request("GET", "/api/auth/me", cookie=token, origin=False).status == 200)
 
 
 def graceful_shutdown(token: str) -> None:
@@ -436,7 +554,8 @@ def main() -> int:
         context = ssl.create_default_context(cafile=str(authority))
         token = sign_in("smoke-user-1")
         for section in (images, routing, headers, lambda: sessions_and_origin(token), forwarded_addresses,
-                        lambda: chat_and_chess(token), read_only_and_isolation, lambda: measure(token),
+                        lambda: chat_and_chess(token), beta_access, budgets_under_concurrency, busy_and_paused,
+                        read_only_and_isolation, lambda: measure(token),
                         lambda: restart_and_persistence(token), lambda: graceful_shutdown(token), ledger_refusals,
                         lambda: runtime_damage(token)):
             try:
