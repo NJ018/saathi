@@ -1,6 +1,6 @@
 # Rebranding: Saathi to JoySide AI
 
-Requested by the project owner on 27 December 2026 ("Complete Product Rebranding — Saathi to JoySide AI"). Built on `feature/joyside-ai-rebranding` in `../joyside-ai-rebranding` from `main` at `90b3d8d`. Not merged or deployed. The GitHub repository and the local folders keep their names.
+Requested by the project owner on 27 December 2026 ("Complete Product Rebranding — Saathi to JoySide AI"). Built on `feature/joyside-ai-rebranding` from `main` at `90b3d8d`, committed as `5d45819` and merged into `main` as `23a841d` through [pull request #17](https://github.com/NJ018/saathi/pull/17) on the owner's request. Not deployed. The GitHub repository and the local folders keep their names.
 
 | | |
 | --- | --- |
@@ -190,6 +190,7 @@ The repository stays `NJ018/saathi` until the owner decides otherwise. If it bec
 | Screenshots | 18 at 1440 px and 390 px, light and dark: every screen, the sign-in dialog, Settings and the status page (kept outside the repository) |
 | Documentation links | 0 broken |
 | `git diff --check` | Clean |
+| CI | [run 52105215376](https://github.com/NJ018/saathi/actions/runs/52105215376) on the pull request and [run 52107984459](https://github.com/NJ018/saathi/actions/runs/52107984459) on `main` at `23a841d` passed all five jobs: Backend Tests 3,865, Frontend Tests and Build 580 and the build, Chess Engine 19, PostgreSQL Smoke 70, and Containers 101 of 101 with amd64 images |
 
 The new browser checks (13) cover:
 - the landing title, description and favicon;
