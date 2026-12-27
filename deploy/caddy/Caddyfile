@@ -1,0 +1,22 @@
+# Production: one HTTPS site for the app and its API (docs/DEPLOYMENT.md#reverse-proxy).
+# SAATHI_DOMAIN is the public host name (for example saathi.example.com) and SAATHI_ACME_EMAIL the address the
+# certificate authority may write to. Caddy obtains and renews the certificate itself and redirects HTTP to HTTPS.
+{
+	email {$SAATHI_ACME_EMAIL}
+	admin localhost:2019
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 120s
+			idle 2m
+		}
+	}
+}
+
+import saathi.caddy
+
+{$SAATHI_DOMAIN} {
+	import saathi
+	# A year, this host only. Add includeSubDomains or preload only once every subdomain serves HTTPS.
+	header Strict-Transport-Security "max-age=31536000"
+}

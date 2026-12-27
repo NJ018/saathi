@@ -729,16 +729,15 @@ This is evidence for the orderings tested, not proof that deadlocks are impossib
 
 ### Deletion ledger
 
-Source: [services/deletion_ledger.py](../backend/app/services/deletion_ledger.py). A database restored from a backup forgets every deletion made after that backup, so the ledger keeps them outside the database's restore boundary.
+Source: [services/deletion_ledger.py](../backend/app/services/deletion_ledger.py) and [services/ledger_guard.py](../backend/app/services/ledger_guard.py). A database restored from a backup forgets every deletion made after that backup, so the ledger keeps them outside the database's restore boundary. Since `feature/production-infrastructure` (not merged), the ledger is format v2 and the backend refuses to start or serve without it. The full design, its checks and the operator commands are in [DEPLOYMENT.md](DEPLOYMENT.md#the-deletion-ledger); in brief:
 
-- **Format.** An append-only file of JSON lines, each with a checksum: `{v, event, deletion, account, at, status}`, where `status` is the token's SHA-256. It never holds an email, a message or anything the account wrote.
-- **Events.** `intent` (before the database transaction; proves nothing alone), `accepted`, `aborted` and `completed`. A deletion's state is its strongest event: completed, then accepted, then aborted, then intent.
-- **Durability.** Each append is one `write` followed by `fsync`, serialised with `flock` on `<path>.lock`; the folder is fsynced when the file is created.
-  - A torn last line (a crash during an unacknowledged write) is ignored, and cut off before the next append.
-  - Any other unreadable line stops everything that reads the ledger and logs CRITICAL, until an operator looks.
-- **Checks.** Run whenever availability is checked: each deletion request, the Settings panel and each worker pass. They need an absolute path; a folder owned by the backend's user that neither group nor others can write; a regular file (not a link) with mode 0600; and a durable write test. Otherwise deletion is unavailable. Every append also refuses a file that isn't a private regular file.
-- **Compaction.** It drops completed and aborted deletions older than the retention period, after their markers are pruned. It writes a complete copy, checks its size, fsyncs it, renames it over the ledger and fsyncs the folder. A short write (a full disk) leaves the ledger as it was.
-- **Where it must live.** A persistent volume of the one host that runs the backend, outside the database's backup and restore boundary, backed up independently, and not public. The owner hasn't chosen it yet ([production configuration](#production-configuration)).
+- **Format v2.** A header line names the ledger (a UUID) and the deployment. Each event line carries its sequence number and the SHA-256 of the line before it (a hash chain), plus a checksum. The event data is `{event, deletion, account, at, status}`, where `status` is the token's SHA-256. It never holds an email, a message or anything the account wrote. A marker file beside it names the same ledger.
+- **Events.** `intent` (before the database transaction; proves nothing alone), `accepted`, `aborted` and `completed`. A deletion's state is its strongest event: completed, then accepted, then aborted, then intent. Compaction restates kept deletions as `carry` events.
+- **Binding and watermark.** `python -m app.accounts ledger init` creates the ledger and binds the database to it (migration `0012`, table `deployment_ledger`). The database records the last ledger line it has seen. The watermark moves forward only, by compare-and-set, after each durable append.
+- **Durability.** Each append is one `write` followed by `fsync`, serialised with `flock` on `<path>.lock`, and never creates the file. A torn last line after the watermark was never recorded, and is cut off before the next append. A damaged line at or before the watermark stops the backend.
+- **Protection.** A deployment is protected when it is bound, runs as `staging` or `production`, or has any deletion record. A protected backend refuses to start, and stops serving private requests (503) once running, if the ledger is missing, unmounted, unreadable, corrupt, an older copy or another deployment's, or the database was restored. Changing settings doesn't lift this.
+- **Compaction.** It drops completed and aborted deletions older than the retention period, after their markers are pruned. It never cuts past the database's watermark (whose line can become the new anchor). It keeps every remaining line byte for byte, so the chain stays verifiable, and replaces the file atomically. A crash or a full disk leaves the ledger as it was.
+- **Where it lives.** In the containers, an external Docker volume mounted at `/var/lib/saathi/ledger` on the one host that runs the backend. It is outside the database's backup and restore boundary, and must be backed up independently, encrypted, off the host ([DEPLOYMENT.md](DEPLOYMENT.md#backups-and-restore)).
 
 ### Failure matrix
 
@@ -760,9 +759,9 @@ Every ordering of database and ledger failure, and the worker's and provider's. 
 | `provider`, `confirm` | Timeout, network error, 401, 403, 429, 5xx, a 404 that isn't `user_not_found`, an unreadable body or another user's ID | Retried with backoff, never counted as done |
 | `confirm` | The user is still there after a delete | Back to `provider` |
 | `accept`, `record` | The ledger is unavailable | Retried. Nothing is erased before `accepted`, and nothing is reported complete before `completed` |
-| Any time | The ledger is corrupt (a damaged line before the last) | CRITICAL; nothing acts on what it holds. Appends still work, so new requests are accepted and fenced, but no deletion goes past `accept`, so nothing is erased, until an operator repairs it (tested for `accept`; the rest source) |
+| Any time | The ledger is corrupt (a damaged line, or one the database recorded is missing) | CRITICAL. The backend stops serving every request but health checks (503), the worker stops, and nothing is erased, until an operator repairs it and restarts ([DEPLOYMENT.md](DEPLOYMENT.md#while-serving)) |
 | Startup | The database was restored and has forgotten deletions the ledger has | The backend refuses to start until [reconciled](#restoring-a-backup) |
-| Startup | The ledger can't be read | The restore check can't run: CRITICAL, and the backend starts. Deletion is unavailable (source) |
+| Startup | The ledger is missing, unreadable, corrupt, unmounted, an older copy or another deployment's | The backend refuses to start, with a reason code (fixed in `feature/production-infrastructure`: audit findings C1 and C2; tested offline and in the container) |
 | Reconcile | The ledger lost a deletion the database has (an older copy put back) | Recorded again, and run from `accept`. Other copies can be merged with `--ledger` |
 | — | The database and the ledger both lost a deletion | Not recoverable by Saathi. This is why the ledger needs its own backups |
 
@@ -801,7 +800,7 @@ Restoring the database brings back the rows, sessions and (on PostgreSQL) checkp
    - 3: a deletion is incomplete. Don't reopen; run reconcile again.
    - 1: an error, such as an unusable ledger, or `--backend-stopped` missing.
 7. Settle quarantined accounts: `python -m app.accounts quarantined`, then `confirm DELETION_ID` (the deletion goes ahead) or `release DELETION_ID` (unfenced, and the intent closed in the ledger). Release only once you've made sure the account wasn't deleted. `release` also closes an intent left open outside a restore.
-8. Start the backend. It refuses to start while the ledger still has deletions the database doesn't (`refuse_a_restored_database`).
+8. Start the backend. It refuses to start while the ledger still has deletions the database doesn't (`database_behind_ledger`). `reconcile` also moves the database's ledger watermark forward ([DEPLOYMENT.md](DEPLOYMENT.md#backups-and-restore)).
 
 Manual requirements that remain:
 - Reconciling needs the Supabase key, because a Supabase restore brings identities back.
@@ -816,7 +815,7 @@ Deletion is unavailable, and Settings says so, unless all of these hold. The rea
 | Setting | Default | Needed |
 | --- | --- | --- |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | empty | An HTTPS URL and the project's secret key. Backend only: never in a `VITE_` variable, the bundle, logs, exports or CI. Sent on `apikey` and `Authorization: Bearer` to `GET` and `DELETE /auth/v1/admin/users/{uuid}`, with no redirects and the Supabase timeout |
-| `ACCOUNT_DELETION_LEDGER_PATH` | empty | An absolute path on a persistent volume outside the database's restore boundary. The folder must be owned by the backend's user and writable by nobody else. Back it up independently |
+| `ACCOUNT_DELETION_LEDGER_PATH` | empty (the production image sets `/var/lib/saathi/ledger/deletions.log`) | An absolute path on a persistent volume outside the database's restore boundary. The folder must be owned by the backend's user and writable by nobody else. Initialised once with `ledger init`, and bound to the database. Back it up independently |
 | `ACCOUNT_DELETION_BACKUP_DAYS` | 0 (unavailable) | The verified backup and point-in-time recovery horizon of the deployment's database |
 | `ACCOUNT_DELETION_MARGIN_DAYS` | 14 | Added to the horizon for how long markers and ledger entries are kept |
 | `ACCOUNT_DELETION_WORKER_ENABLED`, `_WORKER_SECONDS`, `_LEASE_SECONDS`, `_BATCH_ROWS`, `_INTENT_MINUTES` | true, 60, 300, 500, 30 | Keep the lease well above twice `SUPABASE_TIMEOUT_SECONDS` |
@@ -862,7 +861,7 @@ The browser checks covered:
 
 ### Deletion limitations
 
-- **Restores.** A restore brings back per-item deletions made after the backup; only account deletions are reconciled. If the ledger is unreadable at startup, the restore check can't run (CRITICAL is logged).
+- **Restores.** A restore brings back per-item deletions made after the backup; only account deletions are reconciled. Restoring the database and the ledger together to an older consistent state can't be detected; independent ledger backups are the mitigation.
 - **Timing.** Recent-answer caches in other processes expire on their own within about 2 minutes. Clocks are assumed to be in sync for leases and grants.
 - **Status lookups.** After a lost response, a 404 from the status lookup is true only when it was made.
 - **Thread IDs.** They rely on account IDs being `supabase:<uuid>`, so `<other account>:<x>` can't collide. Adoption scans every thread at startup.
@@ -875,7 +874,7 @@ The browser checks covered:
 | Need | State | Notes |
 | --- | --- | --- |
 | Supabase admin key (`SUPABASE_SECRET_KEY`) | Not configured | Needed for account deletion ([production configuration](#production-configuration)). Backend-only: never in `VITE_` variables, logs, CI or exports. The admin API has never been called live |
-| Deletion ledger (`ACCOUNT_DELETION_LEDGER_PATH`) | Not chosen | Must be durable, outside the database's backup and restore boundary, independently backed up and not public. No paid service without the owner's approval. Without it, deletion stays unavailable |
+| Deletion ledger (`ACCOUNT_DELETION_LEDGER_PATH`) | Designed, not provisioned | In the containers: an external volume on the backend's host, initialised with `ledger init` ([DEPLOYMENT.md](DEPLOYMENT.md#first-deployment)). Its independent, encrypted, off-host backups aren't set up. No paid service without the owner's approval |
 | Backup horizon (`ACCOUNT_DELETION_BACKUP_DAYS`) | Not confirmed | Default 0 keeps deletion unavailable. Ledger retention is the horizon plus `ACCOUNT_DELETION_MARGIN_DAYS` (14) |
 | Migrations `0010`, `0011` on the real database | Not applied | On `main` since `3e019de`. So far applied only to disposable SQLite and PostgreSQL databases; the next backend start applies them to the database it's given, so back it up first |
 | Custom SMTP for Supabase Auth | Owner to set up | Supabase's built-in sender allows 2 emails an hour, shared by sign-in and confirmation codes |

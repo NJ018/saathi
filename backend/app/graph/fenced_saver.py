@@ -46,17 +46,34 @@ class FencedPostgresSaver(FencedSaver, AsyncPostgresSaver):
 
 
 @asynccontextmanager
-async def open_saver(database_url: str, checkpoint_path: str):
-    """The fenced saver for this deployment's database, set up and ready. Closed on exit."""
+async def open_saver(database_url: str, checkpoint_path: str, *, setup: bool = True):
+    """The fenced saver for this deployment's database, ready. Closed on exit.
+
+    With `setup` (development, and the explicit migration step `python -m app.db.migrate`) LangGraph creates or
+    upgrades its own checkpoint tables. Without it (staging and production startup) nothing is changed: the
+    tables must already be at LangGraph's latest migration, or this raises CheckpointSchemaError."""
     url = make_url(database_url)
     if url.get_backend_name() == "sqlite":
         async with FencedSqliteSaver.from_conn_string(checkpoint_path) as saver:
-            await saver.setup()
+            await (saver.setup() if setup else require_checkpoint_schema(saver))
             yield saver
     elif url.get_backend_name() == "postgresql":
         async with FencedPostgresSaver.from_conn_string(url.set(drivername="postgresql")
                                                         .render_as_string(hide_password=False)) as saver:
-            await saver.setup()
+            await (saver.setup() if setup else require_checkpoint_schema(saver))
             yield saver
     else:
         raise ValueError("DATABASE_URL must use SQLite or PostgreSQL")
+
+
+class CheckpointSchemaError(RuntimeError):
+    pass
+
+
+async def require_checkpoint_schema(saver) -> None:
+    """The checkpoint tables exist, at LangGraph's latest migration (PostgreSQL keeps a version table)."""
+    from app.graph.checkpoint_store import checkpoint_version
+    current, expected = await checkpoint_version(saver)
+    if current != expected:
+        raise CheckpointSchemaError(f"The checkpoint schema is at {current}, expected {expected}. "
+                                    "Run `python -m app.db.migrate` from backend/ before starting the API.")

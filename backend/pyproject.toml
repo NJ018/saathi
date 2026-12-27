@@ -1,7 +1,7 @@
 [project]
 name = "backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "Saathi backend: FastAPI, LangGraph companions, games and account services"
 readme = "README.md"
 authors = [
     { name = "NJ018", email = "nitinchillar015@gmail.com" }
@@ -16,7 +16,6 @@ dependencies = [
     "groq>=1.7",
     "httpx>=0.29",
     "langchain>=1.5",
-    "langchain-google-genai>=4.5",
     "langchain-groq>=1.2",
     "langgraph>=1.2",
     "langgraph-checkpoint-postgres>=3.0",
@@ -28,6 +27,12 @@ dependencies = [
     "python-multipart>=0.0.34",
     "sqlalchemy[asyncio]>=2.1",
     "uvicorn[standard]>=0.55",
+]
+
+[dependency-groups]
+# Installed by CI and development setups, never in the production image.
+dev = [
+    "pytest>=9.2",
 ]
 
 [project.scripts]

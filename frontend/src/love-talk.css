@@ -66,7 +66,7 @@
 .love-talk-option[data-partner] { border-color: #d796b1; box-shadow: inset 0 0 0 1px #d796b1; }
 .love-talk-option[aria-pressed="true"][data-partner] { background: linear-gradient(120deg, #f4e8f6, var(--love-blush)); }
 .love-talk-picks { display: flex; flex-wrap: wrap; gap: 5px; }
-.love-talk-pick { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 2px; border-radius: 99px; background: #fffaf6; color: #6b3d63; font: 700 11px/1.3 'DM Sans', sans-serif; }
+.love-talk-pick { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 2px; border-radius: 99px; background: #fffaf6; color: #6b3d63; font: 700 11px/1.3 'DM Sans Variable', 'DM Sans', sans-serif; }
 .love-talk-pick :is(.portrait, .table-seat-avatar) { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; }
 .love-talk-thinking { display: flex; align-items: center; gap: 7px; color: #7a4f6c; font-size: 12.5px; font-weight: 600; }
 .love-talk-thinking .portrait { width: 24px; height: 24px; border-radius: 50%; }
@@ -98,8 +98,8 @@
 .love-talk-talk-heading .game-tag { margin-left: auto; }
 .love-talk-log .game-table-message:not(.game-table-message-you) > div { border-color: #f0d9e3; background: #fdf3f6; }
 .love-talk-log-question { display: grid; gap: 2px; max-width: 92%; margin: 5px auto 0; padding: 8px 12px; border: 1px dashed #e6cfdc; border-radius: 12px; background: #fffaf6; color: #4d3552; font: 600 14px/1.4 var(--serif); text-align: center; overflow-wrap: anywhere; }
-.love-talk-log-question small { color: var(--love-ink); font: 700 10px/1.2 'DM Sans', sans-serif; }
-.love-talk-log-question .love-talk-log-options { margin-top: 3px; color: #7a627c; font: 600 11.5px/1.4 'DM Sans', sans-serif; }
+.love-talk-log-question small { color: var(--love-ink); font: 700 10px/1.2 'DM Sans Variable', 'DM Sans', sans-serif; }
+.love-talk-log-question .love-talk-log-options { margin-top: 3px; color: #7a627c; font: 600 11.5px/1.4 'DM Sans Variable', 'DM Sans', sans-serif; }
 .love-talk-typing { display: flex; align-items: center; gap: 6px; }
 
 @container play (max-width: 640px) {

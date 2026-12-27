@@ -1,0 +1,5 @@
+# Build tools, pinned by hash, for the one locked package published only as source (chess 1.11.2, a plain
+# setup.py). Install this first, then requirements.txt or requirements-dev.txt with --no-build-isolation, so
+# nothing unpinned is downloaded to build it (docs/DEPLOYMENT.md#python-dependencies). Hash from PyPI.
+setuptools==84.2.1 \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2

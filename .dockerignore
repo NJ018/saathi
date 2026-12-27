@@ -1,0 +1,29 @@
+# Image builds see only what they need (docs/DEPLOYMENT.md#images). Everything else is left out, so no
+# environment file, database, backup, virtual environment or local engine can reach an image.
+*
+!backend/app
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/.python-version
+!backend/requirements.txt
+!backend/requirements-build.txt
+!backend/scripts/install_stockfish.sh
+!frontend/index.html
+!frontend/deletion-status.html
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/vite.config.js
+!frontend/public
+!frontend/src
+!deploy/caddy
+!deploy/tests/scripted_groq.py
+
+**/__pycache__
+**/*.pyc
+**/*.db
+**/*.db-*
+**/.env
+**/.env.*
+**/*.test.js
+**/*.test.jsx
+**/.DS_Store

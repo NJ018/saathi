@@ -1,0 +1,24 @@
+# The isolated test stack only (deploy/compose.test.yaml): https://localhost:8443 with a certificate from
+# Caddy's own local authority, which nothing is asked to trust. No public certificate is requested, and no
+# HSTS is sent, so the browser's localhost settings are left as they were.
+{
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+	https_port 8443
+	admin localhost:2019
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 120s
+			idle 2m
+		}
+	}
+}
+
+import saathi.caddy
+
+https://localhost:8443 {
+	tls internal
+	import saathi
+}

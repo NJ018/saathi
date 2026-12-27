@@ -94,6 +94,18 @@ def fenced_writes(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def fresh_ledger_guard():
+    """The deletion ledger's guard and the readiness cache are process-wide: each test starts with neither."""
+    from app.api import health
+    from app.services.ledger_guard import guard
+    guard.reset()
+    health.reset()
+    yield
+    guard.reset()
+    health.reset()
+
+
+@pytest.fixture(autouse=True)
 def no_deletion_worker(monkeypatch):
     """The account deletion worker runs on its own timer in a real backend. Tests call its `tick` instead,
     so nothing runs between their steps; tests/test_account_deletion.py starts it once through the lifespan."""

@@ -1,8 +1,8 @@
 """Pure ASGI middleware for request context, body size limits, and unhandled errors.
 
-Order in app.main (outermost first): RequestContext → no-store headers → CORS →
-ErrorBoundary → BodySizeLimit → routes. Keeping the error boundary and size
-limit inside CORS lets browsers read those JSON errors.
+Order in app.main (outermost first): SecurityHeaders → RequestContext → no-store
+headers → CORS → ErrorBoundary → BodySizeLimit → IntegrityGate → routes. Keeping the
+error boundary, size limit and gate inside CORS lets browsers read those JSON errors.
 """
 import logging
 import re
@@ -20,7 +20,8 @@ from app.db import fence
 logger = logging.getLogger("app.http")
 REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 MULTIPART_OVERHEAD = 65_536
-QUIET_PATHS = {"/health"}
+QUIET_PATHS = {"/health", "/health/live", "/health/ready"}
+HEALTH_PATHS = frozenset(QUIET_PATHS)
 
 
 class BodyTooLarge(HTTPException):
@@ -125,3 +126,49 @@ class ErrorBoundaryMiddleware:
                 raise
             await error_response(500, "Something went wrong. Please try again.", "internal_error")(
                 scope, receive, send)
+
+
+class IntegrityGateMiddleware:
+    """Once the deletion ledger's integrity has failed (app.services.ledger_guard), refuse every request but the
+    health checks: readiness reporting alone would leave private data being served. Only an operator fixing the
+    ledger and restarting the backend lifts it. Ordinary requests pay one attribute read."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        from app.services.ledger_guard import guard
+        if scope["type"] == "http" and guard.failed and scope.get("path") not in HEALTH_PATHS:
+            response = error_response(503, "Saathi is temporarily unavailable. Try again later.", "service_unavailable")
+            return await response(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+API_HEADERS = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
+)
+
+
+class SecurityHeadersMiddleware:
+    """Safe defaults on every API response, in case the API is ever reached without the proxy, which sets the
+    site's own headers (deploy/Caddyfile). A header a route set itself is kept."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in API_HEADERS:
+                    if name.decode() not in headers:
+                        headers.append(name.decode(), value.decode())
+            await send(message)
+
+        await self.app(scope, receive, with_headers)

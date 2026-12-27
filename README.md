@@ -29,7 +29,8 @@ Start the backend in one terminal:
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes --no-deps -r requirements-build.txt
+python -m pip install --require-hashes --no-deps --no-build-isolation -r requirements-dev.txt
 cp -n .env.example .env
 ```
 
@@ -94,6 +95,11 @@ browser keys. Signed-in accounts start with their own history.
 
 ### Public deployment
 
+The supported production setup is two containers (Caddy with the built app, and the backend) with
+Supabase and Groq managed elsewhere. [Deployment](docs/DEPLOYMENT.md) is the runbook: configuration,
+the explicit migration step, the deletion ledger, backups, health checks and troubleshooting. It hasn't
+been deployed anywhere yet. What it sets up:
+
 - Serve the frontend and API on one HTTPS origin. Build the frontend with
   `VITE_API_URL=/api`. Route `/api/*` to FastAPI with `/api` stripped from the
   forwarded path, and preserve the original `Origin` header and cookies.
@@ -110,7 +116,7 @@ browser keys. Signed-in accounts start with their own history.
   addresses. Use a verified sender domain and keep provider credentials on the backend.
 - Set the `USAGE_GLOBAL_DAILY_*` budgets in `backend/.env` to match your Groq and
   ElevenLabs plans. See [request and usage limits](docs/API.md#request-and-usage-limits).
-- Check `/api/health`, send a real code to Gmail, and verify that the browser
+- Check `/api/health/ready`, send a real code to Gmail, and verify that the browser
   stays signed in after reopening the site and after restarting FastAPI.
 
 ## Storage
@@ -131,7 +137,8 @@ configuration and the existing-table upgrade behavior.
 ```sh
 cd backend
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes --no-deps -r requirements-build.txt
+python -m pip install --require-hashes --no-deps --no-build-isolation -r requirements-dev.txt
 python -m pytest
 ```
 

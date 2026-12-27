@@ -5,6 +5,7 @@ redoes it, quarantines what it can't settle, and says when the backend may start
 import asyncio
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 from datetime import timedelta
 from uuid import uuid4
 
@@ -15,7 +16,7 @@ from app import accounts
 from app.api import auth
 from app.config import settings
 from app.db import session
-from app.db.models import AccountDeletion, AuthSession, utcnow
+from app.db.models import AccountDeletion, AuthSession, DeploymentLedger, utcnow
 from app.graph import checkpoint_store as store
 from app.graph.fenced_saver import open_saver
 from app.repositories import account_deletion as repository
@@ -185,9 +186,13 @@ def test_another_copy_of_the_ledger_fills_in_what_the_primary_lost(world, tmp_pa
     copy = tmp_path / "ledger" / "offsite-copy.log"
     copy.write_bytes(primary.path.read_bytes())
     copy.chmod(0o600)
-    primary.path.write_text("")                       # the primary was replaced by an older, empty one
+    as_that_night = primary.path.read_text().splitlines(keepends=True)[0]      # the header, before any deletion
     restore(world["tmp"], "nightly")
-    assert command("reconcile", "--backend-stopped") == 0, "nothing known: only sessions are revoked"
+    primary.path.write_text("")                       # replaced by an empty file: refused, nothing changes
+    assert command("reconcile", "--backend-stopped") == 1
+    assert left(gone) and query(lambda db: db.scalar(select(AuthSession.token_hash))) is not None
+    primary.path.write_text(as_that_night)            # restored to the same night as the database
+    assert command("reconcile", "--backend-stopped") == 0, "the two agree: nothing can tell the deletion was lost"
     assert left(gone), "without the copy the deletion can't be found"
     assert command("reconcile", "--backend-stopped", "--ledger", str(copy)) == 2
     assert left(gone) == {} and any(row.user_id == gone and row.status == "completed" for row in markers())
@@ -200,7 +205,12 @@ def test_a_deletion_only_the_database_remembers_is_written_to_the_ledger_before_
     gone = world["gone"]
     primary = Ledger(settings.account_deletion_ledger_path)
     deletion_id = next(row.deletion_id for row in markers() if row.user_id == gone)
-    assert primary.compact_sync(lambda entry: entry.deletion_id != deletion_id) == 1
+    # Compaction as the worker would run it, but sooner: never past the database's watermark, so the ledger still
+    # verifies, and the database remembers a deletion the ledger no longer holds.
+    watermark = query(lambda db: db.scalar(select(DeploymentLedger.head_seq)))
+    assert primary.compact_sync(lambda entry: entry.deletion_id != deletion_id, watermark_seq=watermark,
+                                older_than=utcnow() + timedelta(days=1)) >= 1
+    assert deletion_id not in primary.entries_sync()
     assert command("reconcile", "--backend-stopped", "--no-run") == 2
     row = next(row for row in markers() if row.deletion_id == deletion_id)
     assert row.status == "pending" and row.stage == "accept", "from the start: the ledger before any erasing"
@@ -215,9 +225,11 @@ def test_reconcile_stops_before_changing_anything_when_the_ledger_cant_be_used(w
     Ledger(settings.account_deletion_ledger_path).path.chmod(0o644)
     assert command("reconcile", "--backend-stopped") == 1
     assert markers() == [] and query(lambda db: db.scalar(select(AuthSession.token_hash))) is not None
+    path = Path(settings.account_deletion_ledger_path)
     monkeypatch.setattr(settings, "account_deletion_ledger_path", "")
-    with pytest.raises(SystemExit):
-        command("reconcile", "--backend-stopped")
+    assert command("reconcile", "--backend-stopped") == 1, "the binding still names the ledger: no way around its checks"
+    path.chmod(0o600)
+    assert command("reconcile", "--backend-stopped") == 2, "and finds it without the setting"
 
 
 def test_an_incomplete_deletion_keeps_the_backend_closed(world):

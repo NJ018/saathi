@@ -24,7 +24,8 @@ from app.repositories import account_deletion as repository
 from app.services import account_deletion as deletion
 from app.services import deletion_ledger, supabase_admin, usage
 from app.services.deletion_ledger import Ledger
-from tests.deletion_helpers import (FakeProvider, enable_deletion, grant, identity, remaining, seed, status_token,
+from app.services.ledger_guard import LedgerRefused, guard
+from tests.deletion_helpers import (FakeProvider, bind_ledger_now, enable_deletion, grant, identity, remaining, seed, status_token,
                                     supabase_account, table_counts, totals)
 
 CONFIRM = "delete my account"
@@ -127,52 +128,62 @@ def deleting(monkeypatch, tmp_path):
 def test_unavailable_until_the_provider_ledger_and_backup_horizon_are_all_configured(local_client, monkeypatch, tmp_path):
     with local_client() as client:
         assert client.get("/account/deletion").json() == {"available": False, "confirmation": CONFIRM}
+        assert "ledger_not_bound" in deletion.availability().reasons
         refused, _ = ask(client)
         assert refused.status_code == 503 and refused.json()["code"] == "deletion_unavailable"
         assert client.get("/auth/me").status_code == 200, "nothing changed: still signed in"
         assert marker(client, "integration-user") is None
 
         provider = enable_deletion(monkeypatch, tmp_path)
+        bind_ledger_now(client)
         assert client.get("/account/deletion").json()["available"] is True
-        for setting, value, reason in (("account_deletion_backup_days", 0, "backup_horizon_not_confirmed"),
-                                       ("account_deletion_ledger_path", "", "ledger_not_configured"),
-                                       ("account_deletion_ledger_path", "relative/ledger.log", "ledger_unavailable")):
-            with monkeypatch.context() as scoped:
-                scoped.setattr(settings, setting, value)
-                assert deletion.availability().reasons == (reason,)
-                assert client.get("/account/deletion").json()["available"] is False
+        with monkeypatch.context() as scoped:
+            scoped.setattr(settings, "account_deletion_backup_days", 0)
+            assert deletion.availability().reasons == ("backup_horizon_not_confirmed",)
+            assert client.get("/account/deletion").json()["available"] is False
+        with monkeypatch.context() as scoped:
+            scoped.setattr(settings, "account_deletion_ledger_path", "")
+            assert deletion.availability().available, "the binding names the ledger: the setting can't switch it off"
         provider.ready = False
         assert deletion.availability().reasons == ("provider_not_configured",)
 
 
 def test_the_ledger_must_be_private_to_the_backend(local_client, monkeypatch, tmp_path):
+    """A change of permissions while serving fails the guard: deletion stops, and so does every private request."""
     enable_deletion(monkeypatch, tmp_path)
-    path = tmp_path / "ledger" / "deletions.log"
-    Ledger(path).check()
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
-    path.chmod(0o644)
-    assert deletion.availability().reasons == ("ledger_unavailable",), "readable by others"
-    path.chmod(0o600)
-    (tmp_path / "ledger").chmod(0o777)
-    assert deletion.availability().reasons == ("ledger_unavailable",), "a folder anyone can write to"
-    (tmp_path / "ledger").chmod(0o700)
-    path.unlink()
-    path.symlink_to(tmp_path / "elsewhere.log")
-    assert deletion.availability().reasons == ("ledger_unavailable",), "a link to somewhere else"
+    folder = tmp_path / "ledger"
+    path = folder / "deletions.log"
+    for change, undo, label in ((lambda: path.chmod(0o644), lambda: path.chmod(0o600), "readable by others"),
+                                (lambda: folder.chmod(0o777), lambda: folder.chmod(0o700), "a folder anyone can write to")):
+        with local_client() as client:
+            assert deletion.availability().available
+            change()
+            assert run(client, guard.recheck) is False
+            assert deletion.availability().reasons == ("ledger_unavailable",), label
+            assert client.get("/auth/me").status_code == 503, label
+            assert client.get("/health/live").status_code == 200
+            undo()
+    elsewhere = tmp_path / "elsewhere.log"
+    path.rename(elsewhere)
+    path.symlink_to(elsewhere)
+    with pytest.raises(LedgerRefused, match="ledger_permissions"):
+        with local_client():
+            pass
 
 
 def test_no_setting_lets_production_skip_the_identity_stage(local_client, monkeypatch, tmp_path):
     """Localhost origins and insecure cookies, as a development server has, don't stand in for Supabase."""
     enable_deletion(monkeypatch, tmp_path)
-    monkeypatch.setattr(deletion, "provider", None)                 # the real admin client
-    monkeypatch.setattr(settings, "auth_cookie_secure", False)
-    monkeypatch.setattr(settings, "cors_origins", ["http://localhost:5173", "http://127.0.0.1:5173"])
-    monkeypatch.setattr(settings, "supabase_url", "http://localhost:54321")
-    monkeypatch.setattr(settings, "supabase_secret_key", SecretStr("development-key"))
-    assert deletion.availability().reasons == ("provider_not_configured",), "only HTTPS Supabase counts"
-    monkeypatch.setattr(settings, "supabase_url", "https://project.example.test")
-    monkeypatch.setattr(settings, "supabase_secret_key", SecretStr(""))
-    assert deletion.availability().reasons == ("provider_not_configured",), "and only with the secret key"
+    with local_client():
+        monkeypatch.setattr(deletion, "provider", None)                 # the real admin client
+        monkeypatch.setattr(settings, "auth_cookie_secure", False)
+        monkeypatch.setattr(settings, "cors_origins", ["http://localhost:5173", "http://127.0.0.1:5173"])
+        monkeypatch.setattr(settings, "supabase_url", "http://localhost:54321")
+        monkeypatch.setattr(settings, "supabase_secret_key", SecretStr("development-key"))
+        assert deletion.availability().reasons == ("provider_not_configured",), "only HTTPS Supabase counts"
+        monkeypatch.setattr(settings, "supabase_url", "https://project.example.test")
+        monkeypatch.setattr(settings, "supabase_secret_key", SecretStr(""))
+        assert deletion.availability().reasons == ("provider_not_configured",), "and only with the secret key"
     for name in ("ACCOUNT_DELETION_PROVIDER", "account_deletion_provider", "deletion_provider"):
         assert not hasattr(settings, name.lower()), "no configuration can replace the provider"
 
@@ -375,26 +386,29 @@ def test_ledger_failure_after_the_commit_keeps_the_fence_and_erases_nothing_unti
         assert in_db(client, lambda db: remaining(db, "integration-user")) == {}
 
 
-def test_a_corrupt_ledger_stops_every_deletion_before_it_erases_anything(local_client, deleting, caplog):
-    """A damaged line before the last: nothing acts on what the ledger holds until an operator repairs it.
-    Appends still work, so a new request is accepted and fenced, but it goes no further than `accept`."""
+def test_a_corrupt_ledger_stops_the_backend_serving_and_erasing(local_client, deleting, caplog):
+    """A damaged line: the ledger's integrity can't be established, so nothing acts on it. The guard fails, every
+    request but the health checks is refused, readiness fails, and no deletion moves on: nothing is erased."""
     with local_client() as client:
         in_db(client, lambda db: seed(db, "integration-user"))
-        book = Ledger(settings.account_deletion_ledger_path)
-        for account in ("supabase:synthetic-one", "supabase:synthetic-two"):
-            book.append_sync("completed", str(uuid4()), account, utcnow())
-        first, second = book.path.read_text().splitlines(keepends=True)
-        book.path.write_text(first.replace("completed", "c0mpleted", 1) + second)     # its checksum no longer matches
         confirm(client, "integration-user")
         started, token = ask(client)
-        assert started.status_code == 202, "accepted and fenced: the marker is the fence"
+        assert started.status_code == 202
+        book = Ledger(settings.account_deletion_ledger_path)
+        lines = book.path.read_text().splitlines(keepends=True)
+        lines[1] = lines[1].replace('"intent"', '"aborted"', 1)            # its checksum no longer matches
+        book.path.write_text("".join(lines))
         caplog.set_level(logging.CRITICAL)
         tick(client)
         row = marker(client, "integration-user")
-        assert row.status == "pending" and row.stage == "accept" and row.last_error == "ledger_corrupt"
+        assert row.status == "pending" and row.stage == "accept" and row.attempts == 0, "the worker stopped at once"
         assert in_db(client, lambda db: remaining(db, "integration-user")), "nothing erased"
-        assert any("account_deletion_ledger_corrupt" in record.getMessage() for record in caplog.records)
-        assert status_of(client, token).json()["state"] == "in_progress"
+        assert guard.failed and guard.reason == "ledger_corrupt"
+        assert any("deletion_ledger_refused" in record.getMessage() for record in caplog.records)
+        assert client.get("/auth/me").status_code == 503 and client.get("/health/live").status_code == 200
+        ready = client.get("/health/ready")
+        assert ready.status_code == 503 and "ledger" in ready.json()["failing"]
+        assert status_of(client, token).status_code == 503
 
 
 def test_ledger_failure_at_the_end_never_reports_completion(local_client, deleting, monkeypatch):
@@ -979,7 +993,7 @@ def test_sign_in_is_refused_while_an_account_is_being_deleted(local_client, dele
         assert in_db(client, lambda db: db.scalar(select(AuthSession.token_hash))) is None
 
 
-def test_completed_deletions_are_forgotten_after_the_backup_horizon_and_margin(local_client, deleting):
+def test_completed_deletions_are_forgotten_after_the_backup_horizon_and_margin(local_client, deleting, monkeypatch):
     with local_client() as client:
         confirm(client, "integration-user")
         _, token = ask(client)
@@ -993,12 +1007,14 @@ def test_completed_deletions_are_forgotten_after_the_backup_horizon_and_margin(l
         assert marker(client, "integration-user") is not None, "kept within the horizon"
         set_marker(client, completed_at=utcnow() - timedelta(days=horizon + 1))
         book = Ledger(settings.account_deletion_ledger_path)
-        records = book.records_sync()
-        aged = [{**record, "at": (utcnow() - timedelta(days=horizon + 1)).isoformat()} for record in records]
-        book.path.write_text("".join(deletion_ledger.encode(r["event"], r["deletion"], r["account"],
-                                                            deletion_ledger.datetime.fromisoformat(r["at"]),
-                                                            r.get("status")).decode() for r in aged))
-        assert run(client, deletion.prune) == 1
+        # Run the prune as if the horizon and margin had passed since the deletion: the marker goes, then the
+        # ledger's lines for it (compaction, never past the watermark), without rewriting any line's time.
+        later = utcnow() + timedelta(days=horizon + 2)
+        with monkeypatch.context() as scoped:
+            scoped.setattr(deletion, "utcnow", lambda: later)
+            scoped.setattr(settings, "ledger_compact_min_lines", 1)
+            assert run(client, deletion.prune) == 1
+        assert guard.verified, "the compacted ledger still verifies against the watermark"
         assert marker(client, "integration-user") is None and row.deletion_id not in book.entries_sync()
         assert status_of(client, token).status_code == 404
 

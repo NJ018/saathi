@@ -31,7 +31,7 @@ from app.graph import checkpoint_store as store
 from app.repositories import account_deletion as repository
 from app.services import account_deletion as deletion
 from app.services import sessions
-from app.services.deletion_ledger import Entry, Ledger, fold
+from app.services.deletion_ledger import STRENGTH, Entry, Ledger, LedgerCorrupt, fold, read_v1
 
 logger = logging.getLogger(__name__)
 
@@ -54,17 +54,35 @@ class Report:
         return 0
 
 
+def copy_entries(copy: Ledger) -> dict[str, Entry]:
+    """What a copy of the ledger knows: a v2 copy (any compaction point) or an older v1 one."""
+    try:
+        return copy.entries_sync()
+    except LedgerCorrupt as problem:
+        if problem.reason != "ledger_header":
+            raise
+        return fold(read_v1(copy.read_sync()[0]))
+
+
 def merged(primary: Ledger, copies: list[Ledger]) -> tuple[dict[str, Entry], list[dict]]:
-    """Every deletion any ledger copy knows, and the records the primary lacks (to write back to it)."""
-    own = primary.records_sync()
-    known = {(record["deletion"], record["event"]) for record in own}
-    missing = []
+    """Every deletion any ledger copy knows, and the events to write back to the primary where a copy knows a
+    deletion, or a stronger state of one, that the primary doesn't."""
+    own = primary.entries_sync()
+    merged_entries, missing = dict(own), []
     for copy in copies:
-        for record in copy.records_sync():
-            if (record["deletion"], record["event"]) not in known:
-                known.add((record["deletion"], record["event"]))
-                missing.append(record)
-    return fold(own + missing), missing
+        for deletion_id, entry in copy_entries(copy).items():
+            known = merged_entries.get(deletion_id)
+            if known is not None and known.account_id != entry.account_id:
+                raise LedgerCorrupt("ledger_corrupt", "a copy names another account for a deletion")
+            if known is None or STRENGTH[entry.state] > STRENGTH[known.state]:
+                at = entry.completed_at if entry.state == "completed" and entry.completed_at else entry.last_at
+                missing.append({"event": entry.state, "deletion": deletion_id, "account": entry.account_id,
+                                "at": at.isoformat(), "status": entry.status_hash})
+                merged_entries[deletion_id] = entry if known is None else Entry(
+                    deletion_id, entry.account_id, entry.state, known.status_hash or entry.status_hash,
+                    min(known.first_at, entry.first_at), max(known.last_at, entry.last_at),
+                    known.completed_at or entry.completed_at)
+    return merged_entries, missing
 
 
 async def reconcile(saver, primary: Ledger, copies: list[Ledger] = (), *, run: bool = True,
@@ -72,7 +90,7 @@ async def reconcile(saver, primary: Ledger, copies: list[Ledger] = (), *, run: b
     report = Report()
     entries, missing = merged(primary, list(copies))
     for record in missing:
-        await primary.append(record["event"], record["deletion"], record["account"],
+        await deletion.record(primary, record["event"], record["deletion"], record["account"],
                              datetime.fromisoformat(record["at"]), record.get("status"))
     horizon = utcnow() - deletion.retention()
     with fence.lifted():
@@ -125,7 +143,7 @@ async def reconcile(saver, primary: Ledger, copies: list[Ledger] = (), *, run: b
             await db.commit()
     for deletion_id in report.recorded:
         row = next(r for r in markers.values() if r.deletion_id == deletion_id)
-        await primary.append("accepted", deletion_id, row.user_id, utcnow(), row.status_token_hash)
+        await deletion.record(primary, "accepted", deletion_id, row.user_id, utcnow(), row.status_token_hash)
     log_event(logger, "account_deletions_reconciled", sessions=report.sessions_revoked, rerun=len(report.rerun),
               quarantined=len(report.quarantined), recorded=len(report.recorded))
     if run:
@@ -217,7 +235,7 @@ async def settle(primary: Ledger, deletion_id: str, decision: str) -> bool:
                 row.status, row.stage, row.next_run_at, row.updated_at = "pending", "accept", utcnow(), utcnow()
             else:
                 # The ledger first: if it can't be written, the account stays fenced.
-                await primary.append("aborted", deletion_id, row.user_id, utcnow())
+                await deletion.record(primary, "aborted", deletion_id, row.user_id, utcnow())
                 await db.delete(row)
             await db.commit()
     log_event(logger, "account_deletion_quarantine_settled", decision=decision)
@@ -230,7 +248,7 @@ async def release_intent(primary: Ledger, deletion_id: str) -> bool:
     entry = (await primary.entries()).get(deletion_id)
     if entry is None or entry.state != "intent":
         return False
-    await primary.append("aborted", deletion_id, entry.account_id, utcnow())
+    await deletion.record(primary, "aborted", deletion_id, entry.account_id, utcnow())
     log_event(logger, "account_deletion_intent_released")
     return True
 

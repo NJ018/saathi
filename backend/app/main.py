@@ -7,47 +7,38 @@ from groq import APIError as GroqAPIError
 from groq import APITimeoutError as GroqTimeoutError
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
 
-from app.api import account, account_deletion, auth, chat, conversations as conversation_context, diary, games, groups, internal, memories, moods, personas, profile, relax, usage, sessions as account_sessions
+from app.api import account, account_deletion, auth, chat, health, conversations as conversation_context, diary, games, groups, internal, memories, moods, personas, profile, relax, usage, sessions as account_sessions
 from app.config import settings
 from app.core.errors import error_response, install_error_handlers
 from app.core.logging import configure_logging, log_event
-from app.core.middleware import BodySizeLimitMiddleware, ErrorBoundaryMiddleware, RequestContextMiddleware
+from app.core.middleware import (BodySizeLimitMiddleware, ErrorBoundaryMiddleware, IntegrityGateMiddleware,
+                                 RequestContextMiddleware, SecurityHeadersMiddleware)
+from app import deployment
 from app.db import fence, session as database
 from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
 from app.graph.fenced_saver import open_saver
 from app.relax import content as relax_content
-from app.services.deletion_ledger import LedgerCorrupt, LedgerUnavailable
+from app.services.ledger_guard import guard as ledger_guard
 from app.services import account_deletion as deletion_service, conversations, diary as diary_service, moods as mood_service, relax as relax_service, stockfish, usage as usage_service
 
 configure_logging()
 logger = logging.getLogger(__name__)
 
 
-async def refuse_a_restored_database() -> None:
-  """A database restored from a backup has forgotten deletions accepted since, and brings back their sessions
-  and rows. The ledger remembers them, so the backend won't serve until they're reconciled."""
-  try:
-    behind = await deletion_service.database_behind()
-  except (LedgerUnavailable, LedgerCorrupt) as error:
-    # Deletion is unavailable too (availability() says why); the check can't be made without the ledger.
-    log_event(logger, "account_deletion_ledger_unreadable", level=logging.CRITICAL, reason=type(error).__name__)
-    return
-  if behind:
-    raise RuntimeError(f"The database has no record of {behind} account deletion(s) the ledger has accepted, so it "
-                       "was probably restored from a backup. With every backend stopped, run "
-                       "`python -m app.accounts reconcile --backend-stopped` (docs/SETTINGS_PRIVACY.md#restoring-a-backup).")
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
   try:
+    # Staging and production refuse unsafe settings before touching the database (app.deployment).
+    deployment.enforce()
     if settings.db_auto_migrate:
       await init_db()
     else:
       await ensure_schema_current()
-    await refuse_a_restored_database()
+    # A protected deployment won't serve without its verified deletion ledger, or with a database restored from a
+    # backup that has forgotten deletions the ledger accepted (app.services.ledger_guard).
+    await ledger_guard.startup()
     relax_content.load_all()
     # Startup routines write for every account: operator work, outside any account's fence.
     with fence.lifted():
@@ -58,7 +49,9 @@ async def lifespan(app: FastAPI):
         await mood_service.prune_markers(db)
     async with AsyncExitStack() as stack:
       # Every checkpoint write is fenced by the conversation registry (app.graph.fenced_saver).
-      saver = await stack.enter_async_context(open_saver(settings.database_url, settings.checkpoint_path))
+      # Staging and production only check the checkpoint schema: `python -m app.db.migrate` provisions it.
+      saver = await stack.enter_async_context(open_saver(settings.database_url, settings.checkpoint_path,
+                                                         setup=not deployment.protected_environment()))
       # Conversations from before the registry existed become generation 1. Inserts only.
       await conversations.adopt(saver)
       app.state.saver = saver
@@ -70,6 +63,9 @@ async def lifespan(app: FastAPI):
       if settings.account_deletion_worker_enabled:
         worker.start()
         stack.push_async_callback(worker.stop)
+      # Re-verifies the ledger while serving; a failure stops private requests (app.core.middleware).
+      ledger_guard.start()
+      stack.push_async_callback(ledger_guard.stop)
       ready = deletion_service.availability()
       if not ready.available:
         log_event(logger, "account_deletion_unavailable", reasons=",".join(ready.reasons))
@@ -110,6 +106,7 @@ async def elevenlabs_error_handler(request, error):
 
 
 # add_middleware wraps the existing stack, so the first one added runs innermost.
+app.add_middleware(IntegrityGateMiddleware)
 app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(ErrorBoundaryMiddleware)
 app.add_middleware(
@@ -135,7 +132,9 @@ async def prevent_private_response_caching(request, call_next):
 
 
 app.add_middleware(RequestContextMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
+app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(account_sessions.router)
 app.include_router(account.router)
@@ -152,7 +151,3 @@ app.include_router(groups.router)
 app.include_router(relax.router)
 app.include_router(diary.router)
 app.include_router(moods.router)
-
-@app.get("/health")
-def health():
-  return{"ok":True}

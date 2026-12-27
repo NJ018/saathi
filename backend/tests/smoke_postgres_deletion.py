@@ -44,6 +44,7 @@ from app.repositories import account_deletion as repository
 from app.services import account_deletion as deletion
 from app.services import conversations, deletion_reconcile
 from app.services.conversations import UnfencedCheckpoint
+from app.services.ledger_guard import LedgerRefused, guard, load_binding
 from app.services.deletion_ledger import Ledger
 from tests.deletion_helpers import enable_deletion, grant, identity, seed, status_token, supabase_account
 from tests.smoke_postgres import disposable_url, on_postgres  # noqa: F401  (the fixture)
@@ -407,6 +408,7 @@ def test_deleting_one_account_on_postgres_keeps_the_other_the_near_prefix_and_ev
     monkeypatch.setattr(deletion.settings, "account_deletion_batch_rows", 1)       # every table in several batches
 
     async def scenario(engine):
+        await guard.startup()                    # `ledger init` and the binding, as an operator does first
         mine, kept = supabase_account(), supabase_account()
         near = f"{mine}x"                        # starts with the same characters, but is another account
         provider.identities |= {identity(mine), identity(kept)}
@@ -495,6 +497,7 @@ def test_deletion_requests_at_once_accept_exactly_one(on_postgres, monkeypatch, 
     enable_deletion(monkeypatch, tmp_path)
 
     async def scenario(engine):
+        await guard.startup()
         mine = await adult()
         session_hash = await signed_in(mine)
         same = status_token()
@@ -551,7 +554,7 @@ def test_0010_and_0011_keep_rows_match_the_models_and_refuse_unsafe_downgrades(o
                 {unique["name"] for unique in inspect(conn).get_unique_constraints("account_deletions")},
                 {index["name"]: index.get("dialect_options", {}).get("postgresql_where")
                  for table in ("conversation_threads", "account_deletions") for index in inspect(conn).get_indexes(table)}))
-        assert differences == [] and await migrate.current_revision() == "0011_account_deletions"
+        assert differences == [] and await migrate.current_revision() == "0012_deployment_ledger"
         assert checks == {"ck_conversation_threads_generations", "ck_account_deletions_status", "ck_account_deletions_stage",
                           "ck_account_deletions_provider", "ck_account_deletions_completed", "ck_account_deletions_attempts"}
         assert uniques == {"uq_account_deletions_deletion_id", "uq_account_deletions_status_token"}
@@ -573,12 +576,12 @@ def test_0010_and_0011_keep_rows_match_the_models_and_refuse_unsafe_downgrades(o
                       f"updated_at) VALUES ('supabase:old', 'd-1', '{'b' * 64}', now(), now(), now())")
         with pytest.raises(RuntimeError, match="1 account deletion record"):
             await alembic("downgrade", "0010_conversation_threads")
-        assert await migrate.current_revision() == "0011_account_deletions" and "account_deletions" in await tables()
+        assert await migrate.current_revision() == "0012_deployment_ledger" and "account_deletions" in await tables()
         await execute("DELETE FROM account_deletions", thread.format(2, 1, 1))
         with pytest.raises(RuntimeError, match="1 conversation"):
             await alembic("downgrade", "0009_auth_session_details")
         # PostgreSQL's DDL is transactional: 0011's drop rolled back with the refusal.
-        assert await migrate.current_revision() == "0011_account_deletions"
+        assert await migrate.current_revision() == "0012_deployment_ledger"
         assert {"conversation_threads", "account_deletions"} <= await tables()
         await execute("DELETE FROM conversation_threads")
         await alembic("downgrade", "0009_auth_session_details")
@@ -586,7 +589,7 @@ def test_0010_and_0011_keep_rows_match_the_models_and_refuse_unsafe_downgrades(o
         async with engine.connect() as connection:
             assert (await connection.execute(text("SELECT count(*) FROM users"))).scalar() == 1
         await migrate.migrate_database()
-        assert await migrate.current_revision() == "0011_account_deletions"
+        assert await migrate.current_revision() == "0012_deployment_ledger"
 
     on_postgres(scenario, migrated=False)
 
@@ -598,6 +601,7 @@ def test_reconciling_a_restored_pg_dump_redoes_the_deletion_and_keeps_the_other_
     dump, restore = pg_tool("pg_dump"), pg_tool("pg_restore")
 
     async def scenario(engine):
+        await guard.startup()                    # bound before the nightly backup, as in production
         schema = await current_schema(engine)
         mine, kept = supabase_account(), supabase_account()
         provider.identities |= {identity(mine), identity(kept)}
@@ -629,10 +633,23 @@ def test_reconciling_a_restored_pg_dump_redoes_the_deletion_and_keeps_the_other_
         provider.identities.add(identity(mine))
         assert await marker(mine) is None and await rows_for(mine)
         assert (await checkpoint_rows(engine, f"{mine}:"))["checkpoints"] > 0
-        assert await deletion.database_behind() == 1, "the backend would refuse to start here"
+        assert await deletion.database_behind() == 1
+        restored = await load_binding()
+        assert restored is not None and restored.head_seq == 0, "the backup's watermark is from before the deletion"
+        guard.reset()
+        with pytest.raises(LedgerRefused) as refused:          # what the backend's startup does now
+            await guard.startup()
+        assert refused.value.reason == "database_behind_ledger" and refused.value.count == 1
 
+        await guard.operator_attach()            # `python -m app.accounts reconcile`, with the backend stopped
         async with savers(engine) as (fenced, _):
             report = await deletion_reconcile.reconcile(fenced, deletion.ledger())
+        await guard.advance_to_head()
+        caught_up = await load_binding()
+        assert caught_up.head_seq == guard.seen.head[0] > restored.head_seq
+        guard.reset()
+        await guard.startup()                    # and the backend starts again
+        assert guard.verified
         assert report.exit_code == 0 and report.verified == [gone.deletion_id] and report.sessions_revoked >= 2
         assert await rows_for(mine) == {} and await checkpoint_rows(engine, f"{mine}:") == dict.fromkeys(CHECKPOINT_TABLES, 0)
         assert identity(mine) not in provider.identities and identity(kept) in provider.identities

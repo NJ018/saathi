@@ -122,10 +122,14 @@ def plan(user_id: str) -> list[tuple[str, object, object]]:
     return [(column.class_.__tablename__, column, condition) for column, condition in scopes]
 
 
+# Tables that hold no account's data: the deletion markers themselves, and the deployment's ledger binding.
+NOT_ACCOUNT_DATA = frozenset({AccountDeletion.__tablename__, "deployment_ledger"})
+
+
 def coverage() -> set[str]:
     """Application tables that hold rows and aren't in the erase plan. Must be empty."""
     planned = {table for table, _, _ in plan("coverage-check")}
-    return set(Base.metadata.tables) - planned - {AccountDeletion.__tablename__}
+    return set(Base.metadata.tables) - planned - NOT_ACCOUNT_DATA
 
 
 async def erase_batch(db: AsyncSession, column, condition, size: int) -> int:

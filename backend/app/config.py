@@ -57,6 +57,18 @@ class Settings(BaseSettings):
   # A deletion intent with no marker older than this is reported as unresolved (by count). Its age alone never
   # closes it: reconciling quarantines it after a restore, or an operator releases it (python -m app.accounts).
   account_deletion_intent_minutes: int = Field(default=30, ge=5, le=1440)
+  # The deletion ledger's protection (docs/DEPLOYMENT.md#the-deletion-ledger). In `staging` and `production` the
+  # backend refuses to start without a verified, bound ledger on a mounted volume, and refuses unsafe settings
+  # (app.deployment). The production image sets `production`. A database bound to a ledger (`ledger init`) is
+  # protected whatever this says.
+  saathi_environment: Literal["development", "staging", "production"] = "development"
+  # Development only: make `ledger init` require a mounted volume. Staging and production always require one,
+  # and a database bound to a ledger keeps the rule it was bound with.
+  account_deletion_ledger_require_mount: bool = False
+  # How often a running backend re-verifies the ledger (only what was added since, unless it was replaced).
+  ledger_check_seconds: float = Field(default=15, ge=1, le=300)
+  # Compaction waits until at least this many old lines can go.
+  ledger_compact_min_lines: int = Field(default=200, ge=1, le=1_000_000)
   
   late_hour: str= "4 AM"
   session_limit: str= "120 minutes"

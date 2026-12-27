@@ -17,6 +17,8 @@ from app.db.models import (AuthSession, Base, ChatGroup, ChatGroupImage, ChatGro
                            RelaxStory, UsageEvent, User, utcnow)
 from app.repositories import account_deletion as repository
 from app.services import account_deletion as deletion
+from app.services import ledger_admin
+from app.services.ledger_guard import LedgerGuard, load_binding
 from app.services.supabase_admin import ProviderUncertain
 
 
@@ -137,15 +139,31 @@ class FakeProvider:
 
 def enable_deletion(monkeypatch, tmp_path, provider=None):
     """Settings for a server that can delete accounts: a private ledger, a confirmed backup horizon, and the
-    provider double (no secret key, since the double makes no request)."""
+    provider double (no secret key, since the double makes no request). As an operator would before the first
+    start, the ledger is initialised (`ledger init`, in a folder that isn't a mount, as development allows) and
+    the database bound to it, when the app starts and finds no binding."""
     folder = tmp_path / "ledger"
     folder.mkdir(mode=0o700, exist_ok=True)
     os.chmod(folder, 0o700)
-    monkeypatch.setattr(settings, "account_deletion_ledger_path", str(folder / "deletions.log"))
+    path = folder / "deletions.log"
+    monkeypatch.setattr(settings, "account_deletion_ledger_path", str(path))
     monkeypatch.setattr(settings, "account_deletion_backup_days", 30)
     provider = provider or FakeProvider()
     monkeypatch.setattr(deletion, "provider", provider)
+    original = LedgerGuard.startup
+
+    async def startup_with_ledger(self, **options):
+        if await load_binding() is None and not path.exists():
+            await ledger_admin.initialise("test-deployment", str(path), require_mount=False)
+        return await original(self, **options)
+    monkeypatch.setattr(LedgerGuard, "startup", startup_with_ledger)
     return provider
+
+
+def bind_ledger_now(client) -> None:
+    """For a test that enables deletion after its app started: initialise and verify the ledger now."""
+    from app.services.ledger_guard import guard
+    client.portal.call(guard.startup)
 
 
 def identity(user_id: str) -> str:
