@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Rebranded as JoySide AI (2026-12-27, on `feature/joyside-ai-rebranding` from `90b3d8d`; not committed or merged at the time of writing).** Requested by the project owner ([rebranding](REBRANDING.md)).
+- **Rebranded as JoySide AI (2026-12-27, `5d45819` on `feature/joyside-ai-rebranding` from `90b3d8d`, merged into `main` as `23a841d` through [pull request #17](https://github.com/NJ018/saathi/pull/17); CI on `main`, [run 52107984459](https://github.com/NJ018/saathi/actions/runs/52107984459), passed all five jobs).** Requested by the project owner ([rebranding](REBRANDING.md)).
   - The interface, tab titles, page metadata, a favicon from the existing leaf mark, download names, backend messages, the Chess PGN, and the companions' prompts say JoySide AI.
   - Persisted and shared identifiers keep `saathi`, pinned by new frontend and backend tests. No migration, no data rewritten.
   - The landing page serves only the visible crop of its illustration; the full mock-up, which shows the old name, moved to `frontend/art/reference/`.
