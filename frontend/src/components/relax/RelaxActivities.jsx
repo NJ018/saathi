@@ -85,7 +85,7 @@ export function RelaxationPanel({ session, receivedAt, catalog, onPatch, busy })
       {voice.available && <button type="button" className="relax-quiet-button" aria-pressed={aloud} onClick={() => setAloud(value => !value)}>
         <Icon name="volume" size={15}/>{aloud ? "Stop reading steps aloud" : "Read steps aloud"}</button>}
     </div>
-    {voice.available && aloud && <p className="relax-player-note">Read by this device's own voice. Nothing is sent to Saathi.</p>}
+    {voice.available && aloud && <p className="relax-player-note">Read by this device's own voice. Nothing is sent to JoySide AI.</p>}
     {!voice.available && voice.supported && <p className="relax-player-note">This device has no {languageName(session.language)} voice of its own for reading the steps aloud, and online voices aren't used. The steps stay here to read.</p>}
     <Countdown session={session} receivedAt={receivedAt} label="Relaxation time"/>
     <Cue cues={catalog.cues} id="relaxation_intro" language={session.language}/>

@@ -48,7 +48,7 @@ def prompt_for(persona, text="Hello", **context):
 
 
 def who_is_who(prompt):
-    return json.JSONDecoder().raw_decode(prompt.partition("Who is who, from Saathi's own records.")[2].partition("it: ")[2])[0]
+    return json.JSONDecoder().raw_decode(prompt.partition("Who is who, from JoySide AI's own records.")[2].partition("it: ")[2])[0]
 
 
 # --- What the model is told -----------------------------------------------------------

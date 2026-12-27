@@ -1,4 +1,4 @@
-// Reading text aloud with the device's own speech voices. It costs nothing and sends nothing to Saathi.
+// Reading text aloud with the device's own speech voices. It costs nothing and sends nothing to JoySide AI.
 // Only voices that run on the device (`localService`) are used: some browsers also list online voices,
 // which send the text to the browser maker's servers, and those are never chosen, not even as a fallback.
 // Which voices exist depends on the device: many have no Hindi voice, and then Hindi isn't offered

@@ -4,6 +4,12 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
+- **Rebranded as JoySide AI (2026-12-27, on `feature/joyside-ai-rebranding` from `90b3d8d`; not committed or merged at the time of writing).** Requested by the project owner ([rebranding](REBRANDING.md)).
+  - The interface, tab titles, page metadata, a favicon from the existing leaf mark, download names, backend messages, the Chess PGN, and the companions' prompts say JoySide AI.
+  - Persisted and shared identifiers keep `saathi`, pinned by new frontend and backend tests. No migration, no data rewritten.
+  - The landing page serves only the visible crop of its illustration; the full mock-up, which shows the old name, moved to `frontend/art/reference/`.
+  - Checks: backend 3,865, evaluations 383, PostgreSQL smoke 70 ×3, Chess 19, frontend 580 and the build, the container test 101 of 101.
+
 - **Production deployment foundation and deletion-ledger hardening (2026-12-27, `459771e`, `d27955e` and `d252c03` on `feature/production-infrastructure` from `b73cab0`, merged into `main` as `73d552f` through [pull request #14](https://github.com/NJ018/saathi/pull/14); CI on `main`, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346), passed all five jobs).** Approved in Phase 1 ([deployment](DEPLOYMENT.md)).
   - Two production images (backend with Stockfish 19, and Caddy with the built app), Compose files for production and an isolated test stack, Caddy configuration with HTTPS, same-origin `/api` routing and security headers, and sanitized environment templates (`deploy/`).
   - Ledger format v2 with a hash chain, migration `0012_deployment_ledger` binding the database to its ledger and recording a watermark, and `python -m app.accounts ledger init|bind|check|adopt`. A protected deployment refuses to start, and stops serving private requests, without a verified ledger (audit findings C1 and C2).

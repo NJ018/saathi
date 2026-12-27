@@ -67,7 +67,7 @@ function Unreadable({ accountId, journal, onReplaced }) {
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState("");
   function save() {
-    if (!download("saathi-diary-unreadable.txt", journal.raw, "text/plain")) setProblem("This browser can’t download files here.");
+    if (!download("joyside-ai-diary-unreadable.txt", journal.raw, "text/plain")) setProblem("This browser can’t download files here.");
   }
   function replace(keepCopy) {
     const result = replaceUnreadable(accountId, { keepCopy });
@@ -77,12 +77,12 @@ function Unreadable({ accountId, journal, onReplaced }) {
   }
   return <section className="diary-recovery diary-paper" role="alert" aria-labelledby="diary-recovery-title">
     <h2 id="diary-recovery-title">Your diary on this device can’t be read</h2>
-    <p>The saved data isn’t in a form this version of Saathi understands{journal.status === "invalid" ? " (it may be damaged)" : ""}. It hasn’t been changed or deleted, and nothing will be written over it unless you choose to.</p>
+    <p>The saved data isn’t in a form this version of JoySide AI understands{journal.status === "invalid" ? " (it may be damaged)" : ""}. It hasn’t been changed or deleted, and nothing will be written over it unless you choose to.</p>
     <div className="diary-recovery-actions"><button className="button soft" onClick={save}>Download the unreadable data</button>
       <button className="button soft" onClick={() => { setProblem(""); setConfirm(true); }}>Start a new journal…</button></div>
     {problem && !confirm && <p className="diary-error">{problem}</p>}
     {confirm && <Dialog title="Start a new journal?" className="settings-confirm" onClose={() => setConfirm(false)}>
-      <p>The unreadable data will be replaced by an empty journal. Saathi keeps a copy in this browser first, if there’s room. Download it before you continue if you may want it later.</p>
+      <p>The unreadable data will be replaced by an empty journal. JoySide AI keeps a copy in this browser first, if there’s room. Download it before you continue if you may want it later.</p>
       {problem && <p className="diary-error" role="alert">{problem}</p>}
       <div className="settings-confirm-actions"><button className="button soft" onClick={() => setConfirm(false)}>Cancel</button>
         <button className="button soft" onClick={save}>Download first</button>
@@ -279,9 +279,9 @@ export default function DiaryScreen({ accountId, rows, mobile, loading, error, o
       </header>
       {cloud && <CloudNotice cloud={cloud} onOpenSettings={onOpenSettings}/>}
       {(journal.status === "invalid" || journal.status === "unsupported") && <Unreadable accountId={accountId} journal={journal} onReplaced={reload}/>}
-      {journal.status === "unavailable" && <p className="diary-error diary-storage-error" role="alert"><Icon name="info" size={16}/>This browser isn’t letting Saathi use its storage, so entries can’t be read or saved on this device.</p>}
-      {journal.unsupported.length > 0 && <p className="diary-notice" role="status">{journal.unsupported.length} saved {journal.unsupported.length === 1 ? "record" : "records"} can’t be shown in this version of Saathi. {journal.unsupported.length === 1 ? "It is" : "They are"} kept exactly as {journal.unsupported.length === 1 ? "it was" : "they were"}.{" "}
-        <button className="text-button" onClick={() => download("saathi-diary-records.json", JSON.stringify(journal.unsupported, null, 2))}>Download {journal.unsupported.length === 1 ? "it" : "them"}</button></p>}
+      {journal.status === "unavailable" && <p className="diary-error diary-storage-error" role="alert"><Icon name="info" size={16}/>This browser isn’t letting JoySide AI use its storage, so entries can’t be read or saved on this device.</p>}
+      {journal.unsupported.length > 0 && <p className="diary-notice" role="status">{journal.unsupported.length} saved {journal.unsupported.length === 1 ? "record" : "records"} can’t be shown in this version of JoySide AI. {journal.unsupported.length === 1 ? "It is" : "They are"} kept exactly as {journal.unsupported.length === 1 ? "it was" : "they were"}.{" "}
+        <button className="text-button" onClick={() => download("joyside-ai-diary-records.json", JSON.stringify(journal.unsupported, null, 2))}>Download {journal.unsupported.length === 1 ? "it" : "them"}</button></p>}
       {keepDrafts && <Drafts drafts={openDrafts} entries={entries} onOpen={openDraft} onDiscard={discardDraft}/>}
       <div className="diary-columns">
         <section className="diary-prompt" aria-labelledby="diary-prompt-heading">

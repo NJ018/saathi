@@ -86,7 +86,7 @@ class AccountDeleting(AppError):
 class FenceBusy(AppError):
     status_code = 503
     code = "account_busy"
-    detail = "Saathi is busy with this account. Try again in a moment."
+    detail = "JoySide AI is busy with this account. Try again in a moment."
 
 
 class UnfencedWrite(RuntimeError):

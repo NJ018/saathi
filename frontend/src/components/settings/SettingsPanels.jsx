@@ -121,7 +121,7 @@ const themes = [
 export function AppearanceSettings({ theme, reduceMotion = "system", onPreferences }) {
   const id = useId();
   const deviceStill = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  return <SettingsPanel title="Appearance" icon="monitor" description="Choose a theme and how much motion Saathi uses. Your choices are saved in this browser.">
+  return <SettingsPanel title="Appearance" icon="monitor" description="Choose a theme and how much motion JoySide AI uses. Your choices are saved in this browser.">
     <fieldset className="settings-themes"><legend className="sr-only">Theme</legend>
       {themes.map(option => <label className="settings-theme" key={option.id}>
         <input className="sr-only" type="radio" name={id} checked={theme === option.id} onChange={() => onPreferences({ theme: option.id })}/>
@@ -130,15 +130,15 @@ export function AppearanceSettings({ theme, reduceMotion = "system", onPreferenc
       </label>)}
     </fieldset>
     <p className="settings-caption">System theme follows your device’s light or dark appearance.</p>
-    <Toggle label="Reduce motion" description="Turn off animations and smooth scrolling everywhere in Saathi. When off, Saathi follows your device’s motion setting."
+    <Toggle label="Reduce motion" description="Turn off animations and smooth scrolling everywhere in JoySide AI. When off, JoySide AI follows your device’s motion setting."
       checked={reduceMotion === "reduce"} onChange={value => onPreferences({ reduceMotion: value ? "reduce" : "system" })}/>
-    {deviceStill && reduceMotion !== "reduce" && <p className="settings-caption">Your device already asks for less motion, so Saathi reduces it.</p>}
+    {deviceStill && reduceMotion !== "reduce" && <p className="settings-caption">Your device already asks for less motion, so JoySide AI reduces it.</p>}
     <p className="settings-caption">To make text and everything else larger, use your browser’s zoom: Ctrl and + on Windows or Linux, ⌘ and + on a Mac.</p>
   </SettingsPanel>;
 }
 
 // `chatMoments()` lists the scrapbook moments kept from the saved chats, so clearing chats can offer to remove them.
-// `serverContext` is the panel for the conversation context Saathi's server keeps (ServerContext.jsx).
+// `serverContext` is the panel for the conversation context JoySide AI's server keeps (ServerContext.jsx).
 export function HistorySettings({ accountId, preferences, count, chatBusy, navigate, onPreferences, onManage, onClearChats, chatMoments,
   serverContext }) {
   const [confirm, setConfirm] = useState(false);
@@ -168,7 +168,7 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
 
   return <>
     <SettingsPanel title="Conversation history management" icon="chat" description="Manage chat history on this browser and whether earlier messages are used for context.">
-      <Toggle label="Remember our conversations" description="Turn on to save new chats in this browser and let Saathi’s server keep their context for later replies. Turning off starts a temporary chat space and keeps your existing saved chats for when you turn it back on."
+      <Toggle label="Remember our conversations" description="Turn on to save new chats in this browser and let JoySide AI’s server keep their context for later replies. Turning off starts a temporary chat space and keeps your existing saved chats for when you turn it back on."
         checked={preferences.remember} disabled={chatBusy} onChange={value => onPreferences({ remember: value })}/>
       <p className="settings-caption">This choice and the one below apply in this browser. Each browser you sign in on has its own.</p>
       <div className="settings-option"><div><strong>Saved conversations on this browser</strong><p>{count} {count === 1 ? "conversation" : "conversations"}</p></div>
@@ -190,14 +190,14 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
       {backupCopy !== null && <div className="settings-option"><div><strong>Scrapbook data that couldn’t be read</strong>
         <p>A copy of earlier scrapbook data from this browser is kept here until you remove it. It holds readable private text.</p></div>
         <div className="settings-actions">
-          <button className="button soft settings-action" onClick={() => { if (!download("saathi-scrapbook-unreadable.txt", backupCopy, "text/plain")) setError("This browser can’t download files here."); }}>Download the copy</button>
+          <button className="button soft settings-action" onClick={() => { if (!download("joyside-ai-scrapbook-unreadable.txt", backupCopy, "text/plain")) setError("This browser can’t download files here."); }}>Download the copy</button>
           <button className="button soft settings-action settings-danger" onClick={() => { if (removeBackupCopy(accountId)) setBackupCopy(null); }}>Remove the copy</button>
         </div></div>}
       {error && !confirm && <p className="settings-error" role="alert">{error}</p>}
     </SettingsPanel>
     {confirm && <Dialog title="Clear saved chats?" className="settings-confirm" onClose={() => setConfirm(false)}>
       <p>This clears {count} {count === 1 ? "saved conversation" : "saved conversations"} from this browser only. Other browsers keep their own copies.</p>
-      <p>The context Saathi’s server keeps for remembered chats stays: delete it under Conversation context on Saathi’s server. Saved details are separate: manage them in Memory Lane.</p>
+      <p>The context JoySide AI’s server keeps for remembered chats stays: delete it under Conversation context on JoySide AI’s server. Saved details are separate: manage them in Memory Lane.</p>
       {moments > 0 && <>
         <p>{moments === 1 ? "One moment you kept from these chats stays" : `${moments} moments you kept from these chats stay`} in your scrapbook unless you remove {moments === 1 ? "it" : "them"} too.</p>
         <label className="settings-check"><input type="checkbox" checked={alsoMoments} onChange={event => setAlsoMoments(event.target.checked)}/>
@@ -211,8 +211,8 @@ export function HistorySettings({ accountId, preferences, count, chatBusy, navig
 }
 
 export function NotificationSettings() {
-  return <SettingsPanel title="Notification preferences" icon="bell" description="Notifications are a planned feature. Saathi sends none today.">
-    <Planned name="Check-in reminders" description="Choose when Saathi reminds you to check in, if you want reminders at all."/>
+  return <SettingsPanel title="Notification preferences" icon="bell" description="Notifications are a planned feature. JoySide AI sends none today.">
+    <Planned name="Check-in reminders" description="Choose when JoySide AI reminds you to check in, if you want reminders at all."/>
   </SettingsPanel>;
 }
 
@@ -225,25 +225,25 @@ export function PrivacySettings({ navigate, preferences, onPreferences }) {
       checked={preferences.homeScrapbookDetails === true} onChange={value => onPreferences({ homeScrapbookDetails: value })}/>
     <p className="settings-caption">Home never shows diary writing, mood notes, details companions keep or group conversations.</p>
   </SettingsPanel>
-  <SettingsPanel title="Privacy and data management" icon="lock" description="Know what Saathi stores and where you can manage it.">
+  <SettingsPanel title="Privacy and data management" icon="lock" description="Know what JoySide AI stores and where you can manage it.">
     <div className="settings-option"><div><strong>Chats in this browser</strong><p>Review local history and clear saved chats.</p></div>
       <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
-    <div className="settings-option"><div><strong>Conversation context on Saathi’s server</strong><p>When remembering is on, the server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. They have no time limit. Delete them by companion or all at once.</p></div>
+    <div className="settings-option"><div><strong>Conversation context on JoySide AI’s server</strong><p>When remembering is on, the server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. They have no time limit. Delete them by companion or all at once.</p></div>
       <ScreenLink to="settings" search="?section=history" navigate={navigate} className="settings-link">History and memory<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Diary entries</strong><p>Entries stay in this browser unless you use the cloud journal, which keeps them in your account. Download, restore or clear them in My Diary settings.</p></div>
       <ScreenLink to="settings" search="?section=diary" navigate={navigate} className="settings-link">My Diary settings<Icon name="arrow" size={16}/></ScreenLink></div>
     <div className="settings-option"><div><strong>Mood check-ins</strong><p>Check-ins stay in this browser unless you use cloud mood history, which keeps them in your account. Manage them in Mood Insights settings.</p></div>
       <ScreenLink to="settings" search="?section=mood-insights" navigate={navigate} className="settings-link">Mood Insights settings<Icon name="arrow" size={16}/></ScreenLink></div>
-    <div className="settings-option"><div><strong>Details Saathi remembers</strong><p>Review the companion that saved a detail and choose who can use it.</p></div>
+    <div className="settings-option"><div><strong>Details JoySide AI remembers</strong><p>Review the companion that saved a detail and choose who can use it.</p></div>
       <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Memory Lane<Icon name="arrow" size={16}/></ScreenLink></div>
   </SettingsPanel>
   </>;
 }
 
 export function AccountSettings({ email, signOutBusy, signOutError, onLogout }) {
-  return <SettingsPanel title="Account management" icon="user" description="Manage the sign-in used for your Saathi account.">
+  return <SettingsPanel title="Account management" icon="user" description="Manage the sign-in used for your JoySide AI account.">
     <div className="settings-option"><div><strong>Sign-in email</strong><p className="settings-email">{email}</p></div></div>
-    <Planned name="Change sign-in email" description="Update where Saathi sends your email sign-in codes."/>
+    <Planned name="Change sign-in email" description="Update where JoySide AI sends your email sign-in codes."/>
     <div className="settings-option"><div><strong>Sign out</strong><p>End your session in this browser.</p></div>
       <button className="button soft settings-action settings-danger" disabled={signOutBusy} onClick={onLogout}>{signOutBusy ? "Signing out…" : "Sign out"}</button></div>
     {signOutError && <p className="settings-error" role="alert">{signOutError}</p>}
@@ -252,18 +252,18 @@ export function AccountSettings({ email, signOutBusy, signOutError, onLogout }) 
 
 export function AboutSettings({ navigate }) {
   return <>
-    <SettingsPanel title="About Saathi" icon="leaf" description="Saathi is an AI companion for conversation, reflection, and everyday company."/>
-    <SettingsPanel title="Help and support" icon="help" description="Find answers to common questions about using Saathi.">
+    <SettingsPanel title="About JoySide AI" icon="leaf" description="JoySide AI is an AI companion platform where you can talk, play, reflect and relax with your AI companions."/>
+    <SettingsPanel title="Help and support" icon="help" description="Find answers to common questions about using JoySide AI.">
       <details className="settings-help"><summary>I didn’t get a sign-in code</summary><p>Check the address you entered and look in your spam folder. From the sign-in screen you can request a new code.</p></details>
       <details className="settings-help"><summary>My microphone won’t open</summary><p>Allow microphone access in your browser’s site settings, then try recording again. Recording works on HTTPS and on localhost.</p></details>
       <details className="settings-help"><summary>Where can I review saved details?</summary>
         <p>In Memory Lane you can review, share, or delete a detail. Use History and memory to clear the chat copies in this browser.</p>
         <ScreenLink to="memory-lane" navigate={navigate} className="settings-link">Open Memory Lane<Icon name="arrow" size={16}/></ScreenLink>
       </details>
-      <details className="settings-help"><summary>Why does Saathi ask me for a code again?</summary>
-        <p>Before downloading your account data, signing out other sessions, deleting conversation context on Saathi’s server or deleting your account, Saathi emails a one-time code to your sign-in address. It confirms that action for ten minutes in this browser; for deleting your account, only once.</p></details>
+      <details className="settings-help"><summary>Why does JoySide AI ask me for a code again?</summary>
+        <p>Before downloading your account data, signing out other sessions, deleting conversation context on JoySide AI’s server or deleting your account, JoySide AI emails a one-time code to your sign-in address. It confirms that action for ten minutes in this browser; for deleting your account, only once.</p></details>
       <details className="settings-help"><summary>How do I make text larger, or turn off animations?</summary>
-        <p>Use your browser’s zoom to make everything larger: Ctrl and + on Windows or Linux, ⌘ and + on a Mac. Turn on Reduce motion in Appearance, or reduce motion in your device’s settings, and Saathi follows it.</p>
+        <p>Use your browser’s zoom to make everything larger: Ctrl and + on Windows or Linux, ⌘ and + on a Mac. Turn on Reduce motion in Appearance, or reduce motion in your device’s settings, and JoySide AI follows it.</p>
         <ScreenLink to="settings" search="?section=appearance" navigate={navigate} className="settings-link">Appearance<Icon name="arrow" size={16}/></ScreenLink>
       </details>
       <details className="settings-help"><summary>Where am I signed in?</summary>
@@ -275,7 +275,7 @@ export function AboutSettings({ navigate }) {
         <ScreenLink to="settings" search="?section=privacy" navigate={navigate} className="settings-link">Privacy and data<Icon name="arrow" size={16}/></ScreenLink>
       </details>
       <details className="settings-help"><summary>Can I delete my account?</summary>
-        <p>Yes, in Privacy and data, once the server running Saathi is set up for it (the page says if it isn’t). You confirm with an email code and by typing “delete my account”, and a status page then shows how it’s going, without signing in. You can also delete the conversation context Saathi’s server keeps, in History and memory, and saved details in Memory Lane, group chats, Relax Together history, cloud diary entries in My Diary and cloud check-ins in Mood Insights.</p>
+        <p>Yes, in Privacy and data, once the server running JoySide AI is set up for it (the page says if it isn’t). You confirm with an email code and by typing “delete my account”, and a status page then shows how it’s going, without signing in. You can also delete the conversation context JoySide AI’s server keeps, in History and memory, and saved details in Memory Lane, group chats, Relax Together history, cloud diary entries in My Diary and cloud check-ins in Mood Insights.</p>
         <ScreenLink to="settings" search="?section=privacy" navigate={navigate} className="settings-link">Privacy and data<Icon name="arrow" size={16}/></ScreenLink></details>
     </SettingsPanel>
   </>;

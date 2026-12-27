@@ -17,7 +17,7 @@ export function failureFor(error, { offline = false } = {}) {
   if (error?.reason === "timeout") return { text: "The reply is taking too long. Check your connection and try again.", retryable: true };
   const status = error?.status;
   if (status == null) {
-    return { text: offline ? "You’re offline. Reconnect, then try again." : "Couldn’t reach Saathi. Check your connection and try again.", retryable: true };
+    return { text: offline ? "You’re offline. Reconnect, then try again." : "Couldn’t reach JoySide AI. Check your connection and try again.", retryable: true };
   }
   if (error.code === "turn_in_progress") {
     return { text: "Your previous message is still being answered. Try again in a moment.", retryable: true };
@@ -26,7 +26,7 @@ export function failureFor(error, { offline = false } = {}) {
   // The server context of this chat was deleted (here, in another tab or on another device). Only the
   // user's choice starts it again, and nothing from this browser's copy is sent back.
   if (error.code === "conversation_deleted") {
-    return { text: "This chat’s context on Saathi’s server was deleted. Start fresh to keep talking: the companion won’t remember what came before.",
+    return { text: "This chat’s context on JoySide AI’s server was deleted. Start fresh to keep talking: the companion won’t remember what came before.",
       retryable: true, restart: true };
   }
   if (error.code === "conversation_outdated") {
@@ -38,7 +38,7 @@ export function failureFor(error, { offline = false } = {}) {
   }
   if (status === 401) return { text: "Your session ended. Sign in again to continue.", retryable: false };
   const readable = error.message && !/^request failed \(\d+\)$/.test(error.message) ? error.message : "";
-  if (status >= 500) return { text: readable || "Saathi couldn’t reply just now. Try again.", retryable: true };
+  if (status >= 500) return { text: readable || "JoySide AI couldn’t reply just now. Try again.", retryable: true };
   return { text: readable || "This message couldn’t be sent.", retryable: false };
 }
 

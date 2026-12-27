@@ -11,7 +11,7 @@ test('failures explain what happened and whether retrying can help', () => {
   assert.deepEqual(failureFor(abortError('cancelled')), { text: 'You stopped waiting for this reply.', retryable: true });
   assert.match(failureFor(abortError('timeout')).text, /taking too long/);
   assert.deepEqual(failureFor(new TypeError('Failed to fetch')),
-    { text: 'Couldn’t reach Saathi. Check your connection and try again.', retryable: true });
+    { text: 'Couldn’t reach JoySide AI. Check your connection and try again.', retryable: true });
   assert.match(failureFor(new TypeError('Failed to fetch'), { offline: true }).text, /You’re offline/);
   assert.equal(failureFor(apiError(409, 'turn_in_progress')).retryable, true);
   assert.deepEqual(failureFor(apiError(429, 'usage_limit_reached', 'You’ve reached today’s message limit.')),
@@ -21,7 +21,7 @@ test('failures explain what happened and whether retrying can help', () => {
   assert.deepEqual(failureFor(apiError(504, 'provider_timeout', 'Groq took too long to respond. Please try again.')),
     { text: 'Groq took too long to respond. Please try again.', retryable: true });
   assert.deepEqual(failureFor(apiError(500, null, 'request failed (500)')),
-    { text: 'Saathi couldn’t reply just now. Try again.', retryable: true });
+    { text: 'JoySide AI couldn’t reply just now. Try again.', retryable: true });
   assert.deepEqual(failureFor(apiError(403, 'forbidden', 'Adults only')), { text: 'Adults only', retryable: false });
   assert.equal(failureFor(apiError(422, 'validation_error')).retryable, false);
 });
@@ -95,7 +95,7 @@ test('a chat whose server context was deleted offers to start fresh, and one sta
   const deleted = failureFor(apiError(409, 'conversation_deleted'));
   assert.equal(deleted.restart, true);
   assert.equal(deleted.retryable, true);
-  assert.match(deleted.text, /context on Saathi’s server was deleted\. Start fresh/);
+  assert.match(deleted.text, /context on JoySide AI’s server was deleted\. Start fresh/);
   assert.match(deleted.text, /won’t remember what came before/);
   const outdated = failureFor(apiError(409, 'conversation_outdated'));
   assert.deepEqual([outdated.retryable, outdated.restart], [true, undefined]);

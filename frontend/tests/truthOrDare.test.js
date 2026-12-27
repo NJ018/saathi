@@ -77,6 +77,6 @@ test('history rows say where the game got to and what was played', () => {
 
 test('failures that explain themselves keep their own words', () => {
   assert.equal(talkFailure({ status: 503, code: 'companion_unavailable', message: 'They couldn’t answer just now.' }), 'They couldn’t answer just now.');
-  assert.equal(talkFailure({ status: 500, code: 'internal_error', message: 'x' }), 'Saathi couldn’t save that just now. Try again.');
-  assert.equal(talkFailure({ name: 'TypeError' }), 'Couldn’t reach Saathi. Check your connection and try again.');
+  assert.equal(talkFailure({ status: 500, code: 'internal_error', message: 'x' }), 'JoySide AI couldn’t save that just now. Try again.');
+  assert.equal(talkFailure({ name: 'TypeError' }), 'Couldn’t reach JoySide AI. Check your connection and try again.');
 });

@@ -214,7 +214,7 @@ export function createRelaxServer({ adult = () => true } = {}) {
         const alternative = other && { id: other.id, title: other.title[body.language], language: body.language, languages: other.languages,
           category: other.category, ages: 'all', minutes: other.minutes[body.language], words: other.words[body.language], generated: false };
         return json({ status: 'rejected', story: null, replayed: false, alternative: alternative ?? null,
-          detail: "This story didn't pass Saathi's gentle-content check, so it isn't shown. Try another theme, or read one of the curated stories." });
+          detail: "This story didn't pass JoySide AI's gentle-content check, so it isn't shown. Try another theme, or read one of the curated stories." });
       }
       const story = { id: `0000000${written.length + 1}-aaaa-4bbb-8ccc-dddddddddddd`, account, request_id: body.request_id, theme: body.theme,
         language: body.language, title: `A ${body.theme} story`, paragraphs: Array.from({ length: 5 }, (_, i) => `Written paragraph ${i + 1}.`),

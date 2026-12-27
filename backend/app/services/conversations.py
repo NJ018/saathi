@@ -51,7 +51,7 @@ class ConversationDeleted(AppError):
 class ConversationOutdated(AppError):
     status_code = 409
     code = "conversation_outdated"
-    detail = "This conversation changed in another tab or on another device. Reload Saathi to continue."
+    detail = "This conversation changed in another tab or on another device. Reload JoySide AI to continue."
 
 
 class UnfencedCheckpoint(RuntimeError):

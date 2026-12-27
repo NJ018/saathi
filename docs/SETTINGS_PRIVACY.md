@@ -49,7 +49,7 @@ Each was found in source at `f976fd9`. None is fixed yet.
 | F8 | Privacy panel says diary "Entries are kept in this browser", which is wrong when the cloud journal is on, and doesn't mention mood check-ins. | same | Inaccurate privacy copy. |
 | F9 | No account-wide export or deletion. Deleting the `users` row alone would leave sessions, games, groups, Relax, diary, moods, saved details, usage rows and checkpoints. | whole backend | Release blocker already listed in [project status](PROJECT_STATUS.md). |
 | F10 | `auth_sessions` has no creation time, last use or index on `user_id`. Sessions can't be listed or told apart, and "sign out everywhere" isn't possible. | [models.py](../backend/app/db/models.py) | No session management. |
-| F11 | Every sign-in's Supabase verification issues a Supabase session (access and refresh token) that Saathi discards unused and never revokes. | [auth.py](../backend/app/api/auth.py) | Unused provider refresh tokens accumulate. They never leave the backend's memory, so the risk is low. |
+| F11 | Every sign-in's Supabase verification issues a Supabase session (access and refresh token) that JoySide AI discards unused and never revokes. | [auth.py](../backend/app/api/auth.py) | Unused provider refresh tokens accumulate. They never leave the backend's memory, so the risk is low. |
 | F12 | On SQLite, `PRAGMA foreign_keys` is never turned on, so `ON DELETE CASCADE` on the group tables doesn't fire. Game child tables have no foreign keys at all. | [session.py](../backend/app/db/session.py), [models.py](../backend/app/db/models.py) | Any bulk deletion must delete child rows explicitly, as the existing repositories already do. |
 | F13 | Notification placeholders include "Companion updates", an engagement-style notification. | [SettingsPanels.jsx](../frontend/src/components/settings/SettingsPanels.jsx) | Contradicts the no-pressure rule. |
 
@@ -88,7 +88,7 @@ Nothing in this table is uploaded automatically, and nothing new is synchronized
 
 ### In the browser
 
-All keys are account-scoped by the Saathi account ID (`supabase:<uuid>`) unless marked. Source: `grep saathi_` across [frontend/src](../frontend/src/).
+All keys are account-scoped by the JoySide AI account ID (`supabase:<uuid>`) unless marked. Source: `grep saathi_` across [frontend/src](../frontend/src/).
 
 | Key | Holds | Existing export | Existing deletion | Proposed |
 | --- | --- | --- | --- | --- |
@@ -145,13 +145,13 @@ Per process, never written down: `RecentAnswers` (temporary-chat answers, two mi
 
 ### External systems
 
-| System | What Saathi sends or keeps there | Lifecycle (provider docs, 26 Dec 2026) | Deletable by Saathi |
+| System | What JoySide AI sends or keeps there | Lifecycle (provider docs, 26 Dec 2026) | Deletable by JoySide AI |
 | --- | --- | --- | --- |
 | Supabase Auth | Email, auth user UUID, OTP codes, Supabase sessions (F11) | Admin `DELETE /admin/users/{id}` with admin credentials; `should_soft_delete` defaults to false (hard delete). Whether identities cascade isn't stated. Secret keys (`sb_secret_…`) go on the `apikey` header, are refused from browsers, and legacy `service_role` keys are being deprecated in early 2027. | Yes, with a backend-only secret key (S18) |
 | Supabase PostgreSQL | Every table above, checkpoints in production | Daily backups kept 7 (Pro), 14 (Team), up to 30 days (Enterprise); PITR add-on with 7, 14 or 28 days. No documented way to remove rows from a backup. | Live rows only |
 | Auth email (Supabase SMTP or custom) | OTP and email-change messages | Built-in provider: 2 emails an hour per project. Production needs custom SMTP. | No |
 | Groq | Chat turns (messages, saved-detail notes, confirmed diary or mood excerpts), voice notes for transcription | "By default, Groq does not retain customer data for inference requests"; inputs and outputs may be logged up to 30 days for reliability or abuse investigations unless Zero Data Retention is enabled in Data Controls. No deletion-request process stated. | No. Recommend enabling ZDR (owner action). |
-| ElevenLabs | Reply text and Relax story text when speech was on (off by default) | API `DELETE /v1/history/{history_item_id}` exists. The retention page refused automated access, so history retention and zero-retention terms are **unverified**. Saathi stores no history item IDs. | No |
+| ElevenLabs | Reply text and Relax story text when speech was on (off by default) | API `DELETE /v1/history/{history_item_id}` exists. The retention page refused automated access, so history retention and zero-retention terms are **unverified**. JoySide AI stores no history item IDs. | No |
 | Hosting logs | Request lines, 12-character account hashes, error codes; never message content | Host's retention | No |
 
 ## Proposals
@@ -228,17 +228,17 @@ Deleting is always allowed, also for a companion no longer available to the prof
 
 ### Recent authentication (S11, S23)
 
-Saathi sessions hold no Supabase tokens, so recent authentication is a fresh email code for the address on the current session:
+JoySide AI sessions hold no Supabase tokens, so recent authentication is a fresh email code for the address on the current session:
 
 1. `POST /auth/recent/request {purpose}`. The server takes the email from the session row, never from the request, and calls Supabase `POST /otp` with `create_user: false`, which can't create an account (Supabase source: 422 "Signups not allowed for otp" if the user doesn't exist).
 2. `POST /auth/recent/verify {purpose, code}`. Supabase `POST /verify` (type `email`). The returned user ID must equal the session's account UUID and the email must match; otherwise 403. Supabase's tokens are used for nothing and discarded (S13 also revokes them).
 3. The server sets `recent_auth_at` (its own clock) and `recent_auth_purpose` on this session's row. The grant is bound to the account and this session, lasts 10 minutes (`RECENT_AUTH_MINUTES`), and covers one purpose: `export` (reusable within the window, for paging), `delete_account` and `email_change` (cleared atomically when used). A new grant replaces the old.
 
-Supabase codes are single-use, and Saathi adds `5/hour` code requests and `10/hour` verifications per account on top of the existing per-address limits. Codes, tokens and provider bodies are never logged. Recommended gating (S23): server export, account deletion and email change. Not gated: revoking sessions (it can only sign people out) and deleting server conversation context (consistent with the existing ungated "forget all saved details"). The alternative gates those too.
+Supabase codes are single-use, and JoySide AI adds `5/hour` code requests and `10/hour` verifications per account on top of the existing per-address limits. Codes, tokens and provider bodies are never logged. Recommended gating (S23): server export, account deletion and email change. Not gated: revoking sessions (it can only sign people out) and deleting server conversation context (consistent with the existing ungated "forget all saved details"). The alternative gates those too.
 
 ### Sessions (S12, S13)
 
-New columns on `auth_sessions`: `created_at`, `last_seen_at` (updated at most once an hour, by the existing per-request lookup), `client_label` (a coarse "Chrome on macOS" derived on the server from the User-Agent; no raw User-Agent, no IP, no location), and an index on `user_id`. Sessions from before the upgrade show "Signed in before Saathi recorded session details". Each session is addressed by a one-way handle, the first 24 hex characters of `sha256("saathi-session:" + token_hash)`, which is computed, never stored, and reveals neither the token nor its hash.
+New columns on `auth_sessions`: `created_at`, `last_seen_at` (updated at most once an hour, by the existing per-request lookup), `client_label` (a coarse "Chrome on macOS" derived on the server from the User-Agent; no raw User-Agent, no IP, no location), and an index on `user_id`. Sessions from before the upgrade show "Signed in before JoySide AI recorded session details". Each session is addressed by a one-way handle, the first 24 hex characters of `sha256("saathi-session:" + token_hash)`, which is computed, never stored, and reveals neither the token nor its hash.
 
 | Action | Request | Effect |
 | --- | --- | --- |
@@ -250,18 +250,18 @@ New columns on `auth_sessions`: `created_at`, `last_seen_at` (updated at most on
 
 Revocation happens on the server, never by clearing a cookie alone. A request already running on a revoked session finishes; the next one is refused. Sign-out keeps unmounting the account's screen, which aborts its pending turns and clears Home's cache, and never deletes local data; a separate, confirmed "Remove this account's data from this browser" sits beside it.
 
-S13 (optional hardening): right after each successful Supabase verification, Saathi calls Supabase `POST /logout?scope=local` with the token it just received, best-effort, so no unused Supabase session is left behind (F11). One extra provider call per sign-in, mocked in tests.
+S13 (optional hardening): right after each successful Supabase verification, JoySide AI calls Supabase `POST /logout?scope=local` with the token it just received, best-effort, so no unused Supabase session is left behind (F11). One extra provider call per sign-in, mocked in tests.
 
 ### Secure email change (S14)
 
-Supabase changes email through `PUT /user`, which needs the user's own access token (source: `requireAuthentication`). Saathi gets one only at the moment a code is verified, so the change starts in the same request:
+Supabase changes email through `PUT /user`, which needs the user's own access token (source: `requireAuthentication`). JoySide AI gets one only at the moment a code is verified, so the change starts in the same request:
 
 1. The user asks for a code (`/auth/recent/request`, purpose `email_change`) and enters it with the new address: `POST /auth/email-change {new_email, code}`.
 2. The server verifies the code, checks the user ID, calls `PUT /user {email}` with the fresh token, discards the token and records the pending change in `account_email_changes` (account, new address, requested and expiry time, which confirmations arrived).
 3. Supabase emails a code to the new address and, with secure email change on (the default, `secure_email_change_enabled`), also to the current one. The user enters each code with the address it came to: `POST /auth/email-change/confirm {address, code}` calls `POST /verify` (type `email_change`). After the first of two, Supabase answers "Confirmation link accepted. Please proceed to confirm link sent to the other email"; after the last it returns a session whose user carries the new email.
-4. Only then does Saathi report success: it checks the user ID and email, updates the email on the account's sessions, signs out its other sessions (recommended; alternative: keep them) and removes the pending row. The Saathi account ID, `supabase:<uuid>`, doesn't change, so no data moves.
+4. Only then does JoySide AI report success: it checks the user ID and email, updates the email on the account's sessions, signs out its other sessions (recommended; alternative: keep them) and removes the pending row. The JoySide AI account ID, `supabase:<uuid>`, doesn't change, so no data moves.
 
-A taken address gets a generic "That address can't be used" (no enumeration). Pending changes expire after `EMAIL_CHANGE_MINUTES` (60), which must not exceed the Supabase project's OTP expiry. Cancelling forgets the pending row; Supabase has no cancel call, so codes already sent stay valid at Supabase until they expire, and a change completed outside Saathi still leaves the same account ID. Production needs the "Change email address" template to include `{{ .Token }}` (codes, not links) and custom SMTP. Which code goes to which address couldn't be confirmed from the server source, so the design doesn't depend on it. No live email change is made in development.
+A taken address gets a generic "That address can't be used" (no enumeration). Pending changes expire after `EMAIL_CHANGE_MINUTES` (60), which must not exceed the Supabase project's OTP expiry. Cancelling forgets the pending row; Supabase has no cancel call, so codes already sent stay valid at Supabase until they expire, and a change completed outside JoySide AI still leaves the same account ID. Production needs the "Change email address" template to include `{{ .Token }}` (codes, not links) and custom SMTP. Which code goes to which address couldn't be confirmed from the server source, so the design doesn't depend on it. No live email change is made in development.
 
 ### Data export (S15, S16, S17)
 
@@ -298,17 +298,17 @@ The fence: `current_account` refuses any session of an account with a `pending` 
 
 **Retained after deletion.** The `account_deletions` row: account ID, stage, attempts, error code and timestamps, no email or content, kept 35 days after completion (`ACCOUNT_DELETION_MARKER_DAYS`, longer than the longest daily-backup retention of 30 days) so a restored backup can be reconciled (S19), then removed. Pseudonymous log lines per the host's retention. Global usage totals with no account. Supabase backups (7–30 days) and PITR (up to 28), Groq's reliability logs (up to 30 days, none with ZDR), ElevenLabs history (unverified). The response and the docs name each.
 
-**Backups (S19).** Restoring a backup brings deleted rows back, including Supabase's own auth users when the application shares the Supabase database. An operator command, `python -m app.accounts replay-deletions`, re-runs erasure for every completed marker newer than the restore point. The runbook: export the markers before restoring, restore, replay. Saathi can't remove rows from existing backups and won't claim to.
+**Backups (S19).** Restoring a backup brings deleted rows back, including Supabase's own auth users when the application shares the Supabase database. An operator command, `python -m app.accounts replay-deletions`, re-runs erasure for every completed marker newer than the restore point. The runbook: export the markers before restoring, restore, replay. JoySide AI can't remove rows from existing backups and won't claim to.
 
 **This browser (S20).** After the server accepts the deletion, the browser removes the account's keys by explicit name (never `localStorage.clear()`), writes a one-day `saathi_account_deleted:<id>` stamp that the account's write paths check, and posts on `saathi-account:<id>` so other tabs sign out without writing. Other browsers and devices can't be reached; the final screen says so.
 
 ### Notifications (S21)
 
-V1.0 delivers reminders only while a Saathi tab is open: an in-app banner, plus a browser notification if the user granted permission by pressing a button (never on opening Settings). Reminder kinds: mood check-in, diary, a Relax activity, a dated scrapbook event, and one custom label. Each has a time and days; quiet hours skip reminders inside them; times are wall-clock in the device's current zone, so travel and daylight saving follow the device. Settings, schedule and custom labels stay in `saathi_reminders:<id>`; nothing is sent to the server. One tab fires each reminder (a claimed stamp per reminder and minute). Browser notifications say "A reminder you set in Saathi" unless the user chooses to show details, because they appear on lock screens. Permission state is read each time; denied or revoked falls back to the banner. Missed reminders aren't replayed, no streaks are counted, and no text says a companion misses the user. Labels in Settings: "Only while Saathi is open in this browser." Web Push (service worker, VAPID keys, stored subscriptions, a sender) and email reminders need new infrastructure and stay out.
+V1.0 delivers reminders only while a JoySide AI tab is open: an in-app banner, plus a browser notification if the user granted permission by pressing a button (never on opening Settings). Reminder kinds: mood check-in, diary, a Relax activity, a dated scrapbook event, and one custom label. Each has a time and days; quiet hours skip reminders inside them; times are wall-clock in the device's current zone, so travel and daylight saving follow the device. Settings, schedule and custom labels stay in `saathi_reminders:<id>`; nothing is sent to the server. One tab fires each reminder (a claimed stamp per reminder and minute). Browser notifications say "A reminder you set in JoySide AI" unless the user chooses to show details, because they appear on lock screens. Permission state is read each time; denied or revoked falls back to the banner. Missed reminders aren't replayed, no streaks are counted, and no text says a companion misses the user. Labels in Settings: "Only while JoySide AI is open in this browser." Web Push (service worker, VAPID keys, stored subscriptions, a sender) and email reminders need new infrastructure and stay out.
 
 ### Help and support (S22)
 
-Help answers, from the implementation: email codes and account access; what companions remember and the controls above; device versus cloud storage; export and deletion and their limits; voice (voice notes on, spoken replies off in this release); AI limitations (companions can be wrong, aren't professionals, crisis replies give Tele-MANAS 14416). No contact address or feedback form is shown until the project owner provides a working channel. Before public launch Saathi still needs a privacy policy and terms, a support contact, a legal review of these flows, custom SMTP, Groq ZDR and the ElevenLabs terms checked. Technical protections aren't presented as legal compliance.
+Help answers, from the implementation: email codes and account access; what companions remember and the controls above; device versus cloud storage; export and deletion and their limits; voice (voice notes on, spoken replies off in this release); AI limitations (companions can be wrong, aren't professionals, crisis replies give Tele-MANAS 14416). No contact address or feedback form is shown until the project owner provides a working channel. Before public launch JoySide AI still needs a privacy policy and terms, a support contact, a legal review of these flows, custom SMTP, Groq ZDR and the ElevenLabs terms checked. Technical protections aren't presented as legal compliance.
 
 ## New and changed APIs
 
@@ -512,7 +512,7 @@ Evidence: **tested** means an automated test covers it (offline, synthetic data,
 
 ### Browser storage
 
-The keys Saathi keeps for an account are listed in [the inventory](#in-the-browser). This work adds two:
+The keys JoySide AI keeps for an account are listed in [the inventory](#in-the-browser). This work adds two:
 
 | Key | Holds | Written by |
 | --- | --- | --- |
@@ -554,7 +554,7 @@ Settings › Privacy and data › Download your data. Source: [accountExport.js]
 
 Settings › Privacy and data › This browser › Remove. Source: [deviceData.js](../frontend/src/lib/deviceData.js), `RemoveFromBrowser` in [AccountData.jsx](../frontend/src/components/settings/AccountData.jsx).
 
-1. A dialog says what goes (this account's chats, diary entries and drafts, check-ins, Memory Lane and settings in this browser) and what doesn't: the server's data, other browsers and offline devices, downloaded files, and copies at the providers Saathi uses.
+1. A dialog says what goes (this account's chats, diary entries and drafts, check-ins, Memory Lane and settings in this browser) and what doesn't: the server's data, other browsers and offline devices, downloaded files, and copies at the providers JoySide AI uses.
 2. `saathi_account_removed:<id>` is written with the time, then each of the account's keys is removed by name. `localStorage.clear()` is never used, and other accounts' keys and the sidebar state stay.
 3. The session is signed out on the server, and the page reloads. The reload drops everything still held in memory: chats on screen, cached group pictures, audio, conflict notices and requests still waiting.
 4. If signing out fails, the data is already gone; the dialog says so and offers "Sign out again".
@@ -625,7 +625,7 @@ Accounts that don't come from Supabase (`provider_status` `not_applicable`) skip
 - The marker: account and deletion IDs, stage, attempts, error code, provider status, token hash and times.
 - The ledger lines: IDs, times and the token hash.
 
-Both are kept for `ACCOUNT_DELETION_BACKUP_DAYS` plus `ACCOUNT_DELETION_MARGIN_DAYS`, then pruned, database first. Also kept: the all-accounts usage totals and pseudonymous log lines. Outside Saathi: database backups until they expire, Supabase's and Groq's own retention, downloaded files and other browsers' copies.
+Both are kept for `ACCOUNT_DELETION_BACKUP_DAYS` plus `ACCOUNT_DELETION_MARGIN_DAYS`, then pruned, database first. Also kept: the all-accounts usage totals and pseudonymous log lines. Outside JoySide AI: database backups until they expire, Supabase's and Groq's own retention, downloaded files and other browsers' copies.
 
 **Schemas** (final, [0010](../backend/app/db/migrations/versions/0010_conversation_threads.py), [0011](../backend/app/db/migrations/versions/0011_account_deletions.py)):
 
@@ -668,7 +668,7 @@ Source: [services/conversations.py](../backend/app/services/conversations.py), [
 
 **Starting again.** Only `POST /chat/conversations/restart`, which the browser calls when the user chooses Start fresh, opens generation `deleted_generation + 1`. It answers 409 `conversation_active` if the conversation wasn't deleted.
 
-**Deleting** (Settings › History and memory › Conversation context on Saathi's server):
+**Deleting** (Settings › History and memory › Conversation context on JoySide AI's server):
 - `GET /chat/conversations` counts live conversations by companion, with no text.
 - `POST /chat/conversations/delete` takes `{scope: conversation|companion|all, persona, conversation_id, confirm}`; `all` needs `confirm: "delete-all"`.
 - It needs a recent email-code confirmation for `conversations` on this session, as the owner's Phase A approval requires. The confirmation is reusable for its ten minutes, so several companions can be deleted in turn. The check commits before refusing, so an account being deleted gets 410 from the fence rather than a request for a code.
@@ -763,7 +763,7 @@ Every ordering of database and ledger failure, and the worker's and provider's. 
 | Startup | The database was restored and has forgotten deletions the ledger has | The backend refuses to start until [reconciled](#restoring-a-backup) |
 | Startup | The ledger is missing, unreadable, corrupt, unmounted, an older copy or another deployment's | The backend refuses to start, with a reason code (fixed in `73d552f`: audit findings C1 and C2; tested offline and in the container) |
 | Reconcile | The ledger lost a deletion the database has (an older copy put back) | Recorded again, and run from `accept`. Other copies can be merged with `--ledger` |
-| — | The database and the ledger both lost a deletion | Not recoverable by Saathi. This is why the ledger needs its own backups |
+| — | The database and the ledger both lost a deletion | Not recoverable by JoySide AI. This is why the ledger needs its own backups |
 
 ### Following a deletion
 
@@ -851,7 +851,7 @@ The browser checks covered:
 - deleting one companion's context after a wrong and then a right email code;
 - Start fresh into generation 2, and an older copy of the chat on another device refused, then carrying on in generation 2 without sending its history;
 - the typed phrase;
-- account deletion followed to the end on the status page, whose requests went only to Saathi's origins: the token in its header, no cookie, no referrer, `no-store`;
+- account deletion followed to the end on the status page, whose requests went only to JoySide AI's origins: the token in its header, no cookie, no referrer, `no-store`;
 - the status link on a device with no session, its fragment removed;
 - the signed-out notice;
 - the other session refused at once, and signing in again as the same identity refused;
@@ -879,7 +879,7 @@ The browser checks covered:
 | Migrations `0010`, `0011` on the real database | Not applied | On `main` since `3e019de`. So far applied only to disposable SQLite and PostgreSQL databases; the next backend start applies them to the database it's given, so back it up first |
 | Custom SMTP for Supabase Auth | Owner to set up | Supabase's built-in sender allows 2 emails an hour, shared by sign-in and confirmation codes |
 | Email templates with `{{ .Token }}` | Owner to check | Sign-in and confirmation use codes, not links |
-| Groq retention / zero data retention | Owner to check | Replies are generated by Groq; their retention isn't Saathi's |
+| Groq retention / zero data retention | Owner to check | Replies are generated by Groq; their retention isn't JoySide AI's |
 | Privacy policy and terms | Missing | Help and the docs avoid legal claims |
 | Support contact | Missing | No contact or feedback channel is shown anywhere; deletion requests need one |
 | Backups and restore | Not verified | The Supabase backup horizon hasn't been checked; restoring brings deleted rows back until [reconciled](#restoring-a-backup) |

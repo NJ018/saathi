@@ -191,7 +191,7 @@ function Permissions({ accountId, summary, onSummary, announce, level: Heading }
 function Storage({ unreadable }) {
   return <section className="memory-side-card memory-storage" aria-labelledby="memory-storage-title">
     <h2 id="memory-storage-title">Two kinds of memory</h2>
-    <p className="scrapbook-note"><strong>Saved details</strong> are short facts your companions may use in later chats. They’re kept by Saathi’s server.</p>
+    <p className="scrapbook-note"><strong>Saved details</strong> are short facts your companions may use in later chats. They’re kept by JoySide AI’s server.</p>
     <p className="scrapbook-note"><strong>Your scrapbook</strong> holds moments, events, goals, achievements and keepsakes on this device. Companions never see it.</p>
     {!unreadable && <a className="text-button memory-storage-link" href="#scrapbook-backup-title"
       onClick={event => { event.preventDefault(); revealId("scrapbook-backup-title"); }}>Back up your scrapbook</a>}
@@ -300,7 +300,7 @@ export default function MemoryLane({ accountId, companions, language, loading, e
   return <main className="screen-page memory-lane" tabIndex={-1}>
     <div className="memory-content" ref={content}>
       <header className="memory-hero">
-        <div className="memory-hero-copy"><h1>Memory Lane</h1><p>A scrapbook of little things you’ve let Saathi keep.</p>
+        <div className="memory-hero-copy"><h1>Memory Lane</h1><p>A scrapbook of little things you’ve let JoySide AI keep.</p>
           <div className="memory-status-row">
             <p className="memory-status" data-state={paused ? "paused" : preferences.saveDetails ? "on" : "off"}>
               <Icon name={paused ? "pause" : preferences.saveDetails ? "check" : "lock"} size={14}/><strong>Saved details</strong>
@@ -318,7 +318,7 @@ export default function MemoryLane({ accountId, companions, language, loading, e
         <Overview saved={saved.memories} savedState={savedState} book={book} unreadable={unreadable} today={today} language={language}/>
         <section className="memory-timeline" aria-labelledby="memory-timeline-title">
           <header className="memory-timeline-heading"><div><h2 id="memory-timeline-title" tabIndex={-1}>Saved details</h2>
-            <p>Short facts your companions may use in later chats, kept by Saathi’s server.</p></div>
+            <p>Short facts your companions may use in later chats, kept by JoySide AI’s server.</p></div>
             <div className="memory-heading-actions">
               {hasFilters && <button className="text-button" onClick={() => setFilters(emptyFilters)}>Reset filters</button>}
               <button className="button soft" disabled={!companions.length} onClick={() => openDialog({ type: "create" })}><Icon name="plus" size={15}/>Remember a detail</button>
@@ -338,7 +338,7 @@ export default function MemoryLane({ accountId, companions, language, loading, e
             <span className="memory-empty-icon"><Icon name={hasFilters ? "search" : "book"} size={30}/></span>
             <h3>{hasFilters ? "No matching details" : "No saved details yet"}</h3>
             <p>{hasFilters ? "Try another search or clear the filters."
-              : "When you let Saathi keep a preference, goal or event from a chat, it will appear here."}</p>
+              : "When you let JoySide AI keep a preference, goal or event from a chat, it will appear here."}</p>
           </div>}
           {timeline.map(group => <section className="memory-month" key={group.key} aria-label={group.label}>
             <h3>{group.label}</h3>

@@ -1,4 +1,4 @@
-"""Server conversation context: what Saathi keeps on the server for remembered chats, and deleting it
+"""Server conversation context: what JoySide AI keeps on the server for remembered chats, and deleting it
 (docs/SETTINGS_PRIVACY.md#conversation-generations).
 
 Deleting removes the companion's context on the server. The browser keeps its own copy of the messages,

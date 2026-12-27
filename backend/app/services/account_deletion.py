@@ -116,8 +116,8 @@ def retention() -> timedelta:
 class DeletionUnavailable(AppError):
     status_code = 503
     code = "deletion_unavailable"
-    detail = ("Account deletion isn’t available on this Saathi server yet. Nothing was changed. You can still "
-              "download your data and delete what Saathi keeps for each feature.")
+    detail = ("Account deletion isn’t available on this JoySide AI server yet. Nothing was changed. You can still "
+              "download your data and delete what JoySide AI keeps for each feature.")
 
 
 class DeletionStarted(AppError):

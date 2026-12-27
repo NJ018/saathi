@@ -1,4 +1,4 @@
-// Saathi's own pieces, drawn for this board.
+// JoySide AI's own pieces, drawn for this board.
 const SHAPES = {
   pawn: <>
     <path d="M22.5 19c-4.1 0-6.2 3.1-5 6.6-4 1.9-6.4 5.6-6.5 10.4h23c-.1-4.8-2.5-8.5-6.5-10.4 1.2-3.5-.9-6.6-5-6.6Z"/>

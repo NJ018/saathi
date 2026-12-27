@@ -10,7 +10,7 @@ function when(value) {
 }
 
 // Where this account is signed in. Ending another session, or every session, needs a fresh email code.
-// Sessions from before Saathi kept these details show their start and browser as unknown.
+// Sessions from before JoySide AI kept these details show their start and browser as unknown.
 export default function AccountSessions({ accountId, email, onSignedOut }) {
   const [sessions, setSessions] = useState(null);
   const [loadError, setLoadError] = useState("");

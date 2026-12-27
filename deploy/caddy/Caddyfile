@@ -1,5 +1,5 @@
 # Production: one HTTPS site for the app and its API (docs/DEPLOYMENT.md#reverse-proxy).
-# SAATHI_DOMAIN is the public host name (for example saathi.example.com) and SAATHI_ACME_EMAIL the address the
+# SAATHI_DOMAIN is the public host name (for example joyside-ai.example.com) and SAATHI_ACME_EMAIL the address the
 # certificate authority may write to. Caddy obtains and renews the certificate itself and redirects HTTP to HTTPS.
 {
 	email {$SAATHI_ACME_EMAIL}

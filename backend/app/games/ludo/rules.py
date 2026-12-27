@@ -1,4 +1,4 @@
-"""The Saathi Ludo rules, version 1.
+"""The JoySide AI Ludo rules, version 1.
 
 1. A six brings a token out of the yard onto its starting square.
 2. Tokens move clockwise by the die along their own path (app.games.ludo.board)

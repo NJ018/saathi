@@ -188,7 +188,7 @@ test('a backup keeps every field, is checked whole before anything changes, and 
   const broken = JSON.parse(text);
   broken.entries.push({ id: 'b2', body: 'no date' });
   assert.match(parseBackup(JSON.stringify(broken)).error, /Entry 2/);
-  assert.match(parseBackup('{"format":"other","entries":[]}').error, /isn't a Saathi diary backup/);
+  assert.match(parseBackup('{"format":"other","entries":[]}').error, /isn't a JoySide AI diary backup/);
   assert.match(parseBackup('not json').error, /valid JSON/);
   assert.match(parseBackup(JSON.stringify({ format: 'saathi-diary', version: 2, entries: [] })).error, /newer version/);
   const twice = JSON.parse(text);

@@ -1,6 +1,6 @@
 # Voice Lounge: continuous conversation and nine companion voices
 
-Status: **Deferred to a future Saathi release (26 December 2026).** The project owner left Voice Lounge out of the first public release, so Phases B to G are not being built. The existing voice-note screen is kept, switched off, and ElevenLabs speech is off for the release ([how](#deferred-26-december-2026)). The Phase A proposal below is kept for that release; nothing in it is implemented. Phase A itself changed no application code, configuration, database or ElevenLabs account. Written and deferred on `feature/voice-lounge` from `main` at `8837c5f`, and merged into `main` through [pull request #5](https://github.com/NJ018/saathi/pull/5) as `f8daeae`; the branch has since been deleted.
+Status: **Deferred to a future JoySide AI release (26 December 2026).** The project owner left Voice Lounge out of the first public release, so Phases B to G are not being built. The existing voice-note screen is kept, switched off, and ElevenLabs speech is off for the release ([how](#deferred-26-december-2026)). The Phase A proposal below is kept for that release; nothing in it is implemented. Phase A itself changed no application code, configuration, database or ElevenLabs account. Written and deferred on `feature/voice-lounge` from `main` at `8837c5f`, and merged into `main` through [pull request #5](https://github.com/NJ018/saathi/pull/5) as `f8daeae`; the branch has since been deleted.
 
 Evidence labels used below:
 
@@ -13,7 +13,7 @@ No audio was played or assessed. Nothing here claims a voice sounds natural, mat
 
 ## Findings that shape the plan
 
-1. **The configured ElevenLabs account is on the Free plan** (catalogue: `GET /v1/user/subscription`). ElevenLabs says "Voice Library voices cannot be used through the API on Free" (docs: [pricing](https://elevenlabs.io/pricing/api), [Voice Library](https://elevenlabs.io/docs/eleven-creative/voices/voice-library)). No Indian-accented library voice can be used from Saathi until the account is on a paid plan. The stock voices (21 in the account, all American, British or Australian) do work on Free.
+1. **The configured ElevenLabs account is on the Free plan** (catalogue: `GET /v1/user/subscription`). ElevenLabs says "Voice Library voices cannot be used through the API on Free" (docs: [pricing](https://elevenlabs.io/pricing/api), [Voice Library](https://elevenlabs.io/docs/eleven-creative/voices/voice-library)). No Indian-accented library voice can be used from JoySide AI until the account is on a paid plan. The stock voices (21 in the account, all American, British or Australian) do work on Free.
 2. **The Free plan does not allow commercial use.** The billing page says Free-plan output may be used "non-commercially with attribution"; paid plans include commercial rights (docs: [billing](https://elevenlabs.io/docs/overview/administration/billing)).
 3. **No companion has its own voice today** (source-reviewed). Locally, `CHARACTER_VOICE_IDS` is unset and `DEFAULT_VOICE_ID` is the stock voice "Sarah". So eight companions, male ones included, speak in the same female voice, and Kabir (`voice_by_default=False`) has none. `synthesize_reply` passes `character.voice_id`, and an empty ID becomes the default voice in `app/voice/tts.py`. That is the silent substitution the new rules forbid.
 4. **Groq transcription is buffered only** (docs: [speech to text](https://console.groq.com/docs/speech-to-text)). There is no streaming or real-time transcription endpoint, so continuous conversation has to be built from short recorded utterances.
@@ -28,7 +28,7 @@ No audio was played or assessed. Nothing here claims a voice sounds natural, mat
 | Speech | [tts.py](../backend/app/voice/tts.py) | ElevenLabs `text_to_speech.convert`, `eleven_multilingual_v2`, `mp3_44100_128`. Buffers the whole MP3 and returns it as base64 `audio_b64` in the JSON reply. Speed and style are sent only to `multilingual_v2`. |
 | Delivery | [delivery.py](../backend/app/voice/delivery.py) | Per-companion base stability and speed, nudged by detected emotion. `spoken_text` strips emoji. |
 | When to speak | [voice_decision.py](../backend/app/graph/nodes/voice_decision.py) | Always when asked. Otherwise a comfort reply of 8–80 words with a 35% chance. Never for crisis replies. Replayed turns return text only. |
-| Voice choices | `Character.lounge_voices` in [registry.py](../backend/app/personas/registry.py) | `companion`, `default` (shared Saathi voice) or neither. A choice not offered becomes `text`. Clients send only this enum, never an ID. |
+| Voice choices | `Character.lounge_voices` in [registry.py](../backend/app/personas/registry.py) | `companion`, `default` (shared JoySide AI voice) or neither. A choice not offered becomes `text`. Clients send only this enum, never an ID. |
 | Budget | [usage.py](../backend/app/services/usage.py) | `VOICE_NOTES` 50 per account and 500 overall a day. `TTS_CHARACTERS` 5,000 and 50,000. A spent speech budget returns text. Rate limit `12/minute` on the voice route. Cost settings for both are 0. |
 | Lounge UI | [VoiceLounge.jsx](../frontend/src/components/VoiceLounge.jsx), [useVoiceCapture.js](../frontend/src/lib/useVoiceCapture.js) | Manual record, stop and send. One `MediaRecorder` blob per note, no audio constraints. The waveform is decorative. The header says real-time calling is planned. |
 | Shared send path | `run()` in [App.jsx](../frontend/src/App.jsx), `sendVoice` in [client.js](../frontend/src/api/client.js) | Keeps `turnId`, `status`, `failure` and an `AbortSignal`. Used by Chats and the lounge. |
@@ -39,15 +39,15 @@ Tests that pin today's voice routing: `test_voice_lounge_reuses_configured_voice
 
 ## Provider capabilities
 
-| Capability | Groq | ElevenLabs | Use in Saathi |
+| Capability | Groq | ElevenLabs | Use in JoySide AI |
 | --- | --- | --- | --- |
 | Buffered speech to text | Yes: `whisper-large-v3` ($0.111/h, 10.3% WER, translation) and `whisper-large-v3-turbo` ($0.04/h, 12% WER, no translation). Minimum billed length 10 s. Files up to 25 MB on the free tier and 100 MB on the developer tier. Optional `language` (ISO-639-1) "will improve accuracy and latency". | Has its own STT, not used | Keep Groq (already integrated and budgeted) |
 | Streaming speech to text | No endpoint documented | Realtime STT exists | Not proposed. Another real-time provider needs separate approval. |
 | Streaming LLM | Chat completions can stream (not rechecked today) | n/a | Not used: replies must be complete and checked before anyone sees or hears them |
 | Speech, whole file | n/a | `POST /v1/text-to-speech/{voice_id}` | In use |
 | Speech, streamed audio | n/a | `POST …/{voice_id}/stream` returns audio as it is generated | Optional later (Phase D). The text is already checked; only the audio streams. |
-| Speech from streamed text | n/a | WebSocket `…/stream-input` for text "streamed or generated in chunks" | Not proposed: it exists for unchecked partial text, which Saathi does not send |
-| Full duplex | No | Not offered by the endpoints above; ElevenLabs' agents platform was not reviewed | Not proposed: Saathi's checked pipeline must stay in the middle |
+| Speech from streamed text | n/a | WebSocket `…/stream-input` for text "streamed or generated in chunks" | Not proposed: it exists for unchecked partial text, which JoySide AI does not send |
+| Full duplex | No | Not offered by the endpoints above; ElevenLabs' agents platform was not reviewed | Not proposed: JoySide AI's checked pipeline must stay in the middle |
 
 ElevenLabs models (docs: [models](https://elevenlabs.io/docs/overview/models); catalogue: `GET /v1/models`):
 
@@ -97,7 +97,7 @@ All thresholds are **assumed** starting points to tune by hand on real devices.
 ### Interrupting and cancelling
 
 - **While the companion speaks:** a large "Interrupt" button (and Space) stops playback at once and starts listening. Optional barge-in raises the speech threshold during playback and stops audio after ~300 ms of sustained speech. Echo cancellation should keep the companion's own voice from triggering it, but that is **unverified** on real speakers and phones.
-- **While Saathi is thinking:** cancelling aborts the browser request (`AbortController`; `sendVoice` already takes a signal). The server cannot recall provider calls. It finishes the turn, stores the reply in the conversation and spends the budget. The lounge marks that reply "skipped" and does not play it.
+- **While JoySide AI is thinking:** cancelling aborts the browser request (`AbortController`; `sendVoice` already takes a signal). The server cannot recall provider calls. It finishes the turn, stores the reply in the conversation and spends the budget. The lounge marks that reply "skipped" and does not play it.
 - **The next utterance after a cancel** can meet `409 turn_in_progress` until the server finishes. The lounge waits for `Retry-After` and retries with the same `turn_id`, which the turn contract already allows. It never starts a second turn on the thread.
 - Leaving the lounge, ending the call, muting, or the tab going to the background stops the microphone and playback, and drops timers.
 
@@ -107,12 +107,12 @@ End-of-speech wait ~0.8 s, upload ~0.2 s, transcription ~0.3–0.6 s, checked re
 
 ### Speech model
 
-Keep `eleven_multilingual_v2` for Phase B so routing is the only change. Compare it with `eleven_flash_v2_5` in the Phase G samples. Flash halves the cost and delay. Saathi sends speed and style only to Multilingual v2 (a test pins this) because support elsewhere wasn't verified, so emotion-based pacing would stop on Flash until that is checked. Flash can also take `language_code`, which Multilingual v2 doesn't support, and that may help Hindi replies.
+Keep `eleven_multilingual_v2` for Phase B so routing is the only change. Compare it with `eleven_flash_v2_5` in the Phase G samples. Flash halves the cost and delay. JoySide AI sends speed and style only to Multilingual v2 (a test pins this) because support elsewhere wasn't verified, so emotion-based pacing would stop on Flash until that is checked. Flash can also take `language_code`, which Multilingual v2 doesn't support, and that may help Hindi replies.
 
 ## Voice routing and missing voices (Phase B)
 
 - Each companion speaks only in the voice configured for it in `CHARACTER_VOICE_IDS`. The server picks the ID from the persona; clients still send only `companion`, `default` or `text`.
-- **No silent fallback.** A companion without its own voice gets no audio in Chats or the lounge. The reply carries `voice_unavailable: true` (new optional response field), and the lounge shows "{name}'s voice isn't set up yet" with text replies. The shared Saathi voice stays available only as an explicit lounge choice, labelled as not the companion's own voice.
+- **No silent fallback.** A companion without its own voice gets no audio in Chats or the lounge. The reply carries `voice_unavailable: true` (new optional response field), and the lounge shows "{name}'s voice isn't set up yet" with text replies. The shared JoySide AI voice stays available only as an explicit lounge choice, labelled as not the companion's own voice.
 - Startup check, with no network: log a warning naming companion keys (never IDs) when two companions share an ID, or when a companion's ID equals `DEFAULT_VOICE_ID`.
 - An optional script `backend/scripts/check_voices.py` can confirm with read-only `GET /v1/voices/{id}` calls that each configured voice exists and is usable. It never runs in tests or at startup.
 - Relax narration keeps its narrator voice and its own companion rules, unchanged.
@@ -138,7 +138,7 @@ Keep `eleven_multilingual_v2` for Phase B so routing is the only change. Compare
 | Free plan | 10,000 credits a month, library voices unusable through the API, no commercial use | Docs, catalogue |
 | Starter plan, $6 a month | 75,000 v2 or 150,000 Flash characters a month | Docs (figures matched to plans by order on the page) |
 
-New self-serve plans don't bill overage automatically (usage-based billing is a legacy feature). When credits run out, ElevenLabs refuses and Saathi already falls back to text. The real risk is voices failing mid-month, not a surprise bill.
+New self-serve plans don't bill overage automatically (usage-based billing is a legacy feature). When credits run out, ElevenLabs refuses and JoySide AI already falls back to text. The real risk is voices failing mid-month, not a surprise bill.
 
 Proposed defaults, set in the local `.env` (needs approval) rather than code:
 
@@ -224,7 +224,7 @@ What the fields mean:
 | Papa | Pavan M – Deep, Warm & Polished | `YF9AGFDPufHhRAGK3RJN` | male, middle-aged, Indian; narration, deep | Indian English, Hindi | 10.3M | Deep, "calm, gravitas-filled". Built for corporate narration, so it may sound formal. |
 | Maa | Kahani – Deep, Calm and Serious | `ZthnDvLLxYzM9qeFVSJe` | female, old, Hindi standard; conversational, calm | Hindi | 349.7M | "Feels like a comforting mother's conversation—gentle, steady". The "old" label may sound older than 45–58. |
 | Kabir | Raghav – Calm, Confident and Engaging | `4BoDaQ6aygOP6fpsUmJe` | male, middle-aged, Hindi standard; narration, pleasant | Hindi (English marked "scottish", odd) | 418.5M | "Steady and composed… calm authority with warmth". Nothing in it implies a licensed professional. |
-| Aditya | Raqib – Warm, Relaxed and Approachable | `UZZqzIlYlY2k9e2jbpM0` | male, young, Hindi standard; conversational, calm | Hindi | 10.6M | "Chill… warm, grounded, and friendly". The owner markets it for "virtual boyfriends"; Saathi's prompts, not the voice, set the relationship. |
+| Aditya | Raqib – Warm, Relaxed and Approachable | `UZZqzIlYlY2k9e2jbpM0` | male, young, Hindi standard; conversational, calm | Hindi | 10.6M | "Chill… warm, grounded, and friendly". The owner markets it for "virtual boyfriends"; JoySide AI's prompts, not the voice, set the relationship. |
 | Kiara | Aisha – Affectionate and Warm | `mg9npuuaf8WJphS6E0Rt` | female, young, Hindi standard; conversational, pleasant | Hindi (English "other") | 1,406.1M | "Friendly, empathetic… warm and relatable". The most used voice in the search. |
 
 ### Alternatives

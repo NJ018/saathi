@@ -1,5 +1,5 @@
 """Curated Relax Together content: bedtime stories, guided relaxation scripts, gratitude prompts and
-activity cues, all written for Saathi. Files live in `content/` and are checked when first loaded, so a
+activity cues, all written for JoySide AI. Files live in `content/` and are checked when first loaded, so a
 broken file stops the app rather than showing half a story.
 
 Every text has English and Roman Hinglish. Devanagari Hindi is complete for scripts, prompts and cues,

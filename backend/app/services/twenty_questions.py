@@ -210,7 +210,7 @@ async def play(db: AsyncSession, user_id: str, record: games.MatchRecord, engine
 # --- What the companion is told on its turn ------------------------------------------------------------------------
 
 GUESSER_RULES = (
-    "You are playing 20 Questions against the user as your established Saathi persona. You and the user each locked a "
+    "You are playing 20 Questions against the user as your established persona on JoySide AI. You and the user each locked a "
     "secret word from the same category, and you take turns: on yours you either ask one question about the user's "
     "secret or, once the game allows it, name your final guess. Carefully evaluate the questions you have asked, the user's answers and your "
     "incorrect guesses. Use logical elimination, common knowledge and your persona's natural reasoning style to "

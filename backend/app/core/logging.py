@@ -118,7 +118,7 @@ class TextFormatter(logging.Formatter):
 
 
 def configure_logging(level: str | None = None, log_format: str | None = None) -> None:
-    """Install one Saathi handler on the root logger. Safe to call more than once."""
+    """Install one JoySide AI handler on the root logger. Safe to call more than once."""
     root = logging.getLogger()
     for handler in list(root.handlers):
         if handler.get_name() == HANDLER_NAME:

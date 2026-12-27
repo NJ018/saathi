@@ -105,6 +105,6 @@ test('failures that explain themselves are shown as the server wrote them', () =
   for (const code of ['scenarios_exhausted', 'not_a_partner', 'forbidden', 'turn_budget_spent', 'usage_limit_reached']) {
     assert.equal(talkFailure({ code, status: 422, message: `Server says ${code}` }), `Server says ${code}`);
   }
-  assert.equal(talkFailure({ status: null }), 'Couldn’t reach Saathi. Check your connection and try again.');
+  assert.equal(talkFailure({ status: null }), 'Couldn’t reach JoySide AI. Check your connection and try again.');
   assert.equal(talkFailure({ name: 'AbortError' }), null);
 });

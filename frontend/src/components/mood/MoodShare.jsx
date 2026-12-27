@@ -160,8 +160,8 @@ export function MoodDiscuss({ accountId, checkin, note, rows, loading, error, la
       <label className="diary-discuss-field" htmlFor={ids.opener}>Your message to {name}</label>
       <textarea id={ids.opener} rows={2} maxLength={MESSAGE_CHARS} value={opener} onChange={event => setOpener(event.target.value)}/>
       <div className="diary-discuss-notice"><Icon name="lock" size={16}/>
-        <p>When you choose Send, this text and your message go to Saathi’s server and to the AI provider that writes {name}’s replies. The provider may keep copies for a limited time under its own retention rules.
-          Saathi doesn’t save this conversation: nothing is added to your chats, memories or saved details, and replies aren’t spoken. Each message uses one chat message from your daily allowance.</p></div>
+        <p>When you choose Send, this text and your message go to JoySide AI’s server and to the AI provider that writes {name}’s replies. The provider may keep copies for a limited time under its own retention rules.
+          JoySide AI doesn’t save this conversation: nothing is added to your chats, memories or saved details, and replies aren’t spoken. Each message uses one chat message from your daily allowance.</p></div>
       <div className="diary-discuss-actions"><button type="button" className="button soft" onClick={() => setStep("share")}>Change what’s shared</button>
         <button type="button" className="button soft" onClick={onClose}>Cancel</button>
         <button type="button" className="button primary" disabled={isBlank(opener)} onClick={start}>Send to {name}</button></div>

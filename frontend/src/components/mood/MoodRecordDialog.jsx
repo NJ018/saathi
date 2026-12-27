@@ -110,7 +110,7 @@ export default function MoodRecordDialog({ checkin, language, onLoadNote, onSave
         <div><dt>Date</dt><dd>{formatLocalDay(checkin.day)}</dd></div>
         <div><dt>Time</dt><dd>{recordedTime(checkin) ?? "Not recorded"}</dd></div>
         <div><dt>Intensity</dt><dd>{checkin.intensity ? `${checkin.intensity} of 5, ${intensityLabel(checkin.intensity, language)}` : intensityLabel(null, language)}</dd></div>
-        <div><dt>Made in</dt><dd>{SOURCES[checkin.source] ?? "A part of Saathi this version doesn’t know"}</dd></div>
+        <div><dt>Made in</dt><dd>{SOURCES[checkin.source] ?? "A part of JoySide AI this version doesn’t know"}</dd></div>
         <div><dt>Kept on</dt><dd>{keptWhere(checkin)}</dd></div>
       </dl>
       <div className="mood-record-note"><h3>Note</h3>

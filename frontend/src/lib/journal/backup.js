@@ -1,4 +1,4 @@
-// Exports for the user to keep, and reading a Saathi backup back in. Nothing here sends data anywhere.
+// Exports for the user to keep, and reading a JoySide AI backup back in. Nothing here sends data anywhere.
 import { parseLocalDay, formatLocalDay } from "../dates.js";
 import { entryTitle, knownMood, readableEntry, sameContent, tagLabel } from "./entries.js";
 
@@ -27,9 +27,9 @@ export function backupMarkdown(entries) {
 // Checks the whole file before anything changes. Returns the entries or the first problem found.
 export function parseBackup(text) {
   let data;
-  try { data = JSON.parse(text); } catch { return { error: "This file isn't a Saathi diary backup (it isn't valid JSON)." }; }
-  if (data?.format !== BACKUP_FORMAT || !Array.isArray(data.entries)) return { error: "This file isn't a Saathi diary backup." };
-  if (data.version !== BACKUP_VERSION) return { error: "This backup was made by a newer version of Saathi." };
+  try { data = JSON.parse(text); } catch { return { error: "This file isn't a JoySide AI diary backup (it isn't valid JSON)." }; }
+  if (data?.format !== BACKUP_FORMAT || !Array.isArray(data.entries)) return { error: "This file isn't a JoySide AI diary backup." };
+  if (data.version !== BACKUP_VERSION) return { error: "This backup was made by a newer version of JoySide AI." };
   const entries = [];
   const ids = new Set();
   for (const [index, item] of data.entries.entries()) {

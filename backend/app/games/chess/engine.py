@@ -1,4 +1,4 @@
-"""Chess as a Saathi game engine: rules, levels, styles and reactions behind one interface.
+"""Chess as a JoySide AI game engine: rules, levels, styles and reactions behind one interface.
 
 Choosing a companion's move takes real time, so it is split in two. `search_for` says
 what to ask Stockfish and `choose` picks from its answer; the match service runs the
@@ -188,7 +188,7 @@ class Chess:
         result = state["result"]
         score = "*" if not result else "1/2-1/2" if result["winner"] is None else (
             "1-0" if result["winner"] == state["first"] else "0-1")
-        game.headers.update({"Event": "Casual game", "Site": "Saathi", "Date": day.strftime("%Y.%m.%d"),
+        game.headers.update({"Event": "Casual game", "Site": "JoySide AI", "Date": day.strftime("%Y.%m.%d"),
                              "Round": "-", "White": white, "Black": black, "Result": score})
         if result:
             game.headers["Termination"] = result["reason"].replace("_", " ")

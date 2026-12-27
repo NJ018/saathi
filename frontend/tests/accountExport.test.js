@@ -113,5 +113,5 @@ test('the combined file is assembled in the browser from both parts', async t =>
   assert.deepEqual(new Set(file.manifest.categories.map(item => item.source)), new Set(['account', 'this browser']));
   assert.deepEqual(file.manifest.partial_failures.map(item => item.category), ['relax']);
   assert.ok(file.manifest.limitations.some(line => line.includes('Nothing kept only in this browser was sent')));
-  assert.equal(exportFilename('account', new Date(2026, 0, 5)), 'saathi-account-export-2026-01-05.json');
+  assert.equal(exportFilename('account', new Date(2026, 0, 5)), 'joyside-ai-account-export-2026-01-05.json');
 });

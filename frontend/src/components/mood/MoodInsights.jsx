@@ -24,7 +24,7 @@ import { KeepKeepsake } from "../memory/KeepDialogs";
 
 const CLOCK = "Not saved. Your device’s date looks wrong, so check its date and time and try again.";
 const deviceErrors = {
-  storage: "Not saved. Your browser isn’t letting Saathi keep moods right now.",
+  storage: "Not saved. Your browser isn’t letting JoySide AI keep moods right now.",
   conflict: "This check-in changed in another tab, so nothing was changed. The latest version is shown now.",
   deleted: "This check-in was deleted in another tab.",
   missing: "This check-in is no longer on this device.",
@@ -50,14 +50,14 @@ function Unreadable({ moods }) {
   const [problem, setProblem] = useState("");
   if (moods.status === "unavailable") return <section className="insights-card mood-unreadable" role="alert">
     <h2>Check-ins on this device can’t be used</h2>
-    <p>Your browser isn’t letting Saathi use its storage, so check-ins can’t be saved on this device or shown from it.</p>
+    <p>Your browser isn’t letting JoySide AI use its storage, so check-ins can’t be saved on this device or shown from it.</p>
   </section>;
   return <section className="insights-card mood-unreadable" role="alert">
     <h2>The check-ins on this device can’t be read</h2>
-    <p>{moods.newer ? "They were saved by a newer version of Saathi. Update Saathi to see them, or download them."
+    <p>{moods.newer ? "They were saved by a newer version of JoySide AI. Update JoySide AI to see them, or download them."
       : "Nothing has been changed. You can download the saved data, or start a new history. A copy of the old data is kept until you remove it in Settings."}</p>
     <div className="settings-actions">
-      <button type="button" className="button soft" onClick={() => { if (!download("saathi-moods-unreadable.txt", moods.raw, "text/plain")) setProblem("This browser can’t download files here."); }}>Download the saved data</button>
+      <button type="button" className="button soft" onClick={() => { if (!download("joyside-ai-moods-unreadable.txt", moods.raw, "text/plain")) setProblem("This browser can’t download files here."); }}>Download the saved data</button>
       {!moods.newer && <button type="button" className="button soft" onClick={() => setConfirm(true)}>Start a new history</button>}
     </div>
     {problem && <p className="mood-save-failed">{problem}</p>}

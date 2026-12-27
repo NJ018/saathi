@@ -24,7 +24,7 @@ export function ProfileForm({ initial, onSave, onCancel, onboarding = false, set
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    if (!name.trim()) { setError("Enter the name you’d like Saathi to use."); return; }
+    if (!name.trim()) { setError("Enter the name you’d like JoySide AI to use."); return; }
     setBusy(true);
     setError("");
     // Editing a saved profile sends the version this form started from, so the server refuses to save over a
@@ -57,7 +57,7 @@ export function ProfileForm({ initial, onSave, onCancel, onboarding = false, set
           <option value="">Prefer to leave blank</option><option value="woman">Woman or girl</option><option value="man">Man or boy</option><option value="nonbinary">Nonbinary</option><option value="another">Another identity</option>
         </select>
       </label>;
-  const addressField = <label className="setting-field address-field">How should Saathi address you in Hindi or Hinglish?
+  const addressField = <label className="setting-field address-field">How should JoySide AI address you in Hindi or Hinglish?
         <select value={address} onChange={event => setAddress(event.target.value)}>
           <option value="neutral">Use neutral wording</option><option value="feminine">Use feminine wording</option><option value="masculine">Use masculine wording</option>
         </select>
@@ -91,7 +91,7 @@ export default function Onboarding({ email, initial, onSave, onSignOut, signingO
   return <main className="onboarding-screen">
     <div className="onboarding-card">
       <aside className="onboarding-aside">
-        <div className="onboarding-brand"><Icon name="leaf" size={25}/>Saathi</div>
+        <div className="onboarding-brand"><Icon name="leaf" size={25}/>JoySide AI</div>
         <div><h1>Make yourself <br/>at home.</h1><p>Set up how your companions chat with you. You can change these details anytime in Settings.</p></div>
         <div className="onboarding-portraits" aria-hidden="true">
           {['friend.jpg', 'parent.jpg', 'counsellor.jpg'].map(image => <img key={image} src={`${import.meta.env.BASE_URL}images/personas/${image}`} alt=""/>)}</div>

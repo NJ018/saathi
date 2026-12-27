@@ -216,7 +216,7 @@ before(async () => {
     }
     if (url.endsWith('/auth/logout')) {
       assert.equal(options.headers.get('X-Saathi-Account'), currentAccount.id);
-      if (logoutFails) return new Response('{"detail":"Saathi couldn’t be reached."}', { status: 503 });
+      if (logoutFails) return new Response('{"detail":"JoySide AI couldn’t be reached."}', { status: 503 });
       currentAccount = null;
       return new Response('{"ok":true}');
     }
@@ -962,7 +962,7 @@ test('Settings downloads this browser’s copy at once and the account’s data 
 
     fireEvent.click(device);
     assert.ok(await panel.findByText('This browser’s copy was downloaded.'));
-    assert.match(files[0].name, /^saathi-device-export-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(files[0].name, /^joyside-ai-device-export-\d{4}-\d{2}-\d{2}\.json$/);
     const local = await read(0);
     assert.equal(local.format, 'saathi-device-export');
     assert.equal(local.data.chats[0].messages[0].text, 'Only in this browser');
@@ -980,7 +980,7 @@ test('Settings downloads this browser’s copy at once and the account’s data 
     assert.deepEqual(authSessions.codes, ['export']);
     assert.deepEqual(exportRequests, ['/account/export', '/account/export', '/account/export/account', '/account/export/diary',
       '/account/export/diary?cursor=1', '/account/export/conversations']);
-    assert.match(files[1].name, /^saathi-account-export-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(files[1].name, /^joyside-ai-account-export-\d{4}-\d{2}-\d{2}\.json$/);
     const combined = await read(1);
     assert.equal(combined.format, 'saathi-account-export');
     assert.deepEqual(combined.account_data.diary.map(entry => entry.id), ['cloud-1', 'cloud-2']);
@@ -1006,7 +1006,7 @@ test('Settings removes only this account’s data from this browser and then sig
   const panel = within(await screen.findByRole('region', { name: 'This browser' }));
   fireEvent.click(panel.getByRole('button', { name: 'Remove' }));
   let dialog = within(await screen.findByRole('dialog', { name: 'Remove this account’s data from this browser?' }));
-  assert.ok(dialog.getByText(/doesn’t remove what Saathi’s server keeps for your account, copies in other browsers or on devices that are offline, files you’ve downloaded/));
+  assert.ok(dialog.getByText(/doesn’t remove what JoySide AI’s server keeps for your account, copies in other browsers or on devices that are offline, files you’ve downloaded/));
   fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
   assert.ok(localStorage.getItem(`saathi_diary:${testAccount.id}`), 'cancelling removes nothing');
 
@@ -1014,7 +1014,7 @@ test('Settings removes only this account’s data from this browser and then sig
   fireEvent.click(panel.getByRole('button', { name: 'Remove' }));
   dialog = within(await screen.findByRole('dialog', { name: 'Remove this account’s data from this browser?' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Remove and sign out' }));
-  assert.ok(await dialog.findByText('This account’s data was removed from this browser, but signing out didn’t finish: Saathi couldn’t be reached. Try again, or sign out from Account.'));
+  assert.ok(await dialog.findByText('This account’s data was removed from this browser, but signing out didn’t finish: JoySide AI couldn’t be reached. Try again, or sign out from Account.'));
   const mine = () => Object.keys(localStorage).filter(key => key.endsWith(`:${testAccount.id}`));
   assert.deepEqual(mine(), [deviceData.removedKey(testAccount.id)]);
   assert.equal(reloads, 0);
@@ -1036,7 +1036,7 @@ test('Settings deletes the server context of one companion’s or every conversa
   seedChats([savedChat('local-copy', 'aarav', 'A saved conversation')]);
   window.history.replaceState(null, '', '/settings?section=history');
   render(React.createElement(App));
-  const panel = within(await screen.findByRole('region', { name: 'Conversation context on Saathi’s server' }));
+  const panel = within(await screen.findByRole('region', { name: 'Conversation context on JoySide AI’s server' }));
   assert.ok(await panel.findByText('Aarav'));
   assert.ok(panel.getByText('2 conversations') && panel.getByText('Maa') && panel.getByText('1 conversation'));
   fireEvent.click(panel.getByRole('button', { name: 'Delete conversation context with Aarav' }));
@@ -1062,7 +1062,7 @@ test('Settings deletes the server context of one companion’s or every conversa
   fireEvent.click(panel.getByRole('button', { name: 'Delete all conversation context' }));
   dialog = within(await screen.findByRole('dialog', { name: 'Delete all conversation context?' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
-  assert.ok(await panel.findByText('Saathi’s server keeps no conversation context for your account.'));
+  assert.ok(await panel.findByText('JoySide AI’s server keeps no conversation context for your account.'));
   assert.deepEqual(context.deletes, [{ scope: 'companion', persona: 'aarav' }, { scope: 'all', confirm: 'delete-all' }]);
   assert.deepEqual(authSessions.codes, ['conversations'], 'one code covers both deletions in its ten minutes');
   assert.equal(storedChats()[0].messages[0].text, 'A saved conversation', 'this browser’s copy is separate');
@@ -1075,7 +1075,7 @@ test('a chat whose server context was deleted starts fresh only when the user ch
   chatFailures = [{ status: 409, body: { detail: 'This conversation’s saved context was deleted. Start again to keep talking.',
     code: 'conversation_deleted', context_generation: 1 } }];
   send('Are you there?');
-  assert.ok(await messages().findByText(/This chat’s context on Saathi’s server was deleted/));
+  assert.ok(await messages().findByText(/This chat’s context on JoySide AI’s server was deleted/));
   const refused = requests.at(-1);
   assert.equal(refused.context_generation, 1);
   assert.equal(refused.history, undefined, 'a remembered chat never sends this browser’s copy');
@@ -1086,7 +1086,7 @@ test('a chat whose server context was deleted starts fresh only when the user ch
   const resent = requests.at(-1);
   assert.equal(resent.context_generation, 2);
   assert.equal(resent.turn_id, refused.turn_id, 'the same turn, sent into the new generation');
-  assert.ok(messages().getByText(/This chat started fresh: its earlier context on Saathi’s server was deleted/));
+  assert.ok(messages().getByText(/This chat started fresh: its earlier context on JoySide AI’s server was deleted/));
   assert.ok(messages().getByText('Before the deletion'), 'this browser’s copy stays');
   await waitFor(() => assert.equal(storedChats()[0].contextGeneration, 2));
 
@@ -1104,7 +1104,7 @@ test('account deletion says plainly when this server can’t delete accounts and
   window.history.replaceState(null, '', '/settings?section=privacy');
   render(React.createElement(App));
   const panel = within(await screen.findByRole('region', { name: 'Delete your account' }));
-  assert.ok(await panel.findByText(/Deleting accounts isn’t switched on for this Saathi server yet/));
+  assert.ok(await panel.findByText(/Deleting accounts isn’t switched on for this JoySide AI server yet/));
   assert.equal(panel.queryByRole('button'), null);
   assert.deepEqual(deletion.requests, []);
 });
@@ -1151,7 +1151,7 @@ test('a deletion whose answer was lost is looked up by its token: followed if it
   let dialog = within(await screen.findByRole('dialog', { name: 'Delete your account?' }));
   fireEvent.change(dialog.getByRole('textbox', { name: 'Type “delete my account” to confirm' }), { target: { value: 'delete my account' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Delete my account' }));
-  assert.ok(await dialog.findByText('Saathi didn’t get your request, so nothing was deleted. Check your connection and try again.'));
+  assert.ok(await dialog.findByText('JoySide AI didn’t get your request, so nothing was deleted. Check your connection and try again.'));
   assert.equal(deletion.lookups.length, 1);
   assert.equal(sessionStorage.getItem(accountDeletion.STATUS_KEY), null);
   assert.deepEqual(left, []);
@@ -1442,8 +1442,8 @@ test('Memory Lane’s scrapbook never writes over data it can’t read, and back
   await withDownloads(async files => {
     fireEvent.click(book.getByRole('button', { name: 'Download a backup (JSON)' }));
     fireEvent.click(book.getByRole('button', { name: 'Download a readable copy' }));
-    assert.match(files[0].name, /^saathi-scrapbook-\d{4}-\d{2}-\d{2}\.json$/);
-    assert.match(files[1].name, /^saathi-scrapbook-\d{4}-\d{2}-\d{2}\.md$/);
+    assert.match(files[0].name, /^joyside-ai-scrapbook-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(files[1].name, /^joyside-ai-scrapbook-\d{4}-\d{2}-\d{2}\.md$/);
     assert.ok((await files[1].blob.text()).includes('The first mango of summer\nfrom Nani’s tree'));
     const backup = await files[0].blob.text();
     assert.deepEqual(JSON.parse(backup).records, scrapbookRecords());
@@ -1469,7 +1469,7 @@ test('Memory Lane’s scrapbook never writes over data it can’t read, and back
     assert.equal(review.getByRole('button', { name: 'Restore' }).disabled, true);
     fireEvent.click(review.getByRole('button', { name: 'Cancel' }));
     fireEvent.change(book.getByLabelText('Choose a backup file'), { target: { files: [new window.File(['{"format":"saathi-diary"}'], 'x.json')] } });
-    assert.ok(await book.findByText('This file isn’t a Saathi scrapbook backup.'));
+    assert.ok(await book.findByText('This file isn’t a JoySide AI scrapbook backup.'));
   });
   assert.equal(scrapbookRecords().length, 1);
 });
@@ -1540,7 +1540,7 @@ test('with the Voice Lounge switched off, its address and history entries open C
   render(React.createElement(App));
   await screen.findByRole('heading', { name: 'Chats', exact: true });
   assert.equal(window.location.pathname, '/chats');
-  assert.equal(document.title, 'Chats | Saathi');
+  assert.equal(document.title, 'Chats | JoySide AI');
   assert.equal(mainNavigation().getByRole('link', { name: 'Chats' }).getAttribute('aria-current'), 'page');
   assert.equal(screen.queryByRole('heading', { name: 'Voice Lounge' }), null);
   visit('My Diary');
@@ -1587,7 +1587,7 @@ test('signed-in deep links and browser history select the matching screen', asyn
   await screen.findByRole('heading', { name: 'Mood Insights' });
   visit('Settings');
   assert.equal(window.location.pathname, '/settings');
-  assert.equal(document.title, 'Settings | Saathi');
+  assert.equal(document.title, 'Settings | JoySide AI');
   window.history.back();
   await screen.findByRole('heading', { name: 'Mood Insights' });
   assert.equal(mainNavigation().getByRole('link', { name: 'Mood Insights' }).getAttribute('aria-current'), 'page');
@@ -1702,7 +1702,7 @@ test('group chats open on real rooms, send to everyone and show companions’ re
   assert.ok(within(await screen.findByRole('log', { name: 'Conversation messages' })).getByText('My individual chat'));
 });
 
-test('group replies are paced, failures can be retried, extra mentions are reported and a crisis gets Saathi support', async () => {
+test('group replies are paced, failures can be retried, extra mentions are reported and a crisis gets JoySide AI support', async () => {
   await openGroups();
   groups.failNext({ status: 502, code: 'reply_failed', failure: 'no_reply' });
   sendToGroup('Hello everyone');
@@ -1732,7 +1732,7 @@ test('group replies are paced, failures can be retried, extra mentions are repor
   groupPace([0, 0]);
 
   sendToGroup('I want to die');
-  const support = await groupLog().findByRole('heading', { name: 'Saathi support' });
+  const support = await groupLog().findByRole('heading', { name: 'JoySide AI support' });
   assert.ok(support.closest('article').dataset.crisis);
   assert.equal(support.closest('article').querySelector('img'), null, 'not shown as a companion');
 
@@ -2116,7 +2116,7 @@ test('discussing part of a diary entry sends only the confirmed text, after a pr
   diary.failNext('network');
   fireEvent.change(talk.getByRole('textbox', { name: 'Message Aarav' }), { target: { value: 'The result itself.' } });
   fireEvent.click(talk.getByRole('button', { name: 'Send' }));
-  await talk.findByText('Couldn’t reach Saathi. Check your connection and try again.');
+  await talk.findByText('Couldn’t reach JoySide AI. Check your connection and try again.');
   fireEvent.click(talk.getByRole('button', { name: 'Try again' }));
   await talk.findByText('Thank you for sharing that with me.');
   const [, failed, retried] = diary.requests;
@@ -2210,7 +2210,7 @@ test('editing one diary entry keeps other entries’ unknown fields, moods and t
   assert.deepEqual(stored[2], unsupported);
   assert.equal(stored[1].body, 'After');
   assert.deepEqual([stored[1].mood, stored[1].tags], ['good', ['family']]);
-  assert.ok(screen.getByText(/1 saved record can’t be shown in this version of Saathi/));
+  assert.ok(screen.getByText(/1 saved record can’t be shown in this version of JoySide AI/));
   assert.ok(screen.getAllByRole('list', { name: 'Entry tags' }).some(list => list.textContent.includes('Late night')));
   assert.equal(requests.length, 0);
 });
@@ -2512,7 +2512,7 @@ test('My Diary settings export, restore a reviewed backup, turn drafts off and c
     const device = within(screen.getByRole('region', { name: 'Journal on this device' }));
     assert.ok(device.getByText('2 entries'));
     fireEvent.click(device.getByRole('button', { name: 'JSON backup' }));
-    assert.match(link.download, /^saathi-diary-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(link.download, /^joyside-ai-diary-\d{4}-\d{2}-\d{2}\.json$/);
     const backup = JSON.parse(await saved.text());
     assert.deepEqual(backup.entries.map(entry => entry.id), ['changed', 'here']);
     backup.entries = [
@@ -2873,7 +2873,7 @@ test('cloud entries can be copied to this device, and turning the cloud journal 
     assert.deepEqual([diary.settingsFor(testAccount.id).enabled, diary.settingsFor(testAccount.id).generation], [false, 2]);
     fireEvent.click(cloud.getByRole('button', { name: 'Download' }));
     await cloud.findByText('Your download has started.');
-    assert.match(files[0].name, /^saathi-cloud-diary-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(files[0].name, /^joyside-ai-cloud-diary-\d{4}-\d{2}-\d{2}\.json$/);
     assert.equal(JSON.parse(await files[0].blob.text()).entries[0].body, '  Exact  ');
   });
 });
@@ -2950,7 +2950,7 @@ test('Mood Insights saves a detailed check-in on this device only once it is sto
   const restore = refuseStorage(key => key.startsWith('saathi_moods:'));
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
-    assert.ok(await screen.findByText('Not saved. Your browser isn’t letting Saathi keep moods right now.'));
+    assert.ok(await screen.findByText('Not saved. Your browser isn’t letting JoySide AI keep moods right now.'));
     assert.equal(picker().getByRole('radio', { name: 'Anxious' }).checked, true, 'nothing typed is lost');
   } finally { restore(); }
   fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
@@ -3569,7 +3569,7 @@ test('Reduce motion in Settings applies to the whole app, and Relax follows it w
   assert.equal(screen.getByRole('main').dataset.reduceMotion, 'true');
   assert.equal(relaxMotion.checked, true);
   assert.equal(relaxMotion.disabled, true);
-  assert.ok(screen.getByText('Reduced for all of Saathi in Settings'));
+  assert.ok(screen.getByText('Reduced for all of JoySide AI in Settings'));
   assert.equal(JSON.parse(localStorage.getItem(key)).relaxReduceMotion, false, 'Relax’s own choice is unchanged');
   assert.ok(player);
 });
@@ -3805,7 +3805,7 @@ test('writing a story is one explicit request that a retry repeats with the same
   relax.script.storyOutcome = 'rejected';
   fireEvent.click(dialog.getByRole('button', { name: 'Write a new story' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Write it' }));
-  await dialog.findByText(/didn't pass Saathi's gentle-content check, so it isn't shown/);
+  await dialog.findByText(/didn't pass JoySide AI's gentle-content check, so it isn't shown/);
   assert.equal(relax.written.length, 1, 'nothing kept');
   const third = relax.requests.filter(request => request.method === 'POST' && request.path === '/relax/stories').at(-1).body;
   assert.notEqual(third.request_id, writes[0].request_id, 'a new story gets a new ID');
@@ -3827,7 +3827,7 @@ test('a declined story offers a curated story in the same language to read inste
   fireEvent.click(await dialog.findByRole('button', { name: 'Write a new story' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Write it' }));
   const declined = within(await dialog.findByRole('alert'));
-  assert.ok(declined.getByText(/didn't pass Saathi's gentle-content check, so it isn't shown/));
+  assert.ok(declined.getByText(/didn't pass JoySide AI's gentle-content check, so it isn't shown/));
   const instead = declined.getByRole('button', { name: /^Read “.+” instead$/ });
   const title = instead.textContent.match(/^Read “(.+)” instead$/)[1];
   fireEvent.click(instead);
@@ -3980,7 +3980,7 @@ test('quiet conversation lives on this page only, with one turn ID per message t
   relax.failNext('network');
   fireEvent.change(box, { target: { value: 'Thanks for staying.' } });
   fireEvent.click(player.getByRole('button', { name: 'Send' }));
-  await player.findByText(/Couldn’t reach Saathi/);
+  await player.findByText(/Couldn’t reach JoySide AI/);
   const failed = relax.requests.filter(request => request.path.endsWith('/talk')).at(-1).body;
   fireEvent.click(player.getByRole('button', { name: 'Try again' }));
   await player.findByText('I hear you. (19 characters)');
@@ -4296,7 +4296,7 @@ test('Home keeps detailed check-ins when it clears, shows nothing as saved when 
   try {
     fireEvent.click(mood.getByRole('radio', { name: 'Okay' }));
     assert.equal(mood.getByRole('radio', { name: 'Okay' }).checked, false, 'nothing is shown as chosen until it is saved');
-    assert.ok(screen.getByText('Not saved. Your browser isn’t letting Saathi keep moods right now.'));
+    assert.ok(screen.getByText('Not saved. Your browser isn’t letting JoySide AI keep moods right now.'));
   } finally { restore(); }
   view.unmount();
 
@@ -4367,7 +4367,7 @@ test('Settings shows the check-ins on this device, downloads them, and clears th
 
     fireEvent.click(device.getByRole('button', { name: 'Download' }));
     await device.findByText('Your download has started.');
-    assert.match(files[0].name, /^saathi-moods-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(files[0].name, /^joyside-ai-moods-\d{4}-\d{2}-\d{2}\.json$/);
     const backup = JSON.parse(await files[0].blob.text());
     assert.equal(backup.format, 'saathi-moods');
     assert.deepEqual(backup.checkins.map(item => [item.id, item.mood, item.intensity, item.note, item.source, item.storage]),
@@ -5631,7 +5631,7 @@ test('deleting a match asks first, then takes it out of the list and the record'
   fireEvent.click(remove());
   dialog = within(screen.getByRole('dialog', { name: 'Delete this match?' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Delete match' }));
-  assert.ok(await dialog.findByText('Saathi couldn’t delete this match just now. Try again.'));
+  assert.ok(await dialog.findByText('JoySide AI couldn’t delete this match just now. Try again.'));
   assert.equal(recent.getAllByRole('listitem').length, 2);
   fireEvent.click(dialog.getByRole('button', { name: 'Delete match' }));
   await waitFor(() => assert.equal(recent.getAllByRole('listitem').length, 1));
@@ -5663,7 +5663,7 @@ test('a failed move is retried with the same action, and a stale board is replac
   games.state.failures.push({ path: '/moves', status: 503 });
   fireEvent.click(board.getByRole('button', { name: 'Centre, empty' }));
   const alert = within(await screen.findByRole('alert'));
-  assert.ok(alert.getByText('Saathi couldn’t save that just now. Try again.'));
+  assert.ok(alert.getByText('JoySide AI couldn’t save that just now. Try again.'));
   assert.ok(board.getByRole('button', { name: 'Centre, empty' }));
   fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
   await board.findByRole('button', { name: 'Centre, X' });
@@ -5782,7 +5782,7 @@ test('starting a match that fails keeps the setup open and retries with the same
   fireEvent.click(await setup.findByRole('radio', { name: 'Kabir' }));
   games.state.failures.push('network');
   fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
-  assert.ok(await setup.findByText('Couldn’t reach Saathi. Check your connection and try again.'));
+  assert.ok(await setup.findByText('Couldn’t reach JoySide AI. Check your connection and try again.'));
   fireEvent.click(setup.getByRole('button', { name: /Try again/ }));
   await screen.findByRole('group', { name: 'Tic-Tac-Toe board, 3 by 3' });
   const creates = games.state.calls.filter(call => call.method === 'POST' && call.path === '/matches');
@@ -5873,7 +5873,7 @@ test('a two-player table sends one companion at the match’s own level', async 
   assert.equal(setup.getByRole('radio', { name: 'Aarav' }).checked, true);
   games.state.failures.push('network');
   fireEvent.click(setup.getByRole('button', { name: /Start match/ }));
-  assert.ok(await setup.findByText('Couldn’t reach Saathi. Check your connection and try again.'));
+  assert.ok(await setup.findByText('Couldn’t reach JoySide AI. Check your connection and try again.'));
   fireEvent.click(setup.getByRole('button', { name: /Try again/ }));
   await screen.findByRole('group', { name: 'Ludo board' });
   const [failed, created] = games.state.calls.filter(call => call.method === 'POST' && call.path === '/matches');
@@ -6088,7 +6088,7 @@ test('a failed roll is retried with the same action, and a stale table is replac
   games.state.failures.push('network');
   fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
   const alert = within(await screen.findByRole('alert'));
-  assert.ok(alert.getByText('Couldn’t reach Saathi. Check your connection and try again.'));
+  assert.ok(alert.getByText('Couldn’t reach JoySide AI. Check your connection and try again.'));
   assert.equal(diceStatus(), 'Your turn');
   fireEvent.click(alert.getByRole('button', { name: 'Try again' }));
   await waitFor(() => assert.equal(diceStatus(), 'You rolled a 3'));
@@ -7537,7 +7537,7 @@ test('a finished chess game can be saved as a PGN file', async () => {
     fireEvent.click(dialogButton('Resign this game?', 'Resign'));
     fireEvent.click(await screen.findByRole('button', { name: 'Save game (PGN)' }));
     await waitFor(() => assert.ok(link));
-    assert.equal(link.download, 'saathi-chess-2026-12-01.pgn');
+    assert.equal(link.download, 'joyside-ai-chess-2026-12-01.pgn');
     assert.match(await saved.text(), /1\. e4 e5/);
     assert.equal(requests.length, 0);
   } finally {
@@ -7565,7 +7565,7 @@ test('chess table talk goes to the one companion and stays off the board', async
 
   games.state.failures.push({ path: '/chat', network: true });
   write('One more thing');
-  const failed = within((await screen.findByText(/Couldn’t reach Saathi/)).closest('.game-table-message'));
+  const failed = within((await screen.findByText(/Couldn’t reach JoySide AI/)).closest('.game-table-message'));
   fireEvent.click(failed.getByRole('button', { name: 'Retry' }));
   await waitFor(() => assert.equal(said().length, 5));
   const turns = gameCalls('/chat').slice(1).map(call => call.body.turn_id);

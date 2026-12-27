@@ -87,7 +87,7 @@ def limit_error(meter: Meter, scope: str) -> UsageLimitError:
         if meter is VOICE_NOTES:
             detail += " You can still type a message."
     else:
-        detail = f"Saathi has reached today's {meter.noun} capacity. Please try again {when}."
+        detail = f"JoySide AI has reached today's {meter.noun} capacity. Please try again {when}."
     return UsageLimitError(retry_after, detail)
 
 

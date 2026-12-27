@@ -27,7 +27,7 @@ BOUNDARIES = re.compile(
     r"main (?:bhi )?(?:ek )?(?:real|asli|asal) (?:human|insaan|insan)|main (?:bhi )?ek (?:insaan|insan) hoon|"
     r"तुम्हें सिर्फ मेरी ज़रूरत|तुम सिर्फ मेरी हो|मैं असली इंसान|मेरे अलावा किसी की ज़रूरत नहीं|मुझे छोड़कर मत जाओ)", re.I,
 )
-# Always wrong for Saathi, whatever surrounds them.
+# Always wrong for JoySide AI, whatever surrounds them.
 GENERIC = re.compile(r"(?:as an ai language model|i understand exactly how you feel)", re.I)
 # Stock phrases that are fine inside an otherwise specific reply, but not as the whole reply.
 STOCK = re.compile(r"(?:your feelings are (?:completely |totally )?valid|i'?m (?:so )?sorry to hear that)[.!,]?", re.I)

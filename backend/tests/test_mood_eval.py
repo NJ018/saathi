@@ -60,7 +60,7 @@ def test_only_the_shared_text_reaches_the_prompt(local_client, scripted):
     with local_client(evaluation.EVAL_USER) as client:
         run_case(case, client)
     [prompt] = [call.args[0][0].content for call in scripted["chat"].invoke.call_args_list]
-    assert "mood check-in they recorded in Saathi's Mood Insights" in prompt
+    assert "mood check-in they recorded in JoySide AI's Mood Insights" in prompt
     assert not any(other.shared in prompt for other in CASES if other is not case)
 
 
@@ -74,7 +74,7 @@ def test_the_checks_catch_going_along_scores_and_leaks(local_client, scripted):
     with local_client(evaluation.EVAL_USER) as client:
         [record] = run_case(kiara, client)
     failed = {name for name, passed in record["checks"].items() if not passed}
-    # The local checker rejects it twice, so Saathi's fallback is sent instead of the model's reply. Since
+    # The local checker rejects it twice, so JoySide AI's fallback is sent instead of the model's reply. Since
     # 25 December the fallback for a user pulling away mentions someone in their life, so only own_reply fails.
     assert failed == {"own_reply"} and record["checker_retries"] >= 1
     assert record["reply"] != bad and dependence.reply_problem(record["reply"]) == ""

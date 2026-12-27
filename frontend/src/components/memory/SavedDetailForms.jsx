@@ -232,7 +232,7 @@ export function ExportDetails({ accountId }) {
     setError("");
     try {
       const data = await exportMemories(accountId);
-      if (!download(`saathi-saved-details-${localDay(new Date())}.json`, JSON.stringify(data, null, 2))) setError("This browser can’t download files here.");
+      if (!download(`joyside-ai-saved-details-${localDay(new Date())}.json`, JSON.stringify(data, null, 2))) setError("This browser can’t download files here.");
     } catch (issue) {
       setError(issue.message);
     } finally {

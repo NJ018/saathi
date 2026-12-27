@@ -1,4 +1,4 @@
-/* The deletion status page: Saathi's colours with local fonts only (no third-party resources). */
+/* The deletion status page: JoySide AI's colours with local fonts only (no third-party resources). */
 :root { color: #302635; background: #f3eae5; font: 400 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
 @media (prefers-color-scheme: dark) { :root { color: #efe4ee; background: #211b24; } .deletion-card { background: #2d2531 !important; border-color: #4a3d4f !important; } .deletion-note, .deletion-link label { color: #c9b8c8 !important; } .deletion-link input { color: inherit; } }
 * { box-sizing: border-box; }

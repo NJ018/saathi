@@ -71,7 +71,7 @@ def test_one_temporary_text_turn_with_only_the_confirmed_text(local_client, fake
         assert fake_models["chat"].invoke.call_count == 1
         text = prompt(fake_models)
         assert json.dumps(EXCERPT, ensure_ascii=False) in text
-        assert "mood check-in they recorded in Saathi's Mood Insights" in text and "isn't remembered" in text
+        assert "mood check-in they recorded in JoySide AI's Mood Insights" in text and "isn't remembered" in text
         assert "Don't score, rank or label their mood, compare it with other days" in text
         assert "excerpt from their private diary" not in text, "the prompt says where the text came from"
         assert "Earlier question." in text, "the device's earlier turns are the only other context"

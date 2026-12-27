@@ -114,7 +114,7 @@ export default function MoodCloudSettings({ accountId, preferences, language, on
 
   const exportCloud = () => act(async () => {
     const backup = await exportMoodCloud(accountId);
-    const ok = download(`saathi-cloud-moods-${stamp()}.json`, JSON.stringify(backup, null, 2));
+    const ok = download(`joyside-ai-cloud-moods-${stamp()}.json`, JSON.stringify(backup, null, 2));
     said(ok ? "Your download has started." : "This browser can’t download files here.", !ok);
   }, "The cloud check-ins couldn’t be downloaded.");
 
@@ -225,13 +225,13 @@ export default function MoodCloudSettings({ accountId, preferences, language, on
     {settings.available ? <>
       <ul className="diary-cloud-facts">
         <li>Turning it on uploads nothing. Check-ins go to the cloud only when you choose them, or when you choose the cloud for new check-ins.</li>
-        <li>Cloud check-ins and their notes are stored in Saathi’s database for your account. They aren’t end-to-end encrypted, so the people who run Saathi and its hosting could technically read them.</li>
+        <li>Cloud check-ins and their notes are stored in JoySide AI’s database for your account. They aren’t end-to-end encrypted, so the people who run JoySide AI and its hosting could technically read them.</li>
         <li>Cloud check-ins don’t expire. You can download or delete them at any time, even after turning this off.</li>
         <li>Nothing is analysed or sent to an AI provider unless you choose to talk a check-in through with a companion.</li>
         <li>This is separate from the cloud journal: agreeing to one doesn’t turn on the other.</li>
       </ul>
       <label className="diary-check"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)}/>
-        I understand, and I want to keep check-ins I choose in Saathi’s cloud.</label>
+        I understand, and I want to keep check-ins I choose in JoySide AI’s cloud.</label>
       <div className="settings-actions"><button className="button soft settings-action" disabled={!consent || busy} onClick={turnOn}>Turn on the cloud mood history</button></div>
     </> : <p className="settings-caption">The cloud mood history isn’t available on this server. Your check-ins stay on this device.</p>}
     {stored && <>{used}<p className="settings-caption">The cloud mood history is off. The check-ins already there can still be downloaded or deleted.</p></>}
@@ -256,7 +256,7 @@ export default function MoodCloudSettings({ accountId, preferences, language, on
       <button className="button soft settings-action" disabled={busy} onClick={() => setConfirm("off")}>Turn off</button></div>
   </>;
 
-  return <SettingsPanel title="Cloud mood history" icon="globe" description="Optional. Keep chosen check-ins in your Saathi account so they’re there on other devices.">
+  return <SettingsPanel title="Cloud mood history" icon="globe" description="Optional. Keep chosen check-ins in your JoySide AI account so they’re there on other devices.">
     {body}
     {status === "ready" && stored && <div className="settings-option"><div><strong>Cloud check-ins</strong><p>Download them as a backup, or delete them from the cloud. Check-ins on this device aren’t affected.</p></div>
       <div className="settings-actions diary-row-actions"><button className="button soft settings-action" disabled={busy} onClick={exportCloud}>Download</button>

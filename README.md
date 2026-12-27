@@ -1,9 +1,14 @@
-# Saathi
+# JoySide AI
 
-Saathi is a React and FastAPI chat app with nine AI companions across Friend,
+JoySide AI is an AI companion platform, a React and FastAPI app with nine AI companions across Friend,
 Elder Sibling, Parent, Counsellor, and Partner. It supports text, voice notes,
 and character-specific conversation history. Partner companions require a saved
 profile with a self-reported age of 18 or above.
+
+JoySide AI was called Saathi until 27 December 2026. Internal identifiers such as
+storage keys, cookie and header names, environment variables and `backend/saathi.db`
+keep the old name on purpose, so existing sessions and data keep working
+([rebranding](docs/REBRANDING.md)).
 
 The AI pipeline checks for crisis messages, identifies an emotional support
 strategy, drafts a reply, checks it, and retries or falls back when necessary.
@@ -80,7 +85,7 @@ an unused Vite starter.
 3. Put `{{ .Token }}` in both the **Confirm sign up** and **Magic link or OTP**
    email templates and remove the confirmation link from those templates.
    [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
-4. Open Saathi and choose **Sign in** or start a chat. Enter an email address and
+4. Open JoySide AI and choose **Sign in** or start a chat. Enter an email address and
    the code delivered to it. The browser keeps its session for 30 days by
    default. After OTP verification, set a preferred name, age and conversation
    language. Gender is optional. Choose neutral, feminine or masculine address
@@ -105,10 +110,10 @@ been deployed anywhere yet. What it sets up:
   forwarded path, and preserve the original `Origin` header and cookies.
   Serve the frontend's `index.html` for app routes such as `/chats` and `/settings`.
 - On the backend, set `AUTH_COOKIE_SECURE=true` and set `CORS_ORIGINS` to the
-  exact public frontend origin, for example `["https://saathi.example.com"]`.
+  exact public frontend origin, for example `["https://joyside-ai.example.com"]`.
   Set `DATABASE_URL` to a persistent, private PostgreSQL database to share sessions,
   checkpoints, and saved details across restarts. If you use Supabase Postgres
-  for app data as well as Auth, keep Saathi’s tables outside the public Data API.
+  for app data as well as Auth, keep JoySide AI’s tables outside the public Data API.
 - Configure OTP expiry, send limits, and custom SMTP in Supabase. Apply a
   per-client rate limit to the public OTP routes at the reverse proxy or hosting
   edge. FastAPI also applies per-process limits. Run Uvicorn with
@@ -218,6 +223,6 @@ character. Memory-off turns use a graph without checkpoints. See the
 
 ## Licence
 
-Saathi is licensed under the [GNU General Public License, version 3](LICENSE),
+JoySide AI is licensed under the [GNU General Public License, version 3](LICENSE),
 because its Chess game uses python-chess. Stockfish, installed separately, has the
 same licence. See [what that means](docs/CHESS.md#licences).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the Stockfish release Saathi is tested with into backend/.engines, which Git ignores.
+# Download the Stockfish release JoySide AI is tested with into backend/.engines, which Git ignores.
 # Run it once on each machine that serves Chess. The app never downloads anything itself.
 set -euo pipefail
 

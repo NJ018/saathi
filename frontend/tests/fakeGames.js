@@ -592,7 +592,7 @@ export function createGameServer() {
       else if (action === 'abandon') react(match, 'abandoned');
       return json(view(match));
     }
-    if (action === 'pgn') return json({ filename: 'saathi-chess-2026-12-01.pgn', pgn: '[Event "Casual game"]\n\n1. e4 e5 *' });
+    if (action === 'pgn') return json({ filename: 'joyside-ai-chess-2026-12-01.pgn', pgn: '[Event "Casual game"]\n\n1. e4 e5 *' });
     if (action === 'restart') {
       const existing = [...state.matches.values()].find(item => item.request === body.request_id);
       if (existing) return json({ ...view(existing), replayed: true }, 201);

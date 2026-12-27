@@ -1,4 +1,4 @@
-"""Alembic environment for Saathi's application tables.
+"""Alembic environment for JoySide AI's application tables.
 
 Runs against a connection passed by app.db.migrate (startup and `python -m
 app.db.migrate`) or, from the `alembic` CLI, against DATABASE_URL. LangGraph owns

@@ -1,6 +1,6 @@
 # Deployment
 
-How Saathi is built, configured, started and kept safe in production. Status: **implemented and tested**, on `main` since `73d552f` through [pull request #14](https://github.com/NJ018/saathi/pull/14). CI on `main`, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346), passed all five jobs, the two new ones included. Nothing has been deployed. No live Supabase, Groq or ElevenLabs service, DNS record or public certificate has been used. Real sign-in emails, the Supabase admin API, Supabase's TLS certificates and a real host are still unverified ([remaining blockers](#remaining-blockers)).
+How JoySide AI is built, configured, started and kept safe in production. Status: **implemented and tested**, on `main` since `73d552f` through [pull request #14](https://github.com/NJ018/saathi/pull/14). CI on `main`, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346), passed all five jobs, the two new ones included. Nothing has been deployed. No live Supabase, Groq or ElevenLabs service, DNS record or public certificate has been used. Real sign-in emails, the Supabase admin API, Supabase's TLS certificates and a real host are still unverified ([remaining blockers](#remaining-blockers)).
 
 ## Approved decisions
 
@@ -423,11 +423,11 @@ Run on 27 December 2026.
 The two unresolved advisories, unreachable as deployed:
 - **`orjson` 3.13.0.** Four advisories: PYSEC-2026-4403, -4404, -4405 and -4406 (GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-x24x-6cph-g679). They cover key-hash collisions in `loads` and buffer overflows in `dumps`.
   - It comes in through `langgraph-checkpoint-postgres` (declared, not imported), `langgraph-sdk` and `langsmith`.
-  - Saathi never imports it. FastAPI uses the standard library's `json`. Checkpoints use `ormsgpack`.
+  - JoySide AI never imports it. FastAPI uses the standard library's `json`. Checkpoints use `ormsgpack`.
   - The packages that do call it, LangGraph's stores, the LangGraph SDK and LangSmith tracing, aren't used. Tracing is now refused in staging and production.
   - Upgrade when a fixed version is published.
 - **Pillow 13.0.0.** CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in `ImageMath` divide and modulo.
-  - Saathi doesn't use `ImageMath`, and opens uploads as PNG, JPEG or WebP only.
+  - JoySide AI doesn't use `ImageMath`, and opens uploads as PNG, JPEG or WebP only.
   - Upgrade when a fixed version is published.
 
 ## Local container testing
@@ -451,7 +451,7 @@ The backend is in `staging` with [test.env](../deploy/test.env), and has no rout
 7. Removes the stack.
 
 The smoke checks cover:
-- **Images:** non-root users; no secret, database, Saathi test or build tool in them; no credential or third-party font in the bundle; a real Stockfish search inside the image.
+- **Images:** non-root users; no secret, database, JoySide AI test or build tool in them; no credential or third-party font in the bundle; a real Stockfish search inside the image.
 - **Routing:** `/`, an app route, the status page, built files, a missing built file, `/api`, `/api/`, unknown API paths and the closed operator routes.
 - **Headers:** each security header present once, and HSTS in the production Caddyfile (`caddy adapt`).
 - **Sessions:** the `__Host-` cookie through Caddy, and the cookie attributes on sign-out.
@@ -486,7 +486,7 @@ Ranges are across two full runs (Docker's memory figure includes some page cache
 | web (Caddy) | 22–68 MiB, 0% CPU | 22–69 MiB, up to 2% CPU | 256 MiB, 0.5 CPU |
 | PostgreSQL (test only) | 43–102 MiB | 49–105 MiB | 512 MiB |
 
-20 chat turns from 5 clients finished in 3.6 s, all 200, but the model was scripted: this measures Saathi's own overhead, not Groq's latency. A Stockfish search uses one core for up to 3 s (`CHESS_ENGINE_MOVE_SECONDS`), one at a time by default.
+20 chat turns from 5 clients finished in 3.6 s, all 200, but the model was scripted: this measures JoySide AI's own overhead, not Groq's latency. A Stockfish search uses one core for up to 3 s (`CHESS_ENGINE_MOVE_SECONDS`), one at a time by default.
 
 No sustained load test, and no test on the intended host, has been run.
 
@@ -557,7 +557,7 @@ Nothing has been bought, and no provider has been chosen.
 
 ## Licences
 
-Saathi is GPL-3.0 because of Chess ([licences](CHESS.md#licences)). The backend image contains Stockfish (GPL-3.0) with its `Copying.txt` and `AUTHORS` in `/opt/stockfish`. Anyone given a copy of an image must be able to get the corresponding source; serving the app over a network doesn't distribute the image. The two fonts are SIL OFL 1.1, with their licences served from `/licenses/`.
+JoySide AI is GPL-3.0 because of Chess ([licences](CHESS.md#licences)). The backend image contains Stockfish (GPL-3.0) with its `Copying.txt` and `AUTHORS` in `/opt/stockfish`. Anyone given a copy of an image must be able to get the corresponding source; serving the app over a network doesn't distribute the image. The two fonts are SIL OFL 1.1, with their licences served from `/licenses/`.
 
 ## Troubleshooting
 

@@ -237,6 +237,6 @@ export function scrapbookMarkdown(records, { unsupported = 0, companionName = ke
     ...(moment.caption ? ["", moment.caption] : []), ...(moment.tags.length ? ["", `Tags: ${moment.tags.join(", ")}`] : []),
   ].join("\n"));
   section("keepsakes", keepsakes, item => [`### ${item.title || label("keepsake", language)}`, ...(item.day ? [shortDay(item.day)] : []), "", item.text].join("\n"));
-  if (unsupported) parts.push(`${unsupported} ${unsupported === 1 ? "item" : "items"} this version of Saathi can't show are in the JSON backup only.`, "");
+  if (unsupported) parts.push(`${unsupported} ${unsupported === 1 ? "item" : "items"} this version of JoySide AI can't show are in the JSON backup only.`, "");
   return parts.join("\n");
 }

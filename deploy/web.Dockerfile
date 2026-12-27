@@ -1,4 +1,4 @@
-# The Saathi web front: the production React build served by Caddy, which also terminates HTTPS and forwards
+# The JoySide AI web front: the production React build served by Caddy, which also terminates HTTPS and forwards
 # /api to the backend (docs/DEPLOYMENT.md#images). Build from the repository root:
 #
 #   docker build -f deploy/web.Dockerfile -t saathi-web .

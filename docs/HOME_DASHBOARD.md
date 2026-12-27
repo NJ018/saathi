@@ -231,7 +231,7 @@ One test was renamed from "read-only summaries" to "only GET requests", because 
 
 ### Manual testing
 
-For a scratch preview, listen on 127.0.0.1 only. Browsers share cookies between ports on `localhost`, so a session cookie set for a preview (`saathi_session`) is also sent to, and replaces, the session of any other Saathi running on `localhost`. Use a separate browser profile or a private window. The verification's servers were stopped and its synthetic accounts, sessions and records were never in the repository.
+For a scratch preview, listen on 127.0.0.1 only. Browsers share cookies between ports on `localhost`, so a session cookie set for a preview (`saathi_session`) is also sent to, and replaces, the session of any other JoySide AI running on `localhost`. Use a separate browser profile or a private window. The verification's servers were stopped and its synthetic accounts, sessions and records were never in the repository.
 
 26 screenshots are kept outside the repository ([where](HANDOFF.md#home-dashboard)).
 

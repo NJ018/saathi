@@ -20,8 +20,8 @@
 - **Guided relaxation.** Ten steps a script, spread over the chosen length with at least 15 s between steps. The current step comes from elapsed time. "Skip to the next step" moves ahead without touching the timer. "Read steps aloud" uses the device's own voice, each step once as it begins and only while the timer runs.
 - **Gratitude.** The text box never saves by itself. "Save to My Diary" writes one diary entry tagged `gratitude` to the device journal (`saathi_diary:<account-id>`) through [the shared journal module](MY_DIARY.md#other-features), exactly as typed, and updates that same entry if saved again; if the journal on this device can't be read, it refuses instead of overwriting it. The page says the reflection stays in this browser. "Share with {companion}" shows the exact words in a confirmation first; only "Share it" sends them, once, as a temporary chat message.
 - **Quiet conversation.** The companion keeps the user company; sitting quietly is fine. Messages go through the checked chat pipeline as temporary chat. The page says nothing is saved and a reload may lose the conversation. Companions never write unprompted. On your own, it is the scene and an optional timer.
-- **Focus.** An optional intention stays in this browser under the session's ID, only until the session is over, and is never sent to Saathi. A background sound can play under the timer.
-- **Study Together.** The next phase starts only when the user presses its button; a break can be skipped and the long break after the last round is optional. Focus and break time are counted separately. A round whose timer ran out while Saathi was closed adds its time but isn't counted as completed ("away" rounds).
+- **Focus.** An optional intention stays in this browser under the session's ID, only until the session is over, and is never sent to JoySide AI. A background sound can play under the timer.
+- **Study Together.** The next phase starts only when the user presses its button; a break can be skipped and the long break after the last round is optional. Focus and break time are counted separately. A round whose timer ran out while JoySide AI was closed adds its time but isn't counted as completed ("away" rounds).
 
 ## Session engine
 
@@ -76,13 +76,13 @@ A story can be deleted at once from the setup dialog. An expired or deleted stor
 
 Reading aloud never starts by itself.
 
-- **This device's voice** (`speechSynthesis`): free, no request to Saathi. Only voices that run on the device (`localService`) are used. Some browsers also list online voices that send the text to the browser maker, and those are never chosen, not even as a fallback. Offered only when the device has a voice of its own for the language; many have no Hindi voice. When there's none, the page says so, the text stays readable and the companion narration below is still offered where it is set up. Voices that load late are picked up. Used for stories ("Read this page aloud") and relaxation steps.
+- **This device's voice** (`speechSynthesis`): free, no request to JoySide AI. Only voices that run on the device (`localService`) are used. Some browsers also list online voices that send the text to the browser maker, and those are never chosen, not even as a fallback. Offered only when the device has a voice of its own for the language; many have no Hindi voice. When there's none, the page says so, the text stays readable and the companion narration below is still offered where it is set up. Voices that load late are picked up. Used for stories ("Read this page aloud") and relaxation steps.
 - **A companion's voice** (ElevenLabs, `eleven_multilingual_v2`): one request for the whole story, by server-authorised story ID; there is no endpoint that speaks arbitrary text. Offered only while `TTS_ENABLED` is on (off for the first release, 26 December) and a key and default voice are configured. The text is checked and the full character count reserved against `USAGE_DAILY_TTS_CHARACTERS` (5,000) before the call; at most `RELAX_NARRATION_CHARS` (4,500). A companion without a voice of its own, such as Kabir, is read by the default narrator, and Partner companions keep their adult-only check. Audio is kept in the open page and in the server process's memory for an hour (at most 24 readings and 48 MB), so replaying, pausing and seeking cost nothing; it is never written to disk or the database. The cache is per process: a restart or another worker starts empty. It is keyed by account, story, language and voice, and every request checks ownership, expiry and the companion rule before looking. The same reading asked for twice at once is synthesized once. Audio for a story deleted or expired while it was being made is thrown away, though its characters stay counted, since they were sent. If narration fails, the budget is released and the text stays readable.
 - The story player has no background sound, so narration and ambient sound never play together in one session.
 
 ## Ambient sounds
 
-Six original loops, synthesised by [relax_audio.py](../backend/scripts/relax_audio.py) from seeded noise, filters and simple models of drops, crackle and bird calls. It uses only the Python standard library, plus macOS `afconvert` to encode AAC; no recordings, samples or downloads, and no runtime dependency. Two runs give byte-identical files. The files and [manifest.json](../frontend/public/audio/relax/manifest.json) are in `frontend/public/audio/relax/` (2.4 MB in all), licensed like the rest of Saathi (GPL-3.0) with no attribution needed. `python scripts/relax_audio.py --check` re-checks them.
+Six original loops, synthesised by [relax_audio.py](../backend/scripts/relax_audio.py) from seeded noise, filters and simple models of drops, crackle and bird calls. It uses only the Python standard library, plus macOS `afconvert` to encode AAC; no recordings, samples or downloads, and no runtime dependency. Two runs give byte-identical files. The files and [manifest.json](../frontend/public/audio/relax/manifest.json) are in `frontend/public/audio/relax/` (2.4 MB in all), licensed like the rest of JoySide AI (GPL-3.0) with no attribution needed. `python scripts/relax_audio.py --check` re-checks them.
 
 | Sound | File | Length | Size | Peak dBFS | RMS dBFS | Quietest 100 ms | Seam ratio |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -117,7 +117,7 @@ The checklist for a person listening to the six sounds is in [RELAX_REVIEW.md](R
 | Breathing, relaxation, ambient sound, gratitude, focus, Study Together, curated stories | 0 |
 | Encouragement lines, timers, completion, reading aloud on this device | 0 |
 | Quiet conversation message, shared reflection, "a few words" | 1 chat turn (the usual local review may retry once) |
-| A crisis message | 0: Saathi's fixed support reply |
+| A crisis message | 0: JoySide AI's fixed support reply |
 | Write a story | 2 (writer and reviewer), at most 3 |
 | Narrate with a companion's voice | 1 ElevenLabs request; a replay is free |
 
@@ -138,7 +138,7 @@ The browser check confirmed the zero-request rows: in [offline mode](ARCHITECTUR
 - Session `config` and `state` hold settings and progress only, never reflection text, intentions or conversation. History and statistics are counted from those records; "Focus time" is timer time, not proof of attention.
 - Logs hold IDs, activity names, outcomes, counts and tokens, never story text, messages, reflections or intentions (tested with `caplog`).
 - Quiet conversation and shared reflections use the uncheckpointed graph: no checkpoint, no saved details, no memory retrieval, nothing in groups or table talk.
-- **Deleting.** "Delete" on a record or "Delete all history" removes rows from the database at once; an unfinished session stays until it is ended. Deleting a story removes its row and any cached audio. Database backups made before a deletion still hold the rows until those backups expire. Text already sent to Groq or ElevenLabs for a story, reply or narration is governed by those providers' own retention, which Saathi can't delete.
+- **Deleting.** "Delete" on a record or "Delete all history" removes rows from the database at once; an unfinished session stays until it is ended. Deleting a story removes its row and any cached audio. Database backups made before a deletion still hold the rows until those backups expire. Text already sent to Groq or ElevenLabs for a story, reply or narration is governed by those providers' own retention, which JoySide AI can't delete.
 
 ## Language
 

@@ -1,6 +1,6 @@
-# Saathi frontend
+# JoySide AI frontend
 
-Saathi opens **Chats** after email sign-in and profile onboarding. The desktop
+JoySide AI opens **Chats** after email sign-in and profile onboarding. The desktop
 sidebar can collapse to icons. On mobile, **Home**, **Chats** and **My Diary**
 are in the bottom bar, with the remaining screens under **More**.
 **Home**, **Chats**, and **Settings** use existing app data.
@@ -66,7 +66,7 @@ It is hidden, and `/voice-lounge` opens Chats, unless the app is built with
 records one voice note at a time. You can play or discard the
 recording before sending it. Its transcript and the companion’s reply appear
 after processing, and the same conversation is available in Chats. The voice
-picker shows the configured companion voice, a distinct Saathi default voice
+picker shows the configured companion voice, a distinct JoySide AI default voice
 when available, and text replies. Speaking speed adjusts playback on this
 device.
 
@@ -105,7 +105,7 @@ The first visit after OTP verification opens onboarding. **Settings → Profile
 and language** saves changes to the authenticated account. Partner access uses
 the saved, self-reported age. Adults can choose Aditya or Kiara under
 **Settings → Companions**. The choice is stored per account on this device. If
-no choice is saved, Saathi uses the most recent partner chat, the existing
+no choice is saved, JoySide AI uses the most recent partner chat, the existing
 profile suggestion, or the catalog default, in that order. **Appearance** stores
 the Light, Dark, or System theme per account in this browser.
 
@@ -135,6 +135,8 @@ and [Ludo](public/images/home/ludo.jpg) illustrations. The project uses compress
 JPEG copies.
 
 **Hero prompt**
+
+The prompts below are kept as they were used, when the app was called Saathi.
 
 ```text
 Use case: illustration-story. Asset: standalone website hero background for Saathi, a cozy personal space. Landscape 3:2. Create one original, carefully composed editorial illustration in soft gouache and fine colored pencil on warm ivory paper. On the right two thirds, a sunlit arched window looks onto muted hills and a small flowering tree, with a dusty lavender upholstered armchair, an open book and steaming terracotta chai cup, a few sage leaves, and a sleeping ginger cat on a small round rug. Gentle late-afternoon peach light, lavender, warm ivory, muted olive and restrained terracotta; tactile matte paper and purposeful soft shapes. Keep it calm and sparse like a literary magazine spot illustration. The objects are fully visible with room at the right edge. The far left third is nearly empty warm pale ivory paper fading smoothly into the scene, to allow blending with a cream UI. All canvas margins softly recede toward pale ivory. Full-color rich detail on the right only. No people, no letters, no logos, no words, no watermarks, no border, no panels, no UI.

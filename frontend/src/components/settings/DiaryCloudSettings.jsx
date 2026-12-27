@@ -112,7 +112,7 @@ export default function DiaryCloudSettings({ accountId, preferences, onPreferenc
 
   const exportCloud = () => act(async () => {
     const backup = await exportDiaryCloud(accountId);
-    const ok = download(`saathi-cloud-diary-${stamp()}.json`, JSON.stringify(backup, null, 2));
+    const ok = download(`joyside-ai-cloud-diary-${stamp()}.json`, JSON.stringify(backup, null, 2));
     said(ok ? "Your download has started." : "This browser can’t download files here.", !ok);
   }, "The cloud entries couldn’t be downloaded.");
 
@@ -200,12 +200,12 @@ export default function DiaryCloudSettings({ accountId, preferences, onPreferenc
     {settings.available ? <>
       <ul className="diary-cloud-facts">
         <li>Turning it on uploads nothing. Entries go to the cloud only when you choose them or save one there.</li>
-        <li>Cloud entries are stored in Saathi’s database for your account. They aren’t end-to-end encrypted, so the people who run Saathi and its hosting could technically read them.</li>
+        <li>Cloud entries are stored in JoySide AI’s database for your account. They aren’t end-to-end encrypted, so the people who run JoySide AI and its hosting could technically read them.</li>
         <li>Cloud entries don’t expire. You can download or delete them at any time, even after turning the cloud journal off.</li>
         <li>Nothing in your diary is analysed, summarised or sent to an AI provider unless you choose Discuss with a companion.</li>
       </ul>
       <label className="diary-check"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)}/>
-        I understand, and I want to keep entries I choose in Saathi’s cloud.</label>
+        I understand, and I want to keep entries I choose in JoySide AI’s cloud.</label>
       <div className="settings-actions"><button className="button soft settings-action" disabled={!consent || busy} onClick={turnOn}>Turn on the cloud journal</button></div>
     </> : <p className="settings-caption">The cloud journal isn’t available on this server. Your diary stays on this device.</p>}
     {stored && <>{used}<p className="settings-caption">The cloud journal is off. The entries already there can still be downloaded or deleted.</p></>}
@@ -230,7 +230,7 @@ export default function DiaryCloudSettings({ accountId, preferences, onPreferenc
       <button className="button soft settings-action" disabled={busy} onClick={() => setConfirm("off")}>Turn off</button></div>
   </>;
 
-  return <SettingsPanel title="Cloud journal" icon="globe" description="Optional. Keep chosen entries in your Saathi account so they’re there on other devices.">
+  return <SettingsPanel title="Cloud journal" icon="globe" description="Optional. Keep chosen entries in your JoySide AI account so they’re there on other devices.">
     {body}
     {status === "ready" && stored && <div className="settings-option"><div><strong>Cloud entries</strong><p>Download them as a backup, or delete them from the cloud. Entries on this device aren’t affected.</p></div>
       <div className="settings-actions diary-row-actions"><button className="button soft settings-action" disabled={busy} onClick={exportCloud}>Download</button>

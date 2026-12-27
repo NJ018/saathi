@@ -29,13 +29,13 @@ A request that fails, or a lease that expires because the server stopped, leaves
 - **Everyone.** "Everyone", "sab log" and the like: up to four are offered, and at most three answer.
 - **A follow-up** to the last companion who spoke goes to them first.
 - **Anything else.** Up to three members are offered, most relevant to the topic first, then whoever has said least lately; the model picks one or two, three only when it helps. Nobody has to speak equally.
-- **Serious messages.** After a crisis message or Saathi's support message, exactly one companion answers, gently.
+- **Serious messages.** After a crisis message or JoySide AI's support message, exactly one companion answers, gently.
 
 Mentions inside quotes, code or email addresses don't count.
 
 ### The context, and who may see what
 
-- **Transcript.** With "Use earlier messages" on (the default), the model sees at most the last 24 messages and 6,000 characters, the latest message included, oldest first, as data. Unanswered user messages are left out, Saathi's support text is replaced by a marker, and nothing is summarised or excerpted. With it off, companions read only the latest message.
+- **Transcript.** With "Use earlier messages" on (the default), the model sees at most the last 24 messages and 6,000 characters, the latest message included, oldest first, as data. Unanswered user messages are left out, JoySide AI's support text is replaced by a marker, and nothing is summarised or excerpted. With it off, companions read only the latest message.
 - **Joining later.** A companion added to a room sees only what is said from then on (`context_from_seq`), unless the user ticks "Share the earlier conversation with <name>." when adding them. It is unticked by default. When several companions are candidates, the request gets the **most restrictive** boundary among them, and the same boundary applies to messages, saved details and language continuity. A companion who leaves and rejoins gets a new boundary unless the user shares again.
 - **Language.** One language for the turn from the adaptive rules ([architecture](ARCHITECTURE.md)): an explicit request, then the message's own language, then the user's recent messages in this room inside the boundary, then the saved preference.
 - **Personas.** Each candidate's own profile and social notes, the same identity and gender rules as private chats ([`group_identity_prompt`](../backend/app/personas/identity.py)), the user's age group and, if a Partner is present, a reminder to stay light in front of the others.
@@ -45,7 +45,7 @@ Mentions inside quotes, code or email addresses don't count.
 
 The model answers `{"crisis": bool, "responses": [{"character_id", "message"}], "memories": [...]}` as JSON ([contract](../backend/app/personas/prompts/group_contract.md); its crisis rule is the private chats' rule word for word, which a test checks). Before anything is saved the whole batch is checked: only offered companions, each at most once, those who must answer first and in order, no more than allowed, and each reply against the private chats' checks (length up to 600 characters, no stock or generic lines, no names or labels in front, no speaking for someone else, no lists, script for the language, identity and gender slips, repetition of the recent lines). A batch that fails is sent back once with the reason. On that second try, a reply that still fails is left out only if it was optional: everyone the user spoke to must still be there, first and in the order written, and a kept reply that names a left-out companion goes too ([`salvage`](../backend/app/graph/group_chat.py)). If someone the user spoke to is missing, refused or out of turn, none of the batch is used: nothing is reordered, nothing is saved or remembered, and the safety model checks the message:
 
-- it sees a crisis → Saathi's fixed support message;
+- it sees a crisis → JoySide AI's fixed support message;
 - it sees none → the turn fails with Retry (no invented reassurance). The user's message stays, marked failed, and Retry sends it again with the same `turn_id`;
 - it can't be reached → the support message, failing safe.
 
@@ -53,11 +53,11 @@ No reply is shown or saved unchecked, and companions never call each other or th
 
 ### Crisis
 
-A message the local check catches, or one the model flags, gets Saathi's fixed support message in the turn's language, saved with `sender: "safety"` and shown as "Saathi support", never as any companion. Companions' lines in that batch are dropped. Locally caught messages cost no model call and get the message even with the daily budget spent. Nothing is remembered from a crisis turn.
+A message the local check catches, or one the model flags, gets JoySide AI's fixed support message in the turn's language, saved with `sender: "safety"` and shown as "JoySide AI support", never as any companion. Companions' lines in that batch are dropped. Locally caught messages cost no model call and get the message even with the daily budget spent. Nothing is remembered from a crisis turn.
 
 ### On the screen
 
-The server answers at once. The browser holds the replies back and shows them one at a time with "<Name> is typing…", each 0.9 to 2.2 s after the last, from the reply's number through Ludo's `vary` (`GROUP_PACE` in [groups.js](../frontend/src/lib/groups.js)). Saathi's support message is never held. Switching rooms, sending again or clearing shows whatever is waiting. If the room has a reply being written that this page didn't ask for (another tab's, or its own from before a reload), the page shows "Companions are replying…", checks back every 2.5 s, and shows the replies the same way.
+The server answers at once. The browser holds the replies back and shows them one at a time with "<Name> is typing…", each 0.9 to 2.2 s after the last, from the reply's number through Ludo's `vary` (`GROUP_PACE` in [groups.js](../frontend/src/lib/groups.js)). JoySide AI's support message is never held. Switching rooms, sending again or clearing shows whatever is waiting. If the room has a reply being written that this page didn't ask for (another tab's, or its own from before a reload), the page shows "Companions are replying…", checks back every 2.5 s, and shows the replies the same way.
 
 ### Other tabs
 
@@ -79,7 +79,7 @@ Off by default. With "Remember details I share here" on, the model may propose u
 - **Clear the conversation** deletes every message, starts a new epoch (message numbers keep counting up), resets unread and context, and stops any reply still being written. The dialog says saved details stay.
 - **Clear saved details**, or **both**, does what it says.
 - **Delete group** removes the room, members, messages, picture and saved details (a preset leaves its marker), and stops any reply being written.
-- **What isn't covered.** Database backups keep deleted rows for as long as backups are kept. Text sent to Groq is handled under Groq's own retention terms; Saathi can't delete it there.
+- **What isn't covered.** Database backups keep deleted rows for as long as backups are kept. Text sent to Groq is handled under Groq's own retention terms; JoySide AI can't delete it there.
 - **Logs** hold IDs, counts, timings and codes only, never message, transcript or saved-detail text.
 
 ## Retries, replays and conflicts
@@ -133,7 +133,7 @@ The per-minute limit, like the app's other rate limits, is kept in each server p
 
 [GroupChats.jsx](../frontend/src/components/groups/GroupChats.jsx) has no page header: an `sr-only` "Group Chats" heading, then three columns at full height.
 
-- **Rooms.** Search, each room's picture or icon, its last line ("Arjun: …", "Saathi shared support resources"), the time, the unread count, and **New group** in the column's header.
+- **Rooms.** Search, each room's picture or icon, its last line ("Arjun: …", "JoySide AI shared support resources"), the time, the unread count, and **New group** in the column's header.
 - **The conversation.** [GroupThread.jsx](../frontend/src/components/groups/GroupThread.jsx): colour-coded companions, highlighted @mentions, failed messages with their reason and Retry, the not-asked note, typing status, "Show earlier messages", and the 2,000-message note.
 - **Info panel.** [GroupDetails.jsx](../frontend/src/components/groups/GroupDetails.jsx): members (unavailable ones marked), Manage members, the three settings, saved details with Forget, Edit name and picture, Clear… and Delete group.
 

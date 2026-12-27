@@ -15,7 +15,7 @@ export default function DeleteMatch({ accountId, match, onClose, onDeleted }) {
     } catch (failure) {
       // 404: another tab or an earlier attempt already deleted it.
       if (failure.status !== 404) {
-        setError(failure.status >= 500 ? "Saathi couldn’t delete this match just now. Try again." : gameFailure(failure));
+        setError(failure.status >= 500 ? "JoySide AI couldn’t delete this match just now. Try again." : gameFailure(failure));
         setBusy(false);
         return;
       }

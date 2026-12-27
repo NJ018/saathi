@@ -14,12 +14,12 @@ after(async () => { await server?.close(); });
 const noop = () => {};
 async function render(file, props) { const { default: Component } = await server.ssrLoadModule(`/src/${file}`); return renderToStaticMarkup(React.createElement(Component, props)); }
 
-test('landing preserves Saathi branding and provides a direct sign-in entry', async () => {
+test('landing preserves JoySide AI branding and provides a direct sign-in entry', async () => {
   const html = await render('components/Landing.jsx', { onSignIn: noop });
   assert.match(html, /A little company/);
-  assert.match(html, /Find your Saathi/);
+  assert.match(html, /Find your companion/);
   assert.match(html, /How it Works/);
-  assert.match(html, /saathi-reference.png/);
+  assert.match(html, /landing-hero.png/);
   assert.match(html, /Sign in/);
   assert.doesNotMatch(html, />Companions</);
 });

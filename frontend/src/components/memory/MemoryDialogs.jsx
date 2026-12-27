@@ -5,7 +5,7 @@ export function MemoryPrivacy({ preferences, onPreferences, navigate, onClose })
   return <Dialog title="Memory privacy" className="memory-dialog" onClose={onClose}>
     <p>Saved details start private to the companion that saved them. Sharing lets other companions use a detail in future chats when saved details are enabled.</p>
     <label className="preference-toggle memory-opt-in"><span><strong>Save a few details across chats</strong>
-      <small>Allow Saathi to save and reuse non-sensitive preferences, goals and events in chats from this device.</small></span>
+      <small>Allow JoySide AI to save and reuse non-sensitive preferences, goals and events in chats from this device.</small></span>
       <input type="checkbox" role="switch" checked={preferences.saveDetails} disabled={!preferences.remember}
         onChange={event => onPreferences({ saveDetails: event.target.checked })}/><i aria-hidden="true"/>
     </label>

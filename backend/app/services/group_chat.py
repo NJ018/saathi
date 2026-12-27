@@ -42,7 +42,7 @@ from app.services import group_routing, groups, group_talk, usage
 from app.services.metrics import TurnMetrics, metrics
 
 logger = logging.getLogger(__name__)
-SAFETY_MARKER = "[Saathi showed crisis support resources here]"
+SAFETY_MARKER = "[JoySide AI showed crisis support resources here]"
 
 
 @dataclass
@@ -101,7 +101,7 @@ def transcript(rows: list[ChatGroupMessage], profile: User | None, budget: int) 
                 continue
             item = {"speaker": "user", "text": row.text}
         elif row.sender == "safety":
-            item = {"speaker": "Saathi", "text": SAFETY_MARKER}
+            item = {"speaker": "JoySide AI", "text": SAFETY_MARKER}
         elif row.companion in CHARACTERS and groups.available(row.companion, profile):
             item = {"speaker": CHARACTERS[row.companion].name, "text": row.text}
         else:

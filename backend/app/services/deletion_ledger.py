@@ -335,7 +335,7 @@ class Ledger:
             raise LedgerCorrupt("volume_not_mounted", "the folder isn't a mounted volume")
         marker = self.read_marker()
         if marker is None:
-            raise LedgerCorrupt("marker_mismatch", "the folder has no Saathi ledger marker")
+            raise LedgerCorrupt("marker_mismatch", "the folder has no JoySide AI ledger marker")
         if placement.ledger_id is not None and marker.get("ledger") != placement.ledger_id:
             raise LedgerCorrupt("marker_mismatch", "the folder's marker names another ledger")
         try:

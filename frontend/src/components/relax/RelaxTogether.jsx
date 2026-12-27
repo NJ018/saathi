@@ -114,7 +114,7 @@ export default function RelaxTogether({ accountId, companions, language, loading
   const environment = environmentById(showsPlayer ? session.environment : environmentId);
   const sessionCompanion = companions.find(item => item.key === session?.companion);
   const motionControl = <MotionControl reducedMotion={reduced} onMotion={onMotion}
-    following={systemMotion ? "Following your device" : appReduceMotion ? "Reduced for all of Saathi in Settings" : null}/>;
+    following={systemMotion ? "Following your device" : appReduceMotion ? "Reduced for all of JoySide AI in Settings" : null}/>;
 
   useLayoutEffect(() => {
     if (showsPlayer === wasPlayer.current) return;

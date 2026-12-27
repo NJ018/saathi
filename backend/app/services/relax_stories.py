@@ -25,7 +25,7 @@ Writing a story (docs/RELAX_TOGETHER.md#written-stories):
 
 Narration reads a curated or accepted story by its ID, so no request can have arbitrary text spoken.
 Every request checks the story belongs to the account and is still live, and that the companion may be
-used, before anything is looked up. The TTS budget is reserved first and shared with the rest of Saathi.
+used, before anything is looked up. The TTS budget is reserved first and shared with the rest of JoySide AI.
 Audio is kept in this process's memory for an hour (at most 24 readings and 48 MB) so a replay doesn't
 pay again; it is never written to disk or the database, and a restart or another worker starts empty.
 The same reading asked for twice at once is synthesized once. Audio for a story deleted or expired while
@@ -72,7 +72,7 @@ RELAX_STORY_DAILY_ATTEMPTS = usage.Meter("saathi", "relax_story_attempts", "rela
 PENDING_FOR = timedelta(minutes=10)         # a generation still pending after this was cut off
 REJECTED_FOR = timedelta(days=1)            # long enough to answer a repeated request, with no text kept
 NOT_SHOWN = {
-    "rejected": "This story didn't pass Saathi's gentle-content check, so it isn't shown. "
+    "rejected": "This story didn't pass JoySide AI's gentle-content check, so it isn't shown. "
                 "Try another theme, or read one of the curated stories.",
     "malformed": "This story didn't come out right, so it isn't shown. "
                  "You can try again, or read one of the curated stories.",

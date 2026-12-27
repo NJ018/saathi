@@ -1,4 +1,4 @@
-# Saathi backend
+# JoySide AI backend
 
 Run commands from this directory so `.env` and relative database paths resolve
 consistently. See the [root README](../README.md) for frontend setup.

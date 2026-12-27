@@ -1,4 +1,4 @@
-"""Game engines Saathi can run. Add a new game by implementing app.games.base.GameEngine
+"""Game engines JoySide AI can run. Add a new game by implementing app.games.base.GameEngine
 and registering it here; the match service, API and statistics work with any engine."""
 from app.games.base import GameEngine
 from app.games.chess import Chess
