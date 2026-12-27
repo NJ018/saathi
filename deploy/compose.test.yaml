@@ -19,7 +19,8 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "saathi", "-d", "saathi"]
+      # Over TCP: on its first start the image runs a temporary setup server on its socket only, then restarts.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "saathi", "-d", "saathi"]
       interval: 2s
       timeout: 3s
       retries: 30
