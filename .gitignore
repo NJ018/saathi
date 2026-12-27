@@ -17,3 +17,8 @@ dist/
 .DS_Store
 
 .guide
+
+# Production configuration and secrets on a server (docs/DEPLOYMENT.md#configuration)
+deploy/.env
+deploy/production.env
+deploy/secrets/

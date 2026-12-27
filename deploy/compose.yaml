@@ -1,0 +1,113 @@
+# Saathi in production: two containers on one host (docs/DEPLOYMENT.md). Supabase (sign-in and PostgreSQL) and
+# Groq are managed services outside this file. Run from deploy/:
+#
+#   docker compose up -d
+#
+# Before the first start: copy compose.env.example to .env and production.env.example to production.env, fill
+# both in, create the ledger volume and run the migration and `ledger init` steps in docs/DEPLOYMENT.md.
+name: saathi
+
+services:
+  web:
+    image: ${SAATHI_WEB_IMAGE:-saathi-web:local}
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    environment:
+      SAATHI_DOMAIN: ${SAATHI_DOMAIN:?Set SAATHI_DOMAIN in deploy/.env}
+      SAATHI_ACME_EMAIL: ${SAATHI_ACME_EMAIL:?Set SAATHI_ACME_EMAIL in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks:
+      edge: {}
+      app:
+        ipv4_address: ${SAATHI_PROXY_IP:-172.30.89.10}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    # An unprivileged user binds 80 and 443 inside its own network namespace; no capability is kept.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  backend:
+    image: ${SAATHI_BACKEND_IMAGE:-saathi-backend:local}
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    # Secrets and settings: deploy/production.env (never committed; mode 600 on the host).
+    env_file:
+      - path: production.env
+        required: true
+    environment:
+      # Forwarded client addresses are trusted from Caddy's fixed address only.
+      FORWARDED_ALLOW_IPS: ${SAATHI_PROXY_IP:-172.30.89.10}
+    networks:
+      - app
+      - egress
+    volumes:
+      # The deletion ledger: an external volume, created once by the operator and never by Compose.
+      - ledger:/var/lib/saathi/ledger
+    secrets:
+      # The certificate authority that signs the database's TLS certificate (Supabase: Database settings).
+      - source: database_ca
+        target: /run/secrets/database-ca.crt
+        mode: 0444
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    stop_grace_period: 40s
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  # Public side: the published ports, and Caddy's certificate requests.
+  edge: {}
+  # Caddy to the backend only. Internal: nothing here reaches the internet. The subnet is fixed so that the
+  # backend can trust forwarded addresses from Caddy alone; change it if it overlaps a network on the host.
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${SAATHI_APP_SUBNET:-172.30.89.0/24}
+  # The backend's way out, to Supabase and Groq. Nothing else is attached to it.
+  egress: {}
+
+volumes:
+  # Caddy's certificates and keys, kept across restarts so certificates aren't requested again.
+  caddy_data: {}
+  # Caddy's autosaved configuration (not relied on; kept so it can write it).
+  caddy_config: {}
+  # See docs/DEPLOYMENT.md#the-deletion-ledger. External: `docker compose up` refuses to start without it,
+  # rather than creating an empty replacement.
+  ledger:
+    external: true
+    name: ${SAATHI_LEDGER_VOLUME:-saathi-deletion-ledger}
+
+secrets:
+  database_ca:
+    file: ${SAATHI_DATABASE_CA_FILE:-./secrets/database-ca.crt}

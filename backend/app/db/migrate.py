@@ -51,10 +51,22 @@ async def ensure_schema_current() -> None:
         )
 
 
+async def provision_checkpoints() -> None:
+    """LangGraph's own checkpoint tables, created or upgraded by its saver. Part of the migration step, so that
+    staging and production startup never change a schema (app.main)."""
+    from app.config import settings
+    from app.graph.fenced_saver import open_saver
+    with fence.lifted():
+        async with open_saver(settings.database_url, settings.checkpoint_path, setup=True):
+            pass
+
+
 async def _main() -> None:
     try:
         await migrate_database()
         print(f"Database schema is at {await current_revision()}.")
+        await provision_checkpoints()
+        print("Checkpoint schema is ready.")
     finally:
         await database.engine.dispose()
 

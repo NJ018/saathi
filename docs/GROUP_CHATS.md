@@ -166,5 +166,5 @@ The composer:
 - The browser check was headless Chrome against a scratch API and database with a scripted model ([details](HANDOFF.md#group-chats)). Nobody has used it by hand, on a phone, with a screen reader, or in Safari or Firefox.
 - Tabs of one browser refresh each other ([Other tabs](#other-tabs)); other browsers and devices don't, until the page is shown again, a room is reopened or the page reloads.
 - Replies are complete, not streamed.
-- CI runs SQLite only. [smoke_postgres.py](../backend/tests/smoke_postgres.py) runs the migration and the locking on a disposable PostgreSQL by hand; on 22 December it found a deadlock, now fixed ([known issue 14](HANDOFF.md#known-bugs-and-unresolved-issues)), and then passed 50 times. A CI job is [proposed](CI.md#proposed-postgresql-job).
+- CI runs SQLite only. [smoke_postgres.py](../backend/tests/smoke_postgres.py) runs the migration and the locking on a disposable PostgreSQL by hand; on 22 December it found a deadlock, now fixed ([known issue 14](HANDOFF.md#known-bugs-and-unresolved-issues)), and then passed 50 times. A CI job (PostgreSQL Smoke) runs it on `feature/production-infrastructure`, not yet merged ([CI](CI.md#what-runs)).
 - Group messages have no export.

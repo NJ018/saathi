@@ -60,8 +60,11 @@ jobs:
           python-version-file: backend/.python-version
           cache: pip
           cache-dependency-path: backend/requirements*.txt
+      # Every file checked against uv.lock's hashes; chess (source only) is built with the pinned setuptools.
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-build.txt
+          python -m pip install --require-hashes --no-deps --no-build-isolation -r requirements-dev.txt
       - name: Check dependency compatibility
         run: python -m pip check
       - name: Run tests
@@ -85,8 +88,84 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-build.txt
+          python -m pip install --require-hashes --no-deps --no-build-isolation -r requirements-dev.txt
       - name: Install Stockfish
         run: bash scripts/install_stockfish.sh
       - name: Run tests with the real engine
         run: python -m pytest -q tests/smoke_chess.py
+
+  # Not required by branch protection: PostgreSQL migrations, fences, locks, concurrency, the deletion ledger's
+  # watermark and a pg_dump restore, against a disposable PostgreSQL 18 (docs/CI.md). No password: trust auth on
+  # a service container that lives only for this job.
+  postgres:
+    name: PostgreSQL Smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_USER: saathi
+          POSTGRES_DB: saathi_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U saathi -d saathi_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      SAATHI_TEST_POSTGRES_URL: postgresql+psycopg://saathi@localhost:5432/saathi_test
+      SAATHI_TEST_PG_BIN: /usr/lib/postgresql/18/bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-build.txt
+          python -m pip install --require-hashes --no-deps --no-build-isolation -r requirements-dev.txt
+      # pg_dump and pg_restore must be at least the server's version (18), from the PostgreSQL project's apt repository.
+      - name: Install the PostgreSQL 18 client tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+      - name: Run the PostgreSQL smoke tests
+        run: python -m pytest -q tests/smoke_postgres*.py
+
+  # Not required by branch protection: builds both production images and runs the production-like stack with a
+  # scripted Groq and no internet for its backend, then the browser check through Caddy (docs/DEPLOYMENT.md).
+  containers:
+    name: Containers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # uv.lock is the only lock: it must still satisfy pyproject.toml, and the hash-pinned exports must match it.
+      - name: Check the Python lock and its exports
+        env:
+          UV_IMAGE: ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490
+          PYTHON_IMAGE: python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
+        run: |
+          id=$(docker create "$UV_IMAGE") && docker cp "$id:/uv" "$RUNNER_TEMP/uv" && docker rm "$id"
+          uv() { docker run --rm -v "$PWD/backend:/work:ro" -v "$RUNNER_TEMP/uv:/usr/local/bin/uv:ro" -w /work \
+                   -e UV_CACHE_DIR=/tmp/uv -e UV_PYTHON_DOWNLOADS=never "$PYTHON_IMAGE" uv "$@"; }
+          uv lock --check
+          uv export --frozen --no-emit-project --no-dev --format requirements-txt --no-header | diff - <(tail -n +3 backend/requirements.txt)
+          uv export --frozen --no-emit-project --format requirements-txt --no-header | diff - <(tail -n +3 backend/requirements-dev.txt)
+      - name: Build and test the production images
+        run: bash deploy/tests/run.sh

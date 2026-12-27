@@ -152,19 +152,19 @@ def test_the_migrations_go_up_down_and_up_again_matching_the_models(on_postgres)
         await migrate.migrate_database()
         await migrate.migrate_database()          # again at head: nothing to do
         tables, differences, revision = await schema()
-        assert revision == migrate.head_revision() == "0011_account_deletions"
+        assert revision == migrate.head_revision() == "0012_deployment_ledger"
         assert differences == [] and GROUP_TABLES <= tables
 
         async with engine.begin() as connection:
             await connection.run_sync(lambda sync: command.downgrade(migrate.alembic_config(sync), "0003_game_matches"))
         after, _, revision = await schema()
-        later = GROUP_TABLES | RELAX_TABLES | DIARY_TABLES | MOOD_TABLES | MEMORY_TABLES | DELETION_TABLES
+        later = GROUP_TABLES | RELAX_TABLES | DIARY_TABLES | MOOD_TABLES | MEMORY_TABLES | DELETION_TABLES | {"deployment_ledger"}
         assert revision == "0003_game_matches" and not later & after
         assert tables - later <= after
 
         await migrate.migrate_database()
         tables, differences, revision = await schema()
-        assert revision == "0011_account_deletions" and differences == [] and GROUP_TABLES <= tables
+        assert revision == "0012_deployment_ledger" and differences == [] and GROUP_TABLES <= tables
 
     on_postgres(scenario, migrated=False)
 

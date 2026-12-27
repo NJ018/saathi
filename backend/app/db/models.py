@@ -556,3 +556,31 @@ class AccountDeletion(Base):
   completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
   claim_id: Mapped[str | None] = mapped_column(String(36))
   claimed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeploymentLedger(Base):
+  """The one deletion ledger this database belongs to, and the last point of it the database has recorded
+  (0012, docs/DEPLOYMENT.md#migration-0012).
+
+  Written only by `python -m app.accounts ledger init|bind|adopt`. While the row exists the backend won't start,
+  and stops serving, unless that ledger is present, intact and not behind `head_seq`/`head_hash`, whatever the
+  environment says. The watermark only moves forward, by a conditional update on the previous value
+  (app.services.ledger_guard). No account data is kept here.
+  """
+
+  __tablename__ = "deployment_ledger"
+  __table_args__ = (
+    CheckConstraint("id = 1", name="ck_deployment_ledger_singleton"),
+    CheckConstraint("length(deployment_id) > 0", name="ck_deployment_ledger_deployment"),
+    CheckConstraint("head_seq >= 0", name="ck_deployment_ledger_head"),
+  )
+
+  id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+  deployment_id: Mapped[str] = mapped_column(String(64))
+  ledger_id: Mapped[str] = mapped_column(String(36))
+  ledger_path: Mapped[str] = mapped_column(String(1024))
+  requires_mount: Mapped[bool] = mapped_column(Boolean)
+  head_seq: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+  head_hash: Mapped[str] = mapped_column(String(64))
+  bound_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+  updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

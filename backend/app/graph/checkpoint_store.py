@@ -62,3 +62,23 @@ async def count_prefix(saver, prefix: str) -> int:
         total += (await _rows(saver, f"SELECT count(*) FROM {table} WHERE {_prefix_test(saver)}",
                               (len(prefix), prefix)))[0][0]
     return total
+
+
+async def checkpoint_version(saver) -> tuple[int | None, int]:
+    """(the checkpoint schema's version, the version this LangGraph expects). SQLite has no version table: its
+    tables being there counts as the latest. A missing table or version reads as None."""
+    if is_sqlite(saver):
+        found = {row[0] for row in await _rows(saver, "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?)",
+                                               SQLITE_TABLES)}
+        return (0 if found == set(SQLITE_TABLES) else None), 0
+    expected = len(saver.MIGRATIONS) - 1
+    try:
+        rows = await _rows(saver, "SELECT max(v) FROM checkpoint_migrations", ())
+    except Exception:           # the table isn't there: never provisioned
+        return None, expected
+    return (rows[0][0] if rows else None), expected
+
+
+async def ping(saver) -> None:
+    """One trivial read through the saver's own connection (readiness)."""
+    await _rows(saver, "SELECT 1", ())

@@ -213,7 +213,7 @@
   outline: 0;
   background: transparent;
   color: #433447;
-  font: 400 15px/1.38 'DM Sans', sans-serif;
+  font: 400 15px/1.38 'DM Sans Variable', 'DM Sans', sans-serif;
   resize: none;
 }
 .composer .icon-button, .send-button { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; }

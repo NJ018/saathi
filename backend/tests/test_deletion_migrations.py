@@ -16,7 +16,7 @@ from tests.test_group_chats_storage import EXISTING_DATA, GROUP_DATA, alembic, e
 from tests.test_moods_storage import checkin, mood_settings
 from tests.test_relax_storage import GAME_DATA, relax_session, relax_story
 
-HEAD = "0011_account_deletions"
+HEAD = "0012_deployment_ledger"
 NEW_TABLES = {"conversation_threads", "account_deletions"}
 SESSION = ("INSERT INTO auth_sessions (token_hash, user_id, email, expires_at, created_at, last_seen_at, client_label) "
            "VALUES ('" + "a" * 64 + "', 'u1', 'asha@example.test', '2027-01-30', '2026-12-20', '2026-12-21', 'Firefox on Linux')")

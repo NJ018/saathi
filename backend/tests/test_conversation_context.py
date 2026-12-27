@@ -17,7 +17,7 @@ from app.graph import checkpoint_store as store
 from app.graph.fenced_saver import FencedSqliteSaver
 from app.services import conversations
 from tests.conftest import turn_message
-from tests.deletion_helpers import grant
+from tests.deletion_helpers import enable_deletion, grant
 
 
 def run(client, function, *args, **kwargs):
@@ -367,7 +367,9 @@ def test_ids_from_clients_cant_reach_another_generation_or_account():
 
 # --- Adoption and the export ---------------------------------------------------------------------------------
 
-def test_startup_adopts_older_threads_and_skips_accounts_being_deleted(local_client, fake_models, tmp_path):
+def test_startup_adopts_older_threads_and_skips_accounts_being_deleted(local_client, fake_models, tmp_path, monkeypatch):
+    # Deletion records exist only where a ledger is bound (app.services.ledger_guard).
+    enable_deletion(monkeypatch, tmp_path)
     from langchain_core.messages import HumanMessage
 
     from app.graph.builder import build_graph

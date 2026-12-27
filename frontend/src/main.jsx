@@ -1,6 +1,9 @@
 import { StrictMode } from "react";
 import {createRoot} from "react-dom/client";
 import App from "./App.jsx";
+// Fonts served from this site, never a third party (docs/DEPLOYMENT.md#security-headers).
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/lora";
 import "./styles.css";
 import "./app-layout.css";
 import "./home.css";

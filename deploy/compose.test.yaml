@@ -1,0 +1,109 @@
+# The isolated, production-like test stack (docs/DEPLOYMENT.md#local-container-testing). Every object it makes
+# is named saathi-prodtest*. It runs the production images unchanged, a disposable PostgreSQL and a scripted Groq
+# stand-in. Its backend has no route to the internet. Use deploy/tests/run.sh rather than calling it directly.
+name: saathi-prodtest
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_USER: saathi
+      POSTGRES_PASSWORD: saathi-prodtest-only
+      POSTGRES_DB: saathi
+    networks: [app]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "saathi", "-d", "saathi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+
+  scripted-groq:
+    image: python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
+    command: ["python", "/srv/scripted_groq.py"]
+    user: "65534:65534"
+    volumes:
+      - ./tests/scripted_groq.py:/srv/scripted_groq.py:ro
+    networks: [app]
+    <<: *hardening
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 64m
+
+  backend:
+    image: saathi-prodtest-backend
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    env_file: [test.env]
+    environment:
+      FORWARDED_ALLOW_IPS: 172.30.90.10
+    networks: [app]
+    volumes:
+      - ledger:/var/lib/saathi/ledger
+    <<: *hardening
+    tmpfs:
+      - /tmp:size=64m
+    init: true
+    stop_grace_period: 40s
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      scripted-groq:
+        condition: service_healthy
+
+  web:
+    image: saathi-prodtest-web
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.test", "--adapter", "caddyfile"]
+    ports:
+      - "127.0.0.1:8443:8443"
+    networks:
+      edge: {}
+      app:
+        ipv4_address: 172.30.90.10
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    <<: *hardening
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  edge: {}
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.90.0/24
+
+volumes:
+  pgdata: {}
+  caddy_data: {}
+  caddy_config: {}
+  ledger:
+    external: true
+    name: saathi-prodtest-ledger

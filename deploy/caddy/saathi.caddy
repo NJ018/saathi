@@ -1,0 +1,87 @@
+# Routes and headers shared by the production and test sites (docs/DEPLOYMENT.md#reverse-proxy).
+#
+# /api and /api/* go to the backend with the prefix removed; an API error stays the backend's JSON and is
+# never answered with the app's page. Everything else is the built frontend, with index.html for app routes.
+
+(app_csp) {
+	# Everything from this site only. blob: is for audio the app plays and pictures it shows from memory.
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests"
+}
+
+(backend) {
+	# A response the backend didn't mark stays out of every cache (private data).
+	header ?Cache-Control no-store
+	reverse_proxy {$SAATHI_BACKEND_ADDRESS:backend:8000} {
+		# X-Forwarded-For is the connecting client's address. No trusted_proxies is configured, so a client's
+		# own X-Forwarded-* headers are ignored; the backend trusts them only from this proxy's fixed address.
+		transport http {
+			dial_timeout 5s
+			# A chat turn can wait on a safety check, a reply and one retry (each bounded by the backend).
+			response_header_timeout 180s
+		}
+	}
+}
+
+(saathi) {
+	request_body {
+		# The largest request the backend takes is a 10 MiB voice note; it checks its own limits too.
+		max_size 12MB
+	}
+
+	header {
+		defer
+		-Server
+		-Via
+		?X-Content-Type-Options nosniff
+		?X-Frame-Options DENY
+		?Referrer-Policy same-origin
+		?Permissions-Policy "accelerometer=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=()"
+		?Cross-Origin-Opener-Policy same-origin
+	}
+
+	route {
+		# Operator-only and documentation routes are not public. Metrics are read from inside the host.
+		@private path /api/internal /api/internal/* /api/docs /api/docs/* /api/redoc /api/redoc/* /api/openapi.json
+		handle @private {
+			header Content-Type application/json
+			respond `{"detail":"Not found.","code":"not_found"}` 404
+		}
+
+		handle /api {
+			rewrite * /
+			import backend
+		}
+
+		handle_path /api/* {
+			import backend
+		}
+
+		# Built files carry a content hash in their name. A missing one is a 404, never the app's page.
+		handle /assets/* {
+			root * /srv
+			import app_csp
+			encode zstd gzip
+			@built file
+			header @built Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+
+		handle {
+			root * /srv
+			import app_csp
+			encode zstd gzip
+			@media path /images/* /audio/* /licenses/*
+			header @media Cache-Control "public, max-age=604800"
+			# The page shown after an account deletion: nothing sent as a referrer, nothing cached.
+			@status path /deletion-status.html
+			header @status {
+				Referrer-Policy no-referrer
+				Cache-Control no-store
+			}
+			@page not path /images/* /audio/* /licenses/* /deletion-status.html
+			header @page Cache-Control no-cache
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

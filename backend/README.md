@@ -8,7 +8,8 @@ consistently. See the [root README](../README.md) for frontend setup.
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes --no-deps -r requirements-build.txt
+python -m pip install --require-hashes --no-deps --no-build-isolation -r requirements-dev.txt
 cp -n .env.example .env
 ```
 
@@ -24,7 +25,8 @@ Playing Chess also needs Stockfish, a free program that `bash scripts/install_st
 downloads into `.engines/`. Everything else works without it. See [Chess](../docs/CHESS.md#install-stockfish).
 
 Group Chats pictures need Pillow, which is in `requirements.txt`. An existing
-`.venv` needs `python -m pip install -r requirements-dev.txt` again to get it.
+`.venv` needs the two install commands above again to get it. The requirements files are hash-pinned
+exports of `uv.lock`; `requirements-build.txt` pins the one build tool (`chess` is published only as source).
 
 The API exposes `GET /health`, `GET /personas`, `GET /profile`, `PUT /profile`,
 `POST /chat`, `POST /chat/voice`, and `GET /usage` (today's usage and limits for

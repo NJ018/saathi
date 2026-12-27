@@ -49,6 +49,7 @@ from app.repositories import account_deletion as repository
 from app.repositories import sessions as session_repository
 from app.services import conversations, sessions, turns
 from app.services.deletion_ledger import Entry, Ledger, LedgerCorrupt, LedgerUnavailable
+from app.services.ledger_guard import guard
 from app.services.supabase_admin import ProviderUncertain, SupabaseAdmin
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,20 @@ def get_provider():
 
 
 def ledger() -> Ledger | None:
-    return Ledger(settings.account_deletion_ledger_path) if settings.account_deletion_ledger_path else None
+    """The deployment's verified ledger, or None. Deletion runs only with one (app.services.ledger_guard)."""
+    return guard.ledger if guard.state in ("verified", "operator") else None
+
+
+async def record(book: Ledger, event: str, deletion_id: str, account_id: str, at: datetime,
+                 status_hash: str | None = None) -> None:
+    """Append one event, never over a line the database has recorded, then move the watermark. A ledger whose
+    integrity fails here fails the guard, which stops the backend serving (app.core.middleware)."""
+    try:
+        await book.append(event, deletion_id, account_id, at, status_hash, committed_seq=guard.committed_seq())
+    except LedgerCorrupt as problem:
+        guard.fail(problem.reason)
+        raise LedgerUnavailable(problem.reason) from None
+    await guard.appended()
 
 
 # --- Availability --------------------------------------------------------------------------------------------
@@ -86,14 +100,10 @@ def availability() -> Availability:
     chosen = get_provider()
     if not (chosen.configured() if hasattr(chosen, "configured") else True):
         reasons.append("provider_not_configured")
-    current = ledger()
-    if current is None:
-        reasons.append("ledger_not_configured")
-    else:
-        try:
-            current.check()
-        except LedgerUnavailable:
-            reasons.append("ledger_unavailable")
+    if guard.failed:
+        reasons.append("ledger_unavailable")
+    elif guard.state not in ("verified", "operator"):
+        reasons.append("ledger_not_bound")
     if settings.account_deletion_backup_days < 1:
         reasons.append("backup_horizon_not_confirmed")
     return Availability(not reasons, tuple(reasons))
@@ -211,7 +221,7 @@ async def start(user_id: str, session_hash: str, confirmation: str, token: str) 
         return replay(existing, digest)
 
     book, deletion_id, now = ledger(), str(uuid4()), utcnow()
-    await book.append("intent", deletion_id, user_id, now, digest)
+    await record(book, "intent", deletion_id, user_id, now, digest)
     try:
         await accept(user_id, session_hash, deletion_id, digest, now)
     except _NotCommitted as failure:
@@ -230,7 +240,7 @@ async def start(user_id: str, session_hash: str, confirmation: str, token: str) 
             raise
     # From here the deletion is accepted, whatever happens to the ledger.
     try:
-        await book.append("accepted", deletion_id, user_id, utcnow(), digest)
+        await record(book, "accepted", deletion_id, user_id, utcnow(), digest)
     except LedgerUnavailable:
         log_event(logger, "account_deletion_ledger_deferred", level=logging.WARNING)
     forget_in_memory(user_id)
@@ -306,7 +316,7 @@ _unclosed: dict[str, str] = {}
 
 async def close_intent(book: Ledger, deletion_id: str, user_id: str) -> None:
     try:
-        await book.append("aborted", deletion_id, user_id, utcnow())
+        await record(book, "aborted", deletion_id, user_id, utcnow())
     except LedgerUnavailable:
         _unclosed[deletion_id] = user_id
         log_event(logger, "account_deletion_ledger_deferred", level=logging.WARNING)
@@ -398,7 +408,8 @@ class DeletionWorker:
             elif await pending_count():
                 log_event(logger, "account_deletion_unavailable", level=logging.WARNING,
                           reasons=",".join(ready.reasons))
-            while ready.available and not self.stopping and worked < MAX_CLAIMS_PER_TICK:
+            # A ledger whose integrity fails during the pass (even in sync_ledger, above) stops it at once.
+            while ready.available and not guard.failed and not self.stopping and worked < MAX_CLAIMS_PER_TICK:
                 async with database.SessionLocal() as db:
                     now = utcnow()
                     claimed = await repository.claim(db, self.claim_id, now, now + self.lease)
@@ -474,13 +485,16 @@ class DeletionWorker:
         # Nothing is erased before the ledger knows: a restored backup must be able to find this deletion.
         book = ledger()
         try:
+            if book is None:
+                raise LedgerUnavailable("ledger_not_bound")
             entry = (await book.entries()).get(row.deletion_id)
             if entry is None or entry.state not in ("accepted", "completed"):
-                await book.append("accepted", row.deletion_id, row.user_id, utcnow(), row.status_token_hash)
+                await record(book, "accepted", row.deletion_id, row.user_id, utcnow(), row.status_token_hash)
         except LedgerUnavailable:
             raise StageFailed("ledger_unavailable") from None
-        except LedgerCorrupt:
+        except LedgerCorrupt as problem:
             log_event(logger, "account_deletion_ledger_corrupt", level=logging.CRITICAL)
+            guard.fail(problem.reason)
             raise StageFailed("ledger_corrupt") from None
         await self.step(row.user_id, stage="erase")
 
@@ -559,7 +573,10 @@ class DeletionWorker:
 
     async def stage_record(self, row: AccountDeletion) -> None:
         try:
-            await ledger().append("completed", row.deletion_id, row.user_id, utcnow(), row.status_token_hash)
+            book = ledger()
+            if book is None:
+                raise LedgerUnavailable("ledger_not_bound")
+            await record(book, "completed", row.deletion_id, row.user_id, utcnow(), row.status_token_hash)
         except LedgerUnavailable:
             raise StageFailed("ledger_unavailable") from None
         async with database.SessionLocal() as db:
@@ -592,8 +609,9 @@ async def sync_ledger() -> None:
         return
     try:
         entries = await book.entries()
-    except LedgerCorrupt:
+    except LedgerCorrupt as problem:
         log_event(logger, "account_deletion_ledger_corrupt", level=logging.CRITICAL)
+        guard.fail(problem.reason)
         return
     except LedgerUnavailable:
         log_event(logger, "account_deletion_ledger_unavailable", level=logging.ERROR)
@@ -604,13 +622,13 @@ async def sync_ledger() -> None:
             entry = entries.get(deletion_id)
             wanted = {"pending": "accepted", "completed": "completed"}.get(row.status)
             if wanted and (entry is None or (entry.state != "completed" and entry.state != wanted)):
-                await book.append(wanted, deletion_id, row.user_id, utcnow(), row.status_token_hash)
+                await record(book, wanted, deletion_id, row.user_id, utcnow(), row.status_token_hash)
         for deletion_id, user_id in list(_unclosed.items()):
             if deletion_id not in markers:
-                await book.append("aborted", deletion_id, user_id, utcnow())
+                await record(book, "aborted", deletion_id, user_id, utcnow())
             _unclosed.pop(deletion_id, None)
         for entry in superseded(entries, markers):
-            await book.append("aborted", entry.deletion_id, entry.account_id, utcnow())
+            await record(book, "aborted", entry.deletion_id, entry.account_id, utcnow())
     except LedgerUnavailable:
         log_event(logger, "account_deletion_ledger_unavailable", level=logging.ERROR)
         return
@@ -686,10 +704,17 @@ async def prune() -> int:
             removed = await repository.prune_completed(db, before)
             await db.commit()
     book = ledger()
-    if book is None:
+    if book is None or not guard.verified:
         return len(removed)
     try:
-        await book.compact(lambda entry: not (entry.state in ("completed", "aborted") and as_utc(entry.last_at) < before))
+        # Never past the database's watermark, and only lines older than the retention period: any backup the
+        # database could be restored from still finds its watermark in the ledger (docs/DEPLOYMENT.md).
+        dropped = await book.compact(
+            lambda entry: not (entry.state in ("completed", "aborted") and as_utc(entry.last_at) < before),
+            watermark_seq=guard.committed_seq() or 0, older_than=before, min_lines=settings.ledger_compact_min_lines)
+        if dropped:
+            log_event(logger, "account_deletion_ledger_compacted", lines=dropped)
+            await guard.appended()
     except (LedgerUnavailable, LedgerCorrupt):
         log_event(logger, "account_deletion_ledger_unavailable", level=logging.ERROR)
     if removed:
