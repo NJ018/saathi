@@ -13,7 +13,7 @@
 | **Containers** | `uv lock --check` and a comparison of both requirement exports with `uv.lock` (uv 0.13.7 pinned by digest), then `bash deploy/tests/run.sh`: both production images, the production-like stack, the smoke test and the browser check through Caddy ([local container testing](DEPLOYMENT.md#local-container-testing)) | Node.js 24, Docker, the runner's Chrome | 30 minutes |
 
 - **When.** Pull requests into `main`, pushes to `main`, and **Run workflow** on the Actions tab.
-- **Jobs are independent.** Each reports its own result, and any failing step fails its job. Chess Engine [first passed](https://github.com/NJ018/saathi/actions/runs/48651812892) on 11 December 2026. It downloads Stockfish from GitHub and checks its SHA-256, so don't make it a required check: a failed download isn't a fault in the code. Backend Tests covers Chess without Stockfish. PostgreSQL Smoke and Containers (added on `feature/production-infrastructure`, not yet run on GitHub) download images and packages too, and stay unrequired until they have been stable for a while.
+- **Jobs are independent.** Each reports its own result, and any failing step fails its job. Chess Engine [first passed](https://github.com/NJ018/saathi/actions/runs/48651812892) on 11 December 2026. It downloads Stockfish from GitHub and checks its SHA-256, so don't make it a required check: a failed download isn't a fault in the code. Backend Tests covers Chess without Stockfish. PostgreSQL Smoke and Containers (added on `feature/production-infrastructure`; both [passed](https://github.com/NJ018/saathi/actions/runs/52082033657) on their first run, 27 December 2026) download images and packages too, and stay unrequired until they have been stable for a while.
 - **Superseded runs.** A new push to a pull request cancels the run it replaces. A run on `main` is left to finish, though only the newest one waits behind it.
 - **Caches.** npm's is keyed on `package-lock.json`, pip's on `requirements*.txt`. They are separate, and a pull request can't write to the one `main` uses.
 - **Versions.** All jobs use `ubuntu-24.04`. Node 24 is the LTS used in development; `jsdom` needs 22.22, 24.15, 26 or newer. The backend needs Python 3.13.
@@ -87,7 +87,7 @@ python -m pip install --require-hashes --no-deps --no-build-isolation -r require
 ## Known limitations
 
 - Backend Tests use SQLite. PostgreSQL is covered by PostgreSQL Smoke, and real browsers by the Containers job's browser check (Chrome only). Live email, AI and voice are not covered.
-- The Containers job builds linux/amd64 images; arm64 was tested only on the development machine.
+- The Containers job builds linux/amd64 images; arm64 was tested only on the development machine. Its browser check uses the runner's Chrome only.
 - Pinned actions and pinned images don't update themselves.
 
 ## Possible next steps

@@ -13,7 +13,7 @@
 
 ## Production deployment foundation
 
-Phase 1 of production readiness, approved on 27 December 2026 with amendments. It is in the worktree `../saathi-production` on `feature/production-infrastructure` (from `b73cab0`), **uncommitted** until the owner approves a commit. Nothing was deployed, and no live Groq, Supabase or ElevenLabs request was made. The full runbook is [DEPLOYMENT.md](DEPLOYMENT.md).
+Phase 1 of production readiness, approved on 27 December 2026 with amendments. It is committed as `459771e` on `feature/production-infrastructure` (from `b73cab0`, worktree `../saathi-production`), in [pull request #14](https://github.com/NJ018/saathi/pull/14), not merged. CI [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) passed all five jobs: Backend Tests 3,857, Frontend Tests and Build 576 and the build, Chess Engine 19, PostgreSQL Smoke 70, and Containers 88 of 88 with amd64 images. Nothing was deployed, and no live Groq, Supabase or ElevenLabs request was made. The full runbook is [DEPLOYMENT.md](DEPLOYMENT.md).
 
 - **What changed:**
   - `deploy/`: the backend and web images, Compose files for production and the isolated `saathi-prodtest` stack, the Caddy configuration, environment templates and the container tests.
@@ -31,20 +31,18 @@ Phase 1 of production readiness, approved on 27 December 2026 with amendments. I
   - Container test (`bash deploy/tests/run.sh`): 66 smoke checks and 22 browser checks passed, through Caddy, with the production images on Docker Desktop (linux/arm64).
   - `npm audit`: 0 vulnerabilities. `pip-audit`: the `orjson` and Pillow advisories, with no fixed versions published and unreachable as deployed ([audits](DEPLOYMENT.md#dependency-audits)).
 - **Not verified:**
-  - the two new CI jobs on GitHub, and the amd64 images;
   - Supabase's TLS with `verify-full`, its admin API and real OTP email;
   - a real host, domain and ACME certificate;
   - sustained load;
   - real Groq latency through the proxy.
 - **Docker on the owner's Mac.** Docker Desktop was started. The kept images are `saathi-prodtest-backend`, `saathi-prodtest-web` and the pulled base images (Docker's disk use +2.6 GB). Every `saathi-prodtest` container, network and volume was removed after the tests. Unrelated containers, images and volumes weren't touched, and nothing was pruned.
 - **Next steps:**
-  1. The owner reviews, then approves a commit and push for a pull request.
-  2. Watch the first run of PostgreSQL Smoke and Containers.
-  3. Choose a host and domain.
-  4. Set up a Supabase staging project with verified TLS.
-  5. Set up encrypted, off-host ledger backups.
-  6. Confirm the backup horizon.
-  7. Run the first deployment and a deletion and restore drill on staging (with approval).
+  1. The owner reviews and merges pull request #14.
+  2. Choose a host and domain.
+  3. Set up a Supabase staging project with verified TLS.
+  4. Set up encrypted, off-host ledger backups.
+  5. Confirm the backup horizon.
+  6. Run the first deployment and a deletion and restore drill on staging (with approval).
 
 ## Settings and privacy
 

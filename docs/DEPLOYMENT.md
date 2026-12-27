@@ -1,6 +1,6 @@
 # Deployment
 
-How Saathi is built, configured, started and kept safe in production. Status: **implemented and tested locally** on `feature/production-infrastructure` (from `b73cab0`), not merged. Nothing has been deployed. No live Supabase, Groq or ElevenLabs service, DNS record or public certificate has been used. Real sign-in emails, the Supabase admin API, Supabase's TLS certificates and a real host are still unverified ([remaining blockers](#remaining-blockers)).
+How Saathi is built, configured, started and kept safe in production. Status: **implemented and tested** on `feature/production-infrastructure` (from `b73cab0`), in [pull request #14](https://github.com/NJ018/saathi/pull/14), not merged. CI [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) at `459771e` passed all five jobs, the two new ones included. Nothing has been deployed. No live Supabase, Groq or ElevenLabs service, DNS record or public certificate has been used. Real sign-in emails, the Supabase admin API, Supabase's TLS certificates and a real host are still unverified ([remaining blockers](#remaining-blockers)).
 
 ## Approved decisions
 
@@ -63,10 +63,10 @@ Volumes: caddy_data (certificates), caddy_config, ledger (external: the deletion
 
 | Image | Built from | Base (pinned by digest) | User | Measured size |
 | --- | --- | --- | --- | --- |
-| backend | [deploy/backend.Dockerfile](../deploy/backend.Dockerfile) | `python:3.13.18-slim-trixie` | `saathi` (10001) | 605 MB |
-| web | [deploy/web.Dockerfile](../deploy/web.Dockerfile) | `node:24.24.0-trixie-slim` (build stage), `caddy:2.11.9-alpine` | `caddy-web` (10002) | 107 MB |
+| backend | [deploy/backend.Dockerfile](../deploy/backend.Dockerfile) | `python:3.13.18-slim-trixie` | `saathi` (10001) | 605 MB (arm64), 378 MB (amd64) |
+| web | [deploy/web.Dockerfile](../deploy/web.Dockerfile) | `node:24.24.0-trixie-slim` (build stage), `caddy:2.11.9-alpine` | `caddy-web` (10002) | 107 MB (arm64), 76 MB (amd64) |
 
-Sizes are as Docker reports them for linux/arm64 on 27 December 2026. Python packages take 168 MB of the backend; the rest is the Python base and Stockfish 19 with its network.
+Sizes are as Docker reports them on 27 December 2026: arm64 on the development machine (Docker Desktop counts unpacked layers), amd64 in CI. Python packages take 168 MB of the backend; the rest is the Python base and Stockfish 19 with its network.
 
 - **Backend.**
   - Its packages are exactly `requirements.txt`, every file checked against its hash. They are wheels only, except `chess`, which is built from source with the pinned `setuptools`, and the build tool is then removed.
@@ -409,7 +409,7 @@ Devanagari falls back to system fonts, as it did before. The licences are served
 - **Removed.** `langchain-google-genai` had no import anywhere. Relocking removed it and its eight transitive packages (`google-genai`, `google-auth`, `cryptography`, `cffi` and others). No other version changed, and the full suite passed on the new lock before any other change.
 - **Unused-package audit.** The other declared dependencies are all imported or loaded at runtime.
 - **CI checks the lock.** The Containers job checks the lock still satisfies `pyproject.toml` (`uv lock --check`, uv 0.13.7 pinned by digest) and that both exports match it.
-- **Architectures.** Every runtime package has a wheel for linux/amd64 and linux/arm64 on CPython 3.13 except `chess`, which is pure Python. The image was built and tested on arm64; CI builds amd64.
+- **Architectures.** Every runtime package has a wheel for linux/amd64 and linux/arm64 on CPython 3.13 except `chess`, which is pure Python. The images were built and tested on arm64 locally and on amd64 in CI (the Containers job).
 
 ### Dependency audits
 
@@ -600,7 +600,7 @@ Saathi is GPL-3.0 because of Chess ([licences](CHESS.md#licences)). The backend 
    - a host's firewall and backups;
    - real Groq latency through the 180 s proxy timeout.
 6. **Unresolved dependency advisories** in `orjson` and Pillow, with no fixed version published, and unreachable as deployed ([audits](#dependency-audits)).
-7. **The two new CI jobs** haven't run on GitHub yet.
+7. **The two new CI jobs are new.** Their first run passed; keep them unrequired until they have been stable for a while.
 
 ## CI
 
@@ -608,12 +608,12 @@ Saathi is GPL-3.0 because of Chess ([licences](CHESS.md#licences)). The backend 
 - **PostgreSQL Smoke.** A `postgres:18.7-alpine` service container (pinned by digest, trust auth, no password), the PostgreSQL 18 client tools from the PostgreSQL apt repository, and `pytest tests/smoke_postgres*.py`.
 - **Containers.** `uv lock --check` and the export comparison with the pinned uv image, then `bash deploy/tests/run.sh` (both images, the smoke test and the browser check with the runner's Chrome).
 
-All Python installs in CI are now hash-checked: `requirements-build.txt`, then `requirements-dev.txt` with `--no-build-isolation`. No job needs a secret.
+All Python installs in CI are now hash-checked: `requirements-build.txt`, then `requirements-dev.txt` with `--no-build-isolation`. No job needs a secret. First run, [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) at `459771e`: Backend Tests 3,857, Frontend Tests and Build 576 and the build, Chess Engine 19, PostgreSQL Smoke 70, and Containers (the lock checks, then 88 of 88 container and browser checks with amd64 images).
 
 ## Remaining blockers
 
 Before private staging with synthetic accounts:
-1. The two new CI jobs passing on GitHub.
+1. Review and merge [pull request #14](https://github.com/NJ018/saathi/pull/14) (its CI passed, the two new jobs included).
 2. A host and a domain (owner's choice and purchase).
 3. A Supabase staging project, its CA file, and a check that `verify-full` works on the chosen endpoint.
 4. `deploy/.env` and `deploy/production.env` on the host, then the [first deployment](#first-deployment) steps.
