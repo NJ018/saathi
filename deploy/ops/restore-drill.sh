@@ -52,11 +52,13 @@ docker network create --internal "$drill" > /dev/null
 docker volume create "$drill-ledger" > /dev/null
 docker run -d --name "$drill-db" --network "$drill" -e POSTGRES_USER=drill -e POSTGRES_PASSWORD="$password" \
   -e POSTGRES_DB=saathi "$pg_image" > /dev/null
+# Ask over TCP: on its first start the image runs a temporary server for initialisation that listens on its
+# socket only, then restarts. Only the real server answers on 127.0.0.1.
 for _ in $(seq 1 60); do
-  docker exec "$drill-db" pg_isready -U drill -d saathi > /dev/null 2>&1 && break
+  docker exec "$drill-db" pg_isready -h 127.0.0.1 -U drill -d saathi > /dev/null 2>&1 && break
   sleep 1
 done
-docker exec "$drill-db" pg_isready -U drill -d saathi > /dev/null || die "the drill database didn't start"
+docker exec "$drill-db" pg_isready -h 127.0.0.1 -U drill -d saathi > /dev/null || die "the drill database didn't start"
 
 step "Restoring the database copy"
 # Decrypted only inside the throwaway database container, which is removed at the end. A dump of one schema
