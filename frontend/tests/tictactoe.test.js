@@ -52,7 +52,7 @@ test('errors become plain, specific messages', () => {
   assert.match(conflictNotice({ code: 'match_paused' }), /paused/);
   assert.match(conflictNotice({ code: 'version_conflict' }), /another tab/);
   assert.equal(gameFailure(Object.assign(new Error('x'), { name: 'AbortError' })), null);
-  assert.match(gameFailure(new TypeError('Failed to fetch')), /Couldn’t reach Saathi/);
+  assert.match(gameFailure(new TypeError('Failed to fetch')), /Couldn’t reach JoySide AI/);
   assert.equal(gameFailure({ status: 429, message: 'That’s all the chat for this match.' }), 'That’s all the chat for this match.');
   assert.equal(gameFailure({ status: 404 }), 'This match isn’t available.');
   assert.match(gameFailure({ status: 500 }), /couldn’t save/);

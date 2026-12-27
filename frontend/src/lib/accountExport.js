@@ -37,7 +37,7 @@ export function deviceExport(accountId, storage = globalThis.localStorage, now =
     let raw;
     try { raw = storage.getItem(key); }
     catch {
-      failures.push({ category: name, source: "this browser", reason: "This browser wouldn’t let Saathi read it." });
+      failures.push({ category: name, source: "this browser", reason: "This browser wouldn’t let JoySide AI read it." });
       categories.push({ name, description, source: "this browser", included: false, complete: false });
       continue;
     }
@@ -92,7 +92,7 @@ export function combinedExport(server, device, now = new Date()) {
     categories: [...server.manifest.categories, ...device.manifest.categories],
     excluded: [...server.manifest.excluded, ...device.manifest.excluded],
     limitations: [...server.manifest.limitations, ...device.manifest.limitations,
-      "This file was put together in this browser. Nothing kept only in this browser was sent to Saathi’s server."],
+      "This file was put together in this browser. Nothing kept only in this browser was sent to JoySide AI’s server."],
     partial_failures: [...server.manifest.partial_failures, ...device.manifest.partial_failures],
   };
   return { format: ACCOUNT_FORMAT, version: 1, generated_at: now.toISOString(), server_generated_at: server.generated_at,
@@ -100,4 +100,4 @@ export function combinedExport(server, device, now = new Date()) {
 }
 
 export const exportFilename = (kind, now = new Date()) =>
-  `saathi-${kind}-export-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}.json`;
+  `joyside-ai-${kind}-export-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}.json`;

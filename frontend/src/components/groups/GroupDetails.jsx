@@ -141,7 +141,7 @@ export function GroupInfo({ accountId, group, members, profileName, looks = 0, o
       <h3 id={`${group.id}-details`}>Saved details</h3>
       <SavedDetails accountId={accountId} group={group} looks={looks} onForget={onForget} onError={setError}/>
     </section>
-    <p className="group-info-note">Saathi keeps the latest {group.history_limit.toLocaleString()} messages in each group. Older
+    <p className="group-info-note">JoySide AI keeps the latest {group.history_limit.toLocaleString()} messages in each group. Older
       ones are removed as new ones arrive.</p>
     <div className="group-info-actions">
       <button className="button soft" onClick={() => onDialog("edit")}><Icon name="pen" size={16}/>Edit name and picture</button>
@@ -370,7 +370,7 @@ export function ClearDialog({ group, onClear, onClose }) {
           <span><strong>{option.label}</strong><small>{option.note}</small></span>
         </label>)}
       </fieldset>
-      <p className="group-dialog-note">This can’t be undone. Anything being written now is stopped. Saathi’s server backups
+      <p className="group-dialog-note">This can’t be undone. Anything being written now is stopped. JoySide AI’s server backups
         and the AI provider may keep copies for a limited time under their own retention rules.</p>
       {error && <p className="group-form-error" role="alert">{error}</p>}
       <footer className="group-dialog-actions">

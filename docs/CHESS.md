@@ -23,7 +23,7 @@ The script downloads the official Stockfish 19 release, checks its SHA-256 and p
 
 The macOS ARM64 build runs in development and the Linux x86-64 one in CI. The Linux ARM64 build hasn't been run. The checksums for all three are in the script, and changing the Stockfish version means changing them too.
 
-Without Stockfish the rest of Saathi works. The log says `chess_engine_missing` at startup, and starting a chess match gets a 503 with "Chess isn't set up on this server yet."
+Without Stockfish the rest of JoySide AI works. The log says `chess_engine_missing` at startup, and starting a chess match gets a 503 with "Chess isn't set up on this server yet."
 
 ## Settings
 
@@ -156,14 +156,14 @@ python -m pytest -q tests/smoke_chess.py
 
 Approved by the project owner on 11 December 2026.
 
-| Part | Version | Licence | How Saathi uses it |
+| Part | Version | Licence | How JoySide AI uses it |
 | --- | --- | --- | --- |
 | [python-chess](https://pypi.org/project/chess/) | `chess` 1.11.2, pinned | GPL-3.0-or-later | Imported by the backend |
 | [Stockfish](https://github.com/official-stockfish/Stockfish) | 19 | GPL-3.0 (networks: CC0) | A separate program, spoken to over UCI |
 
-Importing python-chess makes the backend a combined work under the GPL, so Saathi is licensed [GPL-3.0](../LICENSE). Running it as a website doesn't count as distributing it. Giving someone a copy does, including a Docker image: they must get the GPL's text and the matching source, for Stockfish as well as Saathi. Running Stockfish as a separate process doesn't remove that duty. Neither program is modified, and Stockfish's binary isn't in the repository. See the [GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html). This is a summary, not legal advice.
+Importing python-chess makes the backend a combined work under the GPL, so JoySide AI is licensed [GPL-3.0](../LICENSE). Running it as a website doesn't count as distributing it. Giving someone a copy does, including a Docker image: they must get the GPL's text and the matching source, for Stockfish as well as JoySide AI. Running Stockfish as a separate process doesn't remove that duty. Neither program is modified, and Stockfish's binary isn't in the repository. See the [GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html). This is a summary, not legal advice.
 
-The chess pieces on screen were drawn for Saathi.
+The chess pieces on screen were drawn for JoySide AI.
 
 ## Known limits
 

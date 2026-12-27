@@ -658,7 +658,7 @@ def test_a_match_can_be_saved_as_pgn(local_client, engine):
         other = client.post("/games/matches", json={"game": "ludo", "companion": "aarav", "difficulty": "easy",
                                                     "request_id": uuid4().hex}).json()
         none = client.get(f"/games/matches/{other['id']}/pgn")
-    assert file["filename"].startswith("saathi-chess-") and file["filename"].endswith(".pgn")
+    assert file["filename"].startswith("joyside-ai-chess-") and file["filename"].endswith(".pgn")
     assert '[White "Asha"]' in file["pgn"] and '[Black "Papa"]' in file["pgn"]
     assert "1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0" in file["pgn"]
     assert none.status_code == 404

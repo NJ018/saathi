@@ -504,9 +504,9 @@ def generate(only: list[str]) -> int:
             print(f"{sound_id}: {'; '.join(found) or 'all checks passed'}")
             entries[sound_id] = {
                 "id": sound_id, "title": title, "file": f"{sound_id}.m4a", "description": description,
-                "origin": "synthesized", "author": "Saathi contributors",
+                "origin": "synthesized", "author": "JoySide AI contributors",
                 "method": f"Procedural synthesis with seed {seed} by {GENERATOR}; no recordings or samples",
-                "licence": "GPL-3.0, the same licence as the rest of Saathi (see LICENSE)", "attribution_required": False,
+                "licence": "GPL-3.0, the same licence as the rest of JoySide AI (see LICENSE)", "attribution_required": False,
                 "seconds": seconds, "loops": True, "format": f"AAC-LC {BITRATE // 1000} kbps, mono, {RATE} Hz, M4A",
                 "frames": info["frames"], "priming": info["priming"], "bytes": info["bytes"], "sha256": sha256(OUT / f"{sound_id}.m4a"), "target_rms_dbfs": target,
                 "checks": {"source": source, "decoded": decoded, "passed": not found},

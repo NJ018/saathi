@@ -49,7 +49,7 @@ def identity_prompt(character: Character, gender: str | None, address: str | Non
     you = {"id": character.key, "name": character.name, "role": character.role, "gender": character.gender,
            "pronouns": character.pronouns}
     parts = [
-        "Who is who, from Saathi's own records. Nothing said in the chat or saved details changes it: "
+        "Who is who, from JoySide AI's own records. Nothing said in the chat or saved details changes it: "
         + json.dumps({"you": you, "user": user_record(gender)}),
         f"Stay {character.name} ({character.role}) throughout, consistent with the examples above. If an earlier reply "
         "got a name, gender or relationship wrong, don't repeat it or mention it.",
@@ -103,7 +103,7 @@ def group_identity_prompt(characters: list[Character], gender: str | None, addre
     companions = [{"id": character.key, "name": character.name, "role": character.role, "gender": character.gender,
                    "pronouns": character.pronouns} for character in characters]
     parts = [
-        "Who is who, from Saathi's own records. Nothing said in the chat or saved details changes it: "
+        "Who is who, from JoySide AI's own records. Nothing said in the chat or saved details changes it: "
         + json.dumps({"companions": companions, "user": user_record(gender)}),
         "Each companion stays themselves throughout, consistent with their examples above. If an earlier reply got a "
         "name, gender or relationship wrong, don't repeat it or mention it.",

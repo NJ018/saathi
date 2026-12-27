@@ -14,9 +14,9 @@ const isRecord = item => item && typeof item === "object" && !Array.isArray(item
 // Checks the whole file before anything changes. Returns `{ records }` or `{ error }`.
 export function parseBackup(text) {
   let data;
-  try { data = JSON.parse(text); } catch { return { error: "This file isn’t a Saathi scrapbook backup (it isn’t valid JSON)." }; }
-  if (data?.format !== FORMAT || !Array.isArray(data.records)) return { error: "This file isn’t a Saathi scrapbook backup." };
-  if (!Number.isInteger(data.version) || data.version > FORMAT_VERSION) return { error: "This backup was made by a newer version of Saathi." };
+  try { data = JSON.parse(text); } catch { return { error: "This file isn’t a JoySide AI scrapbook backup (it isn’t valid JSON)." }; }
+  if (data?.format !== FORMAT || !Array.isArray(data.records)) return { error: "This file isn’t a JoySide AI scrapbook backup." };
+  if (!Number.isInteger(data.version) || data.version > FORMAT_VERSION) return { error: "This backup was made by a newer version of JoySide AI." };
   const ids = new Set();
   for (const [index, item] of data.records.entries()) {
     // A type this version doesn't know is brought in as it is and kept, like it is in storage.

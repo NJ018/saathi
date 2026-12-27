@@ -43,7 +43,7 @@ class Account(BaseModel):
 
 
 def require_site_origin(request: Request) -> None:
-    # Browser writes, including multipart audio and sign-in, must originate at Saathi.
+    # Browser writes, including multipart audio and sign-in, must originate at JoySide AI.
     if request.headers.get("origin") not in settings.cors_origins:
         raise HTTPException(403, "Request origin is not allowed.")
 

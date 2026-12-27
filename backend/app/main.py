@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
-app= FastAPI(title="Saathi", lifespan=lifespan)
+app= FastAPI(title="JoySide AI", description="The API behind JoySide AI, an AI companion platform.", lifespan=lifespan)
 install_error_handlers(app)
 
 

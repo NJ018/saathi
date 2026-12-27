@@ -215,7 +215,7 @@ function Narration({ accountId, session, story, pageText, companion, claimAudio 
     {offered && !ready && <p className="relax-player-note">Narration uses your daily voice allowance. Listening again during this visit doesn't.</p>}
     {ready && <>
       <AudioPlayer src={`data:${ready.media_type ?? "audio/mpeg"};base64,${ready.audio_b64}`} label="narration" onPlayback={() => claimAudio?.()}/>
-      <p className="relax-player-note">{ready.voice === "companion" ? `Read in ${companion?.name ?? "your companion"}'s voice.` : "Read by Saathi's narrator voice."} The voice is AI-generated.</p>
+      <p className="relax-player-note">{ready.voice === "companion" ? `Read in ${companion?.name ?? "your companion"}'s voice.` : "Read by JoySide AI's narrator voice."} The voice is AI-generated.</p>
     </>}
     {problem && <p className="relax-problem" role="alert">{problem} The story is still here to read.</p>}
   </section>;

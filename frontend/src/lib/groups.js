@@ -58,7 +58,7 @@ export function joinNames(names) {
 export function previewText(group, roster) {
   const last = group.last_message;
   if (!last) return group.description || `${group.members.length} companions`;
-  if (last.sender === "safety") return "Saathi shared support resources";
+  if (last.sender === "safety") return "JoySide AI shared support resources";
   const who = last.sender === "user" ? "You" : nameOf(last.companion, roster).split(/\s+/)[0];
   return `${who}: ${last.text}`;
 }
@@ -102,7 +102,7 @@ const FAILURES = {
   interrupted: "This message wasn’t answered.",
   usage_limit: "Today’s message limit is reached.",
   usage_limit_reached: "Today’s message limit is reached.",
-  provider_error: "Saathi couldn’t reach the companions.",
+  provider_error: "JoySide AI couldn’t reach the companions.",
   provider_timeout: "The companions took too long to answer.",
   members_changed: "The members changed before anyone replied.",
   settings_changed: "The settings changed before anyone replied.",

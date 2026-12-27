@@ -20,7 +20,7 @@ from app.db.models import AuthSession, utcnow
 from app.repositories import sessions as repository
 
 # What a confirmation can be for. Each is bound to one purpose; deleting the account uses its confirmation up.
-# "conversations" covers deleting the conversation context Saathi's server keeps (app.api.conversations).
+# "conversations" covers deleting the conversation context JoySide AI's server keeps (app.api.conversations).
 Purpose = Literal["export", "sessions", "conversations", "delete_account"]
 SINGLE_USE: frozenset[str] = frozenset({"delete_account"})
 LAST_SEEN_EVERY = timedelta(hours=1)

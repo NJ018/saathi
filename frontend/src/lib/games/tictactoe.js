@@ -66,12 +66,12 @@ export function conflictNotice(error) {
 
 export function gameFailure(error) {
   if (error?.name === "AbortError") return null;
-  if (error?.status == null) return "Couldn’t reach Saathi. Check your connection and try again.";
+  if (error?.status == null) return "Couldn’t reach JoySide AI. Check your connection and try again.";
   if (error.status === 401) return "Your session ended. Sign in again to keep playing.";
   if (error.status === 403 || error.status === 429) return error.message;
   if (error.code?.startsWith("chess_engine_") || error.code === "not_enough_questions") return error.message;
   if (error.status === 404) return "This match isn’t available.";
-  return "Saathi couldn’t save that just now. Try again.";
+  return "JoySide AI couldn’t save that just now. Try again.";
 }
 
 // Recent table talk as untrusted context for the optional companion chat.

@@ -113,7 +113,7 @@ function GroupMessage({ message, roster, handles, onRetry, retryDisabled }) {
   if (message.sender === "safety") {
     return <article className="group-message group-message-safety" data-crisis="true">
       <span className="group-safety-mark" aria-hidden="true"><Icon name="support" size={20}/></span>
-      <div className="group-bubble"><h3>Saathi support</h3><p>{message.text}</p>{time}</div>
+      <div className="group-bubble"><h3>JoySide AI support</h3><p>{message.text}</p>{time}</div>
     </article>;
   }
   if (message.sender === "user") {
@@ -168,7 +168,7 @@ export default function GroupThread({ accountId, group, members, roster, thread,
         : !thread?.loaded ? <p className="group-thread-status" role="status">Loading messages…</p> : <>
           {thread.nextCursor ? <button className="text-button group-older" onClick={onOlder} disabled={thread.loadingOlder}>
             {thread.loadingOlder ? "Loading…" : "Show earlier messages"}</button>
-            : items.length > 0 && <p className="group-thread-divider">Saathi keeps the latest {group.history_limit.toLocaleString()} messages</p>}
+            : items.length > 0 && <p className="group-thread-divider">JoySide AI keeps the latest {group.history_limit.toLocaleString()} messages</p>}
           {items.length === 0 && <div className="group-thread-empty"><GroupArtwork group={group} accountId={accountId}/>
             <h3>Say hello</h3><p>Write to everyone, or use @ to ask someone directly.</p></div>}
           {items.map(message => <GroupMessage key={message.id} message={message} roster={roster} handles={handles}

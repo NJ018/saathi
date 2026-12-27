@@ -56,7 +56,7 @@ export function createMoodServer({ adult = () => true } = {}) {
   }
 
   function check(item) {
-    if (!MOODS.has(item.mood) || (QUICK_SOURCES.has(item.source) && !QUICK.has(item.mood))) return refusal(422, 'mood_unknown', 'This mood isn’t one Saathi knows.');
+    if (!MOODS.has(item.mood) || (QUICK_SOURCES.has(item.source) && !QUICK.has(item.mood))) return refusal(422, 'mood_unknown', 'This mood isn’t one JoySide AI knows.');
     if ([...(item.note ?? '')].length > server.limits.note_chars) return refusal(422, 'mood_note_too_long', 'Too long.', { limit: server.limits.note_chars });
     if (item.recorded_at === null && item.source !== 'legacy-home') return refusal(422, 'mood_date', 'A check-in needs its time.');
     return null;

@@ -36,7 +36,7 @@ export default function DeleteAccount({ accountId, email }) {
     leave.to(statusPage());
   }
 
-  // After a request whose answer never came: whether Saathi has it (true), certainly hasn't (false), or can't say.
+  // After a request whose answer never came: whether JoySide AI has it (true), certainly hasn't (false), or can't say.
   async function arrived(token) {
     try { await getDeletionStatus(token, AbortSignal.timeout(10_000)); return true; }
     catch (issue) { return issue.status === 404 ? false : null; }
@@ -63,10 +63,10 @@ export default function DeleteAccount({ accountId, email }) {
         if (known) { finish(); return; }
         if (known === false) {
           forgetStatusToken();
-          setError("Saathi didn’t get your request, so nothing was deleted. Check your connection and try again.");
+          setError("JoySide AI didn’t get your request, so nothing was deleted. Check your connection and try again.");
         } else {
           setUnsure(true);
-          setError("Saathi didn’t answer, so we can’t tell yet whether your request arrived. Open the status page to check before trying again.");
+          setError("JoySide AI didn’t answer, so we can’t tell yet whether your request arrived. Open the status page to check before trying again.");
         }
         return;
       }
@@ -84,23 +84,23 @@ export default function DeleteAccount({ accountId, email }) {
   </SettingsPanel>;
   if (!availability) return <SettingsPanel title="Delete your account" icon="lock"><p role="status">Checking…</p></SettingsPanel>;
   if (!availability.available) return <SettingsPanel title="Delete your account" icon="lock"
-    description="Permanently delete your Saathi account and what Saathi’s server keeps for it.">
-    <p className="settings-info">Deleting accounts isn’t switched on for this Saathi server yet: the people running it still have to set it up.
+    description="Permanently delete your JoySide AI account and what JoySide AI’s server keeps for it.">
+    <p className="settings-info">Deleting accounts isn’t switched on for this JoySide AI server yet: the people running it still have to set it up.
       Until then you can download your data above, delete what each feature keeps, and remove this account’s data from this browser.</p>
   </SettingsPanel>;
 
-  return <SettingsPanel title="Delete your account" icon="lock" description="Permanently delete your Saathi account and what Saathi’s server keeps for it.">
+  return <SettingsPanel title="Delete your account" icon="lock" description="Permanently delete your JoySide AI account and what JoySide AI’s server keeps for it.">
     <div className="settings-option"><div><strong>Delete your account</strong>
       <p>Deletes your profile, saved details, conversation context, group chats, games, cloud diary and mood history, Relax Together
         records, sign-in sessions and usage records, then your sign-in. It can’t be undone.</p></div>
       <button className="button soft settings-action settings-danger" onClick={() => { setError(""); setTyped(""); setAsking(true); }}>Delete account</button></div>
     {error && !asking && <p className="settings-error" role="alert">{error}</p>}
     {asking && <Dialog title="Delete your account?" className="settings-confirm" onClose={() => { if (!busy) setAsking(false); }}>
-      <p>This permanently deletes the Saathi account for {email} and everything Saathi’s server keeps for it, and signs you out everywhere.
+      <p>This permanently deletes the JoySide AI account for {email} and everything JoySide AI’s server keeps for it, and signs you out everywhere.
         It can’t be stopped once it starts. Download your data first if you want a copy.</p>
       <p>Other browsers can’t sign in to remove their copies afterwards, so remove this account’s data from them first. Files you
-        downloaded, and copies kept by the services Saathi uses for sign-in and replies, aren’t deleted. Database backups made before
-        now may keep a copy until they expire; if one is restored, your deletion is applied again before Saathi reopens.</p>
+        downloaded, and copies kept by the services JoySide AI uses for sign-in and replies, aren’t deleted. Database backups made before
+        now may keep a copy until they expire; if one is restored, your deletion is applied again before JoySide AI reopens.</p>
       <form onSubmit={event => { event.preventDefault(); remove(); }}>
         <label className="setting-field">Type “{phrase}” to confirm
           <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" spellCheck={false}

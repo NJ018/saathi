@@ -78,7 +78,7 @@ def check_members(keys: list[str], profile: User | None, *, kept: frozenset[str]
         raise AppError("Each companion can be in a group once.", code="duplicate_companion", status_code=422)
     unknown = [key for key in keys if key not in CHARACTERS]
     if unknown:
-        raise AppError("Choose companions from your Saathi roster.", code="invalid_members", status_code=422)
+        raise AppError("Choose companions from your JoySide AI roster.", code="invalid_members", status_code=422)
     if len(keys) < settings.group_chat_min_companions:
         raise AppError(f"A group needs at least {settings.group_chat_min_companions} companions.",
                        code="too_few_companions", status_code=422)

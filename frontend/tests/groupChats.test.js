@@ -39,7 +39,7 @@ test('a room’s preview line says who spoke last, and never repeats a safety me
   assert.equal(previewText(group({ description: '' }), roster), '2 companions');
   assert.equal(previewText(group({ last_message: { sender: 'companion', companion: 'arjun', text: 'Proud of you' } }), roster), 'Arjun: Proud of you');
   assert.equal(previewText(group({ last_message: { sender: 'user', text: 'Hello' } }), roster), 'You: Hello');
-  assert.equal(previewText(group({ last_message: { sender: 'safety', text: 'Please call a helpline' } }), roster), 'Saathi shared support resources');
+  assert.equal(previewText(group({ last_message: { sender: 'safety', text: 'Please call a helpline' } }), roster), 'JoySide AI shared support resources');
 });
 
 test('search matches every word against the name, description and members', () => {

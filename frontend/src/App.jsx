@@ -43,7 +43,7 @@ const HOME_SECTIONS_CHANGED_BY = {
 
 const MOBILE_LAYOUT = "(max-width: 760px)";
 const SETTINGS_CHANGED = "“Remember our conversations” was changed in another tab, so this message wasn’t sent. Check the setting, then send it again.";
-const FRESH_START = "This chat started fresh: its earlier context on Saathi’s server was deleted, so the companion doesn’t remember what came before.";
+const FRESH_START = "This chat started fresh: its earlier context on JoySide AI’s server was deleted, so the companion doesn’t remember what came before.";
 
 function message(from, text, extra = {}) {
   return { id: crypto.randomUUID(), from, text, createdAt: Date.now(), ...extra };
@@ -95,7 +95,7 @@ export default function App() {
     setAccount(next);
   }
 
-  if (account === undefined) return <main className="empty-workspace" role="status">Opening Saathi…</main>;
+  if (account === undefined) return <main className="empty-workspace" role="status">Opening JoySide AI…</main>;
   if (account) return <Saathi key={account.id} account={account} route={route} search={search} navigate={navigate} onAccountChange={changeAccount}/>;
   // A deletion asked for in this tab whose answer was lost signs the tab out; its status is still here.
   const deletionAsked = readStatusToken() !== null;

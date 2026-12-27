@@ -1,4 +1,4 @@
-# The Saathi backend: FastAPI with LangGraph, the account-deletion worker and Stockfish, as one Uvicorn worker
+# The JoySide AI backend: FastAPI with LangGraph, the account-deletion worker and Stockfish, as one Uvicorn worker
 # (docs/DEPLOYMENT.md#images). Build from the repository root:
 #
 #   docker build -f deploy/backend.Dockerfile -t saathi-backend .

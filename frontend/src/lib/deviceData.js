@@ -4,7 +4,7 @@
 // writer checks the marker against the time this tab began using the account, and that tab reloads as soon
 // as it notices. A tab that signs in afresh afterwards starts after the marker and saves as usual.
 
-// Every key Saathi keeps for an account, as `<prefix>:<account id>` (docs/SETTINGS_PRIVACY.md#browser-storage).
+// Every key JoySide AI keeps for an account, as `<prefix>:<account id>` (docs/SETTINGS_PRIVACY.md#browser-storage).
 export const ACCOUNT_KEYS = ["saathi_preferences", "saathi_chats", "saathi_chats_deleted", "saathi_diary", "saathi_diary_drafts",
   "saathi_diary_backup", "saathi_moods", "saathi_moods_backup", "saathi_daily_mood", "saathi_moods_legacy", "saathi_scrapbook",
   "saathi_scrapbook_backup", "saathi_relax", "saathi_name"];

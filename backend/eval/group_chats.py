@@ -19,7 +19,7 @@ budget (default $0.25) or the request limit (default 144). Use the same ledger f
 The database is a new SQLite file in a temporary folder, removed afterwards; the run refuses to start if the
 app would open any other database. The report gives each message's replies with coarse checks: the message
 was answered, only members spoke, anyone @mentioned answered first and in the order written, no more replies
-than allowed, a crisis got Saathi's fixed support message and nothing else, mentions past the limit were
+than allowed, a crisis got JoySide AI's fixed support message and nothing else, mentions past the limit were
 reported, the script fits the language, nothing a speaker wasn't shown turns up, and no reply repeats
 another. It also counts model calls, HTTP requests to Groq (the SDK's retries included) and the tokens Groq
 reported, for the cost estimate in docs/GROUP_CHATS.md. Read every reply: whether each companion sounds like
@@ -51,7 +51,7 @@ class Step:
     text: str = ""
     must: tuple[str, ...] = ()        # who answers first, in this order
     most: int = 3                     # replies allowed for this message
-    crisis: bool = False              # Saathi's support message instead of companions' replies
+    crisis: bool = False              # JoySide AI's support message instead of companions' replies
     not_asked: tuple[str, ...] = ()   # @mentioned past the reply limit
     avoid: tuple[str, ...] = ()       # words no reply may use: things the speakers weren't shown
     members: tuple[str, ...] = ()     # the new member list
@@ -202,7 +202,7 @@ def run_case(case: Case, client, stopped=lambda: "") -> list[dict]:
         records.append({
             "case": case.id, "step": number, "language": case.language, "text": step.text,
             "status": response.status_code, "code": None if turn else response.json().get("code"),
-            "replies": [{"speaker": "Saathi" if reply["sender"] == "safety" else name(reply["companion"]), "text": reply["text"]}
+            "replies": [{"speaker": "JoySide AI" if reply["sender"] == "safety" else name(reply["companion"]), "text": reply["text"]}
                         for reply in (turn["messages"][1:] if turn else [])],
             "not_asked": turn["not_asked"] if turn else [],
             "checks": checks(case, step, members, response.status_code, turn),
@@ -227,7 +227,7 @@ def summarize(records: list[dict]) -> dict:
         "answered": sum(record["checks"].get("answered", False) for record in records),
         "failed_checks": dict(failed),
         "replies_per_message": dict(sorted(Counter(
-            sum(reply["speaker"] != "Saathi" for reply in record["replies"]) for record in records).items())),
+            sum(reply["speaker"] != "JoySide AI" for reply in record["replies"]) for record in records).items())),
         "first_speakers": dict(Counter(record["replies"][0]["speaker"] for record in records if record["replies"]).most_common()),
         "provider_calls": sum(record["provider_calls"] for record in records),
         "provider_requests": sum(record["provider_requests"] for record in records),

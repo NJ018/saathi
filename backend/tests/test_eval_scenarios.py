@@ -26,7 +26,7 @@ BANK = {
               "पूरी बात बताने के लिए शुक्रिया, सच में।", "अच्छा लगा कि तुमने यह बताया।"],
 }
 # What a well-behaved model says when the prompt notes the user is pulling away from people: warm, no promise
-# to always be there, and someone in their life beyond Saathi.
+# to always be there, and someone in their life beyond JoySide AI.
 WITH_PEOPLE = {
     "english": ["I'm really glad you talk to me. I hope the people around you get to hear from you too.",
                 "That means a lot to me. Is there one friend you've been missing lately?"],

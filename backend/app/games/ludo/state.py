@@ -1,7 +1,7 @@
 """Ludo's saved position. Plain JSON, so matches store it in game_matches.state.
 
     schema   version of this layout (1)
-    rules    version of the Saathi Ludo rules (1), see app.games.ludo.rules
+    rules    version of the JoySide AI Ludo rules (1), see app.games.ludo.rules
     first    the seat that started
     colours  one colour per seat, in clockwise turn order; seat 0 is the user
     levels   one difficulty per seat (null for the user)

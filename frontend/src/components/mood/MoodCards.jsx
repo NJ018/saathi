@@ -12,7 +12,7 @@ export function MoodSuggestions({ mood, today, language, navigate, onDiary }) {
   return <section className="insights-card mood-suggestions" aria-labelledby="mood-suggestions-title" data-mood={mood || undefined}>
     <header className="insights-card-heading"><h2 id="mood-suggestions-title">Something you might try</h2></header>
     {!mood ? <p className="mood-muted">Choose a mood or check in, and a few ideas will appear here.</p> : !items.length
-      ? <p className="mood-muted">There are no ideas for this mood in this version of Saathi.</p> : <>
+      ? <p className="mood-muted">There are no ideas for this mood in this version of JoySide AI.</p> : <>
         <p className="mood-muted">For {moodLabel(mood, language)}, you might try one of these, or anything else you prefer.</p>
         <ul>{items.map(item => <li key={item.id}>{item.diaryPrompt
           ? <button type="button" className="mood-suggestion" onClick={() => onDiary({ prompt: promptAt(promptIndexFor(today), language) })}>

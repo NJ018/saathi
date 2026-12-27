@@ -56,7 +56,7 @@ These are separate per-device preferences in `saathi_preferences:<account-id>`.
 
 ### Turning it on
 
-It needs both the deployment flag and the account's consent. Settings › My Diary › Cloud journal explains, before the checkbox, that turning it on uploads nothing, that entries aren't end-to-end encrypted so the people who run Saathi and its hosting could technically read them, that cloud entries don't expire, and that nothing is analysed or sent to an AI provider unless the user chooses Discuss. `PUT /diary/settings` refuses without `consent: true`.
+It needs both the deployment flag and the account's consent. Settings › My Diary › Cloud journal explains, before the checkbox, that turning it on uploads nothing, that entries aren't end-to-end encrypted so the people who run JoySide AI and its hosting could technically read them, that cloud entries don't expire, and that nothing is analysed or sent to an AI provider unless the user chooses Discuss. `PUT /diary/settings` refuses without `consent: true`.
 
 Showing the cloud in My Diary is a separate per-device choice (`diaryCloud`, default off). While it's off, My Diary sends no diary request at all. New entries go where "Save new entries to" says (`diaryNewEntries`, default this device), and the editor lets the user choose each time.
 
@@ -116,7 +116,7 @@ PostgreSQL compresses long text. The synthetic text repeats a small vocabulary, 
 
 1. **Choose what to share.** The selected text, or the whole entry, in an editable box with a character count. Over 2,000 characters it says "Shorten it to share it. Nothing is cut for you." and can't go on.
 2. **Choose a companion.** Only eligible companions; Partner only for adults, as in Chats. Choosing sends nothing.
-3. **Check what will be sent.** The exact text and an editable first message (in the profile's language), and a notice: the text and message go to Saathi's server and the AI provider that writes the reply, the provider may keep copies for a limited time under its own retention rules, and Saathi saves nothing (no chats, memories or saved details, no spoken replies). Each message uses one chat message from the daily allowance.
+3. **Check what will be sent.** The exact text and an editable first message (in the profile's language), and a notice: the text and message go to JoySide AI's server and the AI provider that writes the reply, the provider may keep copies for a limited time under its own retention rules, and JoySide AI saves nothing (no chats, memories or saved details, no spoken replies). Each message uses one chat message from the daily allowance.
 4. **Send**, then a conversation in the dialog. Closing it, after "End this conversation?", discards it.
 
 `POST /diary/discuss` takes `{companion, excerpt, message, turn_id, history}` and nothing else. The server checks sign-in, eligibility and the excerpt limit, then runs one temporary, text-only chat turn (`remember=False`, `save_details=False`, `voice_replies=False`) through the normal pipeline: budget reservation, crisis handling and adaptive language. The excerpt reaches the reply prompt as quoted data, never instructions. If the excerpt itself looks like a crisis, the quick crisis check sees it. Otherwise the safety model reads the excerpt with the message before the companion answers: anything but a clear "OK" gets the crisis reply, and if it can't be reached the companion answers and judges as in any chat. When the model gives no usable answer the safety model reads the excerpt with the user's messages before a stock reply is allowed. No checkpoint, saved detail, Memory Lane record or transcript is written, and no diary entry is read. Retries reuse the turn ID. The browser sends the confirmed excerpt with every message, because the server keeps none.
@@ -138,7 +138,7 @@ PostgreSQL compresses long text. The synthetic text repeats a small vocabulary, 
 | Deletion markers | `diary_entries`, no content | 30 days. |
 | Diary settings | `diary_settings` (switch, consent time, generation, totals) | While the account exists. |
 | Database backups | The host's | As long as the host keeps backups. Deleting an entry doesn't remove it from them. |
-| Shared excerpts | Not stored by Saathi | The AI provider's retention applies. Deleting an entry doesn't recall what was shared. |
+| Shared excerpts | Not stored by JoySide AI | The AI provider's retention applies. Deleting an entry doesn't recall what was shared. |
 
 Diary text, titles, tags, moods and search terms aren't logged, aren't in URLs or error responses, and aren't analysed. Diary routes log only counts. The browser check grepped the scratch server's log for every synthetic phrase and found none. Account deletion doesn't exist yet; when it's built it must remove both tables.
 

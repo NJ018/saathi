@@ -5,7 +5,7 @@ import { Icon, Portrait, Waveform } from "./Ui";
 import { formatChatTimestamp, formatDuration } from "../lib/state";
 import useVoiceCapture from "../lib/useVoiceCapture";
 
-const voiceLabels = { companion: "Companion voice", default: "Saathi default voice", text: "Text replies" };
+const voiceLabels = { companion: "Companion voice", default: "JoySide AI default voice", text: "Text replies" };
 const audioSource = audio => `data:audio/mpeg;base64,${audio}`;
 
 function VoiceSettings({ voices, selectedVoice, speed, onChange, onClose }) {
@@ -15,7 +15,7 @@ function VoiceSettings({ voices, selectedVoice, speed, onChange, onClose }) {
         {voices.map(voice => <option key={voice} value={voice}>{voiceLabels[voice]}</option>)}
       </select>
     </label>
-    <p>{voices.length === 1 ? "This companion can hear voice notes and reply in text." : "Available voices come from Saathi’s voice configuration."}</p>
+    <p>{voices.length === 1 ? "This companion can hear voice notes and reply in text." : "Available voices come from JoySide AI’s voice configuration."}</p>
     <label className="setting-field">Speaking speed
       <select value={speed} onChange={event => onChange({ speed: event.target.value })}>
         <option value="0.85">Gentle · 0.85×</option><option value="1">Natural · 1×</option><option value="1.15">Brisk · 1.15×</option>
@@ -46,7 +46,7 @@ function History({ persona, thread, threads, onThread, recordings, playerProps, 
           {thread.messages.map(entry => {
             const recording = recordings.get(entry.id);
             return <li key={entry.id}>
-              <div className="lounge-entry-heading"><strong>{entry.from === "me" ? "You" : entry.from === "bot" ? persona.name : "Saathi"}</strong>
+              <div className="lounge-entry-heading"><strong>{entry.from === "me" ? "You" : entry.from === "bot" ? persona.name : "JoySide AI"}</strong>
                 {entry.createdAt && <span>{formatChatTimestamp(entry.createdAt)}</span>}</div>
               <p>{entry.text}</p>
               {canPlay && (entry.audio || recording) && <AudioPlayer src={entry.audio ? audioSource(entry.audio) : undefined}

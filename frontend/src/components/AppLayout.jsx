@@ -26,8 +26,8 @@ export default function AppLayout({ route, navigate, mobile, chatOpen, children 
   const active = screens.find(screen => screen.id === route);
 
   useEffect(() => {
-    document.title = `${active.label} | Saathi`;
-    return () => { document.title = "Saathi"; };
+    document.title = `${active.label} | JoySide AI`;
+    return () => { document.title = "JoySide AI"; };
   }, [active]);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function AppLayout({ route, navigate, mobile, chatOpen, children 
   return <div className={`app-frame${collapsed ? " app-frame-collapsed" : ""}${chatOpen ? " app-frame-chat-open" : ""}`}>
     {!mobile && <aside className="app-rail">
       <div className="app-rail-header">
-        <ScreenLink className="app-brand" to="home" navigate={navigate} aria-label="Saathi home"><Brand/></ScreenLink>
+        <ScreenLink className="app-brand" to="home" navigate={navigate} aria-label="JoySide AI home"><Brand/></ScreenLink>
         <button className="icon-button app-rail-toggle" onClick={toggleSidebar} aria-controls="app-navigation" aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} title={collapsed ? "Expand navigation" : "Collapse navigation"}>
           <Icon name={collapsed ? "panel-open" : "panel-close"} size={18}/>

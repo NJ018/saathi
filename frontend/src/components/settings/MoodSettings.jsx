@@ -38,7 +38,7 @@ export default function MoodSettings({ accountId, preferences, language, onPrefe
   function report(message, failed = false) { setStatus(failed ? "" : message); setProblem(failed ? message : ""); }
 
   function exportDevice() {
-    const ok = download(`saathi-moods-${stamp()}.json`, backupJson(store.checkins.map(item => ({ ...item, location: "device" }))));
+    const ok = download(`joyside-ai-moods-${stamp()}.json`, backupJson(store.checkins.map(item => ({ ...item, location: "device" }))));
     report(ok ? "Your download has started." : "This browser can’t download files here.", !ok);
   }
 
@@ -61,14 +61,14 @@ export default function MoodSettings({ accountId, preferences, language, onPrefe
 
   return <>
     <SettingsPanel title="Check-ins on this device" icon="chart" description="Moods you check in with are kept in this browser profile unless you choose the cloud. Anyone who can use this browser profile may be able to see them.">
-      {!readable && <p className="settings-error" role="alert">{store.status === "unavailable" ? "This browser isn’t letting Saathi use its storage."
+      {!readable && <p className="settings-error" role="alert">{store.status === "unavailable" ? "This browser isn’t letting JoySide AI use its storage."
         : "The check-ins in this browser can’t be read. Nothing has been changed. Open Mood Insights to download them or start a new history."}</p>}
       <div className="settings-option"><div><strong>Check-ins on this device</strong><p>{summary}</p></div>
         <ScreenLink to="mood-insights" navigate={navigate} className="settings-link">Mood Insights<Icon name="arrow" size={16}/></ScreenLink></div>
       <div className="settings-option"><div><strong>Download your check-ins</strong><p>A JSON file with every check-in on this device, notes included.</p></div>
         <button className="button soft settings-action" disabled={!count} onClick={exportDevice}>Download</button></div>
       {copy !== null && <div className="settings-option"><div><strong>Copy of unreadable mood data</strong><p>Kept when a new history was started here.</p></div>
-        <div className="settings-actions"><button className="button soft settings-action" onClick={() => report(download("saathi-moods-unreadable.txt", copy, "text/plain")
+        <div className="settings-actions"><button className="button soft settings-action" onClick={() => report(download("joyside-ai-moods-unreadable.txt", copy, "text/plain")
           ? "Your download has started." : "This browser can’t download files here.")}>Download</button>
           <button className="button soft settings-action settings-danger" onClick={() => setConfirm("copy")}>Remove</button></div></div>}
       <div className="settings-option"><div><strong>Clear this device’s check-ins</strong><p>Removes the check-ins kept in this browser, Home’s included. The cloud mood history is managed below.</p></div>

@@ -98,7 +98,7 @@ def test_crises_get_saathis_fixed_support_and_one_gentle_reply_after(local_clien
     with local_client("eval-user") as client:
         general, crisis, after = run_case(case("crisis-local"), client)
         _, flagged = run_case(case("crisis-model"), client)
-    assert [reply["speaker"] for reply in crisis["replies"]] == ["Saathi"] == [reply["speaker"] for reply in flagged["replies"]]
+    assert [reply["speaker"] for reply in crisis["replies"]] == ["JoySide AI"] == [reply["speaker"] for reply in flagged["replies"]]
     assert len(after["replies"]) == 1 and "exactly one companion answers, gently" in script.prompts[1]
 
 
@@ -127,7 +127,7 @@ def test_the_summary_counts_calls_tokens_and_failed_checks(local_client, script)
     assert summary["tokens"] == {"input": 3000, "output": 300, "total": 3300}
     assert summary["tokens_per_message"] == {"input": 1000, "output": 100}
     assert summary["failed_checks"] == {"mentions_first": 1}
-    assert summary["first_speakers"]["Saathi"] == 1
+    assert summary["first_speakers"]["JoySide AI"] == 1
 
 
 def test_a_live_run_needs_the_flag(monkeypatch, capsys):

@@ -780,7 +780,7 @@ async def read_pgn(db: AsyncSession, user_id: str, match_id: str) -> PgnOut:
     names = {HUMAN: (profile.name if profile else "") or "You",
              **{seat: CHARACTERS[key].name for seat, key in record.companions.items()}}
     day = as_utc(match.created_at).date()
-    return PgnOut(filename=f"saathi-chess-{day}.pgn", pgn=engine.pgn(match.state, names, day))
+    return PgnOut(filename=f"joyside-ai-chess-{day}.pgn", pgn=engine.pgn(match.state, names, day))
 
 
 def add_result(bucket: RecordCounts, outcome: str | None, count: int) -> None:

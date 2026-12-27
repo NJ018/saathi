@@ -225,7 +225,7 @@ export default function GroupChats({ accountId, companions, roster: characters, 
     setThreads(previous => ({ ...previous, [id]: { ...previous[id], items: mergeMessages(previous[id]?.items ?? [], shown) } }));
   }
 
-  // One held reply at a time, each a little after the last. A Saathi safety message is never held.
+  // One held reply at a time, each a little after the last. A JoySide AI safety message is never held.
   const nextHeld = waitingHere[0];
   useEffect(() => {
     if (!group || !nextHeld) return undefined;

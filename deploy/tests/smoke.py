@@ -152,7 +152,7 @@ def images() -> None:
                   "find /opt/venv -name '*.db' -o -name '.env' -o -name 'conftest.py' -path '*app*'; "
                   "python -c 'import setuptools' 2>/dev/null && echo setuptools-present; "
                   "python -c 'import langchain_google_genai' 2>/dev/null && echo genai-present; true").stdout.strip()
-    check("the backend image has no database, environment file, Saathi tests or build tools", listing == "", listing)
+    check("the backend image has no database, environment file, JoySide AI tests or build tools", listing == "", listing)
     bundle = run("docker", "run", "--rm", "--entrypoint", "sh", "saathi-prodtest-web", "-c",
                  "grep -rlE 'gsk_[A-Za-z0-9]{20}|sb_secret_|service_role|SUPABASE_SECRET|scripted-test-key' /srv; "
                  "grep -rl 'fonts.googleapis' /srv; ls /srv/assets | grep -c woff2").stdout.split()
@@ -222,11 +222,11 @@ def headers() -> None:
           all(len(api.all(name)) == 1 for name in ("x-frame-options", "x-content-type-options", "referrer-policy")),
           str([(name, api.all(name)) for name in ("x-frame-options", "referrer-policy")]))
     check("API responses are never cached", api.header("cache-control") == "no-store", api.header("cache-control") or "")
-    adapted = run("docker", "run", "--rm", "-e", "SAATHI_DOMAIN=saathi.example.com", "-e",
+    adapted = run("docker", "run", "--rm", "-e", "SAATHI_DOMAIN=joyside-ai.example.com", "-e",
                   "SAATHI_ACME_EMAIL=operator@example.com", "saathi-prodtest-web", "caddy", "adapt", "--config",
                   "/etc/caddy/Caddyfile", "--adapter", "caddyfile").stdout
     check("the production Caddyfile is valid and sends HSTS", "Strict-Transport-Security" in adapted and
-          "max-age=31536000" in adapted and "saathi.example.com" in adapted)
+          "max-age=31536000" in adapted and "joyside-ai.example.com" in adapted)
 
 
 def sessions_and_origin(token: str) -> None:

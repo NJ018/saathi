@@ -1,4 +1,4 @@
-"""Start a scratch Saathi backend for browser checks. It can't reach anything outside this machine.
+"""Start a scratch JoySide AI backend for browser checks. It can't reach anything outside this machine.
 
     python scripts/offline_server.py --data /path/to/scratch --port 18437 --origin http://localhost:15437
 

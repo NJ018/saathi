@@ -48,7 +48,7 @@ LEVELS: dict[str, ChessLevel] = {level.key: level for level in (
                lines=24, window=370, heat=130, style=0.8, misses=0.35),
     ChessLevel("hard", "Hard", "Plays well and seldom slips.", nodes=50_000, depth=10,
                lines=14, window=220, heat=80, style=0.7),
-    ChessLevel("expert", "Expert", "The strongest Saathi plays.", nodes=900_000, lines=4, window=12, heat=5,
+    ChessLevel("expert", "Expert", "JoySide AI's strongest play.", nodes=900_000, lines=4, window=12, heat=5,
                style=0.4),
 )}
 

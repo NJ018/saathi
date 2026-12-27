@@ -1,4 +1,4 @@
-# Saathi in production: two containers on one host (docs/DEPLOYMENT.md). Supabase (sign-in and PostgreSQL) and
+# JoySide AI in production: two containers on one host (docs/DEPLOYMENT.md). Supabase (sign-in and PostgreSQL) and
 # Groq are managed services outside this file. Run from deploy/:
 #
 #   docker compose up -d

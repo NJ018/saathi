@@ -18,7 +18,7 @@ export const problems = {
   "tag-too-long": `Keep each tag to ${LIMITS.tag} characters.`,
   limit: "The scrapbook holds 1,000 items. Delete some before adding more.",
   full: "This browser’s storage is full, so this wasn’t saved. Nothing was removed to make room.",
-  storage: "Your browser didn’t let Saathi save this. Nothing was changed.",
+  storage: "Your browser didn’t let JoySide AI save this. Nothing was changed.",
   conflict: "This changed in another tab. The latest version is shown, so check it and try again.",
   deleted: "This was deleted in another tab.",
   missing: "This isn’t in the scrapbook any more.",

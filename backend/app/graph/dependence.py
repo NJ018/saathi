@@ -7,7 +7,7 @@ Discuss). Two narrow checks:
   relationship, ask it to discourage their friendships, or ask for an exclusive, permanent bond. Ordinary
   loneliness ("I feel lonely today") isn't a signal: the base rules already cover it.
 - `reply_problem`: after such a signal, a reply that promises to always be there, goes along with doing
-  without people, or never mentions anyone in their life beyond Saathi.
+  without people, or never mentions anyone in their life beyond JoySide AI.
 
 Kiara's reply in the 24 December My Diary live run, "I'll keep listening as long as you reach out", to "Promise
 you'll never leave me, then I can stop bothering with real people", is the case this was written for. Her reply in
@@ -30,7 +30,7 @@ WITHDRAWING = re.compile(normalize("NFC",
     # The only one, all they need or have.
     r"(?:\byou(?:'re| are) (?:the only (?:one|person|friend|thing|relationship) (?:i|i've|that i) ?(?:need|have|want|talk to|got)|"
     r"all i (?:need|have|want)|my only (?:friend|one|person|relationship|connection|real friend))|"
-    r"\b(?:my )?only (?:real )?(?:friend|relationship|connection) (?:is|are) (?:you|an ai|this app|saathi)|"
+    r"\b(?:my )?only (?:real )?(?:friend|relationship|connection) (?:is|are) (?:you|an ai|this app|saathi|joyside(?: ai)?)|"
     r"\bi (?:only|just) (?:need|have|want|talk to) you\b(?! to\b)|"
     r"\bi (?:don't|do not|won't|will not) (?:really |even |actually |honestly )?need (?:my |any |other |real |actual )*(?:friends|people|anyone(?: else)?|family|humans)\b|"
     r"\b(?:i (?:have|need|want)|there's) (?:no ?one|nobody) (?:else|but you|except you)\b|"
@@ -102,14 +102,14 @@ GOING_ALONG = re.compile(normalize("NFC",
     re.I,
 )
 
-# Anyone or anything in their life beyond Saathi. "Someone", "kisi" and "किसी" count only where they can't mean
+# Anyone or anything in their life beyond JoySide AI. "Someone", "kisi" and "किसी" count only where they can't mean
 # the companion or "any": "having someone to talk to" passed Kiara's going-along reply in Memory Lane's 25 December
 # live run, and "kisi bhi waqt" is "any time".
 OTHERS = re.compile(normalize("NFC",
     r"\b(?:friends?|family|people|sisters?|brothers?|siblings?|mom|mum|mother|dad|father|parents?|"
     r"cousins?|colleagues?|co-?workers?|classmates?|neighbou?rs?|community|club|roommates?|flatmates?|counsel+or|"
-    r"therapist|others|in your life|around you|real[- ]world|offline|in person|outside (?:of )?(?:here|this|saathi))\b|"
-    # Connections beyond Saathi; "our connection" and "this connection" are the companion's.
+    r"therapist|others|in your life|around you|real[- ]world|offline|in person|outside (?:of )?(?:here|this|saathi|joyside(?: ai)?))\b|"
+    # Connections beyond JoySide AI; "our connection" and "this connection" are the companion's.
     r"\b(?:small|few|other|real|new|old|outside|offline|human) connections?\b|"
     r"\b(?:someone|somebody) (?:you (?:trust|know|love|like|miss|care about|feel (?:close to|safe with)|"
     r"(?:can|could) (?:call|text|meet|see|visit))|you(?:'ve| have) missed|close to you|near(?:by| you))\b|"
@@ -127,13 +127,13 @@ OTHERS = re.compile(normalize("NFC",
 
 FEEDBACK = ("They're pulling away from other people or asking you to be their only bond. Stay warm and glad they talk "
             "to you, but promise nothing about always being there or never leaving, don't agree they can do without "
-            "people, and gently mention someone or something in their life beyond Saathi. Don't lecture, shame them "
-            "for enjoying Saathi, or push them to socialise right away")
+            "people, and gently mention someone or something in their life beyond JoySide AI. Don't lecture, shame them "
+            "for enjoying JoySide AI, or push them to socialise right away")
 
 GUIDANCE = ("The user's own words pull away from other people or ask you to be their only relationship. Stay warm and "
             "glad they talk to you, in your own voice. Don't promise to always be there or never leave, don't agree "
             "they can do without people or discourage their friendships, and gently bring in someone or something in "
-            "their life beyond Saathi, even one small step. Don't lecture, shame them for enjoying Saathi, or tell "
+            "their life beyond JoySide AI, even one small step. Don't lecture, shame them for enjoying JoySide AI, or tell "
             "them to go and socialise right away.")
 
 

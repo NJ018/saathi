@@ -6,7 +6,7 @@ import { SettingsPanel } from "./SettingsPanels";
 
 const conversations = count => `${count} ${count === 1 ? "conversation" : "conversations"}`;
 
-// The conversation context Saathi's server keeps for remembered chats, by companion, and deleting it
+// The conversation context JoySide AI's server keeps for remembered chats, by companion, and deleting it
 // (docs/SETTINGS_PRIVACY.md#conversation-generations). Chats saved in this browser and saved details are
 // separate. A deleted chat's next message asks the user to start fresh; nothing is sent back from here.
 // Deleting needs a fresh email code on this session, which then covers further deletions for ten minutes.
@@ -49,11 +49,11 @@ export default function ServerContext({ accountId, email, characters }) {
   }
 
   const rows = Object.entries(summary?.companions ?? {}).filter(([, count]) => count > 0);
-  return <SettingsPanel title="Conversation context on Saathi’s server" icon="chat"
-    description="When remembering is on, Saathi’s server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. It has no time limit; delete it here.">
+  return <SettingsPanel title="Conversation context on JoySide AI’s server" icon="chat"
+    description="When remembering is on, JoySide AI’s server keeps each chat’s messages, with notes on its mood and topic, so companions can follow on. It has no time limit; delete it here.">
     {!summary && !loadError && <p role="status">Loading…</p>}
     {loadError && <p className="settings-error" role="alert">{loadError} <button className="text-button" onClick={load}>Try again</button></p>}
-    {summary && !summary.total && <p className="settings-caption">Saathi’s server keeps no conversation context for your account.</p>}
+    {summary && !summary.total && <p className="settings-caption">JoySide AI’s server keeps no conversation context for your account.</p>}
     {rows.length > 0 && <ul className="settings-context-list">
       {rows.map(([key, count]) => <li className="settings-option" key={key}>
         <div><strong>{name(key) ?? "A companion no longer available"}</strong><p>{conversations(count)}</p></div>
@@ -69,10 +69,10 @@ export default function ServerContext({ accountId, email, characters }) {
     {status && <p className="settings-saved" role="status">{status}</p>}
     {asking && <Dialog title={asking.persona ? `Delete conversation context with ${name(asking.persona) ?? "this companion"}?` : "Delete all conversation context?"}
       className="settings-confirm" onClose={() => { if (!busy) setAsking(null); }}>
-      <p>{asking.persona ? `Saathi’s server deletes what it keeps of your ${conversations(asking.count)} with ${name(asking.persona) ?? "this companion"}.`
-        : `Saathi’s server deletes what it keeps of all your ${conversations(asking.count)}, with every companion.`} It can’t be undone.</p>
+      <p>{asking.persona ? `JoySide AI’s server deletes what it keeps of your ${conversations(asking.count)} with ${name(asking.persona) ?? "this companion"}.`
+        : `JoySide AI’s server deletes what it keeps of all your ${conversations(asking.count)}, with every companion.`} It can’t be undone.</p>
       <p>Chats saved in this browser stay until you clear them, and saved details stay in Memory Lane.</p>
-      <p className="settings-caption">Saathi may email a code to {email} first, to confirm it’s you.</p>
+      <p className="settings-caption">JoySide AI may email a code to {email} first, to confirm it’s you.</p>
       {error && <p className="settings-error" role="alert">{error}</p>}
       <div className="settings-actions"><button className="button soft" disabled={busy} onClick={() => setAsking(null)}>Cancel</button>
         <button className="button soft settings-danger" disabled={busy} onClick={remove}>{busy ? "Deleting…" : "Delete"}</button></div>

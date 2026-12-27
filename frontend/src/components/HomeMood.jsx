@@ -15,7 +15,7 @@ import ScreenLink from "./ScreenLink";
 // where the user chose for new check-ins. Nothing is shown as saved until it is.
 const failures = {
   clock: "Not saved. Your device’s date looks wrong, so check its date and time and try again.",
-  storage: "Not saved. Your browser isn’t letting Saathi keep moods right now.",
+  storage: "Not saved. Your browser isn’t letting JoySide AI keep moods right now.",
 };
 
 const nextDay = day => localDay(shiftDay(parseLocalDay(day), 1));
@@ -108,7 +108,7 @@ export default function HomeMood({ accountId, day, language, cloud: showCloud = 
   }
 
   let status = newInCloud ? "Your choice is saved in your cloud mood history." : "Your choice stays on this device.";
-  if (!readable) status = moods.status === "unavailable" ? "Your browser isn’t letting Saathi read saved moods right now."
+  if (!readable) status = moods.status === "unavailable" ? "Your browser isn’t letting JoySide AI read saved moods right now."
     : "Your saved moods on this device can’t be read, so nothing new is saved here.";
   else if (notice) status = notice;
   else if (checking && !current) status = "Checking your cloud mood history…";

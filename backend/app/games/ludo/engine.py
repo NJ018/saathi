@@ -1,4 +1,4 @@
-"""Ludo as a Saathi game engine: the rules, levels and reactions behind one interface."""
+"""Ludo as a JoySide AI game engine: the rules, levels and reactions behind one interface."""
 from collections.abc import Callable
 from dataclasses import dataclass
 from random import Random

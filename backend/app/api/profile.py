@@ -1,4 +1,4 @@
-"""Preferences belong to the verified Saathi account and stay in its application database."""
+"""Preferences belong to the verified JoySide AI account and stay in its application database."""
 from typing import Annotated, Literal
 
 from fastapi import APIRouter

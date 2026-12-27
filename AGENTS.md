@@ -1,4 +1,4 @@
-# Saathi development instructions
+# JoySide AI development instructions
 
 ## Permanent rules
 
@@ -18,7 +18,8 @@
 ## Working in this repository
 
 - Use [frontend/](frontend/) for the React app and [backend/](backend/) for FastAPI. The separate [saathi/](saathi/) directory is an unused Vite starter.
-- Reuse the shared layout, companion eligibility, API client, and voice capture code. Preserve Saathi’s warm palette, serif headings, realistic companion portraits, responsive navigation, and accessibility conventions.
+- The product is JoySide AI (formerly Saathi). Keep the `saathi` spelling in storage keys, cookie and header names, environment variables, file and format identifiers and other persisted names ([rebranding](docs/REBRANDING.md#preserved-technical-identifiers)); use JoySide AI in everything users or companions read.
+- Reuse the shared layout, companion eligibility, API client, and voice capture code. Preserve JoySide AI’s warm palette, serif headings, realistic companion portraits, responsive navigation, and accessibility conventions.
 - Preserve authentication and account scoping for private data. Keep character histories separate and preserve the difference between browser history, server conversation checkpoints, and consented saved details.
 - Build new backend features as router, schema, service and repository modules using `app/api/deps.py`. Scope every private query by the signed-in account. Make schema changes only through reviewed Alembic revisions ([migrations](docs/DATABASE.md#migrations)).
 - Preserve the turn contract: every chat request carries a client `turn_id`, retries reuse it, the server replays answered turns and allows one turn per thread (`app.services.turns`), and browser messages keep their `turnId`/`status`/`failure` fields. Return complete, checked replies (no unchecked streaming).

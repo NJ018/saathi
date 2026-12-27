@@ -231,7 +231,7 @@ test('a backup keeps every stored record exactly, and a restore is planned and c
   assert.deepEqual(file.records, value.records);
 
   assert.match(parseBackup('nope').error, /isn’t valid JSON/);
-  assert.match(parseBackup(JSON.stringify({ format: 'saathi-diary', entries: [] })).error, /isn’t a Saathi scrapbook backup/);
+  assert.match(parseBackup(JSON.stringify({ format: 'saathi-diary', entries: [] })).error, /isn’t a JoySide AI scrapbook backup/);
   assert.match(parseBackup(JSON.stringify({ format: 'saathi-scrapbook', version: 2, records: [] })).error, /newer version/);
   assert.match(parseBackup(JSON.stringify({ format: 'saathi-scrapbook', version: 1, records: [{ id: 'g', type: 'goal', createdAt: 1, updatedAt: 1, version: 1 }] })).error,
     /Item 1 .* nothing was restored/);
@@ -267,7 +267,7 @@ test('the readable copy holds the words exactly, with labels in the profile’s 
   const { records, unsupported } = readScrapbook(A, storage);
   const text = scrapbookMarkdown(records, { unsupported: 2, companionName: key => key === 'aarav' ? 'Aarav' : key, today: '2026-12-25' });
   for (const part of ['# Memory Lane scrapbook', 'readable private text', '## Events', '### Pottery class', 'Bring an apron', '## Moments', '### Aarav',
-    '> Chai first, then the plan.', 'A good evening', 'Tags: tea', '## Keepsakes', 'Line one\nLine two', "2 items this version of Saathi can't show"]) {
+    '> Chai first, then the plan.', 'A good evening', 'Tags: tea', '## Keepsakes', 'Line one\nLine two', "2 items this version of JoySide AI can't show"]) {
     assert.ok(text.includes(part), part);
   }
   assert.equal(unsupported.length, 0);

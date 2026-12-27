@@ -64,14 +64,14 @@ function Unreadable({ scrapbook }) {
   const [problem, setProblem] = useState("");
   if (scrapbook.status === "unavailable") return <section id="scrapbook-unreadable" tabIndex={-1} className="memory-side-card scrapbook-unreadable" role="alert">
     <h3>The scrapbook can’t be used on this device</h3>
-    <p>Your browser isn’t letting Saathi use its storage, so scrapbook items can’t be saved here or shown.</p>
+    <p>Your browser isn’t letting JoySide AI use its storage, so scrapbook items can’t be saved here or shown.</p>
   </section>;
   return <section id="scrapbook-unreadable" tabIndex={-1} className="memory-side-card scrapbook-unreadable" role="alert">
     <h3>The scrapbook on this device can’t be read</h3>
-    <p>{scrapbook.newer ? "It was saved by a newer version of Saathi. Update Saathi to see it, or download it."
+    <p>{scrapbook.newer ? "It was saved by a newer version of JoySide AI. Update JoySide AI to see it, or download it."
       : "Nothing has been changed. You can download the saved data, or start a new scrapbook. A copy of the old data is kept in this browser until you remove it."}</p>
     <div className="memory-dialog-actions">
-      <button type="button" className="button soft" onClick={() => { if (!download("saathi-scrapbook-unreadable.txt", scrapbook.raw, "text/plain")) setProblem("This browser can’t download files here."); }}>Download the saved data</button>
+      <button type="button" className="button soft" onClick={() => { if (!download("joyside-ai-scrapbook-unreadable.txt", scrapbook.raw, "text/plain")) setProblem("This browser can’t download files here."); }}>Download the saved data</button>
       {!scrapbook.newer && <button type="button" className="button soft" onClick={() => setConfirm(true)}>Start a new scrapbook</button>}
     </div>
     {problem && <p className="memory-dialog-error">{problem}</p>}
@@ -165,7 +165,7 @@ export default function Scrapbook({ accountId, scrapbook, today, companions, lan
   function exportFile(kind) {
     const text = kind === "json" ? backupJson(scrapbook.value)
       : scrapbookMarkdown(scrapbook.records, { unsupported: scrapbook.unsupported.length, companionName: nameOf, language, today });
-    if (!download(`saathi-scrapbook-${today}.${kind === "json" ? "json" : "md"}`, text, kind === "json" ? "application/json" : "text/markdown")) {
+    if (!download(`joyside-ai-scrapbook-${today}.${kind === "json" ? "json" : "md"}`, text, kind === "json" ? "application/json" : "text/markdown")) {
       setFailure("This browser can’t download files here.");
     }
   }
@@ -266,7 +266,7 @@ export default function Scrapbook({ accountId, scrapbook, today, companions, lan
     </Section>
 
     {scrapbook.unsupported.length > 0 && <p className="scrapbook-note" role="note">
-      {scrapbook.unsupported.length} {scrapbook.unsupported.length === 1 ? "item was" : "items were"} saved by a newer version of Saathi. They’re kept as they are and included in the JSON backup.</p>}
+      {scrapbook.unsupported.length} {scrapbook.unsupported.length === 1 ? "item was" : "items were"} saved by a newer version of JoySide AI. They’re kept as they are and included in the JSON backup.</p>}
 
     <section className="memory-side-card scrapbook-backup" aria-labelledby="scrapbook-backup-title">
       <h3 id="scrapbook-backup-title" tabIndex={-1}>Backup and restore</h3>
@@ -278,7 +278,7 @@ export default function Scrapbook({ accountId, scrapbook, today, companions, lan
         <input id={fileId} className="sr-only" type="file" accept="application/json,.json" onChange={chooseFile}/>
       </div>
       {backupCopy !== null && <p className="scrapbook-note">A copy of earlier scrapbook data that couldn’t be read is kept in this browser.
-        <button type="button" className="text-button" onClick={() => { if (!download("saathi-scrapbook-unreadable.txt", backupCopy, "text/plain")) setFailure("This browser can’t download files here."); }}>Download it</button>
+        <button type="button" className="text-button" onClick={() => { if (!download("joyside-ai-scrapbook-unreadable.txt", backupCopy, "text/plain")) setFailure("This browser can’t download files here."); }}>Download it</button>
         <button type="button" className="text-button memory-delete" onClick={() => { if (removeBackupCopy(accountId)) setBackupCopy(null); }}>Remove it</button></p>}
       {(scrapbook.value.records.length > 0) && <button type="button" className="text-button memory-delete" onClick={() => open({ type: "clear" })}>Delete everything in the scrapbook</button>}
     </section>

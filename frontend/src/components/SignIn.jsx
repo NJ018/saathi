@@ -41,7 +41,7 @@ export default function SignIn({ onClose, onSignedIn }) {
     }
   }
 
-  return <Dialog title={codeSent ? "Enter your sign-in code" : "Sign in to Saathi"} onClose={() => { if (!pending) onClose(); }}>
+  return <Dialog title={codeSent ? "Enter your sign-in code" : "Sign in to JoySide AI"} onClose={() => { if (!pending) onClose(); }}>
     <p>{codeSent ? `Check ${email.trim()} for your one-time code.` : "We’ll email you a one-time code to sign in."}</p>
     <form onSubmit={submit}>
       {codeSent ? <label className="setting-field">Email code

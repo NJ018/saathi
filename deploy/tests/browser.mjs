@@ -21,6 +21,8 @@ const SCREENS = ["home", "chats", "play-together", "group-chats", "my-diary", "m
 const GAMES = ["Ludo", "Chess", "Tic-Tac-Toe", "Quiz Battle", "Truth or Dare", "Would You Rather", "20 Questions",
   "Love Talk"];
 const failures = [];
+// The one place the old name is meant to show: telling people their Saathi-era diary backups still restore.
+const oldBrand = text => (text.replace("backups made when the app was called Saathi work too", "").match(/.{0,40}Saathi.{0,40}/) ?? [""])[0];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function check(name, ok, detail = "") {
@@ -119,6 +121,18 @@ async function main() {
     await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads }).catch(() =>
       page.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloads }));
 
+    // Signed out first: the landing page and its metadata carry the JoySide AI brand (docs/REBRANDING.md).
+    await page.go(`${ORIGIN}/`, 1500);
+    const landing = await page.evaluate(`({ title: document.title, text: document.body.innerText,
+      icon: document.querySelector('link[rel="icon"]')?.getAttribute("href"),
+      description: document.querySelector('meta[name="description"]')?.content ?? "" })`);
+    check("the landing page presents JoySide AI", landing.title === "JoySide AI" && landing.text.includes("JoySide AI") &&
+      !oldBrand(landing.text) && landing.description.startsWith("JoySide AI is an AI companion platform"),
+      `${landing.title} | ${landing.description.slice(0, 60)}`);
+    const favicon = await page.evaluate(`fetch("/favicon.svg").then(r => r.status + " " + r.headers.get("content-type"))`);
+    check("the favicon is the leaf mark, served from this site", landing.icon === "/favicon.svg" && favicon.startsWith("200 image/svg"),
+      `${landing.icon} ${favicon}`);
+
     const token = signIn("browser-user-1");
     await page.send("Network.setCookie", { name: "__Host-saathi_session", value: token, url: `${ORIGIN}/`, secure: true,
       httpOnly: true, sameSite: "Lax", path: "/" });
@@ -130,6 +144,16 @@ async function main() {
       body: JSON.stringify({ preferred_name: "Browser", age: 30, preferred_language: "english" }) }).then(r => r.status)`);
     check("the page can write through the API with its cookie", profileSaved === 200, String(profileSaved));
 
+    // A chat this browser saved before the rename, under the unchanged key: it must still be there.
+    await page.evaluate(`localStorage.setItem("saathi_chats:browser-user-1", JSON.stringify([{ id: "chat-before-rename",
+      personaKey: "aarav", updatedAt: Date.now() - 60000, messages: [
+        { id: "m1", from: "me", text: "Saved before the new name.", time: Date.now() - 120000 },
+        { id: "m2", from: "bot", text: "Still here after the rename.", time: Date.now() - 60000 }] }])); true`);
+    await page.go(`${ORIGIN}/home`, 2500);
+    const home = await page.evaluate("document.querySelector('#root')?.innerText ?? ''");
+    check("a chat saved under the existing browser key still shows after the rename",
+      home.includes("Still here after the rename") || home.includes("Saved before the new name"), home.slice(0, 200));
+
     for (const screen of SCREENS) {
       const before = violations.length + errors.length;
       await page.go(`${ORIGIN}/${screen}`, 2000);
@@ -138,6 +162,9 @@ async function main() {
       check(`/${screen} renders with no CSP violation or script error`, text.length > 40 && inPage === 0 &&
         violations.length + errors.length === before, `${text.length} chars, ${inPage} in-page violations, ` +
         [...violations, ...errors].slice(before).join(" | ").slice(0, 300));
+      const title = await page.evaluate("document.title");
+      check(`/${screen} says JoySide AI, never the old name`, title.endsWith("| JoySide AI") && !oldBrand(text),
+        `${title} ${oldBrand(text) || ""}`);
       if (screen === "play-together") {
         const missing = GAMES.filter(name => !text.includes(name));
         check("Play Together lists all eight games", missing.length === 0, `missing: ${missing.join(", ")}`);
@@ -185,6 +212,8 @@ async function main() {
     const statusText = await page.evaluate("document.querySelector('#root')?.innerText ?? ''");
     const statusHeaders = headers.get("/deletion-status.html") ?? {};
     const referrer = statusHeaders["referrer-policy"] ?? statusHeaders["Referrer-Policy"];
+    check("the deletion status page says JoySide AI", statusText.includes("JoySide AI") && !oldBrand(statusText) &&
+      (await page.evaluate("document.title")) === "Account deletion · JoySide AI");
     check("the deletion status page renders under the CSP", statusText.length > 20 &&
       (await page.evaluate("window.__csp.length")) === 0 && violations.length + errors.length === before,
       [...violations, ...errors].slice(before).join(" | ").slice(0, 300));

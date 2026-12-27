@@ -139,7 +139,7 @@ class IntegrityGateMiddleware:
     async def __call__(self, scope, receive, send):
         from app.services.ledger_guard import guard
         if scope["type"] == "http" and guard.failed and scope.get("path") not in HEALTH_PATHS:
-            response = error_response(503, "Saathi is temporarily unavailable. Try again later.", "service_unavailable")
+            response = error_response(503, "JoySide AI is temporarily unavailable. Try again later.", "service_unavailable")
             return await response(scope, receive, send)
         return await self.app(scope, receive, send)
 

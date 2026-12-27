@@ -13,7 +13,7 @@ const copy = {
 const failures = {
   "home-taken": "That day already has a Home check-in, so this one couldn’t be brought back.",
   conflict: "It changed again in the meantime. The latest version is shown.",
-  storage: "Your browser didn’t let Saathi save this. Nothing was changed.",
+  storage: "Your browser didn’t let JoySide AI save this. Nothing was changed.",
 };
 
 function describe(record, language) {

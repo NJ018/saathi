@@ -67,16 +67,16 @@ export default function AccountData({ accountId, email }) {
     }
   }
 
-  return <SettingsPanel title="Download your data" icon="down" description="Get a copy of what Saathi keeps for this account, as a JSON file.">
+  return <SettingsPanel title="Download your data" icon="down" description="Get a copy of what JoySide AI keeps for this account, as a JSON file.">
     <div className="settings-option"><div><strong>This browser’s copy</strong>
       <p>Chats, diary entries, mood check-ins, Memory Lane and settings kept in this browser for this account.</p></div>
       <button className="button soft settings-action" disabled={Boolean(busy)} onClick={downloadDevice}>Download</button></div>
     <div className="settings-option"><div><strong>Everything for this account</strong>
-      <p>What Saathi’s server keeps for your account, with this browser’s copy added. We’ll email you a code first.</p></div>
+      <p>What JoySide AI’s server keeps for your account, with this browser’s copy added. We’ll email you a code first.</p></div>
       <button className="button soft settings-action" disabled={Boolean(busy)} onClick={downloadAccount}>
         {busy === "account" ? "Preparing…" : "Download"}</button></div>
     {progress && <p role="status">Collecting {progress}…</p>}
-    <p className="settings-caption">The file is made in this browser and isn’t stored by Saathi. It includes the conversation context the server keeps, which isn’t your complete chat history, and leaves out sign-in details and Saathi’s internal notes. Other browsers keep their own copies, so download from each one you use. Keep the file somewhere private.</p>
+    <p className="settings-caption">The file is made in this browser and isn’t stored by JoySide AI. It includes the conversation context the server keeps, which isn’t your complete chat history, and leaves out sign-in details and JoySide AI’s internal notes. Other browsers keep their own copies, so download from each one you use. Keep the file somewhere private.</p>
     {status && <p className="settings-saved" role="status">{status}</p>}
     {error && <p className="settings-error" role="alert">{error}</p>}
     {confirmDialog(accountId, email)}
@@ -122,8 +122,8 @@ export function RemoveFromBrowser({ accountId, email, onRemoved }) {
       <p>Removes saved chats, diary entries and drafts, mood check-ins, Memory Lane and settings kept here, then signs you out here.</p></div>
       <button className="button soft settings-action settings-danger" onClick={() => { setError(""); setAsking(true); }}>Remove</button></div>
     {asking && <Dialog title="Remove this account’s data from this browser?" className="settings-confirm" onClose={() => { if (!busy && !removed) setAsking(false); }}>
-      <p>This removes what this browser keeps for {email}, then signs you out here. Other Saathi tabs open in this browser close this account too.</p>
-      <p>It doesn’t remove what Saathi’s server keeps for your account, copies in other browsers or on devices that are offline, files you’ve downloaded, or copies kept by the services Saathi uses for sign-in and replies. Download your data first if you want a copy.</p>
+      <p>This removes what this browser keeps for {email}, then signs you out here. Other JoySide AI tabs open in this browser close this account too.</p>
+      <p>It doesn’t remove what JoySide AI’s server keeps for your account, copies in other browsers or on devices that are offline, files you’ve downloaded, or copies kept by the services JoySide AI uses for sign-in and replies. Download your data first if you want a copy.</p>
       {error && <p className="settings-error" role="alert">{error}</p>}
       <div className="settings-actions">
         {!removed && <button className="button soft" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>}

@@ -1,6 +1,6 @@
 // A fake /groups server for the interaction tests, shaped like the real one (docs/GROUP_CHATS.md).
 // Companions answer a message in turn as "<Name> reply <n>": the members @mentioned, in order, or else
-// the first available member. "I want to die" gets Saathi's support message instead. `failNext` scripts
+// the first available member. "I want to die" gets JoySide AI's support message instead. `failNext` scripts
 // a failure for the next send, and `hold` keeps the next send waiting until it is released.
 
 const PRESETS = [

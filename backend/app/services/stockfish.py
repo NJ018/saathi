@@ -63,7 +63,7 @@ def ensure_installed() -> str:
 
 
 def check_installed() -> None:
-    """Say at startup if Chess can't be played. The rest of Saathi runs without it."""
+    """Say at startup if Chess can't be played. The rest of JoySide AI runs without it."""
     if find_binary() is None:
         logger.warning("chess_engine_missing: set CHESS_ENGINE_PATH or see docs/CHESS.md")
 

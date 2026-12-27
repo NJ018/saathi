@@ -1,7 +1,7 @@
 [project]
 name = "backend"
 version = "0.1.0"
-description = "Saathi backend: FastAPI, LangGraph companions, games and account services"
+description = "JoySide AI backend: FastAPI, LangGraph companions, games and account services"
 readme = "README.md"
 authors = [
     { name = "NJ018", email = "nitinchillar015@gmail.com" }

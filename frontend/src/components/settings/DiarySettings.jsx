@@ -42,8 +42,8 @@ export default function DiarySettings({ accountId, preferences, onPreferences, n
   function report(message, failed = false) { setStatus(failed ? "" : message); setProblem(failed ? message : ""); }
 
   function exportAs(kind) {
-    const ok = kind === "json" ? download(`saathi-diary-${stamp()}.json`, backupJson(entries))
-      : download(`saathi-diary-${stamp()}.md`, backupMarkdown(entries), "text/markdown");
+    const ok = kind === "json" ? download(`joyside-ai-diary-${stamp()}.json`, backupJson(entries))
+      : download(`joyside-ai-diary-${stamp()}.md`, backupMarkdown(entries), "text/markdown");
     report(ok ? "Your download has started." : "This browser can’t download files here.", !ok);
   }
 
@@ -122,7 +122,7 @@ export default function DiarySettings({ accountId, preferences, onPreferences, n
         <button className="button soft settings-action settings-danger" onClick={() => setConfirm({ kind: "drafts" })}>Remove drafts</button></div>}
     </SettingsPanel>
     <SettingsPanel title="Journal on this device" icon="book" description="Entries kept in this browser profile. Anyone who can use this browser profile may be able to read them.">
-      {!readable && <p className="settings-error" role="alert">{journal.status === "unavailable" ? "This browser isn’t letting Saathi use its storage."
+      {!readable && <p className="settings-error" role="alert">{journal.status === "unavailable" ? "This browser isn’t letting JoySide AI use its storage."
         : "The diary data in this browser can’t be read. Nothing has been changed. Open My Diary to download it or start a new journal."}</p>}
       <div className="settings-option"><div><strong>Entries on this device</strong>
         <p>{readable ? plural(entries.length, "entry", "entries") : "Unavailable"}{journal.unsupported.length ? `, and ${plural(journal.unsupported.length, "record")} this version can’t show` : ""}</p></div>
@@ -130,11 +130,11 @@ export default function DiarySettings({ accountId, preferences, onPreferences, n
       <div className="settings-option"><div><strong>Download a backup</strong><p>A JSON file can be restored later. Markdown is easy to read anywhere.</p></div>
         <div className="settings-actions diary-row-actions"><button className="button soft settings-action" disabled={!entries.length} onClick={() => exportAs("json")}>JSON backup</button>
           <button className="button soft settings-action" disabled={!entries.length} onClick={() => exportAs("markdown")}>Markdown</button></div></div>
-      <div className="settings-option"><div><strong>Restore from a backup</strong><p>Choose a Saathi diary JSON backup. You’ll see what it contains before anything is added, and nothing here is replaced.</p></div>
+      <div className="settings-option"><div><strong>Restore from a backup</strong><p>Choose a JoySide AI diary JSON backup (backups made when the app was called Saathi work too). You’ll see what it contains before anything is added, and nothing here is replaced.</p></div>
         <label className={`button soft settings-action diary-file-button${readable ? "" : " disabled"}`} htmlFor={fileId}>Choose a backup file</label>
         <input id={fileId} className="sr-only" type="file" accept="application/json,.json" disabled={!readable} onChange={chooseBackup}/></div>
       {copy !== null && <div className="settings-option"><div><strong>Copy of unreadable diary data</strong><p>Kept when a new journal was started here.</p></div>
-        <div className="settings-actions"><button className="button soft settings-action" onClick={() => report(download("saathi-diary-unreadable.txt", copy, "text/plain")
+        <div className="settings-actions"><button className="button soft settings-action" onClick={() => report(download("joyside-ai-diary-unreadable.txt", copy, "text/plain")
           ? "Your download has started." : "This browser can’t download files here.")}>Download</button>
           <button className="button soft settings-action settings-danger" onClick={() => setConfirm({ kind: "copy" })}>Remove</button></div></div>}
       <div className="settings-option"><div><strong>Clear this device’s journal</strong><p>Removes the entries kept in this browser. The cloud journal is managed below.</p></div>

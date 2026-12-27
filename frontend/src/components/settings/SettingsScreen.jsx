@@ -95,7 +95,7 @@ export default function SettingsScreen({ accountId, profile, email, preferences,
   return <main className="screen-page settings-page" tabIndex={-1} ref={page}>
     <div className="settings-content">
       <header className="settings-header">
-        <div><h1>Settings</h1><p>Make Saathi feel right for you.</p></div>
+        <div><h1>Settings</h1><p>Make JoySide AI feel right for you.</p></div>
         <div className="settings-signed-in">
           <span className="settings-monogram" aria-hidden="true">{Array.from(profile.preferred_name.trim())[0]?.toUpperCase()}</span>
           <div><strong>{profile.preferred_name}</strong><small>{email}</small></div>

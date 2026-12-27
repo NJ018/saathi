@@ -56,8 +56,8 @@ export function Icon({ name, size = 20, ...props }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name] || paths.chat}</svg>;
 }
 export function Brand({ onClick }) {
-  const mark = <><svg width="37" height="35" viewBox="0 0 40 36" aria-hidden="true"><path fill="#8b9662" d="M19 29C3 31 0 20 2 18c11-2 18 3 17 11Z"/><path fill="#adb17e" d="M21 29C12 16 19 3 29 1c4 12-1 23-8 28Z"/><path fill="#697748" d="M21 29C21 17 29 8 38 7c-1 12-8 19-17 22Z"/><path stroke="#78814e" fill="none" d="M15 32 29 12"/></svg><span>Saathi</span></>;
-  return onClick ? <button className="brand" onClick={onClick} aria-label="Saathi home">{mark}</button> : <span className="brand">{mark}</span>;
+  const mark = <><svg width="37" height="35" viewBox="0 0 40 36" aria-hidden="true"><path fill="#8b9662" d="M19 29C3 31 0 20 2 18c11-2 18 3 17 11Z"/><path fill="#adb17e" d="M21 29C12 16 19 3 29 1c4 12-1 23-8 28Z"/><path fill="#697748" d="M21 29C21 17 29 8 38 7c-1 12-8 19-17 22Z"/><path stroke="#78814e" fill="none" d="M15 32 29 12"/></svg><span>JoySide AI</span></>;
+  return onClick ? <button className="brand" onClick={onClick} aria-label="JoySide AI home">{mark}</button> : <span className="brand">{mark}</span>;
 }
 export function Portrait({ image = "friend.jpg", className = "" }) {
   return <img className={`portrait ${className}`} src={`${import.meta.env.BASE_URL}images/personas/${image}`} alt="" decoding="async" />;

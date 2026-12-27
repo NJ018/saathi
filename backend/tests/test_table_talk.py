@@ -112,7 +112,7 @@ def test_every_companion_is_told_who_is_at_the_table(local_client, table):
         match = create(client, "aarav", "kiara", "ananya")
         assert replies(say(client, match, "Where is Kiara?", "aarav"))[0] == ("aarav", "Aarav speaking.")
     prompt = table.heard[0]
-    people = prompt.partition("from Saathi's own records")[2].partition(": ")[2]
+    people = prompt.partition("from JoySide AI's own records")[2].partition(": ")[2]
     people, _ = json.JSONDecoder().raw_decode(people)
     assert [person["name"] for person in people] == ["Asha", "Aarav", "Kiara", "Ananya Didi"]
     assert '{"name": "Kiara", "who": "AI companion, Female Partner", "here_as": "plays' in prompt

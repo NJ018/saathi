@@ -115,7 +115,7 @@ def require_available() -> None:
 
 def check_mood(mood: str, source: str) -> None:
     if mood not in MOODS:
-        raise AppError("This mood isn't one Saathi knows.", code="mood_unknown", status_code=422)
+        raise AppError("This mood isn't one JoySide AI knows.", code="mood_unknown", status_code=422)
     if source in QUICK_SOURCES and mood not in QUICK_MOODS:
         raise AppError("A Home check-in uses one of Home's five moods.", code="mood_unknown", status_code=422)
 
@@ -145,7 +145,7 @@ def zone_for(name: str) -> zoneinfo.ZoneInfo | None:
     or one a server with a zone database doesn't have, is refused."""
     zones = known_zones()
     if not ZONE_NAME.match(name) or (zones and name not in zones):
-        raise AppError("This check-in's time zone isn't one Saathi recognises.", code="mood_time_zone", status_code=422)
+        raise AppError("This check-in's time zone isn't one JoySide AI recognises.", code="mood_time_zone", status_code=422)
     if not zones:
         return None
     return zoneinfo.ZoneInfo(name)
@@ -155,7 +155,7 @@ def check_time(day: date, recorded_at: datetime | None, time_zone: str | None, s
     """`day` must be where the check-in was made at `recorded_at`. Only a check-in imported from Home's old
     storage may have no time, and then it has no zone either."""
     if not EARLIEST.date() <= day <= (now + timedelta(hours=14)).date():
-        raise bad_date("This check-in's date isn't one Saathi can keep.")
+        raise bad_date("This check-in's date isn't one JoySide AI can keep.")
     if recorded_at is None:
         if source != "legacy-home" or time_zone is not None:
             raise bad_date("A check-in needs the time it was made.")
