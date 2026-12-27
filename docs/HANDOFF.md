@@ -39,7 +39,7 @@ Requested on 27 December 2026. It is on `main` since `23a841d` through [pull req
   - real sign-in emails, which need the Supabase template change;
   - Safari, Firefox and a real phone.
 - **Next steps:**
-  1. Done on 27 December: the owner's checkout is on `1cf7ef6` and the dev backend was restarted on it, with no migration or reinstall.
+  1. Done on 27 December: the owner's checkout was pulled to `1cf7ef6` (it is now on `0939c03`) and the dev backend restarted on it, with no migration or reinstall.
   2. Update the Supabase email templates and sender name ([text](REBRANDING.md#supabase-email-text)): in the dashboard, or by running `python3 deploy/supabase/update_email_templates.py --project-ref REF` (preview), then `--apply`, with your own access token.
   3. With approval, a short live check of how companions answer "what app is this?".
   4. Decide whether to rename the GitHub repository ([implications](REBRANDING.md#renaming-the-github-repository)).
@@ -1152,7 +1152,7 @@ A snapshot from the project owner's machine, 27 December 2026, about 19:05 IST (
 | Backend | 5065 | `http://127.0.0.1:8000` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`, started from `backend/` at `1cf7ef6`, without `--reload`, detached (its parent is PID 1). Its environment sets only `DATABASE_URL` and `CHECKPOINT_PATH`, pointing at the preview copy in `backend/backups/my-diary-local-preview-vlw9suaa/`, and `DB_AUTO_MIGRATE=false`, apart from a minimal shell environment. Everything else comes from `backend/.env` |
 | Vite | 45632 (`npm run dev -- --strictPort`) and 45652 (`vite`) | `http://localhost:5173` | From `frontend/`, detached, since 26 December; it restarted itself when the pull changed `vite.config.js`. Port 5173 is the backend's default CORS origin, so `--strictPort` keeps Vite from moving to another |
 
-- **Checkout.** On `main` at `1cf7ef6` since 27 December, which includes the [production deployment foundation](#production-deployment-foundation) (`73d552f`) and the [JoySide AI rebrand](#joyside-ai-rebranding) (`23a841d`). The backend reports itself as JoySide AI. `npm install` added its two font packages. `backend/.venv` was left as it was: the new lock changed no installed version, and the removed `langchain-google-genai` still installed there is harmless.
+- **Checkout.** On `main` at `0939c03` since 27 December, which includes the [production deployment foundation](#production-deployment-foundation) (`73d552f`), the [JoySide AI rebrand](#joyside-ai-rebranding) (`23a841d`) and the Supabase email script (`deploy/supabase/update_email_templates.py`). The backend reports itself as JoySide AI. It was started at `1cf7ef6`; everything since changes only docs, that script and its test, so the code it runs matches the checkout. `npm install` added its two font packages. `backend/.venv` was left as it was: the new lock changed no installed version, and the removed `langchain-google-genai` still installed there is harmless.
 - **Databases.**
   - The preview copy was migrated from `0008` to `0011` on 26 December, and from `0011` to `0012` on 27 December, both on the owner's request. Its existing rows were unchanged each time; `0012` added an empty `deployment_ledger`.
   - The backend runs it as `development`, unbound and unprotected: it has no account-deletion records, so no `ledger init` was needed. `/health/ready` answers 200.
@@ -1279,7 +1279,7 @@ The rule lives in [eligibility.py](../backend/app/services/eligibility.py), the 
 
 ## Recommended next steps
 
-1. The owner's checkout is on `1cf7ef6`, with both local databases backed up and the preview copy at `0012`. The backend was restarted on that code; Vite has run since 26 December ([local development servers](#local-development-servers)). Arrange the native-speaker, browser, phone and screen-reader checks of the [Home dashboard](#home-dashboard) and of Settings.
+1. The owner's checkout is on `0939c03`, with both local databases backed up and the preview copy at `0012`. The backend was restarted on that code; Vite has run since 26 December ([local development servers](#local-development-servers)). Arrange the native-speaker, browser, phone and screen-reader checks of the [Home dashboard](#home-dashboard) and of Settings.
 2. Review [Memory Lane](#memory-lane), now on `main` (`487083a`), read its [live replies](MEMORY_LANE_LIVE_EVAL.md) and decide on their [follow-ups](MEMORY_LANE_LIVE_EVAL.md#possible-follow-ups).
 3. Finish reviewing [Mood Insights](#mood-insights), now on `main`: read its [live replies](MOOD_LIVE_EVAL.md), including the missed hinted crisis, use it by hand, and decide on the hinted-crisis gap ([item 8](#known-bugs-and-unresolved-issues)).
 4. Check the local database ([steps](#checking-the-local-database)), then finish reviewing [My Diary](#my-diary), now on `main`: use it by hand, have a person read its [live results](DIARY_LIVE_EVAL.md), and decide on the pending [emotional-safety regression requirement](#pending-tasks).
