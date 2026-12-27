@@ -30,6 +30,7 @@ Phase 1 of production readiness, approved on 27 December 2026 with amendments. I
   - Frontend: 576 passed, and the build passed (JavaScript unchanged at 1,030.45 kB, with the usual size warning).
   - Container test (`bash deploy/tests/run.sh`): 66 smoke checks and 22 browser checks passed, through Caddy, with the production images on Docker Desktop (linux/arm64).
   - `npm audit`: 0 vulnerabilities. `pip-audit`: the `orjson` and Pillow advisories, with no fixed versions published and unreachable as deployed ([audits](DEPLOYMENT.md#dependency-audits)).
+- **A timing-dependent test, fixed.** PostgreSQL Smoke's second CI run (run 52082768300, a docs-only commit) failed `test_a_running_fenced_transaction_holds_off_the_deletion_and_every_later_one_is_refused` (from `38d44a6`). It compared the order of two list appends, which the event loop may swap once the write's `COMMIT` and the deletion's lock reply arrive together. It now checks, inside the deletion's transaction, that the write's committed change is already visible once the lock is granted. It passed 40 of 40 runs, and still fails with the exclusive lock disabled.
 - **Not verified:**
   - Supabase's TLS with `verify-full`, its admin API and real OTP email;
   - a real host, domain and ACME certificate;

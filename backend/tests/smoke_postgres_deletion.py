@@ -180,7 +180,7 @@ def connection_args() -> list[str]:
 def test_a_running_fenced_transaction_holds_off_the_deletion_and_every_later_one_is_refused(on_postgres):
     async def scenario(engine):
         mine, other = await adult(), await adult()
-        order, holding = [], asyncio.Event()
+        order, seen, holding = [], [], asyncio.Event()
 
         async def write_slowly():
             with fence.account(mine):
@@ -197,6 +197,8 @@ def test_a_running_fenced_transaction_holds_off_the_deletion_and_every_later_one
                 async with session.SessionLocal() as db:
                     connection = await db.connection()
                     await connection.run_sync(lambda sync: fence.take_exclusive_lock(sync, mine))
+                    # Granted only once the write's transaction has ended, so its change is already visible here.
+                    seen.append(await db.scalar(select(User.name).where(User.id == mine)))
                     order.append("deletion locked")
                     db.add(marker_row(mine))
                     await db.commit()
@@ -210,7 +212,11 @@ def test_a_running_fenced_transaction_holds_off_the_deletion_and_every_later_one
                     order.append("other committed")
 
         await asyncio.gather(write_slowly(), mark(), other_account())
-        assert order == ["other committed", "write committed", "deletion locked"]
+        # The other account never waits. Which of the other two coroutines resumes first after the write's COMMIT
+        # is the event loop's choice (both replies arrive together), so the evidence that the deletion waited is
+        # what its transaction saw once its lock was granted: the write's committed change.
+        assert order[0] == "other committed" and sorted(order[1:]) == ["deletion locked", "write committed"]
+        assert seen == ["Before"], "the deletion's lock was granted only after the write committed"
         for attempt in ("write", "read"):
             with pytest.raises(AccountDeleting), fence.account(mine):
                 async with session.SessionLocal() as db:
