@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Production deployment, Phase B (2026-12-28, on `feature/production-deployment` from `0c12032`, in a pull request for review; not merged).** Requested by the project owner, who approved the plan in [production readiness](PRODUCTION_READINESS.md) with a minimum age of 18.
+- **Production deployment, Phase B (2026-12-28, `4592829` on `feature/production-deployment` from `0c12032`, merged into `main` as `38d145b` through [pull request #22](https://github.com/NJ018/saathi/pull/22); CI on `main`, [run 52162133432](https://github.com/NJ018/saathi/actions/runs/52162133432), passed all five jobs).** Requested by the project owner, who approved the plan in [production readiness](PRODUCTION_READINESS.md) with a minimum age of 18.
   - **Beta access:** invite-only sign-in (`AUTH_SIGNUPS`) with neutral answers, and `MINIMUM_AGE` 18 on profiles and every companion route.
   - **Spending:** staging and production refuse budgets that are off or 0; a process-wide provider cap (`PROVIDER_MAX_CONCURRENCY`) answering 503 `busy`; Groq's spend block answered as 503 `ai_paused`, with a CRITICAL alert; provider messages in plain words.
   - **Operations:** `deploy/ops` scripts (deploy, rollback, encrypted backup, restore drill, smoke, status, logs, health check), a manual Release workflow to GHCR, and the container test running them.
