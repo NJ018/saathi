@@ -4,7 +4,7 @@ This is a selective summary of checked-in Git history. Commit IDs refer to the s
 
 ## Unreleased
 
-- **Production deployment foundation and deletion-ledger hardening (2026-12-27, `459771e` on `feature/production-infrastructure` from `b73cab0`, [pull request #14](https://github.com/NJ018/saathi/pull/14), not merged; CI [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) passed all five jobs).** Approved in Phase 1 ([deployment](DEPLOYMENT.md)).
+- **Production deployment foundation and deletion-ledger hardening (2026-12-27, `459771e`, `d27955e` and `d252c03` on `feature/production-infrastructure` from `b73cab0`, merged into `main` as `73d552f` through [pull request #14](https://github.com/NJ018/saathi/pull/14); CI on `main`, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346), passed all five jobs).** Approved in Phase 1 ([deployment](DEPLOYMENT.md)).
   - Two production images (backend with Stockfish 19, and Caddy with the built app), Compose files for production and an isolated test stack, Caddy configuration with HTTPS, same-origin `/api` routing and security headers, and sanitized environment templates (`deploy/`).
   - Ledger format v2 with a hash chain, migration `0012_deployment_ledger` binding the database to its ledger and recording a watermark, and `python -m app.accounts ledger init|bind|check|adopt`. A protected deployment refuses to start, and stops serving private requests, without a verified ledger (audit findings C1 and C2).
   - `SAATHI_ENVIRONMENT` with startup refusals for unsafe settings; explicit schema and checkpoint provisioning (`python -m app.db.migrate`); `/health/live` and `/health/ready` beside `/health`; security headers on API responses.

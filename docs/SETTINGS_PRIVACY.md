@@ -729,7 +729,7 @@ This is evidence for the orderings tested, not proof that deadlocks are impossib
 
 ### Deletion ledger
 
-Source: [services/deletion_ledger.py](../backend/app/services/deletion_ledger.py) and [services/ledger_guard.py](../backend/app/services/ledger_guard.py). A database restored from a backup forgets every deletion made after that backup, so the ledger keeps them outside the database's restore boundary. Since `feature/production-infrastructure` (not merged), the ledger is format v2 and the backend refuses to start or serve without it. The full design, its checks and the operator commands are in [DEPLOYMENT.md](DEPLOYMENT.md#the-deletion-ledger); in brief:
+Source: [services/deletion_ledger.py](../backend/app/services/deletion_ledger.py) and [services/ledger_guard.py](../backend/app/services/ledger_guard.py). A database restored from a backup forgets every deletion made after that backup, so the ledger keeps them outside the database's restore boundary. Since `73d552f` (the production deployment foundation), the ledger is format v2 and the backend refuses to start or serve without it. The full design, its checks and the operator commands are in [DEPLOYMENT.md](DEPLOYMENT.md#the-deletion-ledger); in brief:
 
 - **Format v2.** A header line names the ledger (a UUID) and the deployment. Each event line carries its sequence number and the SHA-256 of the line before it (a hash chain), plus a checksum. The event data is `{event, deletion, account, at, status}`, where `status` is the token's SHA-256. It never holds an email, a message or anything the account wrote. A marker file beside it names the same ledger.
 - **Events.** `intent` (before the database transaction; proves nothing alone), `accepted`, `aborted` and `completed`. A deletion's state is its strongest event: completed, then accepted, then aborted, then intent. Compaction restates kept deletions as `carry` events.
@@ -761,7 +761,7 @@ Every ordering of database and ledger failure, and the worker's and provider's. 
 | `accept`, `record` | The ledger is unavailable | Retried. Nothing is erased before `accepted`, and nothing is reported complete before `completed` |
 | Any time | The ledger is corrupt (a damaged line, or one the database recorded is missing) | CRITICAL. The backend stops serving every request but health checks (503), the worker stops, and nothing is erased, until an operator repairs it and restarts ([DEPLOYMENT.md](DEPLOYMENT.md#while-serving)) |
 | Startup | The database was restored and has forgotten deletions the ledger has | The backend refuses to start until [reconciled](#restoring-a-backup) |
-| Startup | The ledger is missing, unreadable, corrupt, unmounted, an older copy or another deployment's | The backend refuses to start, with a reason code (fixed in `feature/production-infrastructure`: audit findings C1 and C2; tested offline and in the container) |
+| Startup | The ledger is missing, unreadable, corrupt, unmounted, an older copy or another deployment's | The backend refuses to start, with a reason code (fixed in `73d552f`: audit findings C1 and C2; tested offline and in the container) |
 | Reconcile | The ledger lost a deletion the database has (an older copy put back) | Recorded again, and run from `accept`. Other copies can be merged with `--ledger` |
 | — | The database and the ledger both lost a deletion | Not recoverable by Saathi. This is why the ledger needs its own backups |
 

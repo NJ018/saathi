@@ -1,6 +1,6 @@
 # Deployment
 
-How Saathi is built, configured, started and kept safe in production. Status: **implemented and tested** on `feature/production-infrastructure` (from `b73cab0`), in [pull request #14](https://github.com/NJ018/saathi/pull/14), not merged. CI [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) at `459771e` passed all five jobs, the two new ones included. Nothing has been deployed. No live Supabase, Groq or ElevenLabs service, DNS record or public certificate has been used. Real sign-in emails, the Supabase admin API, Supabase's TLS certificates and a real host are still unverified ([remaining blockers](#remaining-blockers)).
+How Saathi is built, configured, started and kept safe in production. Status: **implemented and tested**, on `main` since `73d552f` through [pull request #14](https://github.com/NJ018/saathi/pull/14). CI on `main`, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346), passed all five jobs, the two new ones included. Nothing has been deployed. No live Supabase, Groq or ElevenLabs service, DNS record or public certificate has been used. Real sign-in emails, the Supabase admin API, Supabase's TLS certificates and a real host are still unverified ([remaining blockers](#remaining-blockers)).
 
 ## Approved decisions
 
@@ -608,15 +608,14 @@ Saathi is GPL-3.0 because of Chess ([licences](CHESS.md#licences)). The backend 
 - **PostgreSQL Smoke.** A `postgres:18.7-alpine` service container (pinned by digest, trust auth, no password), the PostgreSQL 18 client tools from the PostgreSQL apt repository, and `pytest tests/smoke_postgres*.py`.
 - **Containers.** `uv lock --check` and the export comparison with the pinned uv image, then `bash deploy/tests/run.sh` (both images, the smoke test and the browser check with the runner's Chrome).
 
-All Python installs in CI are now hash-checked: `requirements-build.txt`, then `requirements-dev.txt` with `--no-build-isolation`. No job needs a secret. First run, [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) at `459771e`: Backend Tests 3,857, Frontend Tests and Build 576 and the build, Chess Engine 19, PostgreSQL Smoke 70, and Containers (the lock checks, then 88 of 88 container and browser checks with amd64 images).
+All Python installs in CI are now hash-checked: `requirements-build.txt`, then `requirements-dev.txt` with `--no-build-isolation`. No job needs a secret. First run on the pull request, [run 52082033657](https://github.com/NJ018/saathi/actions/runs/52082033657) at `459771e`: Backend Tests 3,857, Frontend Tests and Build 576 and the build, Chess Engine 19, PostgreSQL Smoke 70, and Containers (the lock checks, then 88 of 88 container and browser checks with amd64 images). After the merge, [run 52086567346](https://github.com/NJ018/saathi/actions/runs/52086567346) on `main` at `73d552f` passed all five again.
 
 ## Remaining blockers
 
 Before private staging with synthetic accounts:
-1. Review and merge [pull request #14](https://github.com/NJ018/saathi/pull/14) (its CI passed, the two new jobs included).
-2. A host and a domain (owner's choice and purchase).
-3. A Supabase staging project, its CA file, and a check that `verify-full` works on the chosen endpoint.
-4. `deploy/.env` and `deploy/production.env` on the host, then the [first deployment](#first-deployment) steps.
+1. A host and a domain (owner's choice and purchase).
+2. A Supabase staging project, its CA file, and a check that `verify-full` works on the chosen endpoint.
+3. `deploy/.env` and `deploy/production.env` on the host, then the [first deployment](#first-deployment) steps.
 
 Before real users, additionally:
 - **Account deletion:**
