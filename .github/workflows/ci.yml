@@ -167,5 +167,7 @@ jobs:
           uv lock --check
           uv export --frozen --no-emit-project --no-dev --format requirements-txt --no-header | diff - <(tail -n +3 backend/requirements.txt)
           uv export --frozen --no-emit-project --format requirements-txt --no-header | diff - <(tail -n +3 backend/requirements-dev.txt)
+      - name: Check the operations scripts parse
+        run: for script in deploy/ops/*.sh deploy/tests/*.sh; do bash -n "$script"; done
       - name: Build and test the production images
         run: bash deploy/tests/run.sh

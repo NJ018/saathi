@@ -1,6 +1,7 @@
 import base64
 import logging
 import time
+from contextlib import nullcontext
 
 import httpx
 from elevenlabs.core.api_error import ApiError as ElevenLabsAPIError
@@ -19,11 +20,12 @@ from app.db.session import SessionLocal
 from app.graph.context import GameAction, GroupContext, TurnContext
 from app.graph.nodes.safety import looks_like_crisis
 from app.graph.nodes.voice_decision import wants_voice_note
+from app.llm import spend_blocked
 from app.memory_text import opted_out
 from app.personas.registry import Character
 from app.schemas.chat import (TURN_ID_PATTERN, ChatRequest, ChatResponse, VoiceMode, bounded_history,
                               parse_history_field)
-from app.services import conversations, eligibility, turns, usage
+from app.services import conversations, eligibility, provider_gate, turns, usage
 from app.services.conversations import Conversation
 from app.services.metrics import TurnMetrics, metrics
 from app.voice.stt import transcribe
@@ -77,6 +79,8 @@ class TurnRecorder:
       outcome = "conflict"
     elif isinstance(error, AppError):
       outcome = f"failed:{error.code}"
+    elif spend_blocked(error):
+      outcome = "failed:ai_paused"
     elif isinstance(error, GroqTimeoutError):
       outcome = "failed:provider_timeout"
     elif isinstance(error, (GroqAPIError, ElevenLabsAPIError, httpx.HTTPError, TimeoutError)):
@@ -192,15 +196,17 @@ async def complete_turn(request: Request, req: ChatRequest, user_id: str, charac
   graph = graph_for(request, req.remember)
   voice_requested = voice_mode in {"companion", "default"} or (voice_mode == "auto" and wants_voice_note(req.message))
   reservation = None
-  # The local crisis check answers with fixed text and no provider call, so a
-  # spent budget must never stand between a user and crisis resources.
-  if not looks_like_crisis(req.message):
+  # The local crisis check answers with fixed text and no provider call, so a spent budget, or every provider
+  # place being taken, must never stand between a user and crisis resources.
+  local_crisis = looks_like_crisis(req.message)
+  if not local_crisis:
     async with SessionLocal() as db:
       await usage.ensure_available(db, user_id, usage.CHAT_TOKENS)
       reservation = await usage.reserve(db, user_id, usage.CHAT_TURNS)
   messages = turns.user_messages(req.message, req.turn_id, stored or [])
   try:
-    state = await invoke_graph(graph, messages, character, voice_requested, conversation or thread_id, context)
+    async with nullcontext() if local_crisis else provider_gate.provider_slot("chat"):
+      state = await invoke_graph(graph, messages, character, voice_requested, conversation or thread_id, context)
   except conversations.ConversationDeleted:
     # Deleted while it was being answered: its reply may already have been generated, so the turn stays counted.
     raise
@@ -372,7 +378,8 @@ async def chat_voice(
         reservation = await usage.reserve(db, account.id, usage.VOICE_NOTES)
       try:
         fence.assert_no_open_transaction("transcription")
-        text = await transcribe(audio.filename or "note.webm", data)
+        async with provider_gate.provider_slot("voice"):
+          text = await transcribe(audio.filename or "note.webm", data)
       except Exception:
         async with SessionLocal() as db:
           await usage.release(db, reservation)

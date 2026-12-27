@@ -21,6 +21,9 @@ cleanup() {
     step "Removing the saathi-prodtest stack and its volumes"
     "${compose[@]}" down --volumes --remove-orphans > /dev/null 2>&1 || true
     docker volume rm "$ledger_volume" > /dev/null 2>&1 || true
+    # Only the tags this run made: the release images deploy.sh --build names, and the drill's tools image.
+    docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^saathi-(backend|web):local-' \
+      | while read -r tag; do docker image rm "$tag" > /dev/null 2>&1 || true; done
   fi
 }
 
@@ -63,6 +66,11 @@ if [[ -n "$chrome" ]]; then
 else
   step "Browser check skipped: no Chrome or Chromium found"
 fi
+
+step "Operations scripts: an update with deploy.sh, a backup and a restore drill (deploy/ops)"
+ops_status=0
+bash "$root/deploy/tests/ops.sh" || ops_status=$?
+status=$((status + ops_status))
 
 step "Disk after: $(df -h / | awk 'NR == 2 {print $4}') free"
 exit "$status"

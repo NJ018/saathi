@@ -426,6 +426,8 @@ test('email code sign-in restores a session after reopening and isolates local h
   fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
   const codeInput = await screen.findByRole('textbox', { name: 'Email code' });
   assert.deepEqual(codesRequested, [testAccount.email]);
+  // The same words whether or not the address has an account, so invite-only sign-in reveals nothing.
+  assert.ok(screen.getByText(`If ${testAccount.email} can sign in to JoySide AI, a one-time code is on its way. It can take a minute to arrive.`));
   fireEvent.change(codeInput, { target: { value: '012345' } });
   fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
   const preferredName = await screen.findByRole('textbox', { name: 'Preferred name' });

@@ -34,11 +34,11 @@ from app.db.models import ChatGroup, ChatGroupMemory, ChatGroupMessage, UsageEve
 from app.graph.context import reply_language
 from app.graph.group_chat import GroupChatContext, fresh_state, group_graph
 from app.graph.nodes.safety import looks_like_crisis
-from app.llm import provider_requests
+from app.llm import provider_requests, spend_blocked
 from app.personas.registry import CHARACTERS
 from app.repositories import groups as repository
 from app.schemas.groups import GroupSettings, MessageIn, TurnOut
-from app.services import group_routing, groups, group_talk, usage
+from app.services import group_routing, groups, group_talk, provider_gate, usage
 from app.services.metrics import TurnMetrics, metrics
 
 logger = logging.getLogger(__name__)
@@ -317,9 +317,12 @@ async def send(user_id: str, group_id: str, body: MessageIn) -> TurnOut:
     token = provider_requests.set(counter)
     try:
         fence.assert_no_open_transaction("group chat")
-        state = await group_graph.ainvoke(fresh_state(), context=started.context)
+        async with provider_gate.provider_slot("group"):
+            state = await group_graph.ainvoke(fresh_state(), context=started.context)
     except Exception as error:
-        await give_up(started, "provider_timeout" if "Timeout" in type(error).__name__ else "provider_error")
+        await give_up(started, "busy" if isinstance(error, provider_gate.ProviderBusyError) else
+                      "ai_paused" if spend_blocked(error) else
+                      "provider_timeout" if "Timeout" in type(error).__name__ else "provider_error")
         async with database.SessionLocal() as db:
             await usage.release(db, reservation)
         record_metrics(began, "failed:provider_error", {}, counter[0])

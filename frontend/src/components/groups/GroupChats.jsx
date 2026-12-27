@@ -15,7 +15,8 @@ const SINGLE_PANE = "(max-width: 960px)";
 // Refusals that stored nothing: the message goes back in the box.
 const NOT_STORED = new Set(["turn_in_progress", "too_many_generations", "rate_limited", "not_enough_companions"]);
 const FAILURE_OF = { reply_failed: "no_reply", usage_limit_reached: "usage_limit", turn_cancelled: "cancelled",
-  provider_error: "provider_error", provider_timeout: "provider_timeout", service_unavailable: "provider_error" };
+  provider_error: "provider_error", provider_timeout: "provider_timeout", service_unavailable: "provider_error",
+  busy: "busy", ai_paused: "ai_paused" };
 
 function useMedia(media) {
   const [matches, setMatches] = useState(() => window.matchMedia?.(media).matches ?? false);

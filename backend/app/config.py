@@ -38,6 +38,15 @@ class Settings(BaseSettings):
   auth_session_days: int = Field(default=30, ge=1, le=90)
   # How long an email-code confirmation for a sensitive action lasts on its session (S11). Never over 10.
   recent_auth_minutes: int = Field(default=10, ge=1, le=10)
+  # Who can create an account by signing in (docs/DEPLOYMENT.md#beta-access). `open`: any address gets a code,
+  # and its first sign-in creates the account. `invite`: only addresses that already have a Supabase user (invited
+  # from the Supabase dashboard) get a code; any other address gets the same answer and no email. The production
+  # image sets `invite`, and staging and production refuse `open`.
+  auth_signups: Literal["open", "invite"] = "open"
+  # The youngest age that may use JoySide AI. 1 (development) changes nothing. Otherwise a profile younger than
+  # this can't be saved, and no companion answers an account without a saved age at least this high. The production
+  # image sets 18, and staging and production refuse less.
+  minimum_age: int = Field(default=1, ge=1, le=100)
 
   # Account deletion (docs/SETTINGS_PRIVACY.md#account-deletion). Unavailable, and refused, until all three
   # are set: the Supabase secret key (backend only, never logged or sent to the browser) for deleting the
@@ -123,6 +132,11 @@ class Settings(BaseSettings):
   stt_timeout_seconds: float = Field(default=30, ge=1, le=120)
   tts_timeout_seconds: float = Field(default=30, ge=1, le=120)
   supabase_timeout_seconds: float = Field(default=8, ge=1, le=30)
+  # At most this many requests that call a provider (a chat turn, a group turn, a written story, a voice note)
+  # run at once in this process; others wait up to PROVIDER_QUEUE_SECONDS, then answer 503 `busy` and give their
+  # budget back (app.services.provider_gate). One Uvicorn worker makes this the deployment's cap.
+  provider_max_concurrency: int = Field(default=8, ge=1, le=64)
+  provider_queue_seconds: float = Field(default=20, ge=0, le=120)
 
   # Daily provider budgets in UTC days. 0 disables an individual limit.
   usage_limits_enabled: bool = True

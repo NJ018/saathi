@@ -1,0 +1,12 @@
+# For deploy/tests/load.py only, on top of deploy/compose.test.yaml: budgets far above what the measurement
+# sends, so it measures capacity, not budgets (deploy/tests/smoke.py tests budgets, under concurrency too), and
+# the production defaults for the provider cap. Synthetic values; the stack stays isolated.
+services:
+  backend:
+    environment:
+      USAGE_DAILY_CHAT_TURNS: "100000"
+      USAGE_GLOBAL_DAILY_CHAT_TURNS: "1000000"
+      USAGE_DAILY_CHAT_TOKENS: "100000000"
+      USAGE_GLOBAL_DAILY_CHAT_TOKENS: "1000000000"
+      PROVIDER_MAX_CONCURRENCY: "8"
+      PROVIDER_QUEUE_SECONDS: "20"

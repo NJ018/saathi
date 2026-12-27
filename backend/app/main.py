@@ -19,6 +19,7 @@ from app.db.migrate import ensure_schema_current
 from app.db.session import engine, init_db
 from app.graph.builder import build_graph
 from app.graph.fenced_saver import open_saver
+from app.llm import spend_blocked
 from app.relax import content as relax_content
 from app.services.ledger_guard import guard as ledger_guard
 from app.services import account_deletion as deletion_service, conversations, diary as diary_service, moods as mood_service, relax as relax_service, stockfish, usage as usage_service
@@ -79,25 +80,39 @@ app= FastAPI(title="JoySide AI", description="The API behind JoySide AI, an AI c
 install_error_handlers(app)
 
 
-def provider_error(provider: str, status: int | None):
-  # Do not expose provider bodies: they can contain credentials or user messages.
+PROVIDER_MESSAGES = {
+  "ai_paused": "Companion replies are paused for now. Everything else in JoySide AI still works. Try again later.",
+  "provider_auth_failed": "Companion replies aren’t available right now. Try again later.",
+  "provider_unavailable": "Companion replies aren’t available right now. Try again later.",
+  "provider_quota": "Companions are getting a lot of messages right now. Try again in a minute.",
+  "provider_error": "Companions couldn’t reply just now. Try again.",
+  "provider_timeout": "Companions took too long to reply. Try again.",
+}
+
+
+def provider_error(provider: str, status: int | None, *, paused: bool = False):
+  """Plain words for people; what the operator must fix goes to the log (docs/DEPLOYMENT.md#monitoring). Never a
+  provider's body: it can hold credentials or users' messages."""
+  if paused:     # spend_blocked() has told the operator
+    return error_response(503, PROVIDER_MESSAGES["ai_paused"], "ai_paused")
   if status in (401, 403):
-    return error_response(502, f"{provider} authentication failed. Check its API key and account permissions.",
-                          "provider_auth_failed")
+    log_event(logger, "provider_auth_failed", level=logging.CRITICAL, provider=provider, status=status)
+    return error_response(502, PROVIDER_MESSAGES["provider_auth_failed"], "provider_auth_failed")
   if status == 404:
-    return error_response(502, f"{provider} model or voice is unavailable. Check the backend model and voice settings.",
-                          "provider_unavailable")
+    log_event(logger, "provider_unavailable", level=logging.ERROR, provider=provider)
+    return error_response(502, PROVIDER_MESSAGES["provider_unavailable"], "provider_unavailable")
   if status == 429:
-    return error_response(503, f"{provider} usage limit reached. Check your quota or try again later.",
-                          "provider_quota")
-  return error_response(502, f"{provider} could not complete the request. Please try again later.", "provider_error")
+    log_event(logger, "provider_quota", level=logging.WARNING, provider=provider)
+    return error_response(503, PROVIDER_MESSAGES["provider_quota"], "provider_quota", headers={"Retry-After": "60"})
+  log_event(logger, "provider_error", level=logging.WARNING, provider=provider, status=status)
+  return error_response(502, PROVIDER_MESSAGES["provider_error"], "provider_error")
 
 
 @app.exception_handler(GroqAPIError)
 async def groq_error_handler(request, error):
   if isinstance(error, GroqTimeoutError):
-    return error_response(504, "Groq took too long to respond. Please try again.", "provider_timeout")
-  return provider_error("Groq", getattr(error, "status_code", None))
+    return error_response(504, PROVIDER_MESSAGES["provider_timeout"], "provider_timeout")
+  return provider_error("Groq", getattr(error, "status_code", None), paused=spend_blocked(error))
 
 
 @app.exception_handler(ElevenLabsAPIError)

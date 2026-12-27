@@ -1,0 +1,71 @@
+# Builds a release's production images from a commit on main, tests them exactly as CI's Containers job does,
+# then publishes them to GitHub's container registry, tagged with the commit SHA (docs/DEPLOYMENT.md#releases).
+#
+# Started by hand only (Actions › Release › Run workflow). It deploys nothing: an operator deploys a release on
+# the server with deploy/ops/deploy.sh SHA. No repository secret is used; the registry login is the run's own
+# GITHUB_TOKEN, limited to this repository's packages.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The full commit SHA to release (it must be on main and have passed CI)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, test and publish images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Add yourself as a required reviewer of this environment (Settings › Environments) to approve each release.
+    environment: release
+    permissions:
+      actions: read        # to see that CI passed for the commit
+      contents: read
+      packages: write      # to publish this repository's two images
+    env:
+      SHA: ${{ inputs.ref }}
+      REGISTRY: ghcr.io/nj018
+    steps:
+      - name: Check the input is a full commit SHA
+        run: '[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Give the full 40-character commit SHA."; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the commit is on main
+        run: git merge-base --is-ancestor "$SHA" origin/main
+      - name: Check CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&status=success" \
+            --jq '.total_count')"
+          [[ "$conclusion" -gt 0 ]] || { echo "CI hasn't passed for $SHA."; exit 1; }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build and test the production images (as CI's Containers job)
+        run: bash deploy/tests/run.sh
+      - name: Publish the tested images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in backend web; do
+            target="$REGISTRY/joyside-ai-$image:$SHA"
+            docker tag "saathi-prodtest-$image" "$target"
+            docker push "$target"
+            echo "Published $target ($(docker image inspect --format '{{index .RepoDigests 0}}' "$target"))"
+          done
+          docker logout ghcr.io

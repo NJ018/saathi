@@ -1,0 +1,24 @@
+/* The privacy and terms pages: JoySide AI's colours, system fonts, nothing from another site. */
+:root { color: #302635; background: #f3eae5; font: 400 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+@media (prefers-color-scheme: dark) {
+  :root { color: #efe4ee; background: #211b24; }
+  .legal { background: #2d2531 !important; border-color: #4a3d4f !important; }
+  .legal-draft { background: #4a2f3c !important; color: #ffdfe6 !important; }
+  .legal small, .legal-meta { color: #c9b8c8 !important; }
+  .legal a { color: #d9b8ee !important; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 48px; }
+.legal { max-width: 760px; margin: 0 auto; padding: clamp(20px, 5vw, 44px); border: 1px solid #e4d6d9; border-radius: 22px; background: #fffaf5; }
+.legal-brand { margin: 0 0 10px; color: #714591; font: 650 22px/1 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+.legal-brand a { color: inherit; text-decoration: none; }
+.legal h1 { margin: 0 0 6px; font: 500 clamp(26px, 5vw, 34px)/1.2 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+.legal h2 { margin: 34px 0 8px; font: 500 21px/1.3 Georgia, "Times New Roman", serif; }
+.legal-meta { color: #7b6d7d; font-size: 14px; }
+.legal-draft { margin: 18px 0 8px; padding: 12px 16px; border-radius: 14px; background: #fff0ec; color: #8c4656; font-size: 14.5px; }
+.legal a { color: #714591; }
+.legal li { margin: 6px 0; }
+.legal table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.legal th, .legal td { padding: 8px 6px; border-bottom: 1px solid #e4d6d9; text-align: left; vertical-align: top; }
+.legal mark { padding: 0 3px; border-radius: 4px; background: #fde7b0; color: #4a3500; }
+.legal a:focus-visible { outline: 3px solid #baa0c7; outline-offset: 2px; }

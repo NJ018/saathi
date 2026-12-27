@@ -104,3 +104,6 @@
 }
 
 .app-dialog { max-height: calc(100dvh - 30px); }
+
+/* Links to the privacy policy and terms (public/privacy.html, public/terms.html). */
+.legal-links{display:flex;gap:16px}.legal-links a{color:inherit;text-decoration:underline;text-underline-offset:3px}

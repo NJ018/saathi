@@ -73,9 +73,12 @@ def fresh_rate_limits():
 @pytest.fixture(autouse=True)
 def fresh_turn_state():
     # Metrics and the active-turn guard are process-wide too.
-    from app.services import turns
+    from app import llm
+    from app.services import provider_gate, turns
     from app.services.metrics import metrics
     metrics.reset()
+    provider_gate.reset()
+    llm.reset_spend_alert()
     turns._active_threads.clear()
     yield
     turns._active_threads.clear()

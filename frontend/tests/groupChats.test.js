@@ -77,6 +77,9 @@ test('typing, failures and refusals are told in plain words', () => {
   assert.equal(failureText('no_reply'), 'The companions couldn’t answer this one.');
   assert.equal(failureText('interrupted'), 'This message wasn’t answered.');
   assert.equal(failureText('something_new'), 'This message wasn’t sent.');
+  // The server's provider cap and Groq's spend limit (G6, G7): plain words, never the provider's.
+  assert.equal(failureText('busy'), 'Companions are busy right now. Try again in a moment.');
+  assert.equal(failureText('ai_paused'), 'Companion replies are paused for now. Try again later.');
   assert.equal(sendErrorText({ code: 'turn_in_progress' }), 'The companions are still answering your last message.');
   assert.equal(sendErrorText({ code: 'not_enough_companions', message: 'Add a companion.' }), 'Add a companion.');
   assert.equal(sendErrorText({ code: 'reply_failed' }), '');

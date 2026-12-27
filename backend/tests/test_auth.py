@@ -94,3 +94,74 @@ def test_expired_sessions_and_unconfigured_email_are_handled(local_client, monke
         assert client.get("/auth/me").status_code == 401
         assert client.post("/auth/request-code", json={"email": EMAIL}).status_code == 503
         assert client.get("/health").status_code == 200
+
+
+# --- Invite-only sign-in (AUTH_SIGNUPS=invite) ---------------------------------------------------------------
+
+INVITED = "invited@example.test"
+
+
+def not_sent(caplog) -> list[str]:
+    """Reasons logged for codes not sent, after checking no record of them holds an address."""
+    records = [record for record in caplog.records if record.getMessage() == "sign_in_code_not_sent"]
+    assert all("@" not in str(vars(record)) for record in records)
+    return [record.event_fields["reason"] for record in records]
+
+
+@pytest.fixture
+def invite_provider(monkeypatch):
+    """Supabase as it answers `create_user: false`: a code for an existing account, `otp_disabled` otherwise.
+    `answers` overrides the answer for an address."""
+    monkeypatch.setattr(auth.settings, "supabase_url", "https://saathi.example.com")
+    monkeypatch.setattr(auth.settings, "supabase_publishable_key", "test-publishable-key")
+    monkeypatch.setattr(auth.settings, "auth_signups", "invite")
+    calls, answers = [], {}
+    async_client = httpx.AsyncClient
+
+    def reply(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if payload["email"] in answers:
+            return answers[payload["email"]]
+        if payload["email"] == INVITED:
+            return httpx.Response(200, json={})
+        return httpx.Response(422, json={"code": 422, "error_code": "otp_disabled", "msg": "Signups not allowed for otp"})
+
+    monkeypatch.setattr(auth.httpx, "AsyncClient", lambda **opts: async_client(
+        transport=httpx.MockTransport(reply), **opts,
+    ))
+    return calls, answers
+
+
+def test_invite_only_sign_in_never_creates_an_account_and_answers_every_address_alike(local_client, invite_provider, caplog):
+    calls, _ = invite_provider
+    caplog.set_level("INFO")
+    with local_client(user_id=None) as client:
+        invited = client.post("/auth/request-code", json={"email": INVITED})
+        stranger = client.post("/auth/request-code", json={"email": "stranger@example.test"})
+    assert [call["create_user"] for call in calls] == [False, False]
+    assert invited.status_code == stranger.status_code == 200
+    assert invited.json() == stranger.json() == {"ok": True}
+    assert not_sent(caplog) == ["no_account"]
+
+
+def test_invite_only_hides_supabases_per_address_limit_but_not_an_outage(local_client, invite_provider, caplog):
+    """A 429 for one address would show the address has an account (only those are sent emails), so it answers
+    like the rest; it is logged for the operator. Other failures still say sign-in is unavailable."""
+    _, answers = invite_provider
+    answers[INVITED] = httpx.Response(429, json={"error_code": "over_email_send_rate_limit", "msg": "private"})
+    answers["broken@example.test"] = httpx.Response(500, json={"msg": "private provider information"})
+    caplog.set_level("INFO")
+    with local_client(user_id=None) as client:
+        limited = client.post("/auth/request-code", json={"email": INVITED})
+        broken = client.post("/auth/request-code", json={"email": "broken@example.test"})
+    assert limited.status_code == 200 and limited.json() == {"ok": True}
+    assert not_sent(caplog) == ["provider_rate_limited"]
+    assert broken.status_code == 503 and "private" not in broken.text
+
+
+def test_open_sign_ups_still_create_an_account_on_first_sign_in(local_client, mail_provider, monkeypatch):
+    monkeypatch.setattr(auth.settings, "auth_signups", "open")
+    with local_client(user_id=None) as client:
+        assert client.post("/auth/request-code", json={"email": EMAIL}).status_code == 200
+    assert mail_provider[0] == ("/auth/v1/otp", {"email": EMAIL, "create_user": True})
