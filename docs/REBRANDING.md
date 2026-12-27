@@ -154,6 +154,21 @@ None of these have been changed; each needs the owner. Copy-ready text is in the
 <p>The code expires soon and works once. If you didn't ask for it, you can ignore this email.</p>
 ```
 
+Use this for both **Magic Link** and **Confirm signup**, in the dashboard (Authentication › Emails › Templates) or with [deploy/supabase/update_email_templates.py](../deploy/supabase/update_email_templates.py).
+
+**What the script does.** The owner runs it from their own terminal with a personal access token from `supabase.com/dashboard/account/tokens`. It sets exactly the text above through the Supabase Management API (`GET` and `PATCH /v1/projects/{ref}/config/auth`):
+- **Without `--apply`** it only reads, and shows the current templates beside the new ones.
+- **With `--apply`** it asks for the project ref to be typed. It then backs up the four template fields to a private file (mode 0600; Git ignores it), updates them, and checks that Supabase returns what was sent.
+- **`--restore`** puts the backup back.
+- **`--sender-name "JoySide AI"`** renames the sender too, with custom SMTP only.
+
+**What it guards against:**
+- It never prints or stores the rest of the auth configuration, which may hold secrets, or the token.
+- It refuses a body without `{{ .Token }}`, or with a sign-in link.
+- It explains a refused token, a wrong project ref and Supabase's `entitlement_required`. On the Free plan, projects created on or after 3 June 2026 can't change templates while they use the built-in email service; custom SMTP or a paid plan comes first.
+
+**Testing.** [test_supabase_email_templates.py](../backend/tests/test_supabase_email_templates.py) runs it offline against a stand-in API. It has not been run against a live project.
+
 ## Logo assets
 
 No new logo was designed: the leaf mark is unchanged and the wordmark is set in the app's existing serif. If a dedicated logo is wanted later, it needs the owner's approval, and these sizes:

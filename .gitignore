@@ -22,3 +22,6 @@ dist/
 deploy/.env
 deploy/production.env
 deploy/secrets/
+
+# Backups written by deploy/supabase/update_email_templates.py (live Supabase settings; keep them private)
+supabase-email-templates-backup-*.json
