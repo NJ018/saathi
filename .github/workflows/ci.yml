@@ -115,8 +115,10 @@ jobs:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
+        # Healthy only once the real server answers over TCP: on its first start the image runs a temporary
+        # setup server on its socket only, then restarts.
         options: >-
-          --health-cmd "pg_isready -U saathi -d saathi_test"
+          --health-cmd "pg_isready -h 127.0.0.1 -U saathi -d saathi_test"
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:
       SAATHI_TEST_POSTGRES_URL: postgresql+psycopg://saathi@localhost:5432/saathi_test
